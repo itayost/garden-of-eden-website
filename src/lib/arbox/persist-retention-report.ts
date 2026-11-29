@@ -7,6 +7,11 @@ import {
   mergeRetentionReports,
   type RetentionReportData,
 } from "./retention";
+import { fetchArboxReport } from "./fetch";
+import {
+  applyArboxExtensions,
+  type CurrentArboxMembership,
+} from "./retention-extensions";
 
 export interface PersistRetentionReportResult {
   readonly data: RetentionReportData;
@@ -50,7 +55,11 @@ export async function persistRetentionReport(
 
   const storedData = (existing?.data ?? null) as RetentionReportData | null;
   const data = storedData
-    ? mergeRetentionReports(storedData, fresh)
+    ? applyArboxExtensions(
+        mergeRetentionReports(storedData, fresh),
+        fresh,
+        await readCurrentMemberships(),
+      )
     : fresh;
 
   const { error } = await typedFrom(supabase, "retention_reports").upsert(
@@ -75,4 +84,21 @@ export async function persistRetentionReport(
   }
 
   return { data, refreshedAt };
+}
+
+/**
+ * Arbox's running memberships and cards, for applyArboxExtensions. A failed
+ * read only leaves stored rows on their stored end date, as before, so it is
+ * logged and the report is still written.
+ */
+async function readCurrentMemberships(): Promise<readonly CurrentArboxMembership[]> {
+  try {
+    // Serial on purpose: Arbox rate-limits bursts.
+    const memberships = await fetchArboxReport<CurrentArboxMembership>("activeMembershipsReport");
+    const cards = await fetchArboxReport<CurrentArboxMembership>("sessionsReport");
+    return [...memberships, ...cards];
+  } catch (err) {
+    console.error("[RetentionReport] current memberships read failed, extensions skipped:", err);
+    return [];
+  }
 }
