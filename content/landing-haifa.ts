@@ -5,6 +5,15 @@
  */
 export const HAIFA_LANDING = {
   branchName: "חיפה",
+  /** The page's one H1: the search phrases parents type, in plain words. */
+  hero: {
+    eyebrow: "סניף חיפה",
+    titleStart: "אקדמיה לכדורגל",
+    titleAccent: "Garden of Eden",
+    titleEnd: "בחיפה",
+    subtitle:
+      "אימוני כדורגל לילדים ולנוער, אימונים אישיים, כושר גופני לכדורגלנים ומעטפת מנטלית ותזונתית, במקום אחד.",
+  },
   services: {
     subtitle: "בוחרים מסלול, ממלאים את הסכם ההרשמה ומשלמים באתר. החשבונית מגיעה למייל.",
     /** The gold card on the branch poster. */
