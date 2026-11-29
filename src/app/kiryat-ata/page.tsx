@@ -15,7 +15,9 @@ import { loadLandingCatalog } from "@/features/enrollment/lib/catalog";
 import { KIRYAT_ATA_LANDING } from "../../../content/landing-kiryat-ata";
 import { BRANCH_SEO, branchMetadata } from "../../../content/seo";
 import { landingBlurb } from "../../../content/landing-plans";
+import { faqFor } from "../../../content/landing-faq";
 import { LocalBusinessJsonLd } from "@/components/seo/LocalBusinessJsonLd";
+import { FaqJsonLd } from "@/components/seo/FaqJsonLd";
 
 export const metadata: Metadata = branchMetadata(BRANCH_SEO.kiryat_ata);
 
@@ -42,6 +44,7 @@ export default async function KiryatAtaPage() {
           seo={BRANCH_SEO.kiryat_ata}
           offers={products.map((p) => ({ name: p.name_he, price: p.price_ils, description: landingBlurb(p.blurb_he) }))}
         />
+        <FaqJsonLd items={faqFor({ overrides: faqOverrides, omit: faqOmit })} />
         <Navbar
           otherBranch={{ label: "סניף חיפה", href: "/" }}
           ctaHref="#services"

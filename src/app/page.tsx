@@ -1,8 +1,10 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { LocalBusinessJsonLd } from "@/components/seo/LocalBusinessJsonLd";
+import { FaqJsonLd } from "@/components/seo/FaqJsonLd";
 import { BRANCH_SEO, branchMetadata } from "../../content/seo";
 import { landingBlurb } from "../../content/landing-plans";
+import { faqFor } from "../../content/landing-faq";
 import { HAIFA_LANDING } from "../../content/landing-haifa";
 import {
   Navbar,
@@ -37,7 +39,7 @@ export const revalidate = 3600;
  */
 export default async function HomePage() {
   const products = await loadLandingCatalog("haifa");
-  const { branchName, services, location } = HAIFA_LANDING;
+  const { branchName, hero, services, location } = HAIFA_LANDING;
 
   return (
     <MotionProvider>
@@ -46,12 +48,20 @@ export default async function HomePage() {
           seo={BRANCH_SEO.haifa}
           offers={products.map((p) => ({ name: p.name_he, price: p.price_ils, description: landingBlurb(p.blurb_he) }))}
         />
+        <FaqJsonLd items={faqFor()} />
         <Navbar
           otherBranch={{ label: "סניף קריית אתא", href: "/kiryat-ata" }}
           ctaHref="#services"
           ctaLabel="הצטרפו עכשיו"
         />
-        <Hero ctaHref="#services" />
+        <Hero
+          eyebrow={hero.eyebrow}
+          titleStart={hero.titleStart}
+          titleAccent={hero.titleAccent}
+          titleEnd={hero.titleEnd}
+          subtitle={hero.subtitle}
+          ctaHref="#services"
+        />
         <About />
         {products.length > 0 ? (
           <BranchServices
