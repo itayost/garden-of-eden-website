@@ -13,13 +13,23 @@ interface ApproveAllButtonProps {
   branchId?: string;
   /** Pending reports in view that have a text. */
   count: number;
+  /** approvalSendLabel() for now: whether the approved reports go out at once. */
+  sendTiming: string;
+}
+
+/** "3 דוחות אושרו ונשלחו", or what went out of how many when the send did not finish. */
+function approvedMessage(count: number, sent: number): string {
+  const approved = count === 1 ? "דוח אחד אושר" : `${count} דוחות אושרו`;
+  if (sent === 0) return approved;
+  if (sent === count) return count === 1 ? "דוח אחד אושר ונשלח" : `${count} דוחות אושרו ונשלחו`;
+  return `${approved}, ${sent} נשלחו. השאר יישלחו בחלון השליחה הבא`;
 }
 
 /**
  * "אשר את כל הממתינים": approves the pending reports in view. Held reports
  * are never included; a Hold always needs a person to open the report.
  */
-export function ApproveAllButton({ weekStart, branchId, count }: ApproveAllButtonProps) {
+export function ApproveAllButton({ weekStart, branchId, count, sendTiming }: ApproveAllButtonProps) {
   const router = useRouter();
 
   async function approveAll(): Promise<boolean> {
@@ -28,7 +38,7 @@ export function ApproveAllButton({ weekStart, branchId, count }: ApproveAllButto
       toast.error(result.error);
       return false;
     }
-    toast.success(result.count === 1 ? "דוח אחד אושר" : `${result.count} דוחות אושרו`);
+    toast.success(approvedMessage(result.count, result.sent));
     if (result.held > 0) {
       toast.warning(
         result.held === 1
@@ -43,7 +53,7 @@ export function ApproveAllButton({ weekStart, branchId, count }: ApproveAllButto
   return (
     <ConfirmActionDialog
       title="לאשר את כל הממתינים?"
-      description={`${count === 1 ? "דוח אחד ממתין" : `${count} דוחות ממתינים`} לאישור בתצוגה הזו. דוחות מעוכבים לא יאושרו. הדוחות המאושרים יישלחו בחלון השליחה הבא.`}
+      description={`${count === 1 ? "דוח אחד ממתין" : `${count} דוחות ממתינים`} לאישור בתצוגה הזו. דוחות מעוכבים לא יאושרו. ${sendTiming}.`}
       confirmLabel="אישור הכל"
       busyLabel="מאשר..."
       onConfirm={approveAll}

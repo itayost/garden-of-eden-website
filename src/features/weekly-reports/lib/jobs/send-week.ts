@@ -15,9 +15,10 @@ import { lastCompletedWeekStart } from "../report-week";
 
 /**
  * A send window (Friday 12:00, Sunday to Thursday 09:00): every approved
- * Weekly report and "התגעגענו" of the current Report week goes out. The
- * player sees it from the moment its row is sent; the parent gets the
- * WhatsApp template when parentDelivery() allows it.
+ * Weekly report and "התגעגענו" of the current Report week goes out. An
+ * approval inside sendsOnApproval()'s hours sends just the rows it approved,
+ * through the same path. The player sees it from the moment its row is sent;
+ * the parent gets the WhatsApp template when parentDelivery() allows it.
  *
  * Each row is claimed with one conditional update before anything is sent,
  * so a window that runs twice, or two runs that overlap, send nothing twice.
@@ -85,16 +86,17 @@ function isSendKind(kind: string): kind is SendKind {
   return kind === "report" || kind === "missed_you";
 }
 
-async function loadApprovedRows(db: Db, weekStart: string): Promise<ApprovedRow[]> {
-  const { data, error } = await readAllPages(() =>
+/** The week's approved rows, or only those of `reportIds` when given. */
+async function loadApprovedRows(db: Db, weekStart: string, reportIds?: readonly string[]): Promise<ApprovedRow[]> {
+  const query = () =>
     db
       .from("weekly_reports")
       .select("id, trainee_id, kind, hold_reasons")
       .eq("week_start", weekStart)
       .eq("status", "approved")
       .in("kind", SEND_KINDS)
-      .order("id"),
-  );
+      .order("id");
+  const { data, error } = reportIds ? await readInChunks(reportIds, "id", query) : await readAllPages(query);
   if (error) throw new Error(`load approved reports failed: ${error.message}`);
   return data.flatMap((row) =>
     isSendKind(row.kind)
@@ -254,15 +256,22 @@ function refreshQueue(): void {
 }
 
 /**
- * Sends the current Report week's approved rows, one at a time. A row's
+ * Sends the current Report week's approved rows, one at a time, or only
+ * those of `reportIds` (an approval sending what it approved). A row's
  * failure is logged and counted, never thrown; only a failed read of the
  * week throws, before anything is claimed. Past `deadline` (epoch ms) no new
  * row is claimed, so a slow WhatsApp never leaves a row half sent when the
  * function is stopped; the rest go in the next window.
  */
-export async function sendWeek(db: Db, today: string, deadline = Number.POSITIVE_INFINITY): Promise<SendResult> {
+export async function sendWeek(
+  db: Db,
+  today: string,
+  deadline = Number.POSITIVE_INFINITY,
+  reportIds?: readonly string[],
+): Promise<SendResult> {
   const weekStart = lastCompletedWeekStart(today);
-  const approvedRows = await loadApprovedRows(db, weekStart);
+  if (reportIds?.length === 0) return tally(weekStart, 0, []);
+  const approvedRows = await loadApprovedRows(db, weekStart, reportIds);
   // The last check before a family reads it: a caution tag or sensitive Shift
   // report entry filed after the report was approved holds it for a person.
   const late = await holdLateSensitive(

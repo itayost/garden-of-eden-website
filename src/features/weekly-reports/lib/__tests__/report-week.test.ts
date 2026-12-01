@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { getIsraelTime } from "@/lib/utils/israel-time";
 import {
+  approvalSendLabel,
   isSendWindow,
-  nextSendLabel,
+  sendsOnApproval,
   lastCompletedWeekStart,
   reportWeekDays,
   reportWeekEnd,
@@ -155,23 +156,53 @@ describe("isSendWindow", () => {
   });
 });
 
-describe("nextSendLabel", () => {
-  test("Friday morning: today at 12:00", () => {
-    expect(nextSendLabel(at("2026-11-20T07:30:00Z"))).toBe("השליחה הבאה: היום ב-12:00");
+describe("sendsOnApproval", () => {
+  test("Sunday to Thursday from 08:00 until 21:00", () => {
+    expect(sendsOnApproval(at("2026-11-22T05:59:00Z"))).toBe(false);
+    expect(sendsOnApproval(at("2026-11-22T06:00:00Z"))).toBe(true);
+    expect(sendsOnApproval(at("2026-11-24T18:59:00Z"))).toBe(true);
+    expect(sendsOnApproval(at("2026-11-24T19:00:00Z"))).toBe(false);
+    expect(sendsOnApproval(at("2026-11-26T12:00:00Z"))).toBe(true);
+  });
+
+  test("Friday from 08:00 until 13:00", () => {
+    expect(sendsOnApproval(at("2026-11-20T05:30:00Z"))).toBe(false);
+    expect(sendsOnApproval(at("2026-11-20T06:00:00Z"))).toBe(true);
+    expect(sendsOnApproval(at("2026-11-20T10:59:00Z"))).toBe(true);
+    expect(sendsOnApproval(at("2026-11-20T11:00:00Z"))).toBe(false);
+  });
+
+  test("never on Saturday", () => {
+    expect(sendsOnApproval(at("2026-11-21T08:00:00Z"))).toBe(false);
+    expect(sendsOnApproval(at("2026-11-21T18:00:00Z"))).toBe(false);
+  });
+});
+
+describe("approvalSendLabel", () => {
+  test("inside the hours: right away", () => {
+    expect(approvalSendLabel(at("2026-11-24T10:00:00Z"))).toBe("דוח שמאשרים נשלח מיד");
+    expect(approvalSendLabel(at("2026-11-20T08:00:00Z"))).toBe("דוח שמאשרים נשלח מיד");
+  });
+
+  test("Friday before 08:00: today at 12:00", () => {
+    expect(approvalSendLabel(at("2026-11-20T05:30:00Z"))).toBe("דוח שמאשרים עכשיו יוצא היום ב-12:00");
   });
 
   test("Friday afternoon and Saturday: Sunday at 09:00", () => {
-    expect(nextSendLabel(at("2026-11-20T11:30:00Z"))).toBe("השליחה הבאה: ראשון ב-09:00");
-    expect(nextSendLabel(at("2026-11-21T08:00:00Z"))).toBe("השליחה הבאה: ראשון ב-09:00");
+    expect(approvalSendLabel(at("2026-11-20T11:30:00Z"))).toBe("דוח שמאשרים עכשיו יוצא ראשון ב-09:00");
+    expect(approvalSendLabel(at("2026-11-21T08:00:00Z"))).toBe("דוח שמאשרים עכשיו יוצא ראשון ב-09:00");
   });
 
-  test("Sunday to Wednesday: today before 09:00, else tomorrow", () => {
-    expect(nextSendLabel(at("2026-11-22T05:00:00Z"))).toBe("השליחה הבאה: היום ב-09:00");
-    expect(nextSendLabel(at("2026-11-24T09:00:00Z"))).toBe("השליחה הבאה: מחר ב-09:00");
+  test("Sunday to Thursday before 08:00: today at 09:00", () => {
+    expect(approvalSendLabel(at("2026-11-22T05:00:00Z"))).toBe("דוח שמאשרים עכשיו יוצא היום ב-09:00");
+    expect(approvalSendLabel(at("2026-11-26T05:00:00Z"))).toBe("דוח שמאשרים עכשיו יוצא היום ב-09:00");
   });
 
-  test("Thursday after 09:00: Friday at 12:00", () => {
-    expect(nextSendLabel(at("2026-11-26T05:00:00Z"))).toBe("השליחה הבאה: היום ב-09:00");
-    expect(nextSendLabel(at("2026-11-26T09:00:00Z"))).toBe("השליחה הבאה: שישי ב-12:00");
+  test("Sunday to Wednesday evening: tomorrow at 09:00", () => {
+    expect(approvalSendLabel(at("2026-11-24T19:30:00Z"))).toBe("דוח שמאשרים עכשיו יוצא מחר ב-09:00");
+  });
+
+  test("Thursday evening: the week closes before the next send", () => {
+    expect(approvalSendLabel(at("2026-11-26T19:30:00Z"))).toBe("השבוע נסגר הלילה: דוח שמאשרים עכשיו כבר לא יישלח");
   });
 });

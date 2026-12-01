@@ -10,9 +10,9 @@ const PARTS = [
 
 /**
  * Where the week stands at a glance: one bar split by status, its legend with
- * the counts, and when approved reports next go out.
+ * the counts, and when a report approved now reaches the family.
  */
-export function WeekStatus({ counts, nextSend }: { counts: TabCounts; nextSend: string }) {
+export function WeekStatus({ counts, sendTiming }: { counts: TabCounts; sendTiming: string }) {
   const total = PARTS.reduce((sum, part) => sum + counts[part.tab], 0);
   return (
     <section aria-label="מצב השבוע" className="space-y-2 rounded-xl border bg-card p-3">
@@ -37,7 +37,7 @@ export function WeekStatus({ counts, nextSend }: { counts: TabCounts; nextSend: 
         </ul>
         <p className="inline-flex items-center gap-1.5 text-xs font-semibold">
           <Clock className="size-3.5" aria-hidden="true" />
-          {nextSend}
+          {sendTiming}
         </p>
       </div>
     </section>

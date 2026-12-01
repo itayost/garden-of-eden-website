@@ -12,6 +12,12 @@ import { rewriteReportAction } from "../../lib/actions/rewrite";
 import type { ActionResult } from "../../lib/actions/staff-report";
 import type { ReportDetail } from "../../lib/queries/queue";
 
+/** What a finished action reports back: still held, or (an approval) already sent. */
+interface Done {
+  held: boolean;
+  sent: boolean;
+}
+
 /**
  * The sheet's actions on one report. Each sends the version the screen shows,
  * so a report that changed meanwhile is refused instead of acted on; each
@@ -23,7 +29,7 @@ export function useReportActions(report: Pick<ReportDetail, "id" | "version">, o
   const [refreshing, startRefresh] = useTransition();
   const ids = { reportId: report.id, version: report.version };
 
-  async function run(name: string, action: () => Promise<ActionResult>, message: (held: boolean) => string) {
+  async function run(name: string, action: () => Promise<ActionResult>, message: (result: Done) => string) {
     setBusy(name);
     try {
       const result = await action();
@@ -31,7 +37,7 @@ export function useReportActions(report: Pick<ReportDetail, "id" | "version">, o
         toast.error(result.error);
         return false;
       }
-      toast.success(message(result.held ?? false));
+      toast.success(message({ held: result.held ?? false, sent: result.sent ?? false }));
       if (name === "approve") onDone();
       else startRefresh(() => router.refresh());
       return true;
@@ -46,21 +52,22 @@ export function useReportActions(report: Pick<ReportDetail, "id" | "version">, o
   return {
     busy,
     locked: busy !== null || refreshing,
-    approve: () => run("approve", () => approveReportAction(ids), () => "הדוח אושר"),
+    approve: () =>
+      run("approve", () => approveReportAction(ids), ({ sent }) => (sent ? "הדוח אושר ונשלח" : "הדוח אושר")),
     save: (playerText: string, parentText: string) =>
       run(
         "save",
         () => saveReportTextsAction({ ...ids, playerText, parentText }),
-        (held) => (held ? "השינויים נשמרו. הדוח עדיין מעוכב" : "השינויים נשמרו"),
+        ({ held }) => (held ? "השינויים נשמרו. הדוח עדיין מעוכב" : "השינויים נשמרו"),
       ),
     hold: (reason: string) => run("hold", () => holdReportAction({ ...ids, reason }), () => "הדוח עוכב"),
     rewrite: () =>
-      run("rewrite", () => rewriteReportAction(ids), (held) => (held ? "הדוח נכתב מחדש ומעוכב" : "הדוח נכתב מחדש")),
+      run("rewrite", () => rewriteReportAction(ids), ({ held }) => (held ? "הדוח נכתב מחדש ומעוכב" : "הדוח נכתב מחדש")),
     setGender: (gender: Gender) =>
       run(
         `gender-${gender}`,
         () => setReportGenderAction({ ...ids, gender }),
-        (held) => (held ? "המגדר נשמר. הדוח נכתב ומעוכב" : "המגדר נשמר והדוח נכתב"),
+        ({ held }) => (held ? "המגדר נשמר. הדוח נכתב ומעוכב" : "המגדר נשמר והדוח נכתב"),
       ),
   };
 }
