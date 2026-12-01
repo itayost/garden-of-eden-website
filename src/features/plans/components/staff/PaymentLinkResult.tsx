@@ -22,7 +22,7 @@ export function PaymentLinkResult({ result, onClose }: { result: LinkResult; onC
         <Line ok={true}>
           <div className="font-medium">נוצר קישור לתשלום</div>
           <div className="text-muted-foreground">
-            ההורה חותם על ההסכם ומשלם באשראי. המסלול נרשם רק אחרי התשלום; קישור שלא שולם פג תוקף כמו הזמנה רגילה.
+            ההורה חותם על ההסכם ומשלם באשראי. המסלול נרשם רק אחרי התשלום. קישור שלא שולם נשאר פתוח עד שישולם, או עד שיישלח קישור חדש לאותו מתאמן.
           </div>
         </Line>
         {whatsapp.sentTo ? (

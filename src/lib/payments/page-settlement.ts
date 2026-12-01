@@ -88,6 +88,16 @@ export function returnRedirect(outcome: SettleOutcome, orderId: string): string 
   }
 }
 
+/**
+ * Where the return route sends an Admin who typed the card: back to the
+ * staff card page, which reads the order and shows the result (or a new
+ * Pelecard page with the decline's reason).
+ */
+export function staffReturnRedirect(outcome: SettleOutcome, orderId: string): string {
+  const page = `/join/pay/${orderId}/staff`;
+  return outcome.kind === "not_paid" ? `${page}?declined=${outcome.code}` : page;
+}
+
 /** A note asking an admin to refund a payment by hand in Pelecard. */
 export function isRefundFlag(note: string | null): boolean {
   return note?.startsWith(REFUND_FLAG_PREFIX) ?? false;

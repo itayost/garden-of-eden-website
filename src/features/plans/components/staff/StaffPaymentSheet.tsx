@@ -22,6 +22,7 @@ import {
 import { recordArboxPlanAction } from "../../lib/actions/staff-arbox-plan";
 import { createPaymentLinkAction } from "../../lib/actions/payment-link";
 import { PaymentLinkResult, type SheetDone } from "./PaymentLinkResult";
+import { CardEntryFields, type CardEntry } from "./CardEntryFields";
 import { ArboxTermsFields } from "./ArboxTermsFields";
 import { DiscountFields } from "./DiscountFields";
 import { FreeReasonField, freeReasonReady } from "./FreeReasonField";
@@ -71,6 +72,9 @@ export function StaffPaymentSheet({ traineeId, isAdmin, open, onOpenChange }: St
   // Only offered when nothing is current or queued; otherwise the queue decides.
   const [startsOn, setStartsOn] = useState("");
   const [sendWhatsApp, setSendWhatsApp] = useState(true);
+  // Inside "כרטיס אשראי": a link for the parent, or an Admin typing the card now.
+  const [cardEntry, setCardEntry] = useState<CardEntry>("link");
+  const [phoneConsent, setPhoneConsent] = useState(false);
   // A Plan given without charging: its reason (any staff member).
   const [freeReason, setFreeReason] = useState("");
   const [duplicate, setDuplicate] = useState<number | null>(null);
@@ -132,6 +136,8 @@ export function StaffPaymentSheet({ traineeId, isAdmin, open, onOpenChange }: St
   const isManaged = (id: string | null) => context?.products.find((p) => p.id === id)?.managed ?? false;
   const free = method === "free";
   const discount = useDiscount(selectedProduct, method !== "arbox" && !free && !manualDraft);
+  const typing = method === "card" && cardEntry === "staff" && Boolean(context?.cardEntryOpen);
+  const cardAmount = manual?.terms?.priceIls ?? discount.discount?.amountIls ?? selectedProduct?.price_ils ?? null;
 
   const chooseProduct = (next: string) => {
     setProductId(next);
@@ -176,9 +182,16 @@ export function StaffPaymentSheet({ traineeId, isAdmin, open, onOpenChange }: St
         sendWhatsApp,
         discount: discount.discount,
         manualCard: manual?.terms ?? null,
+        cardEntry: typing,
+        phoneConsent: typing && phoneConsent,
       });
       if ("error" in outcome) {
         toast.error(outcome.error);
+        return;
+      }
+      // A full load: the staff card page needs its own enforced CSP.
+      if (outcome.payUrl) {
+        window.location.assign(outcome.payUrl);
         return;
       }
       setDone({ kind: "link", result: outcome });
@@ -231,6 +244,8 @@ export function StaffPaymentSheet({ traineeId, isAdmin, open, onOpenChange }: St
     setManualDraft(null);
     setDuplicate(null);
     setMethod("cash");
+    setCardEntry("link");
+    setPhoneConsent(false);
     setArboxTerms(null);
     discount.reset();
     setReference("");
@@ -252,7 +267,9 @@ export function StaffPaymentSheet({ traineeId, isAdmin, open, onOpenChange }: St
             {done
               ? "מה ההורה קיבל"
               : context
-                ? method === "card"
+                ? typing
+                  ? "ההורה מקריא את הכרטיס ואתם מקלידים אותו בדף התשלום. המסלול נרשם מיד אחרי החיוב."
+                  : method === "card"
                   ? "ההורה יקבל קישור לחתימה ולתשלום באשראי. המסלול יצטרף לתור אחרי התשלום."
                   : method === "arbox"
                   ? "התאריכים, האימונים והסכום כמו שנמכרו ב-Arbox."
@@ -313,6 +330,17 @@ export function StaffPaymentSheet({ traineeId, isAdmin, open, onOpenChange }: St
                 onChequeChange={setCheque}
                 disabled={pending}
               />
+              {method === "card" && context.cardEntryOpen && (
+                <CardEntryFields
+                  idPrefix="sp"
+                  entry={cardEntry}
+                  onEntryChange={setCardEntry}
+                  consent={phoneConsent}
+                  onConsentChange={setPhoneConsent}
+                  amountLabel={cardAmount === null ? null : `₪${cardAmount.toLocaleString("he-IL")}`}
+                  disabled={pending}
+                />
+              )}
               {method === "arbox" && arboxTerms && selectedProduct ? (
                 <>
                   <ArboxTermsFields
@@ -354,17 +382,19 @@ export function StaffPaymentSheet({ traineeId, isAdmin, open, onOpenChange }: St
                       <p className="text-xs text-muted-foreground">היום, או עד 30 יום קדימה אם התשלום מקדים את האימון הראשון.</p>
                     </div>
                   )}
-                  <div className="flex items-center justify-between rounded-xl border p-3">
-                    <Label htmlFor="sp-wa" className="leading-snug">
-                      {method === "card" ? "שלח להורה את הקישור לתשלום בוואטסאפ" : "שלח אישור וקישור לחתימה בוואטסאפ"}
-                      {context.parentPhone && (
-                        <span className="block text-xs font-normal text-muted-foreground" dir="ltr">
-                          {formatPhoneToLocal(context.parentPhone)}
-                        </span>
-                      )}
-                    </Label>
-                    <Switch id="sp-wa" checked={sendWhatsApp} onCheckedChange={setSendWhatsApp} disabled={pending} />
-                  </div>
+                  {!typing && (
+                    <div className="flex items-center justify-between rounded-xl border p-3">
+                      <Label htmlFor="sp-wa" className="leading-snug">
+                        {method === "card" ? "שלח להורה את הקישור לתשלום בוואטסאפ" : "שלח אישור וקישור לחתימה בוואטסאפ"}
+                        {context.parentPhone && (
+                          <span className="block text-xs font-normal text-muted-foreground" dir="ltr">
+                            {formatPhoneToLocal(context.parentPhone)}
+                          </span>
+                        )}
+                      </Label>
+                      <Switch id="sp-wa" checked={sendWhatsApp} onCheckedChange={setSendWhatsApp} disabled={pending} />
+                    </div>
+                  )}
                   {method !== "card" && !free && (
                     <p className="text-xs text-muted-foreground">
                       {context.morningConfigured ? "חשבונית מס קבלה תופק אוטומטית ב-Morning." : "חשבונית תופק ידנית ב-Morning עד שהחיבור יוגדר."}
@@ -375,9 +405,9 @@ export function StaffPaymentSheet({ traineeId, isAdmin, open, onOpenChange }: St
               {duplicate !== null ? (
                 <DuplicatePrompt minutesAgo={duplicate} onConfirm={() => submit(true)} onCancel={() => setDuplicate(null)} pending={pending} />
               ) : (
-                <Button className="h-12 w-full rounded-full text-base" onClick={() => submit(false)} disabled={pending || !saleProductId || Boolean(discount.problem) || Boolean(manual?.problem) || (free && !freeReasonReady(freeReason))}>
+                <Button className="h-12 w-full rounded-full text-base" onClick={() => submit(false)} disabled={pending || !saleProductId || Boolean(discount.problem) || Boolean(manual?.problem) || (free && !freeReasonReady(freeReason)) || (typing && !phoneConsent)}>
                   {pending ? <Loader2 className="h-4 w-4 me-2 animate-spin" /> : null}
-                  {method === "arbox" ? "יצירת המסלול" : method === "card" ? "יצירת קישור לתשלום" : "רישום התשלום"}
+                  {method === "arbox" ? "יצירת המסלול" : typing ? "המשך להקלדת הכרטיס" : method === "card" ? "יצירת קישור לתשלום" : "רישום התשלום"}
                 </Button>
               )}
             </>

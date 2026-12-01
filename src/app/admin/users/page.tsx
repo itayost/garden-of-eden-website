@@ -26,6 +26,7 @@ import { loadPlanStatusesForStaff } from "@/features/plans/lib/actions/staff-pla
 import { listSellableProductsAction } from "@/features/plans/lib/actions/staff-payment";
 import { NewTraineeSheet } from "@/features/plans/components/staff/NewTraineeSheet";
 import { onlinePaymentsOpen } from "@/lib/payments/online-payments";
+import { staffCardEntryOpen } from "@/lib/payments/staff-card-entry";
 import { isMorningConfigured } from "@/lib/morning/config";
 import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
 
@@ -134,7 +135,8 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {sellable.length > 0 && (
-            <NewTraineeSheet products={sellable} morningConfigured={isMorningConfigured()} cardLinksOpen={onlinePaymentsOpen()} isAdmin={isAdmin} />
+            <NewTraineeSheet products={sellable} morningConfigured={isMorningConfigured()} cardLinksOpen={onlinePaymentsOpen()}
+              cardEntryOpen={isAdmin && onlinePaymentsOpen() && staffCardEntryOpen()} isAdmin={isAdmin} />
           )}
           <ArboxSyncButton />
           {isAdmin && <UserImportDialog />}

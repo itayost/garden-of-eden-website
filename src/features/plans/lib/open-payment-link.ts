@@ -7,6 +7,7 @@ import { sendPaymentLink } from "@/lib/whatsapp/plan-templates";
 import { orderPlanName, type ManualCardTerms } from "@/lib/plans/manual-card";
 import type { Discount } from "@/lib/plans/discount";
 import { agreementLink } from "@/features/enrollment/lib/notify";
+import { staffPayPath } from "@/lib/plans/payment-link";
 import { PAYMENT_METHOD_LABELS_HE, type PlanProduct } from "@/types/plans";
 import { insertUnsignedAgreement, type UnsignedAgreementInput } from "./unsigned-agreement";
 import { revalidateStaffSurfaces } from "./revalidate-staff";
@@ -19,6 +20,11 @@ export interface PaymentLinkResult {
   /** The parent's link: the agreement to sign, then the card page. */
   url: string;
   whatsapp: { sentTo: string | null; error: string | null; skipped: boolean };
+  /**
+   * Staff card entry only: the staff card page the Admin opens now to type
+   * the card. The parent gets nothing until the charge goes through.
+   */
+  payUrl: string | null;
 }
 
 export interface OpenPaymentLinkInput {
@@ -34,14 +40,24 @@ export interface OpenPaymentLinkInput {
   discount: Discount | null;
   /** Already allowed by the action; null for a catalog sale. */
   manualCard: ManualCardTerms | null;
+  /**
+   * Already allowed by the action (an Admin, STAFF_CARD_ENTRY on, the
+   * parent's spoken agreement): the Admin types the card now instead of the
+   * parent paying from a link. No WhatsApp now; the parent signs afterwards
+   * from the confirmation, as after a cash payment.
+   */
+  cardEntry: boolean;
   actor: { id: string; name: string | null };
 }
 
 /**
  * A Payment link: a pending card order at a fixed amount, with an agreement
  * for the parent to sign before the card page. It becomes a sale only when
- * the charge completes; unpaid, it expires like any pending order. The
- * caller has already checked who may sell what at which price.
+ * the charge completes; unpaid, it stays open until it is paid or a newer
+ * link for the child closes it. With cardEntry the same order is paid by an
+ * Admin typing the card on the staff card page, and the agreement is signed
+ * after the charge. The caller has already checked who may sell what at
+ * which price.
  */
 export async function openPaymentLink(
   db: SupabaseClient,
@@ -65,6 +81,8 @@ export async function openPaymentLink(
       payment_provider: "isracard",
       // Marks the order as a Payment link and names its seller once paid.
       payment_link_by: actor.id,
+      // A card the Admin types now, with the parent's spoken agreement.
+      ...(input.cardEntry ? { card_entered_by: actor.id, card_entry_consent_at: new Date().toISOString() } : {}),
     })
     .select("id")
     .single()) as { data: { id: string } | null; error: { message: string } | null };
@@ -90,6 +108,7 @@ export async function openPaymentLink(
     return { error: "שגיאה בשמירת ההסכם" };
   }
   const url = agreementLink(agreement.id);
+  const sendsLink = input.sendWhatsApp && !input.cardEntry;
 
   // The newest link is the only one the parent can pay: older unpaid links
   // for this child close before this one is sent, so two messages can never
@@ -111,7 +130,7 @@ export async function openPaymentLink(
   const [, sent] = await Promise.all([
     db.from("activity_logs").insert({
       user_id: profileId,
-      action: "payment_link_created",
+      action: input.cardEntry ? "card_entry_started" : "payment_link_created",
       actor_id: actor.id,
       actor_name: actor.name ?? "צוות",
       metadata: {
@@ -122,7 +141,7 @@ export async function openPaymentLink(
         ...(input.manualCard ? { manualCard: input.manualCard } : {}),
       },
     }),
-    input.sendWhatsApp
+    sendsLink
       ? sendPaymentLink(parent.phone, {
           parentName: parent.name,
           childName: child.name,
@@ -144,5 +163,5 @@ export async function openPaymentLink(
         };
 
   revalidateStaffSurfaces(profileId);
-  return { ok: true, orderId: order.id, url, whatsapp };
+  return { ok: true, orderId: order.id, url, whatsapp, payUrl: input.cardEntry ? staffPayPath(order.id) : null };
 }

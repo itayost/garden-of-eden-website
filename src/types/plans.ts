@@ -91,6 +91,10 @@ export interface Order {
   received_by: string | null;
   /** The staff member who sent this order as a Payment link; null otherwise. */
   payment_link_by: string | null;
+  /** The Admin who typed the parent's card on Pelecard's page on their behalf; null otherwise. */
+  card_entered_by: string | null;
+  /** When that Admin confirmed the parent agreed to the charge on the phone. */
+  card_entry_consent_at: string | null;
   /** A manual Card's terms, as staff typed them; null for a catalog sale. */
   terms_sessions_total: number | null;
   terms_duration_days: number | null;

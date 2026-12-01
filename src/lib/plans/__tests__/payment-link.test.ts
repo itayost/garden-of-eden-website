@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { awaitsCard, payPath } from "../payment-link";
+import { awaitsCard, payPath, staffPayPath } from "../payment-link";
 
 describe("awaitsCard", () => {
   it("waits for a Payment link not yet paid, expired included", () => {
@@ -14,5 +14,9 @@ describe("awaitsCard", () => {
 
   it("points at the card page", () => {
     expect(payPath("abc")).toBe("/join/pay/abc");
+  });
+
+  it("points staff typing the card at their own card page", () => {
+    expect(staffPayPath("abc")).toBe("/join/pay/abc/staff");
   });
 });

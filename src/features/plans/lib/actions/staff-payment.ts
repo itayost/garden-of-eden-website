@@ -9,6 +9,7 @@ import { loadBranchIdsByProfile } from "@/features/branches/lib/memberships";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { typedFrom } from "@/lib/supabase/helpers";
 import { isMorningConfigured } from "@/lib/morning/config";
+import { staffCardEntryOpen } from "@/lib/payments/staff-card-entry";
 import { onlinePaymentsOpen } from "@/lib/payments/online-payments";
 import { placeNewPlan, resolvePlanQueue } from "@/lib/plans/plan-queue";
 import { israelToday } from "@/lib/utils/tasks";
@@ -61,6 +62,8 @@ export interface StaffPaymentContext {
   morningConfigured: boolean;
   /** Online card payments are open, so staff may send a Payment link. */
   cardLinksOpen: boolean;
+  /** An Admin may also type the card now (staff card entry is switched on). */
+  cardEntryOpen: boolean;
   /**
    * A manual Card the caller may sell this trainee (Admin or the branch's
    * manager): its placeholder product, and terms to start from (the branch's
@@ -165,6 +168,7 @@ export async function getStaffPaymentContextAction(
     startsWhenCardRunsOut: ahead.some((e) => e.sessionsLeft !== null && e.endsOn === e.expiresOn),
     morningConfigured: isMorningConfigured(),
     cardLinksOpen: onlinePaymentsOpen(),
+    cardEntryOpen: staff!.role === "admin" && onlinePaymentsOpen() && staffCardEntryOpen(),
     manualCard: manualProduct ? { productId: manualProduct.id, draft: manualCardDraftFrom(baseCard) } : null,
     parentPhone: profile.guardian_phone ?? profile.phone ?? null,
   };

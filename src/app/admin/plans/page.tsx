@@ -10,6 +10,7 @@ import { listPlansAction } from "@/features/plans/lib/actions/admin-plans";
 import { PlansTable } from "@/features/plans/components/admin/PlansTable";
 import { NewTraineeSheet } from "@/features/plans/components/staff/NewTraineeSheet";
 import { onlinePaymentsOpen } from "@/lib/payments/online-payments";
+import { staffCardEntryOpen } from "@/lib/payments/staff-card-entry";
 import { listSellableProductsAction } from "@/features/plans/lib/actions/staff-payment";
 import { Button } from "@/components/ui/button";
 import { isValidUUID } from "@/lib/validations/common";
@@ -68,7 +69,8 @@ export default async function AdminPlansPage({ searchParams }: PageProps) {
             </Button>
           )}
           {products.length > 0 && (
-            <NewTraineeSheet products={products} morningConfigured={isMorningConfigured()} cardLinksOpen={onlinePaymentsOpen()} isAdmin={isAdmin} />
+            <NewTraineeSheet products={products} morningConfigured={isMorningConfigured()} cardLinksOpen={onlinePaymentsOpen()}
+              cardEntryOpen={isAdmin && onlinePaymentsOpen() && staffCardEntryOpen()} isAdmin={isAdmin} />
           )}
         </div>
       </div>
