@@ -137,29 +137,48 @@ export const staffPaymentSchema = z.object({
 });
 export type StaffPaymentInput = z.input<typeof staffPaymentSchema>;
 
-/** A Payment link: the parent signs and pays by card on their phone. */
-export const paymentLinkSchema = z.object({
-  traineeId: uuid,
-  productId: uuid,
-  sendWhatsApp: z.boolean(),
-  discount: discountSchema,
-  manualCard: manualCardSchema,
-});
+/**
+ * How a card sale is paid: a link the parent pays on their phone, or the
+ * card typed now by an Admin on Pelecard's page while the parent is on the
+ * phone (cardEntry), which needs the parent's spoken agreement to the charge.
+ */
+const cardEntryFields = {
+  cardEntry: z.boolean().default(false),
+  phoneConsent: z.boolean().default(false),
+};
+
+const consentGiven = (v: { cardEntry: boolean; phoneConsent: boolean }) => !v.cardEntry || v.phoneConsent;
+const CONSENT_REQUIRED = { message: "יש לאשר שההורה הסכים לחיוב בטלפון", path: ["phoneConsent"] };
+
+/** A Payment link: the parent signs and pays by card on their phone, or staff type the card now. */
+export const paymentLinkSchema = z
+  .object({
+    traineeId: uuid,
+    productId: uuid,
+    sendWhatsApp: z.boolean(),
+    discount: discountSchema,
+    manualCard: manualCardSchema,
+    ...cardEntryFields,
+  })
+  .refine(consentGiven, CONSENT_REQUIRED);
 export type PaymentLinkInput = z.input<typeof paymentLinkSchema>;
 
 /**
  * A Payment link for a new trainee: the child and the two phones, no start
  * date (the Plan starts when the card is charged) and no manual Card.
  */
-export const newTraineeLinkSchema = newTraineeSchema.pick({
-  productId: true,
-  childName: true,
-  loginPhone: true,
-  payerPhone: true,
-  parentName: true,
-  sendWhatsApp: true,
-  discount: true,
-});
+export const newTraineeLinkSchema = newTraineeSchema
+  .pick({
+    productId: true,
+    childName: true,
+    loginPhone: true,
+    payerPhone: true,
+    parentName: true,
+    sendWhatsApp: true,
+    discount: true,
+  })
+  .extend(cardEntryFields)
+  .refine(consentGiven, CONSENT_REQUIRED);
 export type NewTraineeLinkInput = z.input<typeof newTraineeLinkSchema>;
 
 /**

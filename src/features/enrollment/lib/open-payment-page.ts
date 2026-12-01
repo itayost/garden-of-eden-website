@@ -9,6 +9,7 @@ import { openPelecardPage } from "@/lib/payments/pelecard";
 import { isChecking, readCachedPage, rememberPage } from "@/lib/payments/page-cache";
 import { reusablePage } from "@/lib/payments/pelecard-page-mapping";
 import { canPayOnline, PAYMENTS_CLOSED_MESSAGE } from "@/lib/payments/online-payments";
+import { staffCardEntryOpen } from "@/lib/payments/staff-card-entry";
 import { isIntroPackEligible } from "@/lib/plans/eligibility";
 import { sameTraineeOrders } from "@/lib/plans/bound-renewal";
 import { capturedPriceHolds } from "@/lib/plans/discount";
@@ -31,6 +32,11 @@ const CHECKING =
 
 const message = (text: string): PaymentPageView => ({ kind: "message", text });
 
+/** Who opens the page: the parent paying, or an Admin typing the parent's card (the page checked the role). */
+export type PaymentPageMode = "parent" | "staff";
+
+const STAFF_ENTRY_CLOSED = "הקלדת כרטיס על ידי הצוות עוד לא פתוחה.";
+
 async function clientIp(): Promise<string> {
   const h = await headers();
   return h.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
@@ -42,15 +48,26 @@ async function clientIp(): Promise<string> {
  * rate limits, the order still payable, the product still sellable at the
  * price the order captured, the agreement signed, the intro pack bought only
  * once. The amount and the installment cap always come from the rows.
+ *
+ * An order an Admin types the card for (card_entered_by) opens only in staff
+ * mode, and only that kind of order opens there: its agreement is signed
+ * after the charge, so the signature check is the one check it skips, and
+ * Pelecard returns the Admin to the staff card page.
  */
-export async function openPaymentPage(orderId: string): Promise<PaymentPageView> {
-  if (!(await canPayOnline())) return message(PAYMENTS_CLOSED_MESSAGE);
+export async function openPaymentPage(orderId: string, mode: PaymentPageMode = "parent"): Promise<PaymentPageView> {
+  const staff = mode === "staff";
+  if (staff ? !staffCardEntryOpen() : !(await canPayOnline())) {
+    return message(staff ? STAFF_ENTRY_CLOSED : PAYMENTS_CLOSED_MESSAGE);
+  }
 
   const db = createAdminClient();
   const { data: order } = (await typedFrom(db, "orders").select("*").eq("id", orderId).maybeSingle()) as {
     data: Order | null;
   };
   if (!order) return message("ההזמנה לא נמצאה");
+  if (staff !== Boolean(order.card_entered_by)) {
+    return message(staff ? "ההזמנה הזו לא נפתחה להקלדת כרטיס." : "את התשלום הזה משלים הצוות. אין צורך לשלם כאן.");
+  }
   if (order.status !== "pending" && order.status !== "expired") return message("ההזמנה בוטלה. התחילו הרשמה חדשה.");
 
   const [{ data: product }, { count: signed }] = await Promise.all([
@@ -65,7 +82,7 @@ export async function openPaymentPage(orderId: string): Promise<PaymentPageView>
       .not("signed_at", "is", null) as unknown as Promise<{ count: number | null }>,
   ]);
   if (!product || !sellable(product, order)) return message("המסלול או המחיר השתנו. התחילו הרשמה חדשה.");
-  if (!signed) return message("יש לחתום על ההסכם לפני התשלום.");
+  if (!signed && !staff) return message("יש לחתום על ההסכם לפני התשלום.");
   if (product.once_per_trainee && !(await introPackStillOpen(db, product, order))) {
     return message("חבילת ההיכרות כבר נרכשה למספר הזה. בחרו מסלול אחר.");
   }
@@ -84,6 +101,7 @@ export async function openPaymentPage(orderId: string): Promise<PaymentPageView>
     id: order.id,
     amountIls: Number(order.amount_ils),
     maxInstallments: maxInstallmentsFor(product, order),
+    staffEntry: staff,
   });
   if (!page.ok) {
     console.error(`[pelecard-page] order ${order.id} init failed: ${page.reason}`);

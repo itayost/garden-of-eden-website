@@ -10,6 +10,7 @@ import {
   refundNote,
   REFUND_FLAG_PREFIX,
   returnRedirect,
+  staffReturnRedirect,
   SUPERSEDED_NOTE,
   unverifiedOutcome,
   withRefundFlagged,
@@ -114,6 +115,19 @@ describe("returnRedirect", () => {
 
   it("sends anything ignored back to the card page", () => {
     expect(returnRedirect({ kind: "ignored", reason: "x" }, ID)).toBe(`/join/pay/${ID}`);
+  });
+});
+
+describe("staffReturnRedirect", () => {
+  it("sends every outcome back to the staff card page, which reads the order", () => {
+    for (const kind of ["paid", "refund_flagged", "unverified"] as const) {
+      expect(staffReturnRedirect({ kind }, ID)).toBe(`/join/pay/${ID}/staff`);
+    }
+    expect(staffReturnRedirect({ kind: "ignored", reason: "x" }, ID)).toBe(`/join/pay/${ID}/staff`);
+  });
+
+  it("keeps a decline's code for the staff card page", () => {
+    expect(staffReturnRedirect({ kind: "not_paid", code: "036" }, ID)).toBe(`/join/pay/${ID}/staff?declined=036`);
   });
 });
 

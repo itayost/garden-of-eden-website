@@ -4,6 +4,7 @@ import { verifyAdminOrTrainer } from "@/lib/actions/shared";
 import { assertTraineeInScope } from "@/lib/actions/shared/assert-trainee";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { onlinePaymentsOpen } from "@/lib/payments/online-payments";
+import { staffCardEntryOpen } from "@/lib/payments/staff-card-entry";
 import {
   newTraineeLinkSchema,
   paymentLinkSchema,
@@ -18,12 +19,24 @@ import { checkNewTraineeSale, checkTraineeSale, saleParties } from "../trainee-s
 export type { PaymentLinkResult } from "../open-payment-link";
 
 const CARD_CLOSED_MESSAGE = "תשלום באשראי באתר עוד לא פתוח. אפשר לרשום מזומן, העברה, ביט או צ׳ק.";
+const CARD_ENTRY_CLOSED_MESSAGE = "הקלדת כרטיס על ידי הצוות עוד לא פתוחה. אפשר לשלוח להורה קישור לתשלום.";
+
+/**
+ * Staff card entry: only an Admin, only while STAFF_CARD_ENTRY is on. The
+ * schema already required the parent's spoken agreement.
+ */
+function cardEntryRefusal(cardEntry: boolean, role: string | undefined): string | null {
+  if (!cardEntry) return null;
+  if (role !== "admin") return "רק מנהל יכול להקליד כרטיס בשם ההורה";
+  return staffCardEntryOpen() ? null : CARD_ENTRY_CLOSED_MESSAGE;
+}
 
 /**
  * A Payment link: a pending card order bound to this Trainee at a fixed
  * amount (a Discount for Admins and the branch's manager), with an agreement
  * for the parent to sign before the card page. It becomes a sale only when
- * the charge completes; unpaid, it expires like any pending order.
+ * the charge completes; unpaid, it stays open until paid or replaced by a
+ * newer link. With cardEntry an Admin types the card now instead.
  */
 export async function createPaymentLinkAction(input: PaymentLinkInput): Promise<PaymentLinkResult | { error: string }> {
   const { error: authError, user, profile: staff } = await verifyAdminOrTrainer();
@@ -32,6 +45,8 @@ export async function createPaymentLinkAction(input: PaymentLinkInput): Promise<
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "קלט לא תקין" };
   const data = parsed.data;
   if (!onlinePaymentsOpen()) return { error: CARD_CLOSED_MESSAGE };
+  const entryError = cardEntryRefusal(data.cardEntry, staff?.role);
+  if (entryError) return { error: entryError };
 
   const db = createAdminClient();
   // Both must pass. A link is not a sale yet, so a repeat is only a second
@@ -63,6 +78,7 @@ export async function createPaymentLinkAction(input: PaymentLinkInput): Promise<
     sendWhatsApp: data.sendWhatsApp,
     discount: data.discount,
     manualCard: data.manualCard,
+    cardEntry: data.cardEntry,
     actor: { id: user!.id, name: staff?.full_name ?? null },
   });
 }
@@ -83,6 +99,8 @@ export async function createNewTraineePaymentLinkAction(
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "קלט לא תקין" };
   const data = parsed.data;
   if (!onlinePaymentsOpen()) return { error: CARD_CLOSED_MESSAGE };
+  const entryError = cardEntryRefusal(data.cardEntry, staff?.role);
+  if (entryError) return { error: entryError };
 
   const db = createAdminClient();
   const sale = await checkNewTraineeSale(db, {
@@ -119,6 +137,7 @@ export async function createNewTraineePaymentLinkAction(
     sendWhatsApp: data.sendWhatsApp,
     discount: data.discount,
     manualCard: null,
+    cardEntry: data.cardEntry,
     actor: { id: user!.id, name: staff?.full_name ?? null },
   });
 }

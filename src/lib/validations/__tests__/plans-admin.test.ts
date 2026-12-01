@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { arboxPlanSchema, healthSchema, newTraineeSchema, staffPaymentSchema } from "../plans-admin";
+import {
+  arboxPlanSchema,
+  healthSchema,
+  newTraineeLinkSchema,
+  newTraineeSchema,
+  paymentLinkSchema,
+  staffPaymentSchema,
+} from "../plans-admin";
 
 const UUID = "11111111-2222-4333-8444-555555555555";
 
@@ -210,5 +217,42 @@ describe("healthSchema", () => {
     const result = healthSchema.safeParse({ ...VALID, guardianPhone: "123" });
     expect(result.success).toBe(false);
     if (!result.success) expect(result.error.issues[0]?.message).toBe("מספר טלפון לא תקין");
+  });
+});
+
+describe("paymentLinkSchema", () => {
+  const link = { traineeId: UUID, productId: UUID, sendWhatsApp: true, discount: null, manualCard: null };
+
+  it("sends a link by default", () => {
+    const parsed = paymentLinkSchema.parse(link);
+    expect(parsed.cardEntry).toBe(false);
+    expect(parsed.phoneConsent).toBe(false);
+  });
+
+  it("lets staff type the card only once the parent agreed on the phone", () => {
+    expect(paymentLinkSchema.safeParse({ ...link, cardEntry: true }).success).toBe(false);
+    expect(paymentLinkSchema.safeParse({ ...link, cardEntry: true, phoneConsent: false }).success).toBe(false);
+    expect(paymentLinkSchema.safeParse({ ...link, cardEntry: true, phoneConsent: true }).success).toBe(true);
+  });
+});
+
+describe("newTraineeLinkSchema", () => {
+  const link = {
+    productId: UUID,
+    childName: "נועם לוי",
+    loginPhone: "0521234567",
+    payerPhone: "0521234567",
+    parentName: "",
+    sendWhatsApp: true,
+    discount: null,
+  };
+
+  it("sends a link by default", () => {
+    expect(newTraineeLinkSchema.parse(link).cardEntry).toBe(false);
+  });
+
+  it("lets staff type the card only once the parent agreed on the phone", () => {
+    expect(newTraineeLinkSchema.safeParse({ ...link, cardEntry: true }).success).toBe(false);
+    expect(newTraineeLinkSchema.safeParse({ ...link, cardEntry: true, phoneConsent: true }).success).toBe(true);
   });
 });

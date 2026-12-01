@@ -37,6 +37,7 @@ export const ACTIVITY_ACTION_LABELS_HE = {
   plan_cancelled: "ביטול עסקה",
   plan_ended_early: "סיום מוקדם",
   payment_link_created: "קישור תשלום נשלח",
+  card_entry_started: "הקלדת כרטיס בשם ההורה",
   slot_called_off: "אימון סומן כבוטל",
   slot_called_off_cleared: "סימון הביטול הוסר",
   age_group_override_changed: "קבוצת גיל שונתה",

@@ -1,6 +1,9 @@
 /** The card page for an order; opened with a full page load (its CSP). */
 export const payPath = (orderId: string) => `/join/pay/${orderId}`;
 
+/** The card page an Admin types a parent's card on; under the card page's CSP, admins only. */
+export const staffPayPath = (orderId: string) => `/join/pay/${orderId}/staff`;
+
 /**
  * A Payment link still waits for the parent's card: staff sent it
  * (payment_link_by) and it is not yet paid. An expired one may still be paid.

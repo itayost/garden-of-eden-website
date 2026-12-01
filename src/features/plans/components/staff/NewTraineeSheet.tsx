@@ -23,6 +23,7 @@ import { PaymentLinkResult, type SheetDone } from "./PaymentLinkResult";
 import { EMPTY_CHEQUE, handMethods, PaymentMethodPicker } from "./PaymentMethodPicker";
 import type { ChequeBankDraft } from "@/lib/plans/cheque";
 import { PaymentResult } from "./PaymentResult";
+import { CardEntryFields, type CardEntry } from "./CardEntryFields";
 import { ProductPicker } from "./ProductPicker";
 
 type SheetMethod = ManualPaymentMethod | "card";
@@ -32,6 +33,8 @@ interface NewTraineeSheetProps {
   morningConfigured: boolean;
   /** Online card payments are open, so staff may send a Payment link. */
   cardLinksOpen: boolean;
+  /** An Admin may also type the card now (staff card entry is switched on). */
+  cardEntryOpen: boolean;
   isAdmin: boolean;
 }
 
@@ -50,6 +53,9 @@ interface FormState {
   sendWhatsApp: boolean;
   /** Why the Plan is given without charging (method free). */
   freeReason: string;
+  /** Inside "כרטיס אשראי": a link for the parent, or an Admin typing the card now. */
+  cardEntry: CardEntry;
+  phoneConsent: boolean;
 }
 
 const emptyForm = (): FormState => ({
@@ -65,13 +71,15 @@ const emptyForm = (): FormState => ({
   startsOn: israelToday(),
   sendWhatsApp: true,
   freeReason: "",
+  cardEntry: "link",
+  phoneConsent: false,
 });
 
 /**
  * A new trainee at the field: the child, two phones, the plan, the money.
  * Everything else the parent fills in when signing from the WhatsApp link.
  */
-export function NewTraineeSheet({ products, morningConfigured, cardLinksOpen, isAdmin }: NewTraineeSheetProps) {
+export function NewTraineeSheet({ products, morningConfigured, cardLinksOpen, cardEntryOpen, isAdmin }: NewTraineeSheetProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -86,7 +94,9 @@ export function NewTraineeSheet({ products, morningConfigured, cardLinksOpen, is
   // Admins and the branch's manager may sell below list price.
   const free = form.paymentMethod === "free";
   const card = form.paymentMethod === "card";
+  const typing = card && cardEntryOpen && form.cardEntry === "staff";
   const discount = useDiscount(product, !free);
+  const cardAmount = discount.discount?.amountIls ?? product?.price_ils ?? null;
 
   const people = () => ({
     productId: form.productId,
@@ -112,8 +122,14 @@ export function NewTraineeSheet({ products, morningConfigured, cardLinksOpen, is
     const paymentMethod = form.paymentMethod;
     startTransition(async () => {
       if (paymentMethod === "card") {
-        const link = await createNewTraineePaymentLinkAction(people());
+        const link = await createNewTraineePaymentLinkAction({
+          ...people(),
+          cardEntry: typing,
+          phoneConsent: typing && form.phoneConsent,
+        });
         if ("error" in link) toast.error(link.error);
+        // A full load: the staff card page needs its own enforced CSP.
+        else if (link.payUrl) window.location.assign(link.payUrl);
         else setDone({ kind: "link", result: link });
         return;
       }
@@ -153,7 +169,9 @@ export function NewTraineeSheet({ products, morningConfigured, cardLinksOpen, is
             <DialogDescription>
               {done
                 ? "מה ההורה קיבל"
-                : card
+                : typing
+                  ? "ההורה מקריא את הכרטיס ואתם מקלידים אותו בדף התשלום. המתאמן נוסף עכשיו, המסלול נפתח מיד אחרי החיוב."
+                  : card
                   ? "ההורה יקבל קישור לחתימה ולתשלום באשראי. המתאמן נוסף עכשיו, המסלול נפתח אחרי התשלום."
                   : "רק מה שההורה לא יכול למלא בעצמו. את השאר ההורה משלים בחתימה מהוואטסאפ."}
             </DialogDescription>
@@ -219,6 +237,17 @@ export function NewTraineeSheet({ products, morningConfigured, cardLinksOpen, is
                   onChequeChange={(c) => set("cheque", c)}
                   disabled={pending}
                 />
+                {card && cardEntryOpen && (
+                  <CardEntryFields
+                    idPrefix="nt"
+                    entry={form.cardEntry}
+                    onEntryChange={(entry) => set("cardEntry", entry)}
+                    consent={form.phoneConsent}
+                    onConsentChange={(consent) => set("phoneConsent", consent)}
+                    amountLabel={cardAmount === null ? null : `₪${cardAmount.toLocaleString("he-IL")}`}
+                    disabled={pending}
+                  />
+                )}
                 {free && (
                   <FreeReasonField idPrefix="nt" value={form.freeReason} onChange={(r) => set("freeReason", r)} disabled={pending} />
                 )}
@@ -240,10 +269,12 @@ export function NewTraineeSheet({ products, morningConfigured, cardLinksOpen, is
                   </div>
                 )}
 
-                <div className="flex items-center justify-between rounded-xl border p-3">
-                  <Label htmlFor="nt-wa">{card ? "שלח להורה את הקישור לתשלום בוואטסאפ" : "שלח אישור וקישור לחתימה בוואטסאפ"}</Label>
-                  <Switch id="nt-wa" checked={form.sendWhatsApp} onCheckedChange={(v) => set("sendWhatsApp", v)} disabled={pending} />
-                </div>
+                {!typing && (
+                  <div className="flex items-center justify-between rounded-xl border p-3">
+                    <Label htmlFor="nt-wa">{card ? "שלח להורה את הקישור לתשלום בוואטסאפ" : "שלח אישור וקישור לחתימה בוואטסאפ"}</Label>
+                    <Switch id="nt-wa" checked={form.sendWhatsApp} onCheckedChange={(v) => set("sendWhatsApp", v)} disabled={pending} />
+                  </div>
+                )}
                 {!free && !card && (
                   <p className="text-xs text-muted-foreground">
                     {morningConfigured ? "חשבונית מס קבלה תופק אוטומטית ב-Morning." : "חשבונית תופק ידנית ב-Morning עד שהחיבור יוגדר."}
@@ -253,9 +284,9 @@ export function NewTraineeSheet({ products, morningConfigured, cardLinksOpen, is
                 {duplicate !== null ? (
                   <DuplicatePrompt minutesAgo={duplicate} onConfirm={() => submit(true)} onCancel={() => setDuplicate(null)} pending={pending} />
                 ) : (
-                  <Button className="h-12 w-full rounded-full text-base" onClick={() => submit(false)} disabled={pending || !form.productId || !form.childName || !form.loginPhone || Boolean(discount.problem) || (free && !freeReasonReady(form.freeReason))}>
+                  <Button className="h-12 w-full rounded-full text-base" onClick={() => submit(false)} disabled={pending || !form.productId || !form.childName || !form.loginPhone || Boolean(discount.problem) || (free && !freeReasonReady(form.freeReason)) || (typing && !form.phoneConsent)}>
                     {pending ? <Loader2 className="h-4 w-4 me-2 animate-spin" /> : null}
-                    {card ? "יצירת קישור לתשלום" : "רישום התשלום"}
+                    {typing ? "המשך להקלדת הכרטיס" : card ? "יצירת קישור לתשלום" : "רישום התשלום"}
                   </Button>
                 )}
               </>

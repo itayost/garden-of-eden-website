@@ -20,6 +20,8 @@ export interface PageOrder {
   amountIls: number;
   /** The most installments this order may be paid in (maxInstallmentsFor). */
   maxInstallments: number;
+  /** An Admin types the card: the page returns to the staff card page. */
+  staffEntry?: boolean;
 }
 
 export type InitResult = { ok: true; url: string } | { ok: false; reason: string };
@@ -39,7 +41,7 @@ export function buildInitRequest(
   siteUrl: string,
 ): Record<string, string> {
   const site = siteUrl.replace(/\/+$/, "");
-  const returnUrl = `${site}/join/pay/${order.id}/return`;
+  const returnUrl = `${site}/join/pay/${order.id}${order.staffEntry ? "/staff" : ""}/return`;
   // Pelecard's result JSON carries no UserKey, so the callback learns the order from its path.
   const webhookUrl = `${site}/api/webhooks/pelecard/${order.id}`;
   return {

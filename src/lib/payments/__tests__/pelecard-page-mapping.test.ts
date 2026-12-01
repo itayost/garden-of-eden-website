@@ -90,6 +90,14 @@ describe("buildInitRequest", () => {
     expect(body).not.toHaveProperty("CancelURL");
   });
 
+  it("returns a card typed by staff to the staff card page, with the same webhook", () => {
+    const staff = buildInitRequest({ ...order, staffEntry: true }, { terminal: "t", user: "u", password: "p" }, SITE);
+    expect(staff.GoodURL).toBe(`${SITE}/join/pay/${order.id}/staff/return`);
+    expect(staff.ErrorURL).toBe(staff.GoodURL);
+    expect(staff.ServerSideGoodFeedbackURL).toBe(body.ServerSideGoodFeedbackURL);
+    expect(staff.Total).toBe(body.Total);
+  });
+
   it("offers regular installments up to the order's cap, never credit", () => {
     expect(body.MaxPayments).toBe("3");
     expect(body.MinPayments).toBe("1");
