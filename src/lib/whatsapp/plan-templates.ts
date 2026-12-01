@@ -1,4 +1,5 @@
 import { callWhatsAppAPI, getConfig, type WhatsAppResult } from "./api";
+import { templateMessage } from "./template-message";
 
 interface PlanConfirmedParams {
   parentName: string;
@@ -7,28 +8,6 @@ interface PlanConfirmedParams {
   /** {{4}} after "המסלול בתוקף עד": the end date, plus the start when the Plan waits in the queue (validityText). */
   validity: string;
   agreementUrl: string;
-}
-
-function templateMessage(
-  phone: string,
-  templateName: string,
-  parameters: readonly string[],
-): Record<string, unknown> {
-  return {
-    messaging_product: "whatsapp",
-    to: phone,
-    type: "template",
-    template: {
-      name: templateName,
-      language: { code: "he" },
-      components: [
-        {
-          type: "body",
-          parameters: parameters.map((text) => ({ type: "text", text })),
-        },
-      ],
-    },
-  };
 }
 
 /**
@@ -219,17 +198,19 @@ export function playerTemplateConfigured(): boolean {
 
 /**
  * A Weekly report was sent, to the player: Meta-approved template
- * WHATSAPP_PLAYER_REPORT_TEMPLATE_NAME with body parameters {{1}} the
- * player's first name, {{2}} the link to the player's report page.
+ * WHATSAPP_PLAYER_REPORT_TEMPLATE_NAME with body parameter {{1}} the player's
+ * first name, and a dynamic URL button whose URL is
+ * `https://www.edengarden.co.il/report/{{1}}`: `linkCode` is that {{1}}, the
+ * player's report token (reportLinkCode()).
  */
 export async function sendPlayerReport(
   phone: string,
-  params: { firstName: string; reportUrl: string },
+  params: { firstName: string; linkCode: string },
 ): Promise<WhatsAppResult> {
   const templateName = playerReportTemplateName();
   if (!templateName) {
     return { success: false, error: "WHATSAPP_PLAYER_REPORT_TEMPLATE_NAME not configured" };
   }
   const { token, phoneNumberId } = getConfig();
-  return callWhatsAppAPI(phoneNumberId, token, templateMessage(phone, templateName, [params.firstName, params.reportUrl]));
+  return callWhatsAppAPI(phoneNumberId, token, templateMessage(phone, templateName, [params.firstName], params.linkCode));
 }

@@ -18,7 +18,7 @@ import {
   type SkipReason,
 } from "../delivery";
 import { firstNameOf } from "../fill-name";
-import { buildReportUrl } from "../report-link";
+import { buildReportUrl, reportLinkCode } from "../report-link";
 import type { HoldReason } from "../fact-sheet/types";
 import type { Db } from "../queries/read";
 import { holdLateSensitive } from "../queries/sensitive-recheck";
@@ -69,7 +69,8 @@ type ParentMessage = { kind: "report"; reportUrl: string } | { kind: "missed_you
 
 type Delivery = { send: false; reason: SkipReason } | { send: true; phone: string; message: ParentMessage };
 
-type PlayerPlan = { send: false; reason: PlayerSkipReason } | { send: true; phone: string; reportUrl: string };
+/** `linkCode`: the player's report token, the dynamic part of the template's URL button. */
+type PlayerPlan = { send: false; reason: PlayerSkipReason } | { send: true; phone: string; linkCode: string };
 
 /** Both messages of a row, worked out before its claim; the player's only for a Weekly report. */
 interface RowPlan {
@@ -213,7 +214,7 @@ function playerPlan(row: ApprovedRow, profile: ParentProfile | undefined, parent
     parentPhone: parent.send ? parent.phone : null,
     templateConfigured: playerTemplateConfigured(),
   });
-  return plan.send ? { send: true, phone: plan.phone, reportUrl: buildReportUrl(row.id, "player") } : plan;
+  return plan.send ? { send: true, phone: plan.phone, linkCode: reportLinkCode(row.id, "player") } : plan;
 }
 
 /**
@@ -252,9 +253,9 @@ async function deliverParent(db: Db, row: ApprovedRow, childName: string, delive
   return { sent: true };
 }
 
-async function sendToPlayer(phone: string, firstName: string, reportUrl: string): Promise<WhatsAppResult> {
+async function sendToPlayer(phone: string, firstName: string, linkCode: string): Promise<WhatsAppResult> {
   try {
-    return await sendPlayerReport(phone, { firstName, reportUrl });
+    return await sendPlayerReport(phone, { firstName, linkCode });
   } catch (error) {
     // getConfig() throws when WhatsApp itself is not configured.
     return { success: false, error: error instanceof Error ? error.message : String(error) };
@@ -266,7 +267,7 @@ async function deliverPlayer(db: Db, row: ApprovedRow, firstName: string, plan: 
     await stampRow(db, row.id, { player_skip_reason: plan.reason });
     return { sent: false, reason: plan.reason };
   }
-  const result = await sendToPlayer(plan.phone, firstName, plan.reportUrl);
+  const result = await sendToPlayer(plan.phone, firstName, plan.linkCode);
   if (!result.success) {
     const detail = failureDetail(result);
     console.error(`${LOG} player WhatsApp failed for report ${row.id}:`, detail);
