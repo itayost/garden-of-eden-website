@@ -2,9 +2,21 @@ import "server-only";
 
 import { readAllPages, readInChunks } from "@/lib/supabase/in-chunks";
 import type { WhatsAppResult } from "@/lib/whatsapp/api";
-import { sendMissedYou, sendWeeklyReport, weeklyTemplateConfigured } from "@/lib/whatsapp/plan-templates";
+import {
+  playerTemplateConfigured,
+  sendMissedYou,
+  sendPlayerReport,
+  sendWeeklyReport,
+  weeklyTemplateConfigured,
+} from "@/lib/whatsapp/plan-templates";
 import { revalidateWeeklyReports } from "../cache-tags";
-import { parentDelivery, type ParentDelivery, type SkipReason } from "../delivery";
+import {
+  parentDelivery,
+  playerDelivery,
+  type ParentDelivery,
+  type PlayerSkipReason,
+  type SkipReason,
+} from "../delivery";
 import { firstNameOf } from "../fill-name";
 import { buildReportUrl } from "../report-link";
 import type { HoldReason } from "../fact-sheet/types";
@@ -18,12 +30,13 @@ import { lastCompletedWeekStart } from "../report-week";
  * Weekly report and "התגעגענו" of the current Report week goes out. An
  * approval inside sendsOnApproval()'s hours sends just the rows it approved,
  * through the same path. The player sees it from the moment its row is sent;
- * the parent gets the WhatsApp template when parentDelivery() allows it.
+ * the parent gets the WhatsApp template when parentDelivery() allows it, and
+ * for a Weekly report the player gets their own when playerDelivery() does.
  *
  * Each row is claimed with one conditional update before anything is sent,
  * so a window that runs twice, or two runs that overlap, send nothing twice.
  * A row is sent at most once: a WhatsApp failure after the claim is recorded
- * on the row, never retried.
+ * on the row, never retried, for the parent and the player each.
  */
 
 type SendKind = "report" | "missed_you";
@@ -48,15 +61,27 @@ interface ParentProfile {
   birthdate: string | null;
   guardian_phone: string | null;
   guardian_not_needed: boolean;
+  /** The player's own number, for the player's message. */
+  phone: string | null;
 }
 
 type ParentMessage = { kind: "report"; reportUrl: string } | { kind: "missed_you" };
 
 type Delivery = { send: false; reason: SkipReason } | { send: true; phone: string; message: ParentMessage };
 
+type PlayerPlan = { send: false; reason: PlayerSkipReason } | { send: true; phone: string; reportUrl: string };
+
+/** Both messages of a row, worked out before its claim; the player's only for a Weekly report. */
+interface RowPlan {
+  parent: Delivery;
+  player: PlayerPlan | null;
+}
+
+type ParentResult = { sent: true } | { sent: false; reason: SkipReason };
+type PlayerResult = { sent: true } | { sent: false; reason: PlayerSkipReason };
+
 type RowOutcome =
-  | { type: "parent_sent" }
-  | { type: "parent_skipped"; reason: SkipReason }
+  | { type: "sent"; parent: ParentResult; player: PlayerResult | null }
   | { type: "taken" }
   | { type: "failed" }
   | { type: "deferred" };
@@ -71,6 +96,10 @@ export interface SendResult {
   parentMessages: number;
   /** Sent rows whose parent got no message, by reason. */
   skipped: Record<SkipReason, number>;
+  /** Player messages WhatsApp accepted. */
+  playerMessages: number;
+  /** Sent Weekly reports whose player got no message, by reason. */
+  playerSkipped: Record<PlayerSkipReason, number>;
   /** Rows another run sent first, or staff held after the read. */
   taken: number;
   /**
@@ -108,7 +137,7 @@ async function loadApprovedRows(db: Db, weekStart: string, reportIds?: readonly 
 async function loadParentProfiles(db: Db, traineeIds: readonly string[]): Promise<Map<string, ParentProfile>> {
   if (traineeIds.length === 0) return new Map();
   const { data, error } = await readInChunks(traineeIds, "id", () =>
-    db.from("profiles").select("id, full_name, birthdate, guardian_phone, guardian_not_needed"),
+    db.from("profiles").select("id, full_name, birthdate, guardian_phone, guardian_not_needed, phone"),
   );
   if (error) throw new Error(`load profiles failed: ${error.message}`);
   return new Map(data.map((profile) => [profile.id, profile]));
@@ -134,11 +163,15 @@ async function claimRow(db: Db, reportId: string): Promise<"claimed" | "taken" |
   return (data ?? []).length > 0 ? "claimed" : "taken";
 }
 
-/** Records what happened to the parent message on a row this run sent. */
-async function stampParent(
+/** Records what happened to the parent or the player message on a row this run sent. */
+async function stampRow(
   db: Db,
   reportId: string,
-  stamp: { parent_message_id: string | null } | { parent_skip_reason: string },
+  stamp:
+    | { parent_message_id: string | null }
+    | { parent_skip_reason: string }
+    | { player_message_id: string | null }
+    | { player_skip_reason: string },
 ): Promise<void> {
   const { error } = await db.from("weekly_reports").update(stamp).eq("id", reportId);
   if (error) console.error(`${LOG} stamp failed for report ${reportId}:`, error.message);
@@ -170,42 +203,91 @@ function parentMessage(row: ApprovedRow): ParentMessage {
 }
 
 /**
- * Everything the parent part needs, worked out before the claim: a report
- * link that cannot be signed (no PLAN_RENEWAL_TOKEN_SECRET) leaves the row
+ * The player's message: a Weekly report only, to the player's own number,
+ * unless the parent's message goes to that same number.
+ */
+function playerPlan(row: ApprovedRow, profile: ParentProfile | undefined, parent: Delivery): PlayerPlan | null {
+  if (row.kind !== "report") return null;
+  const plan = playerDelivery({
+    playerPhone: profile?.phone ?? null,
+    parentPhone: parent.send ? parent.phone : null,
+    templateConfigured: playerTemplateConfigured(),
+  });
+  return plan.send ? { send: true, phone: plan.phone, reportUrl: buildReportUrl(row.id, "player") } : plan;
+}
+
+/**
+ * Everything both messages need, worked out before the claim: a report link
+ * that cannot be signed (no PLAN_RENEWAL_TOKEN_SECRET) leaves the row
  * approved for the next window instead of sending it without its link.
  */
-function prepareDelivery(row: ApprovedRow, profile: ParentProfile | undefined, today: string): Delivery | "failed" {
-  const plan = parentPlan(row, profile, today);
-  if (!plan.send) return plan;
+function prepareDelivery(row: ApprovedRow, profile: ParentProfile | undefined, today: string): RowPlan | "failed" {
   try {
-    return { send: true, phone: plan.phone, message: parentMessage(row) };
+    const plan = parentPlan(row, profile, today);
+    const parent: Delivery = plan.send ? { send: true, phone: plan.phone, message: parentMessage(row) } : plan;
+    return { parent, player: playerPlan(row, profile, parent) };
   } catch (error) {
     console.error(`${LOG} report link failed for report ${row.id}:`, error);
     return "failed";
   }
 }
 
+function failureDetail(result: WhatsAppResult): string {
+  return (result.error ?? "unknown error").slice(0, ERROR_TEXT_MAX);
+}
+
+async function deliverParent(db: Db, row: ApprovedRow, childName: string, delivery: Delivery): Promise<ParentResult> {
+  if (!delivery.send) {
+    await stampRow(db, row.id, { parent_skip_reason: delivery.reason });
+    return { sent: false, reason: delivery.reason };
+  }
+  const result = await sendToParent(delivery.phone, childName, delivery.message);
+  if (!result.success) {
+    const detail = failureDetail(result);
+    console.error(`${LOG} WhatsApp failed for report ${row.id}:`, detail);
+    await stampRow(db, row.id, { parent_skip_reason: `whatsapp_failed: ${detail}` });
+    return { sent: false, reason: "whatsapp_failed" };
+  }
+  await stampRow(db, row.id, { parent_message_id: result.messageId ?? null });
+  return { sent: true };
+}
+
+async function sendToPlayer(phone: string, firstName: string, reportUrl: string): Promise<WhatsAppResult> {
+  try {
+    return await sendPlayerReport(phone, { firstName, reportUrl });
+  } catch (error) {
+    // getConfig() throws when WhatsApp itself is not configured.
+    return { success: false, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+async function deliverPlayer(db: Db, row: ApprovedRow, firstName: string, plan: PlayerPlan): Promise<PlayerResult> {
+  if (!plan.send) {
+    await stampRow(db, row.id, { player_skip_reason: plan.reason });
+    return { sent: false, reason: plan.reason };
+  }
+  const result = await sendToPlayer(plan.phone, firstName, plan.reportUrl);
+  if (!result.success) {
+    const detail = failureDetail(result);
+    console.error(`${LOG} player WhatsApp failed for report ${row.id}:`, detail);
+    await stampRow(db, row.id, { player_skip_reason: `whatsapp_failed: ${detail}` });
+    return { sent: false, reason: "whatsapp_failed" };
+  }
+  await stampRow(db, row.id, { player_message_id: result.messageId ?? null });
+  return { sent: true };
+}
+
 async function sendRow(db: Db, row: ApprovedRow, profile: ParentProfile | undefined, today: string): Promise<RowOutcome> {
-  const delivery = prepareDelivery(row, profile, today);
-  if (delivery === "failed") return { type: "failed" };
+  const plan = prepareDelivery(row, profile, today);
+  if (plan === "failed") return { type: "failed" };
 
   const claim = await claimRow(db, row.id);
   if (claim !== "claimed") return { type: claim };
 
-  if (!delivery.send) {
-    await stampParent(db, row.id, { parent_skip_reason: delivery.reason });
-    return { type: "parent_skipped", reason: delivery.reason };
-  }
-
-  const result = await sendToParent(delivery.phone, firstNameOf(profile?.full_name ?? null), delivery.message);
-  if (!result.success) {
-    const detail = (result.error ?? "unknown error").slice(0, ERROR_TEXT_MAX);
-    console.error(`${LOG} WhatsApp failed for report ${row.id}:`, detail);
-    await stampParent(db, row.id, { parent_skip_reason: `whatsapp_failed: ${detail}` });
-    return { type: "parent_skipped", reason: "whatsapp_failed" };
-  }
-  await stampParent(db, row.id, { parent_message_id: result.messageId ?? null });
-  return { type: "parent_sent" };
+  const firstName = firstNameOf(profile?.full_name ?? null);
+  const parent = await deliverParent(db, row, firstName, plan.parent);
+  const player = plan.player ? await deliverPlayer(db, row, firstName, plan.player) : null;
+  return { type: "sent", parent, player };
 }
 
 /** One row's error is logged and counted, never thrown, so the rows after it still go. */
@@ -225,21 +307,29 @@ async function sendRowSafely(
 
 function tally(weekStart: string, approved: number, outcomes: readonly RowOutcome[]): SendResult {
   const count = (type: RowOutcome["type"]) => outcomes.filter((o) => o.type === type).length;
-  const skippedFor = (reason: SkipReason) =>
-    outcomes.filter((o) => o.type === "parent_skipped" && o.reason === reason).length;
-  const parentMessages = count("parent_sent");
-  const skipped: Record<SkipReason, number> = {
-    no_template: skippedFor("no_template"),
-    no_phone: skippedFor("no_phone"),
-    adult: skippedFor("adult"),
-    whatsapp_failed: skippedFor("whatsapp_failed"),
-  };
+  const sentRows = outcomes.flatMap((o) => (o.type === "sent" ? [o] : []));
+  const parents = sentRows.map((o) => o.parent);
+  const players = sentRows.flatMap((o) => (o.player ? [o.player] : []));
+  const parentSkipped = (reason: SkipReason) => parents.filter((p) => !p.sent && p.reason === reason).length;
+  const playerSkipped = (reason: PlayerSkipReason) => players.filter((p) => !p.sent && p.reason === reason).length;
   return {
     weekStart,
     approved,
-    sent: parentMessages + count("parent_skipped"),
-    parentMessages,
-    skipped,
+    sent: sentRows.length,
+    parentMessages: parents.filter((p) => p.sent).length,
+    skipped: {
+      no_template: parentSkipped("no_template"),
+      no_phone: parentSkipped("no_phone"),
+      adult: parentSkipped("adult"),
+      whatsapp_failed: parentSkipped("whatsapp_failed"),
+    },
+    playerMessages: players.filter((p) => p.sent).length,
+    playerSkipped: {
+      no_phone: playerSkipped("no_phone"),
+      same_phone: playerSkipped("same_phone"),
+      no_template: playerSkipped("no_template"),
+      whatsapp_failed: playerSkipped("whatsapp_failed"),
+    },
     taken: count("taken"),
     failed: count("failed"),
     deferred: count("deferred"),

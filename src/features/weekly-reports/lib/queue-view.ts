@@ -4,7 +4,7 @@
  * tab the URL asks for. Pure: the loaders and the page put them together.
  */
 import { isValidDateString } from "@/lib/validations/common";
-import { skipLabel } from "./delivery";
+import { playerSkipLabel, skipLabel } from "./delivery";
 import { reportWeekStart } from "./report-week";
 
 /**
@@ -153,6 +153,17 @@ export function parentOutcome(row: {
   if (row.status !== "sent") return null;
   if (row.parentMessageId) return "נשלח להורה";
   return skipLabel(row.parentSkipReason);
+}
+
+/** What happened to the player's message of a sent Weekly report, or null when nothing is known. */
+export function playerOutcome(row: {
+  status: string;
+  playerMessageId: string | null;
+  playerSkipReason: string | null;
+}): string | null {
+  if (row.status !== "sent") return null;
+  if (row.playerMessageId) return "נשלח לשחקן";
+  return playerSkipLabel(row.playerSkipReason);
 }
 
 /**

@@ -9,6 +9,7 @@ import {
   hasNewData,
   parentOutcome,
   pickTab,
+  playerOutcome,
   pickWeek,
   QUEUE_TABS,
   queueHref,
@@ -143,6 +144,26 @@ describe("parentOutcome", () => {
   it("is nothing before the row was sent, or with nothing recorded", () => {
     expect(parentOutcome({ status: "approved", parentMessageId: null, parentSkipReason: null })).toBeNull();
     expect(parentOutcome({ status: "sent", parentMessageId: null, parentSkipReason: null })).toBeNull();
+  });
+});
+
+describe("playerOutcome", () => {
+  it("says the player got it when there is a message id", () => {
+    expect(playerOutcome({ status: "sent", playerMessageId: "wamid.2", playerSkipReason: null })).toBe("נשלח לשחקן");
+  });
+
+  it("gives the player's skip label otherwise", () => {
+    expect(playerOutcome({ status: "sent", playerMessageId: null, playerSkipReason: "same_phone" })).toBe(
+      "לשחקן אותו מספר כמו להורה",
+    );
+    expect(playerOutcome({ status: "sent", playerMessageId: null, playerSkipReason: "whatsapp_failed: x" })).toBe(
+      "השליחה לשחקן נכשלה",
+    );
+  });
+
+  it("is nothing before the row was sent, or with nothing recorded (a התגעגענו row, a report sent earlier)", () => {
+    expect(playerOutcome({ status: "approved", playerMessageId: null, playerSkipReason: null })).toBeNull();
+    expect(playerOutcome({ status: "sent", playerMessageId: null, playerSkipReason: null })).toBeNull();
   });
 });
 

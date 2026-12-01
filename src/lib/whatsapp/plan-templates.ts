@@ -209,3 +209,27 @@ export async function sendMissedYou(phone: string, params: { childName: string }
   const { token, phoneNumberId } = getConfig();
   return callWhatsAppAPI(phoneNumberId, token, templateMessage(phone, templateName, [params.childName]));
 }
+
+const playerReportTemplateName = () => process.env.WHATSAPP_PLAYER_REPORT_TEMPLATE_NAME?.trim() || null;
+
+/** Whether the player's Weekly report template is named; until then the player gets no WhatsApp. */
+export function playerTemplateConfigured(): boolean {
+  return playerReportTemplateName() !== null;
+}
+
+/**
+ * A Weekly report was sent, to the player: Meta-approved template
+ * WHATSAPP_PLAYER_REPORT_TEMPLATE_NAME with body parameters {{1}} the
+ * player's first name, {{2}} the link to the player's report page.
+ */
+export async function sendPlayerReport(
+  phone: string,
+  params: { firstName: string; reportUrl: string },
+): Promise<WhatsAppResult> {
+  const templateName = playerReportTemplateName();
+  if (!templateName) {
+    return { success: false, error: "WHATSAPP_PLAYER_REPORT_TEMPLATE_NAME not configured" };
+  }
+  const { token, phoneNumberId } = getConfig();
+  return callWhatsAppAPI(phoneNumberId, token, templateMessage(phone, templateName, [params.firstName, params.reportUrl]));
+}
