@@ -21,7 +21,8 @@ import type { ReportKind } from "../queries/rows";
 import { holdReasonsOf, storedSheetOf, type StoredSheet } from "../queries/stored";
 import { writerOutputSchema, type WriterOutput } from "../writer/output";
 
-export type ActionResult = { success: true; held?: boolean } | { error: string };
+/** `sent`: an approval also sent the report, inside sendsOnApproval()'s hours. */
+export type ActionResult = { success: true; held?: boolean; sent?: boolean } | { error: string };
 
 export const STALE_REPORT = "הדוח השתנה, רעננו את הדף";
 export const REPORT_NOT_FOUND = "הדוח לא נמצא";

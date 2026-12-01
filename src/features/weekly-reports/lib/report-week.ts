@@ -91,11 +91,35 @@ export function isSendWindow(now: IsraelTime): boolean {
 const SATURDAY = 6;
 const pad = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
 
-/** "השליחה הבאה: היום ב-12:00": when approved reports next go out, for the queue's header. */
-export function nextSendLabel(now: IsraelTime): string {
-  const at = (day: string, hour: number) => `השליחה הבאה: ${day} ב-${pad(hour)}`;
-  if (now.dayOfWeek === FRIDAY && now.hour < FRIDAY_SEND_HOUR) return at("היום", FRIDAY_SEND_HOUR);
+/** The hours in which an approval sends the report at once; outside them it waits for a send window. */
+const APPROVAL_SEND_FROM_HOUR = 8;
+const APPROVAL_SEND_UNTIL_HOUR = 21;
+/** On Friday until 13:00, never Friday afternoon. */
+const FRIDAY_APPROVAL_UNTIL_HOUR = 13;
+
+/**
+ * Whether a report approved now goes out at once: Sunday to Thursday from
+ * 08:00 to 21:00, Friday from 08:00 to 13:00, never on Saturday. A report
+ * approved outside these hours stays approved for the next send window.
+ */
+export function sendsOnApproval(now: IsraelTime): boolean {
+  if (now.dayOfWeek === SATURDAY || now.hour < APPROVAL_SEND_FROM_HOUR) return false;
+  const until = now.dayOfWeek === FRIDAY ? FRIDAY_APPROVAL_UNTIL_HOUR : APPROVAL_SEND_UNTIL_HOUR;
+  return now.hour < until;
+}
+
+/**
+ * When a report approved now reaches the family, for the queue's header.
+ * After Thursday's hours the week closes at 01:00, before the next window,
+ * so a report approved then is not sent at all.
+ */
+export function approvalSendLabel(now: IsraelTime): string {
+  if (sendsOnApproval(now)) return "דוח שמאשרים נשלח מיד";
+  const at = (day: string, hour: number) => `דוח שמאשרים עכשיו יוצא ${day} ב-${pad(hour)}`;
+  const early = now.hour < APPROVAL_SEND_FROM_HOUR;
+  if (now.dayOfWeek === FRIDAY && early) return at("היום", FRIDAY_SEND_HOUR);
   if (now.dayOfWeek === FRIDAY || now.dayOfWeek === SATURDAY) return at("ראשון", WEEKDAY_SEND_HOUR);
-  if (now.hour < WEEKDAY_SEND_HOUR) return at("היום", WEEKDAY_SEND_HOUR);
-  return now.dayOfWeek === THURSDAY ? at("שישי", FRIDAY_SEND_HOUR) : at("מחר", WEEKDAY_SEND_HOUR);
+  if (early) return at("היום", WEEKDAY_SEND_HOUR);
+  if (now.dayOfWeek === THURSDAY) return "השבוע נסגר הלילה: דוח שמאשרים עכשיו כבר לא יישלח";
+  return at("מחר", WEEKDAY_SEND_HOUR);
 }

@@ -22,7 +22,7 @@ import {
   weekChoices,
   type QueueFilter,
 } from "@/features/weekly-reports/lib/queue-view";
-import { lastCompletedWeekStart, nextSendLabel, reportWeekLabel } from "@/features/weekly-reports/lib/report-week";
+import { approvalSendLabel, lastCompletedWeekStart, reportWeekLabel } from "@/features/weekly-reports/lib/report-week";
 import { ApproveAllButton } from "@/features/weekly-reports/components/admin/ApproveAllButton";
 import { QueueFilters } from "@/features/weekly-reports/components/admin/QueueFilters";
 import { QueueList } from "@/features/weekly-reports/components/admin/QueueList";
@@ -96,6 +96,7 @@ export default async function WeeklyReportsPage({ searchParams }: PageProps) {
   const location = { week, branch, tab: filter };
   const at = report ? rows.findIndex((row) => row.id === report.id) : -1;
   const firstOpenable = rows.find((row) => row.kind !== "absent");
+  const sendTiming = approvalSendLabel(getIsraelTime(new Date()));
 
   return (
     <div className="space-y-4">
@@ -107,7 +108,7 @@ export default async function WeeklyReportsPage({ searchParams }: PageProps) {
         {settings && "success" in settings && <ReportSettingsCard settings={settings.data} />}
       </header>
 
-      <WeekStatus counts={queue.counts} nextSend={nextSendLabel(getIsraelTime(new Date()))} />
+      <WeekStatus counts={queue.counts} sendTiming={sendTiming} />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         <WeekPicker weeks={weekChoices([...storedWeeks, week], current)} value={week} current={current} />
@@ -126,7 +127,7 @@ export default async function WeeklyReportsPage({ searchParams }: PageProps) {
       ) : (
         <div className="lg:grid lg:grid-cols-[minmax(0,21rem)_minmax(0,1fr)] lg:items-start lg:gap-6">
           <div className="space-y-3">
-            {filter === "todo" && approvable > 0 && <ApproveAllButton weekStart={week} branchId={branch} count={approvable} />}
+            {filter === "todo" && approvable > 0 && <ApproveAllButton weekStart={week} branchId={branch} count={approvable} sendTiming={sendTiming} />}
             <QueueList rows={rows} location={location} selectedId={report?.id ?? null} emptyText={EMPTY_TEXT[filter]} />
           </div>
           {report ? (
