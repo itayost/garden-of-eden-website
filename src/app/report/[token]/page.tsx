@@ -3,9 +3,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { MessageCircle } from "lucide-react";
-import { ReportBody } from "@/features/weekly-reports/components/report/ReportBody";
-import { loadParentView, type ParentView } from "@/features/weekly-reports/lib/queries/parent-view";
-import { verifyReportToken } from "@/features/weekly-reports/lib/report-token";
+import { ReportStory } from "@/features/weekly-reports/components/report/ReportStory";
+import { loadReportPageView, type ReportPageView } from "@/features/weekly-reports/lib/queries/report-page-view";
+import { verifyReportToken, type ReportAudience } from "@/features/weekly-reports/lib/report-token";
 import { isLinkPreviewAgent } from "@/features/weekly-reports/lib/report-view";
 import { planTokenSecret } from "@/lib/plans/token-secret";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -24,8 +24,8 @@ interface PageProps {
   params: Promise<{ token: string }>;
 }
 
-/** The report id of a valid, unexpired report token, or null. */
-function reportIdOf(token: string): string | null {
+/** The report id and audience of a valid, unexpired report token, or null. */
+function readToken(token: string): { reportId: string; audience: ReportAudience } | null {
   let decoded: string;
   try {
     decoded = decodeURIComponent(token);
@@ -41,18 +41,18 @@ function reportIdOf(token: string): string | null {
   }
 }
 
-/** The sent report, or null for every other case, which all show one notice. */
-async function viewFor(token: string): Promise<ParentView | null> {
-  const reportId = reportIdOf(token);
-  if (!reportId) return null;
+/** The sent report, as the token's reader sees it, or null for every other case, which all show one notice. */
+async function viewFor(token: string): Promise<ReportPageView | null> {
+  const read = readToken(token);
+  if (!read) return null;
   try {
-    // A link preview (WhatsApp draws one) is not the parent opening it.
+    // A link preview (WhatsApp draws one) is not a person opening it.
     const userAgent = (await headers()).get("user-agent");
-    return await loadParentView(createAdminClient(), reportId, israelToday(), {
+    return await loadReportPageView(createAdminClient(), read.reportId, read.audience, israelToday(), {
       recordOpen: !isLinkPreviewAgent(userAgent),
     });
   } catch (error) {
-    console.error("[weekly-reports] parent page failed:", error instanceof Error ? error.message : error);
+    console.error("[weekly-reports] report page failed:", error instanceof Error ? error.message : error);
     return null;
   }
 }
@@ -99,12 +99,18 @@ function ReportNotice() {
 }
 
 /**
- * The parent's Weekly report, opened from the WhatsApp link without a login.
- * The signed token is checked before anything is read; only a sent report is
- * shown, and its first open is recorded.
+ * A Weekly report, opened from the WhatsApp link without a login: the
+ * parent's or the player's, as the signed token says. The token is checked
+ * before anything is read; only a sent report is shown, and its reader's
+ * first open is recorded.
  */
 export default async function WeeklyReportPage({ params }: PageProps) {
   const { token } = await params;
   const view = await viewFor(token);
-  return <ReportFrame>{view ? <ReportBody view={view} /> : <ReportNotice />}</ReportFrame>;
+  if (view) return <ReportStory view={view} />;
+  return (
+    <ReportFrame>
+      <ReportNotice />
+    </ReportFrame>
+  );
 }

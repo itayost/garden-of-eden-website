@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { BodyFacts, GoalFact } from "../fact-sheet/types";
-import { bodyRows, goalLine, isLinkPreviewAgent, planBoxLines, signedChange } from "../report-view";
+import type { BodyFacts, FactSheet, GoalFact } from "../fact-sheet/types";
+import { bodyRows, goalLine, isLinkPreviewAgent, planBoxLines, signedChange, weekHighlights } from "../report-view";
 
 const BODY: BodyFacts = {
   date: "2026-11-17",
@@ -138,5 +138,93 @@ describe("isLinkPreviewAgent", () => {
         "Mozilla/5.0 (Linux; Android 13; CUBOT X30) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Mobile Safari/537.36",
       ),
     ).toBe(false);
+  });
+});
+
+describe("weekHighlights", () => {
+  const SHEET: FactSheet = {
+    version: 1,
+    week: { from: "2026-11-20", to: "2026-11-26" },
+    player: { gender: "male", ageGroup: "U14", position: null, branches: [] },
+    attendance: {
+      total: 2,
+      lateCancels: 0,
+      days: [
+        { date: "2026-11-22", weekday: "יום ראשון", focus: "מסירות", trainers: [], source: "יומן" },
+        { date: "2026-11-25", weekday: "יום רביעי", focus: null, trainers: [], source: "יומן" },
+      ],
+    },
+    workedOn: [],
+    progress: [],
+    habits: {
+      checkins: 4,
+      sleepAverage: 7.5,
+      sleepLowest: 6,
+      energyAverage: 4,
+      sorenessDays: 0,
+      preFormSleep: null,
+      postForm: null,
+    },
+    assessment: null,
+    goals: [],
+    drills: [],
+    nextGame: { date: "2026-11-28", opponent: "הפועל עכו" },
+    hasNewMeasurement: false,
+    hasDietitianNote: false,
+  };
+
+  it("gives the sessions with their days, the check-ins with the sleep, and the next game", () => {
+    expect(weekHighlights(SHEET)).toEqual([
+      { value: "2", label: "אימונים השבוע", detail: "ראשון, רביעי" },
+      { value: "4", label: "צ'ק-אינים", detail: "שינה בממוצע 7.5 שעות" },
+      { value: "28.11", label: "המשחק הבא", detail: "מול הפועל עכו" },
+    ]);
+  });
+
+  it("says one session and one check-in in the singular", () => {
+    const one: FactSheet = {
+      ...SHEET,
+      attendance: { ...SHEET.attendance, total: 1, days: SHEET.attendance.days.slice(0, 1) },
+      habits: { ...SHEET.habits!, checkins: 1, sleepAverage: null },
+      nextGame: null,
+    };
+    expect(weekHighlights(one)).toEqual([
+      { value: "1", label: "אימון השבוע", detail: "ראשון" },
+      { value: "1", label: "צ'ק-אין", detail: null },
+    ]);
+  });
+
+  it("counts the improvements of an Assessment in the week", () => {
+    const assessed: FactSheet = {
+      ...SHEET,
+      habits: null,
+      nextGame: null,
+      assessment: {
+        date: "2026-11-24",
+        first: false,
+        improvements: [
+          { label: "ספרינט 10 מטר", change: "0.1 שניות" },
+          { label: "קפיצה לרוחק", change: '8 ס"מ' },
+        ],
+        unchanged: 3,
+        regressions: 1,
+        rating: null,
+      },
+    };
+    expect(weekHighlights(assessed)).toEqual([
+      { value: "2", label: "אימונים השבוע", detail: "ראשון, רביעי" },
+      { value: "2", label: "מדדים השתפרו במבדק", detail: "24.11" },
+    ]);
+  });
+
+  it("leaves out what the week does not have, and gives nothing without a sheet", () => {
+    const empty: FactSheet = {
+      ...SHEET,
+      attendance: { total: 0, lateCancels: 0, days: [] },
+      habits: { ...SHEET.habits!, checkins: 0 },
+      nextGame: null,
+    };
+    expect(weekHighlights(empty)).toEqual([]);
+    expect(weekHighlights(null)).toEqual([]);
   });
 });

@@ -1,12 +1,14 @@
 /**
- * What the parent's page `/report/[token]` shows: one sent Weekly report, read
- * with the service role after the page verified the signed token. Only a row
- * that is a report and was sent is read; anything else, or a failed read,
- * gives null and the page shows its one notice.
+ * What `/report/[token]` shows: one sent Weekly report, for the parent or the
+ * player as the token says, read with the service role after the page
+ * verified the signed token. Only a row that is a report and was sent is
+ * read; anything else, or a failed read, gives null and the page shows its
+ * one notice.
  *
- * The Goals and the body block come from the stored Fact sheet, the drills
- * from the Development book by the report's chosen ids, and the plan box from
- * the Plan queue, read now. None of these go through the model.
+ * The highlights, the Goals and the body block come from the stored Fact
+ * sheet, the drills from the Development book by the report's chosen ids, and
+ * the parent's plan box from the Plan queue, read now. None of these go
+ * through the model.
  */
 import "server-only";
 
@@ -16,25 +18,29 @@ import { buildRenewalUrl } from "@/features/plans/lib/renewal-link";
 import { onlinePaymentsOpen } from "@/lib/payments/online-payments";
 import type { BodyFacts, DrillCandidate, FactSheet, GoalFact } from "../fact-sheet/types";
 import { fillName, firstNameOf } from "../fill-name";
-import type { PlanSummary } from "../report-view";
+import type { ReportAudience } from "../report-token";
+import { weekHighlights, type PlanSummary, type WeekHighlight } from "../report-view";
 import type { Db } from "./read";
 import { offeredDrillIds, storedSheetOf } from "./stored";
 
-const LOG = "[weekly-reports] parent view";
+const LOG = "[weekly-reports] report page";
 
 export interface ParentPlan extends PlanSummary {
   /** `/join?renew=`, only when the Plan renews on the site and payments are open. */
   renewUrl: string | null;
 }
 
-export interface ParentView {
+export interface ReportPageView {
+  audience: ReportAudience;
   firstName: string;
   weekStart: string;
-  /** The parent text with the first name filled in. */
-  parentText: string;
+  /** The parent's or the player's text, with the first name filled in. */
+  text: string;
+  highlights: WeekHighlight[];
   goals: GoalFact[];
   body: BodyFacts | null;
   drills: DrillCandidate[];
+  /** The parent's page only. */
   plan: ParentPlan | null;
 }
 
@@ -71,30 +77,41 @@ async function readPlan(db: Db, traineeId: string, today: string): Promise<Paren
   }
 }
 
-/** The first open, once: a later open finds the stamp and changes nothing. */
-async function recordParentOpen(db: Db, reportId: string): Promise<void> {
+const OPEN_STAMP = {
+  parent: "parent_first_opened_at",
+  player: "player_first_opened_at",
+} as const;
+
+/**
+ * The first open, once: a later open finds the stamp and changes nothing. The
+ * player's page and the player's dashboard card share the player's stamp.
+ */
+async function recordOpen(db: Db, reportId: string, audience: ReportAudience): Promise<void> {
+  const column = OPEN_STAMP[audience];
   const { error } = await db
     .from("weekly_reports")
-    .update({ parent_first_opened_at: new Date().toISOString() })
+    .update({ [column]: new Date().toISOString() })
     .eq("id", reportId)
-    .is("parent_first_opened_at", null);
-  if (error) console.error(`${LOG}: open stamp failed:`, error.message);
+    .is(column, null);
+  if (error) console.error(`${LOG}: ${audience} open stamp failed:`, error.message);
 }
 
 /**
- * The sent report behind a verified token, or null. `recordOpen` is false for
- * a link preview, which is not the parent reading it.
+ * The sent report behind a verified token, as its audience reads it, or
+ * null. `recordOpen` is false for a link preview, which is not a person
+ * reading it.
  */
-export async function loadParentView(
+export async function loadReportPageView(
   db: Db,
   reportId: string,
+  audience: ReportAudience,
   today: string,
-  { recordOpen = true }: { recordOpen?: boolean } = {},
-): Promise<ParentView | null> {
+  { recordOpen: stampOpen = true }: { recordOpen?: boolean } = {},
+): Promise<ReportPageView | null> {
   const { data: row, error } = await db
     .from("weekly_reports")
     .select(
-      "id, trainee_id, week_start, parent_text, fact_sheet, drill_ids, parent_first_opened_at, trainee:profiles!weekly_reports_trainee_id_fkey(full_name)",
+      "id, trainee_id, week_start, parent_text, player_text, fact_sheet, drill_ids, parent_first_opened_at, player_first_opened_at, trainee:profiles!weekly_reports_trainee_id_fkey(full_name)",
     )
     .eq("id", reportId)
     .eq("kind", "report")
@@ -104,21 +121,24 @@ export async function loadParentView(
     console.error(`${LOG}: weekly_reports read failed:`, error.message);
     return null;
   }
-  const text = row?.parent_text?.trim();
+  const text = (audience === "parent" ? row?.parent_text : row?.player_text)?.trim();
   if (!row || !text) return null;
 
+  const opened = audience === "parent" ? row.parent_first_opened_at : row.player_first_opened_at;
   const stored = storedSheetOf(row.fact_sheet);
   const [drills, plan] = await Promise.all([
     readDrills(db, stored?.sheet ?? null, row.drill_ids),
-    readPlan(db, row.trainee_id, today),
-    recordOpen && row.parent_first_opened_at === null ? recordParentOpen(db, row.id) : Promise.resolve(),
+    audience === "parent" ? readPlan(db, row.trainee_id, today) : Promise.resolve(null),
+    stampOpen && opened === null ? recordOpen(db, row.id, audience) : Promise.resolve(),
   ]);
 
   const firstName = firstNameOf(row.trainee?.full_name ?? null);
   return {
+    audience,
     firstName,
     weekStart: row.week_start,
-    parentText: fillName(text, firstName),
+    text: fillName(text, firstName),
+    highlights: weekHighlights(stored?.sheet ?? null),
     goals: stored?.sheet.goals ?? [],
     body: stored?.body ?? null,
     drills,

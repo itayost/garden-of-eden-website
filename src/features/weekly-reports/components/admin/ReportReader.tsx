@@ -190,7 +190,11 @@ export function ReportReader({ report, location, nextId, position }: ReportReade
               לדף החניך
             </Link>
           </p>
-          {report.parentOutcome && <p className="text-xs text-muted-foreground">{report.parentOutcome}</p>}
+          {(report.parentOutcome || report.playerOutcome) && (
+            <p className="text-xs text-muted-foreground">
+              {[report.parentOutcome, report.playerOutcome].filter((part) => part !== null).join(" · ")}
+            </p>
+          )}
         </div>
         {actionBar && <div className="hidden items-center gap-2 lg:flex">{actionBar}</div>}
       </header>

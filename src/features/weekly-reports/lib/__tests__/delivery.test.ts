@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parentDelivery, SKIP_REASON_LABELS, skipLabel } from "../delivery";
+import { parentDelivery, playerDelivery, playerSkipLabel, SKIP_REASON_LABELS, skipLabel } from "../delivery";
 
 const TODAY = "2026-11-20";
 
@@ -74,5 +74,59 @@ describe("skipLabel", () => {
     expect(skipLabel(null)).toBeNull();
     expect(skipLabel("")).toBeNull();
     expect(skipLabel("something_else")).toBeNull();
+  });
+});
+
+describe("playerDelivery", () => {
+  const PLAYER = { playerPhone: "052-765-4321", parentPhone: "+972541234567", templateConfigured: true };
+
+  it("sends to the player's normalized number", () => {
+    expect(playerDelivery(PLAYER)).toEqual({ send: true, phone: "+972527654321" });
+  });
+
+  it("sends when no parent message goes out", () => {
+    expect(playerDelivery({ ...PLAYER, parentPhone: null })).toEqual({ send: true, phone: "+972527654321" });
+  });
+
+  it("gives same_phone when the parent message goes to the same number, however it is written", () => {
+    expect(playerDelivery({ ...PLAYER, playerPhone: "054-1234567" })).toEqual({ send: false, reason: "same_phone" });
+    expect(playerDelivery({ ...PLAYER, playerPhone: "+972 54 123 4567" })).toEqual({
+      send: false,
+      reason: "same_phone",
+    });
+  });
+
+  it("gives no_phone for a blank or unparsable phone", () => {
+    expect(playerDelivery({ ...PLAYER, playerPhone: null })).toEqual({ send: false, reason: "no_phone" });
+    expect(playerDelivery({ ...PLAYER, playerPhone: "12345" })).toEqual({ send: false, reason: "no_phone" });
+  });
+
+  it("gives no_template when the player template is not configured", () => {
+    expect(playerDelivery({ ...PLAYER, templateConfigured: false })).toEqual({ send: false, reason: "no_template" });
+  });
+
+  it("says no_phone before same_phone, and same_phone before no_template", () => {
+    expect(playerDelivery({ ...PLAYER, playerPhone: null, templateConfigured: false })).toEqual({
+      send: false,
+      reason: "no_phone",
+    });
+    expect(playerDelivery({ ...PLAYER, playerPhone: "0541234567", templateConfigured: false })).toEqual({
+      send: false,
+      reason: "same_phone",
+    });
+  });
+});
+
+describe("playerSkipLabel", () => {
+  it("labels every stored reason in Hebrew", () => {
+    expect(playerSkipLabel("no_phone")).toBe("אין טלפון לשחקן");
+    expect(playerSkipLabel("same_phone")).toBe("לשחקן אותו מספר כמו להורה");
+    expect(playerSkipLabel("no_template")).toBe("אין תבנית וואטסאפ לשחקן");
+    expect(playerSkipLabel("whatsapp_failed: (#131026) Message undeliverable")).toBe("השליחה לשחקן נכשלה");
+  });
+
+  it("gives null for no reason or an unknown one", () => {
+    expect(playerSkipLabel(null)).toBeNull();
+    expect(playerSkipLabel("adult")).toBeNull();
   });
 });

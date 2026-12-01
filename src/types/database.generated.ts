@@ -5508,6 +5508,8 @@ export type Database = {
           parent_skip_reason: string | null
           parent_text: string | null
           player_first_opened_at: string | null
+          player_message_id: string | null
+          player_skip_reason: string | null
           player_text: string | null
           prompt_version: string | null
           sampled: boolean
@@ -5545,6 +5547,8 @@ export type Database = {
           parent_skip_reason?: string | null
           parent_text?: string | null
           player_first_opened_at?: string | null
+          player_message_id?: string | null
+          player_skip_reason?: string | null
           player_text?: string | null
           prompt_version?: string | null
           sampled?: boolean
@@ -5582,6 +5586,8 @@ export type Database = {
           parent_skip_reason?: string | null
           parent_text?: string | null
           player_first_opened_at?: string | null
+          player_message_id?: string | null
+          player_skip_reason?: string | null
           player_text?: string | null
           prompt_version?: string | null
           sampled?: boolean

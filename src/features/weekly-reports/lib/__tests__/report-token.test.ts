@@ -28,10 +28,10 @@ describe("report token", () => {
     expect(parts[3]).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it("verifies a fresh token to its report id", () => {
+  it("verifies a fresh token to its report id, for the parent", () => {
     const token = signReportToken(REPORT, EXPIRES, SECRET);
-    expect(verifyReportToken(token, NOW, SECRET)).toBe(REPORT);
-    expect(verifyReportToken(token, EXPIRES - 1, SECRET)).toBe(REPORT);
+    expect(verifyReportToken(token, NOW, SECRET)).toEqual({ reportId: REPORT, audience: "parent" });
+    expect(verifyReportToken(token, EXPIRES - 1, SECRET)).toEqual({ reportId: REPORT, audience: "parent" });
   });
 
   it("refuses a token at and after its expiry", () => {
@@ -103,5 +103,34 @@ describe("report token against the purchase links", () => {
   it("is not accepted by verifyRenewalToken with the prefix dropped", () => {
     const [, reportId, expires, mac] = signReportToken(REPORT, EXPIRES, SECRET).split(".");
     expect(verifyRenewalToken(`${reportId}.${expires}.${mac}`, SECRET, NOW)).toBeNull();
+  });
+});
+
+describe("player report token", () => {
+  it("is player.<id>.<expiry>.<mac> and verifies for the player", () => {
+    const token = signReportToken(REPORT, EXPIRES, SECRET, "player");
+    expect(token.split(".").slice(0, 3)).toEqual(["player", REPORT, String(EXPIRES)]);
+    expect(verifyReportToken(token, NOW, SECRET)).toEqual({ reportId: REPORT, audience: "player" });
+  });
+
+  it("keeps the parent's token as it was, so links already sent still open", () => {
+    expect(signReportToken(REPORT, EXPIRES, SECRET, "parent")).toBe(signReportToken(REPORT, EXPIRES, SECRET));
+  });
+
+  it("never lets one audience's MAC pass under the other's prefix", () => {
+    const parent = signReportToken(REPORT, EXPIRES, SECRET, "parent");
+    const player = signReportToken(REPORT, EXPIRES, SECRET, "player");
+    expect(verifyReportToken(withPart(parent, 0, "player"), NOW, SECRET)).toBeNull();
+    expect(verifyReportToken(withPart(player, 0, "report"), NOW, SECRET)).toBeNull();
+  });
+
+  it("refuses an expired or re-signed player token", () => {
+    const token = signReportToken(REPORT, EXPIRES, SECRET, "player");
+    expect(verifyReportToken(token, EXPIRES, SECRET)).toBeNull();
+    expect(verifyReportToken(signReportToken(REPORT, EXPIRES, "another-secret", "player"), NOW, SECRET)).toBeNull();
+  });
+
+  it("is never a renewal link", () => {
+    expect(verifyRenewalToken(signReportToken(REPORT, EXPIRES, SECRET, "player"), SECRET, NOW)).toBeNull();
   });
 });

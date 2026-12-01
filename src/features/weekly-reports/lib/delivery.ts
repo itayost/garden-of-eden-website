@@ -1,8 +1,8 @@
 /**
  * Whether a sent Weekly report or "התגעגענו" also goes to the parent on
- * WhatsApp, and why not when it does not. Pure: the dates are Israel calendar
- * days, the caller passes them. The player sees the report on the dashboard
- * either way.
+ * WhatsApp, and whether a Weekly report goes to the player, and why not when
+ * it does not. Pure: the dates are Israel calendar days, the caller passes
+ * them. The player sees the report on the dashboard either way.
  */
 import { ADULT_AGE, ageOn } from "@/features/parent-phone/lib/prompt";
 import { normalizePhoneIL } from "@/lib/validations/common";
@@ -51,4 +51,48 @@ export function skipLabel(stored: string | null): string | null {
   if (!stored) return null;
   const code = stored.split(":")[0].trim();
   return Object.hasOwn(SKIP_REASON_LABELS, code) ? SKIP_REASON_LABELS[code as SkipReason] : null;
+}
+
+export type PlayerSkipReason = "no_phone" | "same_phone" | "no_template" | "whatsapp_failed";
+
+/** What the queue shows for a player message that did not go out. */
+export const PLAYER_SKIP_LABELS: Record<PlayerSkipReason, string> = {
+  no_phone: "אין טלפון לשחקן",
+  same_phone: "לשחקן אותו מספר כמו להורה",
+  no_template: "אין תבנית וואטסאפ לשחקן",
+  whatsapp_failed: "השליחה לשחקן נכשלה",
+};
+
+export interface PlayerDeliveryInput {
+  /** The player's own number, `profiles.phone`. */
+  playerPhone: string | null;
+  /** The number the parent's message goes to, or null when none goes. */
+  parentPhone: string | null;
+  /** The player template name is set. */
+  templateConfigured: boolean;
+}
+
+export type PlayerDelivery = { send: true; phone: string } | { send: false; reason: PlayerSkipReason };
+
+/**
+ * The player gets the Weekly report on WhatsApp at their own number, except
+ * when the parent's message goes to that same number (owner, 2026-12-01): one
+ * message per phone, the parent's. Only for a Weekly report; "התגעגענו" stays
+ * the parent's.
+ */
+export function playerDelivery(input: PlayerDeliveryInput): PlayerDelivery {
+  const phone = normalizePhoneIL(input.playerPhone);
+  if (phone === null) return { send: false, reason: "no_phone" };
+  if (input.parentPhone !== null && normalizePhoneIL(input.parentPhone) === phone) {
+    return { send: false, reason: "same_phone" };
+  }
+  if (!input.templateConfigured) return { send: false, reason: "no_template" };
+  return { send: true, phone };
+}
+
+/** The label of a stored `player_skip_reason`, read like skipLabel(). */
+export function playerSkipLabel(stored: string | null): string | null {
+  if (!stored) return null;
+  const code = stored.split(":")[0].trim();
+  return Object.hasOwn(PLAYER_SKIP_LABELS, code) ? PLAYER_SKIP_LABELS[code as PlayerSkipReason] : null;
 }

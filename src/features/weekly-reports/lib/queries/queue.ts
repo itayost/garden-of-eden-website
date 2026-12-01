@@ -12,7 +12,16 @@ import { byFullName, readAllPages } from "@/lib/supabase/in-chunks";
 import { addDays } from "@/lib/utils/iso-date";
 import type { DrillCandidate, HoldReason } from "../fact-sheet/types";
 import { firstNameOf } from "../fill-name";
-import { hasNewData, parentOutcome, tabCounts, tabOf, textPreview, type QueueTab, type TabCounts } from "../queue-view";
+import {
+  hasNewData,
+  parentOutcome,
+  playerOutcome,
+  tabCounts,
+  tabOf,
+  textPreview,
+  type QueueTab,
+  type TabCounts,
+} from "../queue-view";
 import { reportWeekEnd } from "../report-week";
 import { writerOutputSchema, type WriterOutput } from "../writer/output";
 import { readNewDataTimes } from "./queue-new-data";
@@ -37,6 +46,8 @@ export interface QueueRow {
   sentAt: string | null;
   /** "נשלח להורה" or why the parent got nothing; null before the row was sent. */
   parentOutcome: string | null;
+  /** What happened to the player's message, for a sent Weekly report. */
+  playerOutcome: string | null;
   parentOpened: boolean;
   playerOpened: boolean;
   editRatio: number | null;
@@ -62,7 +73,7 @@ export interface QueueQuery {
 }
 
 const QUEUE_SELECT =
-  "id, trainee_id, kind, status, branch_ids, hold_reasons, player_text, written_at, sent_at, parent_message_id, parent_skip_reason, parent_first_opened_at, player_first_opened_at, edit_ratio, trainee:profiles!weekly_reports_trainee_id_fkey(full_name)";
+  "id, trainee_id, kind, status, branch_ids, hold_reasons, player_text, written_at, sent_at, parent_message_id, parent_skip_reason, player_message_id, player_skip_reason, parent_first_opened_at, player_first_opened_at, edit_ratio, trainee:profiles!weekly_reports_trainee_id_fkey(full_name)";
 
 const KINDS: readonly ReportKind[] = ["report", "missed_you", "absent"];
 
@@ -145,6 +156,11 @@ function toQueueRow(row: WeekRow, context: RowContext): QueueRow | null {
       parentMessageId: row.parent_message_id,
       parentSkipReason: row.parent_skip_reason,
     }),
+    playerOutcome: playerOutcome({
+      status: row.status,
+      playerMessageId: row.player_message_id,
+      playerSkipReason: row.player_skip_reason,
+    }),
     parentOpened: row.parent_first_opened_at !== null,
     playerOpened: row.player_first_opened_at !== null,
     editRatio: row.edit_ratio,
@@ -210,12 +226,14 @@ export interface ReportDetail {
   model: string | null;
   sentAt: string | null;
   parentOutcome: string | null;
+  /** What happened to the player's message, for a sent Weekly report. */
+  playerOutcome: string | null;
   /** The row's `updated_at`: the actions refuse a screen older than it. */
   version: string;
 }
 
 const DETAIL_SELECT =
-  "id, trainee_id, week_start, kind, status, branch_ids, hold_reasons, fact_sheet, original_output, player_text, parent_text, drill_ids, written_at, edited_at, edit_ratio, model, sent_at, parent_message_id, parent_skip_reason, updated_at, trainee:profiles!weekly_reports_trainee_id_fkey(full_name, gender), editor:profiles!weekly_reports_edited_by_fkey(full_name)";
+  "id, trainee_id, week_start, kind, status, branch_ids, hold_reasons, fact_sheet, original_output, player_text, parent_text, drill_ids, written_at, edited_at, edit_ratio, model, sent_at, parent_message_id, parent_skip_reason, player_message_id, player_skip_reason, updated_at, trainee:profiles!weekly_reports_trainee_id_fkey(full_name, gender), editor:profiles!weekly_reports_edited_by_fkey(full_name)";
 
 /** One report with everything its sheet shows, or null when there is no such row. */
 export async function loadReportDetail(db: Db, id: string): Promise<ReportDetail | null> {
@@ -256,6 +274,11 @@ export async function loadReportDetail(db: Db, id: string): Promise<ReportDetail
       status: row.status,
       parentMessageId: row.parent_message_id,
       parentSkipReason: row.parent_skip_reason,
+    }),
+    playerOutcome: playerOutcome({
+      status: row.status,
+      playerMessageId: row.player_message_id,
+      playerSkipReason: row.player_skip_reason,
     }),
     version: row.updated_at,
   };

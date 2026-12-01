@@ -24,7 +24,12 @@ function RowLine({ row }: { row: QueueRow }) {
   if (row.status === "sent") {
     return (
       <p className="truncate text-xs text-muted-foreground">
-        {[row.parentOutcome, row.parentOpened ? "ההורה פתח" : null, row.playerOpened ? "השחקן קרא" : null]
+        {[
+          row.parentOutcome,
+          row.playerOutcome,
+          row.parentOpened ? "ההורה פתח" : null,
+          row.playerOpened ? "השחקן קרא" : null,
+        ]
           .filter((part) => part !== null)
           .join(" · ") || "נשלח"}
       </p>
