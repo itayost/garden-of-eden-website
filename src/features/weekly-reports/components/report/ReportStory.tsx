@@ -1,116 +1,155 @@
-import Image from "next/image";
 import Link from "next/link";
+import { Fragment } from "react";
+import { cn } from "@/lib/utils";
 import { shortDate } from "@/lib/utils/iso-date";
 import type { BodyFacts, DrillCandidate, GoalFact } from "../../lib/fact-sheet/types";
 import type { ParentPlan, ReportPageView } from "../../lib/queries/report-page-view";
-import { bodyRows, goalLine, planBoxLines, type WeekHighlight } from "../../lib/report-view";
+import { bodyRows, planBoxLines } from "../../lib/report-view";
 import { reportWeekLabel } from "../../lib/report-week";
-import { StoryDeck, type StoryCard } from "./StoryDeck";
+import { goalLane, readingSeconds, settleTones, type StoryPiece, type StoryVisual } from "../../lib/story";
+import { CountUp } from "./CountUp";
+import { StoryDeck, type StoryCard, type StoryTone } from "./StoryDeck";
+import { Arc, Cones, CoverPhoto, GoalLaneView, Pitch, StoryPicture } from "./StoryPictures";
 
 const WHATSAPP_URL = "https://wa.me/972525779446";
 const WHATSAPP_NUMBER = "052-5779446";
+const MAX_GOALS = 3;
+/** Time to take in a part's picture, on top of reading its words. */
+const PICTURE_SECONDS = 2;
 
 const PILL = "inline-flex h-12 w-full items-center justify-center rounded-full px-6 text-base font-bold transition-colors";
 const PILL_LIME = `${PILL} bg-brand-lime text-ink hover:bg-brand-lime-hover`;
 const PILL_LINE = `${PILL} border-[1.5px] border-current hover:bg-white/10`;
 
-function CardTitle({ children }: { children: React.ReactNode }) {
-  return <h2 className="text-[28px] font-black leading-[1.05] tracking-[-0.02em] text-balance">{children}</h2>;
-}
+/** A number from the Fact sheet inside the text: lime on the dark cards, a lime marker on paper, ink on lime. */
+const MARK: Record<StoryTone, string> = {
+  paper: "rounded bg-brand-lime px-1 text-ink [box-decoration-break:clone]",
+  lime: "rounded bg-ink px-1 text-brand-lime [box-decoration-break:clone]",
+  ink: "bg-transparent text-brand-lime",
+  field: "bg-transparent text-brand-lime",
+};
 
-/** A pitch in thin ink lines, the field the week was played on. */
-function Pitch() {
-  return (
-    <svg viewBox="0 0 260 300" className="h-full max-h-[340px] w-full" aria-hidden="true">
-      <g fill="none" stroke="currentColor" strokeOpacity="0.22" strokeWidth="2">
-        <rect x="10" y="10" width="240" height="280" rx="3" />
-        <line x1="10" y1="150" x2="250" y2="150" />
-        <circle cx="130" cy="150" r="38" />
-        <rect x="70" y="10" width="120" height="46" />
-        <rect x="100" y="10" width="60" height="18" />
-        <rect x="70" y="244" width="120" height="46" />
-        <rect x="100" y="272" width="60" height="18" />
-      </g>
-      <circle cx="130" cy="150" r="5" fill="currentColor" />
-    </svg>
-  );
+type PieceKind = StoryVisual["kind"] | "none";
+
+/** Each part's colour by its picture, a second choice for when the card before has the first. */
+const PIECE_TONES: Record<PieceKind, readonly StoryTone[]> = {
+  days: ["paper", "lime"],
+  marks: ["ink", "field"],
+  night: ["field", "ink"],
+  game: ["paper", "lime"],
+  none: ["ink", "field"],
+};
+
+const PIECE_NAMES: Record<PieceKind, string> = {
+  days: "האימונים",
+  marks: "מה המאמנים סימנו",
+  night: "שינה",
+  game: "המשחק הבא",
+  none: "מהמאמנים",
+};
+
+const isDark = (tone: StoryTone) => tone === "ink" || tone === "field";
+
+function CardTitle({ children }: { children: React.ReactNode }) {
+  return <h2 className="text-[30px] font-black leading-[1.05] tracking-[-0.02em] text-balance">{children}</h2>;
 }
 
 function Cover({ view }: { view: ReportPageView }) {
   const week = reportWeekLabel(view.weekStart);
   return (
     <>
-      <div className="flex items-center gap-2">
-        <Image src="/logo-transparent.png" alt="" width={28} height={28} priority className="size-7 object-contain" />
-        <span className="text-xs font-extrabold tracking-wide">GARDEN OF EDEN</span>
-      </div>
-      <div className="flex min-h-0 flex-1 items-center justify-center py-4">
-        <Pitch />
-      </div>
-      <h1 className="text-[clamp(52px,17vw,72px)] font-black leading-[0.95] tracking-[-0.03em] [overflow-wrap:anywhere]">
-        {view.firstName || "הדוח השבועי"}
+      <Pitch spot={view.photo === null} />
+      {view.photo && <CoverPhoto photo={view.photo} />}
+      <h1 className="text-[clamp(56px,19vw,88px)] font-black leading-[0.92] tracking-[-0.035em] [overflow-wrap:anywhere]">
+        {view.firstName}
       </h1>
-      <p className="mt-2 text-lg font-bold">{view.audience === "player" ? `השבוע שלך, ${week}` : `הדוח השבועי, ${week}`}</p>
-    </>
-  );
-}
-
-function Numbers({ highlights }: { highlights: readonly WeekHighlight[] }) {
-  return (
-    <>
-      <CardTitle>השבוע במספרים</CardTitle>
-      <dl className="mt-6 border-b-[1.5px] border-current">
-        {highlights.map((tile) => (
-          <div key={tile.label} className="flex items-baseline gap-4 border-t-[1.5px] border-current py-4">
-            <dt>
-              <span className="block text-lg font-bold">{tile.label}</span>
-              {tile.detail && <span className="block text-sm opacity-75">{tile.detail}</span>}
-            </dt>
-            {/* Read after its label, shown before it. */}
-            <dd className="order-first min-w-[4.5rem] text-[40px] font-black leading-none tabular-nums">{tile.value}</dd>
-          </div>
-        ))}
-      </dl>
-    </>
-  );
-}
-
-function Message({ text }: { text: string }) {
-  return (
-    <>
-      <p className="whitespace-pre-line text-[17px] leading-[1.85]">{text}</p>
-      <p className="mt-6 text-sm font-bold">
-        צוות גארדן אוף עדן
+      <p className="mt-2.5 text-lg font-bold">{view.audience === "player" ? `השבוע שלך, ${week}` : `הדוח השבועי, ${week}`}</p>
+      <p className="absolute inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] flex justify-center">
+        <span className="rounded-full bg-ink px-4 py-2 text-[15px] font-extrabold text-brand-lime">הקישו להמשך</span>
       </p>
     </>
   );
 }
 
+/** A part of the approved text under its picture; the last part is signed. */
+function Piece({ piece, tone, signed }: { piece: StoryPiece; tone: StoryTone; signed: boolean }) {
+  return (
+    <>
+      {piece.visual && (
+        <div className="flex min-h-0 flex-1 flex-col justify-center">
+          <StoryPicture visual={piece.visual} tone={tone} />
+        </div>
+      )}
+      <p
+        className={cn(
+          "text-pretty text-[clamp(20px,6vw,24px)] font-semibold leading-[1.42] tracking-[-0.01em]",
+          piece.visual ? "mt-5" : "my-auto",
+        )}
+      >
+        {piece.runs.map((run, k) =>
+          run.known ? (
+            <mark key={k} className={cn("font-extrabold", MARK[tone])}>
+              {run.text}
+            </mark>
+          ) : (
+            <Fragment key={k}>{run.text}</Fragment>
+          ),
+        )}
+      </p>
+      {signed && (
+        <p className={cn("mt-3.5 text-[15px] font-extrabold", isDark(tone) ? "text-brand-lime" : "text-ink")}>
+          צוות גארדן אוף עדן
+        </p>
+      )}
+    </>
+  );
+}
+
+function unitLine(goal: GoalFact, lowerIsBetter: boolean): string {
+  return [goal.unit.trim(), lowerIsBetter ? "פחות זה טוב יותר" : ""].filter((part) => part !== "").join(". ");
+}
+
+/** One Goal large, with the share of the way done; two or three as a list of lanes. */
 function Goals({ goals, player }: { goals: readonly GoalFact[]; player: boolean }) {
-  const title = goals.length === 1 ? (player ? "היעד שלך" : "היעד") : player ? "היעדים שלך" : "היעדים";
+  const shown = goals.slice(0, MAX_GOALS);
+  const title = shown.length === 1 ? (player ? "היעד שלך" : "היעד") : player ? "היעדים שלך" : "היעדים";
+  if (shown.length === 1) {
+    const goal = shown[0];
+    const lane = goalLane(goal);
+    const unit = unitLine(goal, lane.lowerIsBetter);
+    return (
+      <>
+        <CardTitle>{title}</CardTitle>
+        <p className="mt-3.5 text-[22px] font-extrabold leading-tight">{goal.metric}</p>
+        {unit && <p className="mt-0.5 text-[15px] opacity-75">{unit}</p>}
+        <p className="mt-auto text-[84px] font-black leading-none tracking-[-0.03em] tabular-nums">
+          <CountUp value={lane.percent} />%
+        </p>
+        <p className="mt-1.5 text-lg font-bold">מהדרך ליעד</p>
+        <GoalLaneView lane={lane} metric={goal.metric} />
+      </>
+    );
+  }
   return (
     <>
       <CardTitle>{title}</CardTitle>
-      <ul className="mt-6 space-y-6">
-        {goals.map((goal, index) => (
-          <li key={`${goal.metric}-${index}`}>
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="text-lg font-bold">{goal.metric}</span>
-              <span className="text-2xl font-black tabular-nums">{goal.progressPercent}%</span>
-            </div>
-            <div
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={goal.progressPercent}
-              aria-label={`ההתקדמות ביעד: ${goal.metric}`}
-              className="mt-2 h-2.5 overflow-hidden rounded-full bg-ink/10"
-            >
-              <span className="block h-full rounded-full bg-ink" style={{ width: `${Math.min(100, Math.max(0, goal.progressPercent))}%` }} />
-            </div>
-            <p className="mt-2 text-sm opacity-75">{goalLine(goal)}</p>
-          </li>
-        ))}
+      <ul className="my-auto space-y-7">
+        {shown.map((goal, index) => {
+          const lane = goalLane(goal);
+          const unit = unitLine(goal, lane.lowerIsBetter);
+          return (
+            <li key={`${goal.metric}-${index}`}>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-lg font-bold">{goal.metric}</span>
+                <span className="text-[28px] font-black tabular-nums">
+                  <CountUp value={lane.percent} />%
+                </span>
+              </div>
+              {unit && <p className="text-sm opacity-75">{unit}</p>}
+              <GoalLaneView lane={lane} metric={goal.metric} />
+            </li>
+          );
+        })}
       </ul>
     </>
   );
@@ -120,20 +159,23 @@ function Drills({ drills, player }: { drills: readonly DrillCandidate[]; player:
   return (
     <>
       <CardTitle>{drills.length === 1 ? "תרגיל לשבוע" : "תרגילים לשבוע"}</CardTitle>
-      <ul className="mt-6 border-b-[1.5px] border-current">
+      <div className="flex min-h-0 flex-1 items-center justify-center py-4">
+        <Cones />
+      </div>
+      <ul className="border-b-[1.5px] border-current">
         {drills.map((drill) => (
           <li key={drill.id} className="border-t-[1.5px] border-current py-4">
             {player ? (
               <Link
                 href={`/dashboard/book/drills/${drill.id}`}
-                className="text-lg font-bold underline decoration-2 underline-offset-[6px] hover:decoration-brand-lime"
+                className="text-xl font-black underline decoration-2 underline-offset-[6px] hover:decoration-brand-lime"
               >
                 {drill.name}
               </Link>
             ) : (
-              <p className="text-lg font-bold">{drill.name}</p>
+              <p className="text-xl font-black">{drill.name}</p>
             )}
-            {drill.why && <p className="mt-1 text-sm opacity-75">{drill.why}</p>}
+            {drill.why && <p className="mt-1 text-[15px] opacity-80">{drill.why}</p>}
           </li>
         ))}
       </ul>
@@ -177,7 +219,7 @@ function Body({ body }: { body: BodyFacts }) {
 
 function Contact() {
   return (
-    <p className="mt-6 text-sm opacity-80">
+    <p className="mt-5 text-center text-sm opacity-80">
       שאלה? כתבו לנו בוואטסאפ:{" "}
       <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="font-bold underline underline-offset-4" dir="ltr">
         {WHATSAPP_NUMBER}
@@ -189,25 +231,39 @@ function Contact() {
 function PlayerClose() {
   return (
     <>
-      <CardTitle>ממשיכים</CardTitle>
-      <p className="mt-3 text-lg">נתראה באימון הבא.</p>
+      <Arc />
+      <h2 className="text-[52px] font-black leading-none tracking-[-0.02em]">ממשיכים</h2>
+      <p className="mt-3 text-[19px]">נתראה באימון הבא.</p>
       <div className="mt-auto space-y-3 pt-8">
-        <Link href="/dashboard" className={PILL_LIME}>
-          לאפליקציה
-        </Link>
-        <Link href="/dashboard/schedule" className={PILL_LINE}>
+        <Link href="/dashboard/schedule" className={PILL_LIME}>
           לקביעת אימון
+        </Link>
+        <Link href="/dashboard" className={PILL_LINE}>
+          לאפליקציה
         </Link>
       </div>
     </>
   );
 }
 
-function ParentClose({ plan }: { plan: ParentPlan | null }) {
+/** The sessions left large while a Card runs; otherwise the plan box's lines. */
+function ParentClose({ plan, firstName }: { plan: ParentPlan | null; firstName: string }) {
+  const running = plan !== null && plan.status !== "expired" && plan.status !== "cancelled";
+  const sessions = running && plan.sessionsLeft !== null && plan.sessionsLeft > 0 ? plan.sessionsLeft : null;
   return (
     <>
-      <CardTitle>{plan ? "המסלול" : "תודה שקראתם"}</CardTitle>
-      {plan && (
+      <Arc />
+      <CardTitle>{plan ? `המסלול של ${firstName}` : "תודה שקראתם"}</CardTitle>
+      {plan && sessions !== null && (
+        <>
+          <p className="mt-7 text-[84px] font-black leading-none tabular-nums">
+            <CountUp value={sessions} />
+          </p>
+          <p className="mt-1.5 text-lg font-bold">{sessions === 1 ? "אימון נשאר בכרטיסייה" : "אימונים נשארו בכרטיסייה"}</p>
+          <p className="mt-2 text-lg">בתוקף עד {shortDate(plan.endsOn)}</p>
+        </>
+      )}
+      {plan && sessions === null && (
         <ul className="mt-4 space-y-1 text-lg">
           {planBoxLines(plan).map((line) => (
             <li key={line}>{line}</li>
@@ -226,36 +282,86 @@ function ParentClose({ plan }: { plan: ParentPlan | null }) {
   );
 }
 
+interface Part {
+  key: string;
+  name: string;
+  tones: readonly StoryTone[];
+  seconds: number;
+  body: (tone: StoryTone) => React.ReactNode;
+}
+
+function pieceText(piece: StoryPiece): string {
+  return piece.runs.map((run) => run.text).join("");
+}
+
+function pieceName(piece: StoryPiece): string {
+  const visual = piece.visual;
+  if (visual?.kind === "night" && visual.game) return "שינה ומשחק";
+  return PIECE_NAMES[visual?.kind ?? "none"];
+}
+
 /** One card per part the week has; a part with nothing in it is left out. */
 function cardsOf(view: ReportPageView): StoryCard[] {
   const player = view.audience === "player";
-  const hasBody = view.body !== null && (bodyRows(view.body).length > 0 || Boolean(view.body.dietitianNote?.trim()));
-  const parts: (Omit<StoryCard, "label"> & { name: string } | null)[] = [
-    { key: "cover", name: "פתיחה", tone: "lime", body: <Cover view={view} /> },
-    view.highlights.length > 0
-      ? { key: "numbers", name: "השבוע במספרים", tone: "paper", body: <Numbers highlights={view.highlights} /> }
-      : null,
-    { key: "message", name: "מה היה השבוע", tone: "ink", body: <Message text={view.text} /> },
-    view.goals.length > 0
-      ? { key: "goals", name: "היעדים", tone: "paper", body: <Goals goals={view.goals} player={player} /> }
+  const body = view.body;
+  const hasBody = body !== null && (bodyRows(body).length > 0 || Boolean(body.dietitianNote?.trim()));
+  const goals = Math.min(view.goals.length, MAX_GOALS);
+  const parts: (Part | null)[] = [
+    { key: "cover", name: "פתיחה", tones: ["lime"], seconds: 5, body: () => <Cover view={view} /> },
+    ...view.pieces.map(
+      (piece, k): Part => ({
+        key: `piece-${k}`,
+        name: pieceName(piece),
+        tones: PIECE_TONES[piece.visual?.kind ?? "none"],
+        seconds: readingSeconds(pieceText(piece)) + (piece.visual ? PICTURE_SECONDS : 0),
+        body: (tone) => <Piece piece={piece} tone={tone} signed={k === view.pieces.length - 1} />,
+      }),
+    ),
+    goals > 0
+      ? {
+          key: "goals",
+          name: "היעדים",
+          tones: ["paper", "lime"],
+          seconds: 5 + 2 * goals,
+          body: () => <Goals goals={view.goals} player={player} />,
+        }
       : null,
     view.drills.length > 0
-      ? { key: "drills", name: "תרגילים", tone: "lime", body: <Drills drills={view.drills} player={player} /> }
+      ? {
+          key: "drills",
+          name: "תרגילים",
+          tones: ["lime", "paper"],
+          seconds: 5 + 2 * view.drills.length,
+          body: () => <Drills drills={view.drills} player={player} />,
+        }
       : null,
-    hasBody && view.body ? { key: "body", name: "מדידה", tone: "paper", body: <Body body={view.body} /> } : null,
+    hasBody && body ? { key: "body", name: "מדידה", tones: ["paper", "lime"], seconds: 8, body: () => <Body body={body} /> } : null,
     player
-      ? { key: "close", name: "ממשיכים", tone: "field", body: <PlayerClose /> }
-      : { key: "close", name: "המסלול", tone: "field", body: <ParentClose plan={view.plan} /> },
+      ? { key: "close", name: "ממשיכים", tones: ["field", "ink"], seconds: 6, body: () => <PlayerClose /> }
+      : {
+          key: "close",
+          name: "המסלול",
+          tones: ["field", "ink"],
+          seconds: 6,
+          body: () => <ParentClose plan={view.plan} firstName={view.firstName} />,
+        },
   ];
-  return parts
-    .filter((part) => part !== null)
-    .map(({ name, ...card }, index, all) => ({ ...card, label: `${index + 1} מתוך ${all.length}: ${name}` }));
+  const kept = parts.filter((part): part is Part => part !== null);
+  const tones = settleTones(kept.map((part) => part.tones));
+  return kept.map((part, k) => ({
+    key: part.key,
+    tone: tones[k],
+    seconds: part.seconds,
+    label: `${k + 1} מתוך ${kept.length}: ${part.name}`,
+    body: part.body(tones[k]),
+  }));
 }
 
 /**
- * The Weekly report page, for the parent or the player: the week told as
- * story cards. Every number on a card comes from code (the stored Fact sheet,
- * the Plan queue); the only words from the model are the approved text.
+ * The Weekly report page, for the parent or the player: the week told as a
+ * story. The approved text runs in parts, each beside the picture of what it
+ * talks about; every number on a card comes from code (the stored Fact sheet,
+ * the Plan queue), and the only words from the model are the approved text.
  */
 export function ReportStory({ view }: { view: ReportPageView }) {
   const cards = cardsOf(view);

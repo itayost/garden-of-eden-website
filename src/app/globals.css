@@ -294,3 +294,18 @@ html[dir="rtl"] {
     animation: survey-confetti-pop 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 }
+
+/* Weekly report story: a card comes in from the side it comes from (the next
+   card from the left, as a Hebrew page turns), and the tick at the top fills
+   while the card is up; the deck moves on when it ends. Reduced motion turns
+   both off in the components, and with them the moving on. */
+@keyframes story-in-next {
+  from { opacity: 0; transform: translateX(-24px); }
+}
+@keyframes story-in-back {
+  from { opacity: 0; transform: translateX(24px); }
+}
+@keyframes story-tick {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}

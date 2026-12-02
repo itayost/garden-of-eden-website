@@ -7,7 +7,7 @@
 
 import { shortDate } from "@/lib/utils/iso-date";
 import type { PlanStatus } from "@/types/plans";
-import type { BodyFacts, FactSheet, GoalFact } from "./fact-sheet/types";
+import type { BodyFacts, GoalFact } from "./fact-sheet/types";
 
 export interface PlanSummary {
   /** Sessions left on the whole queue; null when it holds no Card. */
@@ -29,7 +29,7 @@ const UNIT_CM = 'ס"מ';
 const NO_CHANGE = "ללא שינוי";
 
 /** Up to two decimals, without trailing zeros: 42.50 reads "42.5". */
-function formatNumber(value: number): string {
+export function formatNumber(value: number): string {
   return String(Number(value.toFixed(2)) || 0);
 }
 
@@ -122,50 +122,4 @@ export function isLinkPreviewAgent(userAgent: string | null): boolean {
   const agent = userAgent?.trim().toLowerCase() ?? "";
   if (agent === "" || agent.startsWith("whatsapp/")) return true;
   return PREVIEW_AGENT_PARTS.some((part) => agent.includes(part));
-}
-
-export interface WeekHighlight {
-  value: string;
-  label: string;
-  detail: string | null;
-}
-
-const WEEKDAY_PREFIX = "יום ";
-
-/** "יום ראשון" reads "ראשון" in a list of days. */
-function dayName(weekday: string): string {
-  return weekday.startsWith(WEEKDAY_PREFIX) ? weekday.slice(WEEKDAY_PREFIX.length) : weekday;
-}
-
-/**
- * The week at a glance, for the top of the report page: the sessions and
- * their days, the Check-ins and the sleep average, the improvements of an
- * Assessment in the week and the next game. Only what the week has; every
- * number is the stored Fact sheet's, never the model's.
- */
-export function weekHighlights(sheet: FactSheet | null): WeekHighlight[] {
-  if (sheet === null) return [];
-  const { attendance, habits, assessment, nextGame } = sheet;
-  const improved = assessment?.improvements.length ?? 0;
-  const tiles: (WeekHighlight | null)[] = [
-    attendance.total > 0
-      ? {
-          value: String(attendance.total),
-          label: attendance.total === 1 ? "אימון השבוע" : "אימונים השבוע",
-          detail: attendance.days.map((day) => dayName(day.weekday)).join(", ") || null,
-        }
-      : null,
-    habits && habits.checkins > 0
-      ? {
-          value: String(habits.checkins),
-          label: habits.checkins === 1 ? "צ'ק-אין" : "צ'ק-אינים",
-          detail: habits.sleepAverage === null ? null : `שינה בממוצע ${formatNumber(habits.sleepAverage)} שעות`,
-        }
-      : null,
-    assessment && improved > 0
-      ? { value: String(improved), label: "מדדים השתפרו במבדק", detail: shortDate(assessment.date) }
-      : null,
-    nextGame ? { value: shortDate(nextGame.date), label: "המשחק הבא", detail: `מול ${nextGame.opponent}` } : null,
-  ];
-  return tiles.filter((tile): tile is WeekHighlight => tile !== null);
 }

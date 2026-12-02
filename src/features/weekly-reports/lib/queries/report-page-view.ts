@@ -5,10 +5,10 @@
  * read; anything else, or a failed read, gives null and the page shows its
  * one notice.
  *
- * The highlights, the Goals and the body block come from the stored Fact
- * sheet, the drills from the Development book by the report's chosen ids, and
- * the parent's plan box from the Plan queue, read now. None of these go
- * through the model.
+ * The text's parts and their pictures, the Goals and the body block come
+ * from the stored Fact sheet, the drills from the Development book by the
+ * report's chosen ids, the cover photo from the profile, and the parent's plan
+ * box from the Plan queue, read now. Only the approved text is the model's.
  */
 import "server-only";
 
@@ -19,7 +19,8 @@ import { onlinePaymentsOpen } from "@/lib/payments/online-payments";
 import type { BodyFacts, DrillCandidate, FactSheet, GoalFact } from "../fact-sheet/types";
 import { fillName, firstNameOf } from "../fill-name";
 import type { ReportAudience } from "../report-token";
-import { weekHighlights, type PlanSummary, type WeekHighlight } from "../report-view";
+import type { PlanSummary } from "../report-view";
+import { reportPhoto, storyPieces, type ReportPhoto, type StoryPiece } from "../story";
 import type { Db } from "./read";
 import { offeredDrillIds, storedSheetOf } from "./stored";
 
@@ -34,9 +35,10 @@ export interface ReportPageView {
   audience: ReportAudience;
   firstName: string;
   weekStart: string;
-  /** The parent's or the player's text, with the first name filled in. */
-  text: string;
-  highlights: WeekHighlight[];
+  /** The parent's or the player's text, with the first name filled in, cut into the story's parts. */
+  pieces: StoryPiece[];
+  /** The cover photo, only from the project's own avatar storage. */
+  photo: ReportPhoto | null;
   goals: GoalFact[];
   body: BodyFacts | null;
   drills: DrillCandidate[];
@@ -111,7 +113,7 @@ export async function loadReportPageView(
   const { data: row, error } = await db
     .from("weekly_reports")
     .select(
-      "id, trainee_id, week_start, parent_text, player_text, fact_sheet, drill_ids, parent_first_opened_at, player_first_opened_at, trainee:profiles!weekly_reports_trainee_id_fkey(full_name)",
+      "id, trainee_id, week_start, parent_text, player_text, fact_sheet, drill_ids, parent_first_opened_at, player_first_opened_at, trainee:profiles!weekly_reports_trainee_id_fkey(full_name, avatar_url, processed_avatar_url)",
     )
     .eq("id", reportId)
     .eq("kind", "report")
@@ -133,12 +135,17 @@ export async function loadReportPageView(
   ]);
 
   const firstName = firstNameOf(row.trainee?.full_name ?? null);
+  const trainee = row.trainee;
   return {
     audience,
     firstName,
     weekStart: row.week_start,
-    text: fillName(text, firstName),
-    highlights: weekHighlights(stored?.sheet ?? null),
+    pieces: storyPieces(fillName(text, firstName), stored?.sheet ?? null),
+    photo: reportPhoto(
+      trainee?.avatar_url ?? null,
+      trainee?.processed_avatar_url ?? null,
+      process.env.NEXT_PUBLIC_SUPABASE_URL,
+    ),
     goals: stored?.sheet.goals ?? [],
     body: stored?.body ?? null,
     drills,
