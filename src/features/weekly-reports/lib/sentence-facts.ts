@@ -123,6 +123,18 @@ function attendanceFacts(sheet: FactSheet, words: readonly string[]): string[] {
   return [...total, ...days, ...trainers];
 }
 
+/**
+ * True when the words name the week's sessions: their count, a weekday or a
+ * day's focus. A trainer's name alone does not count; it says who, not when.
+ */
+export function namesAttendance(sheet: FactSheet, words: readonly string[]): boolean {
+  const { total, days } = sheet.attendance;
+  return (
+    (total > 1 && namesTotal(words, total)) ||
+    days.some((day) => namesWeekday(words, day.weekday) || (day.focus !== null && overlaps(words, day.focus)))
+  );
+}
+
 function progressFacts(sheet: FactSheet, words: readonly string[]): string[] {
   const workedOn = sheet.workedOn.flatMap((fact) => fact.items.filter((item) => overlaps(words, item)).map((item) => `עבדנו על: ${clip(item)}`));
   const progress = sheet.progress.flatMap((fact) => {
@@ -149,6 +161,11 @@ function habitFacts(sheet: FactSheet, words: readonly string[], numbers: readonl
     has(["עייפות"]) ? `עייפות שרירים: ${habits.sorenessDays} ימים` : null,
     has(["צ'ק", "צ׳ק"]) && habits.checkins > 0 ? `${habits.checkins} צ'ק-אין` : null,
   ].filter((fact): fact is string => fact !== null);
+}
+
+/** True when the words talk about the week's habits: sleep, energy, soreness or the Check-ins. */
+export function namesHabits(sheet: FactSheet, words: readonly string[], numbers: readonly string[]): boolean {
+  return habitFacts(sheet, words, numbers).length > 0;
 }
 
 function laterFacts(sheet: FactSheet, words: readonly string[], numbers: readonly string[]): string[] {
