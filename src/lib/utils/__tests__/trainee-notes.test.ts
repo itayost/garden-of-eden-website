@@ -78,22 +78,6 @@ function makeReport(
     mental_state_trainee_ids: [],
     mental_state_details: null,
     mental_state_per_trainee: null,
-    complaints_trainee_ids: [],
-    complaints_details: null,
-    complaints_per_trainee: null,
-    insufficient_attention_trainee_ids: [],
-    insufficient_attention_details: null,
-    insufficient_attention_per_trainee: null,
-    pro_candidates_trainee_ids: [],
-    pro_candidates_details: null,
-    pro_candidates_per_trainee: null,
-    has_social_skills: false,
-    social_skills_trainee_ids: [],
-    social_skills_details: null,
-    social_skills_per_trainee: null,
-    homework_trainee_ids: [],
-    homework_details: null,
-    homework_per_trainee: null,
     video_feedback_trainee_ids: [],
     video_feedback_details: null,
     video_feedback_per_trainee: null,
@@ -160,8 +144,8 @@ describe("extractTraineeNotes", () => {
         discipline_details: "אחר",
         injuries_trainee_ids: [TRAINEE_A],
         injuries_details: "פציעה ברגל",
-        pro_candidates_trainee_ids: [TRAINEE_A],
-        pro_candidates_details: "פוטנציאל גבוה",
+        mental_state_trainee_ids: [TRAINEE_A],
+        mental_state_details: "נראה עייף",
       }),
     ];
     const result = extractTraineeNotes(reports, TRAINEE_A);
@@ -171,7 +155,7 @@ describe("extractTraineeNotes", () => {
     const types = result[0].notes.map((n) => n.type);
     expect(types).toContain("discipline");
     expect(types).toContain("injuries");
-    expect(types).toContain("pro_candidates");
+    expect(types).toContain("mental_state");
   });
 
   it("extracts achievements with per-trainee details and categories", () => {
@@ -284,24 +268,6 @@ describe("extractTraineeNotes", () => {
     expect(result).toHaveLength(1);
     expect(result[0].notes[0].type).toBe("new_trainee");
     expect(result[0].notes[0].details).toBe("מתאמן חדש, צריך ליווי");
-  });
-
-  it("extracts social_skills note when trainee is tagged", () => {
-    const reports = [
-      makeReport({
-        id: "r1",
-        report_date: "2026-03-01",
-        trainer_name: "מאמן א",
-        has_social_skills: true,
-        social_skills_trainee_ids: [TRAINEE_A],
-        social_skills_details: "שחקן קבוצתי מעולה",
-      }),
-    ];
-    const result = extractTraineeNotes(reports, TRAINEE_A);
-    expect(result).toHaveLength(1);
-    expect(result[0].notes).toHaveLength(1);
-    expect(result[0].notes[0].type).toBe("social_skills");
-    expect(result[0].notes[0].details).toBe("שחקן קבוצתי מעולה");
   });
 
   it("does not mutate the input reports array", () => {

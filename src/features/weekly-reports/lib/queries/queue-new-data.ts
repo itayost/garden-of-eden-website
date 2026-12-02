@@ -18,7 +18,7 @@ interface DayRange {
 
 /** Every category's id list and per-trainee entries, and when the report last changed. */
 const SHIFT_NAMES_SELECT =
-  "id, updated_at, new_trainees_ids, new_trainees_per_trainee, discipline_trainee_ids, discipline_per_trainee, injuries_trainee_ids, injuries_per_trainee, limitations_trainee_ids, limitations_per_trainee, worked_on_trainee_ids, worked_on_per_trainee, achievements_trainee_ids, achievements_per_trainee, mental_state_trainee_ids, mental_state_per_trainee, complaints_trainee_ids, complaints_per_trainee, insufficient_attention_trainee_ids, insufficient_attention_per_trainee, pro_candidates_trainee_ids, pro_candidates_per_trainee, social_skills_trainee_ids, social_skills_per_trainee, homework_trainee_ids, homework_per_trainee, video_feedback_trainee_ids, video_feedback_per_trainee, praise_trainee_ids, praise_per_trainee";
+  "id, updated_at, new_trainees_ids, new_trainees_per_trainee, discipline_trainee_ids, discipline_per_trainee, injuries_trainee_ids, injuries_per_trainee, limitations_trainee_ids, limitations_per_trainee, worked_on_trainee_ids, worked_on_per_trainee, achievements_trainee_ids, achievements_per_trainee, mental_state_trainee_ids, mental_state_per_trainee, video_feedback_trainee_ids, video_feedback_per_trainee, praise_trainee_ids, praise_per_trainee";
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

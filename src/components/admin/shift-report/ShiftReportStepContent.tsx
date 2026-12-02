@@ -261,46 +261,6 @@ const TraineePositivesStep = memo(function TraineePositivesStep({
           perTraineeField="mental_state_per_trainee"
           detailsPlaceholder="פרט את המצב הנפשי של המתאמן"
         />
-
-        <PerTraineeDetailsSection
-          form={form}
-          trainees={trainees}
-          label="האם מתאמן התלונן על איכות/משך/יחס באימון?"
-          boolField="has_complaints"
-          traineeIdsField="complaints_trainee_ids"
-          perTraineeField="complaints_per_trainee"
-          detailsPlaceholder="פרט את התלונה של המתאמן"
-        />
-
-        <PerTraineeDetailsSection
-          form={form}
-          trainees={trainees}
-          label="האם היה מתאמן שלא קיבל מספיק תשומת לב?"
-          boolField="has_insufficient_attention"
-          traineeIdsField="insufficient_attention_trainee_ids"
-          perTraineeField="insufficient_attention_per_trainee"
-          detailsPlaceholder="פרט והסבר לגבי המתאמן"
-        />
-
-        <PerTraineeDetailsSection
-          form={form}
-          trainees={trainees}
-          label="האם זיהית מתאמן מתאים לשדרוג תוכנית PRO?"
-          boolField="has_pro_candidates"
-          traineeIdsField="pro_candidates_trainee_ids"
-          perTraineeField="pro_candidates_per_trainee"
-          detailsPlaceholder="פרט מדוע המתאמן מתאים לשדרוג"
-        />
-
-        <PerTraineeDetailsSection
-          form={form}
-          trainees={trainees}
-          label="האם יש שחקנים שהפגינו כישורים חברתיים בולטים?"
-          boolField="has_social_skills"
-          traineeIdsField="social_skills_trainee_ids"
-          perTraineeField="social_skills_per_trainee"
-          detailsPlaceholder="פרט את הכישורים החברתיים שזיהית אצל המתאמן"
-        />
       </CardContent>
     </Card>
   );
@@ -391,16 +351,6 @@ const CommunicationStep = memo(function CommunicationStep({
         <PerTraineeDetailsSection
           form={form}
           trainees={trainees}
-          label="לאיזה שחקנים שלחת הודעה לשיעורי בית? (שחקן אחד מכל שעת אימון)"
-          boolField="has_homework"
-          traineeIdsField="homework_trainee_ids"
-          perTraineeField="homework_per_trainee"
-          detailsPlaceholder="איזה נושא/תרגיל נשלח לשחקן"
-        />
-
-        <PerTraineeDetailsSection
-          form={form}
-          trainees={trainees}
           label="לאיזה הורים של שחקנים שלחת צילום וידאו של התרגיל כפידבק חיובי? (צילום אחד בכל שעה)"
           boolField="has_video_feedback"
           traineeIdsField="video_feedback_trainee_ids"
@@ -416,6 +366,25 @@ const CommunicationStep = memo(function CommunicationStep({
           traineeIdsField="praise_trainee_ids"
           perTraineeField="praise_per_trainee"
           detailsPlaceholder="תוכן הפרגון שנשלח למתאמן"
+        />
+
+        <FormField
+          control={form.control}
+          name="trainer_notes"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>הערות המאמן</FormLabel>
+              <FormControl>
+                <Textarea
+                  placeholder="משהו ספציפי שתרצה לכתוב (לא חובה)"
+                  rows={4}
+                  {...field}
+                  value={field.value ?? ""}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
         />
       </CardContent>
     </Card>

@@ -11,10 +11,10 @@ const column = (type: string) => {
 };
 
 describe("the three note type lists", () => {
-  test("cover all 14 Shift report categories exactly once", () => {
+  test("cover all 9 Shift report categories exactly once", () => {
     const listed = [...WRITTEN_NOTE_TYPES, ...SENSITIVE_NOTE_TYPES, ...IGNORED_NOTE_TYPES];
     const all = CATEGORY_COLUMNS.map((c) => c.type);
-    expect(all).toHaveLength(14);
+    expect(all).toHaveLength(9);
     expect([...listed].sort()).toEqual([...all].sort());
     expect(new Set(listed).size).toBe(listed.length);
   });
@@ -58,12 +58,10 @@ describe("sensitive categories", () => {
 });
 
 describe("ignored categories", () => {
-  test("a pro candidates entry gives no hold and no item", () => {
+  test("a new trainee entry gives no hold and no item", () => {
     const report = shiftReport({
-      pro_candidates_trainee_ids: [ME],
-      pro_candidates_per_trainee: { [ME]: { details: "PLANTED-PRO" } },
       new_trainees_ids: [ME],
-      social_skills_trainee_ids: [ME],
+      new_trainees_per_trainee: { [ME]: { details: "PLANTED-NEW" } },
     });
     const facts = shiftReportFacts([report], ME);
     expect(facts).toEqual({ workedOn: [], progress: [], holds: [] });
@@ -136,18 +134,17 @@ describe("written categories", () => {
     expect(JSON.stringify(facts)).not.toContain("כהן");
   });
 
-  test("achievements keep their categories; praise, homework and video feedback are progress", () => {
+  test("achievements keep their categories; praise and video feedback are progress", () => {
     const report = shiftReport({
       achievements_trainee_ids: [ME],
       achievements_per_trainee: { [ME]: { details: "שיפור יפה", categories: ["מהירות"] } },
       praise_trainee_ids: [ME],
-      homework_trainee_ids: [ME],
-      homework_per_trainee: { [ME]: { details: "קפיצות בבית" } },
       video_feedback_trainee_ids: [ME],
+      video_feedback_per_trainee: { [ME]: { details: "קפיצות בבית" } },
     });
     const { progress, holds } = shiftReportFacts([report], ME);
     expect(holds).toEqual([]);
-    expect(progress.map((p) => p.label)).toEqual(["הישגים", "שיעורי בית", "פידבק וידאו להורים", "פרגון"]);
+    expect(progress.map((p) => p.label)).toEqual(["הישגים", "פידבק וידאו להורים", "פרגון"]);
     expect(progress[0]).toEqual({
       date: "2026-11-17",
       source: "דוח משמרת, המאמן יוסי",
@@ -156,7 +153,7 @@ describe("written categories", () => {
       categories: ["מהירות"],
     });
     expect(progress[1].details).toBe("קפיצות בבית");
-    expect(progress[3]).toMatchObject({ details: null, categories: [] });
+    expect(progress[2]).toMatchObject({ details: null, categories: [] });
   });
 
   test("reports are read in date order", () => {

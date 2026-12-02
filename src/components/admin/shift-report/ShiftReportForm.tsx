@@ -10,6 +10,7 @@ import {
   shiftReportSchema,
   type ShiftReportFormData,
   DEFAULT_SHIFT_REPORT,
+  pickShiftReportFields,
 } from "@/lib/validations/shift-report";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
@@ -78,26 +79,6 @@ function reportToFormData(report: TrainerShiftReport): ShiftReportFormData {
     mental_state_trainee_ids: report.mental_state_trainee_ids || [],
     mental_state_details: report.mental_state_details || "",
     mental_state_per_trainee: (report.mental_state_per_trainee as ShiftReportFormData["mental_state_per_trainee"]) || {},
-    has_complaints: report.has_complaints,
-    complaints_trainee_ids: report.complaints_trainee_ids || [],
-    complaints_details: report.complaints_details || "",
-    complaints_per_trainee: (report.complaints_per_trainee as ShiftReportFormData["complaints_per_trainee"]) || {},
-    has_insufficient_attention: report.has_insufficient_attention,
-    insufficient_attention_trainee_ids: report.insufficient_attention_trainee_ids || [],
-    insufficient_attention_details: report.insufficient_attention_details || "",
-    insufficient_attention_per_trainee: (report.insufficient_attention_per_trainee as ShiftReportFormData["insufficient_attention_per_trainee"]) || {},
-    has_pro_candidates: report.has_pro_candidates,
-    pro_candidates_trainee_ids: report.pro_candidates_trainee_ids || [],
-    pro_candidates_details: report.pro_candidates_details || "",
-    pro_candidates_per_trainee: (report.pro_candidates_per_trainee as ShiftReportFormData["pro_candidates_per_trainee"]) || {},
-    has_social_skills: report.has_social_skills,
-    social_skills_trainee_ids: report.social_skills_trainee_ids || [],
-    social_skills_details: report.social_skills_details || "",
-    social_skills_per_trainee: (report.social_skills_per_trainee as ShiftReportFormData["social_skills_per_trainee"]) || {},
-    has_homework: report.has_homework ?? false,
-    homework_trainee_ids: report.homework_trainee_ids || [],
-    homework_details: report.homework_details || "",
-    homework_per_trainee: (report.homework_per_trainee as ShiftReportFormData["homework_per_trainee"]) || {},
     has_video_feedback: report.has_video_feedback ?? false,
     video_feedback_trainee_ids: report.video_feedback_trainee_ids || [],
     video_feedback_details: report.video_feedback_details || "",
@@ -116,6 +97,7 @@ function reportToFormData(report: TrainerShiftReport): ShiftReportFormData {
     facility_not_clean_reason: report.facility_not_clean_reason || "",
     facility_cleaned_scheduled: report.facility_cleaned_scheduled,
     facility_not_cleaned_reason: report.facility_not_cleaned_reason || "",
+    trainer_notes: report.trainer_notes || "",
   };
 }
 
@@ -179,7 +161,9 @@ export function ShiftReportForm({
         throw new Error("נא להתחבר מחדש");
       }
 
-      const data = form.getValues();
+      // Only the schema's own fields: a draft saved before a question was
+      // removed can still carry its keys, which the table no longer has.
+      const data = pickShiftReportFields(form.getValues());
       const reportData = {
         trainer_id: trainerId,
         trainer_name: trainerName,
@@ -207,21 +191,6 @@ export function ShiftReportForm({
         mental_state_trainee_ids: Object.keys(data.mental_state_per_trainee || {}),
         mental_state_per_trainee: data.mental_state_per_trainee || {},
         mental_state_details: null,
-        complaints_trainee_ids: Object.keys(data.complaints_per_trainee || {}),
-        complaints_per_trainee: data.complaints_per_trainee || {},
-        complaints_details: null,
-        insufficient_attention_trainee_ids: Object.keys(data.insufficient_attention_per_trainee || {}),
-        insufficient_attention_per_trainee: data.insufficient_attention_per_trainee || {},
-        insufficient_attention_details: null,
-        pro_candidates_trainee_ids: Object.keys(data.pro_candidates_per_trainee || {}),
-        pro_candidates_per_trainee: data.pro_candidates_per_trainee || {},
-        pro_candidates_details: null,
-        social_skills_trainee_ids: Object.keys(data.social_skills_per_trainee || {}),
-        social_skills_per_trainee: data.social_skills_per_trainee || {},
-        social_skills_details: null,
-        homework_trainee_ids: Object.keys(data.homework_per_trainee || {}),
-        homework_per_trainee: data.homework_per_trainee || {},
-        homework_details: null,
         video_feedback_trainee_ids: Object.keys(data.video_feedback_per_trainee || {}),
         video_feedback_per_trainee: data.video_feedback_per_trainee || {},
         video_feedback_details: null,
@@ -234,6 +203,7 @@ export function ShiftReportForm({
         parent_complaints_details: data.parent_complaints_details || null,
         facility_not_clean_reason: data.facility_not_clean_reason || null,
         facility_not_cleaned_reason: data.facility_not_cleaned_reason || null,
+        trainer_notes: data.trainer_notes?.trim() || null,
       };
 
       if (reportId) {

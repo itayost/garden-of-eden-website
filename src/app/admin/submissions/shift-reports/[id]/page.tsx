@@ -25,6 +25,7 @@ import {
   Pencil,
   Target,
   MessageSquare,
+  StickyNote,
 } from "lucide-react";
 import type { TrainerShiftReport } from "@/types/database";
 import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
@@ -438,42 +439,6 @@ export default async function ShiftReportDetailPage({ params }: ShiftReportDetai
               legacyDetails={report.mental_state_details}
               traineeMap={traineeMap}
             />
-            <Separator />
-            <PerTraineeCategoriesSection
-              label="תלונות על אימון"
-              isYes={report.has_complaints}
-              perTrainee={report.complaints_per_trainee}
-              legacyTraineeIds={report.complaints_trainee_ids}
-              legacyDetails={report.complaints_details}
-              traineeMap={traineeMap}
-            />
-            <Separator />
-            <PerTraineeCategoriesSection
-              label="תשומת לב לא מספקת"
-              isYes={report.has_insufficient_attention}
-              perTrainee={report.insufficient_attention_per_trainee}
-              legacyTraineeIds={report.insufficient_attention_trainee_ids}
-              legacyDetails={report.insufficient_attention_details}
-              traineeMap={traineeMap}
-            />
-            <Separator />
-            <PerTraineeCategoriesSection
-              label="מועמד לתוכנית PRO"
-              isYes={report.has_pro_candidates}
-              perTrainee={report.pro_candidates_per_trainee}
-              legacyTraineeIds={report.pro_candidates_trainee_ids}
-              legacyDetails={report.pro_candidates_details}
-              traineeMap={traineeMap}
-            />
-            <Separator />
-            <PerTraineeCategoriesSection
-              label="כישורים חברתיים"
-              isYes={report.has_social_skills}
-              perTrainee={report.social_skills_per_trainee}
-              legacyTraineeIds={report.social_skills_trainee_ids}
-              legacyDetails={report.social_skills_details}
-              traineeMap={traineeMap}
-            />
           </CardContent>
         </Card>
 
@@ -564,15 +529,6 @@ export default async function ShiftReportDetailPage({ params }: ShiftReportDetai
           </CardHeader>
           <CardContent className="space-y-1">
             <PerTraineeCategoriesSection
-              label="הודעת שיעורי בית"
-              isYes={report.has_homework}
-              perTrainee={report.homework_per_trainee}
-              legacyTraineeIds={report.homework_trainee_ids}
-              legacyDetails={report.homework_details}
-              traineeMap={traineeMap}
-            />
-            <Separator />
-            <PerTraineeCategoriesSection
               label="פידבק וידאו להורים"
               isYes={report.has_video_feedback}
               perTrainee={report.video_feedback_per_trainee}
@@ -591,6 +547,21 @@ export default async function ShiftReportDetailPage({ params }: ShiftReportDetai
             />
           </CardContent>
         </Card>
+
+        {/* Last: the coach's own notes */}
+        {report.trainer_notes && (
+          <Card className="md:col-span-2">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <StickyNote className="h-5 w-5" />
+                הערות המאמן
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm whitespace-pre-wrap">{report.trainer_notes}</p>
+            </CardContent>
+          </Card>
+        )}
       </div>
     </div>
   );

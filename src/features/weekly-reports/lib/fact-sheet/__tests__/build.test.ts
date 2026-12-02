@@ -26,8 +26,8 @@ function fullWeek(overrides: Partial<TraineeWeekInput> = {}): TraineeWeekInput {
         worked_on_per_trainee: { [ME]: { details: "3 סטים של קפיצות", categories: ["סריקות"] } },
         injuries_trainee_ids: [ME],
         injuries_per_trainee: { [ME]: { details: "PLANTED-INJURY" } },
-        complaints_trainee_ids: [ME],
-        complaints_details: `PLANTED-COMPLAINT ${PHONE}`,
+        mental_state_trainee_ids: [ME],
+        mental_state_details: `PLANTED-MENTAL ${PHONE}`,
       }),
       shiftReport({ id: "report-2", report_date: "2026-11-17", injuries_trainee_ids: [ME], injuries_details: "PLANTED-INJURY" }),
     ],
@@ -112,7 +112,7 @@ describe("buildFactSheet", () => {
     const { holds } = buildFactSheet(fullWeek());
     expect(holds).toEqual([
       { code: "sensitive", text: "דוח משמרת מ-17/11 מציין פציעות" },
-      { code: "sensitive", text: "דוח משמרת מ-17/11 מציין תלונות" },
+      { code: "sensitive", text: "דוח משמרת מ-17/11 מציין מצב נפשי" },
       { code: "sensitive", text: "תגית כאב או פציעה מ-17/11" },
     ]);
   });

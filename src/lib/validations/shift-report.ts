@@ -93,32 +93,7 @@ export const shiftReportSchema = z.object({
   mental_state_details: optionalText,
   mental_state_per_trainee: z.record(z.string(), perTraineeEntry).optional(),
 
-  has_complaints: z.boolean(),
-  complaints_trainee_ids: z.array(z.string()),
-  complaints_details: optionalText,
-  complaints_per_trainee: z.record(z.string(), perTraineeEntry).optional(),
-
-  has_insufficient_attention: z.boolean(),
-  insufficient_attention_trainee_ids: z.array(z.string()),
-  insufficient_attention_details: optionalText,
-  insufficient_attention_per_trainee: z.record(z.string(), perTraineeEntry).optional(),
-
-  has_pro_candidates: z.boolean(),
-  pro_candidates_trainee_ids: z.array(z.string()),
-  pro_candidates_details: optionalText,
-  pro_candidates_per_trainee: z.record(z.string(), perTraineeEntry).optional(),
-
-  has_social_skills: z.boolean(),
-  social_skills_trainee_ids: z.array(z.string()),
-  social_skills_details: optionalText,
-  social_skills_per_trainee: z.record(z.string(), perTraineeEntry).optional(),
-
   // Step: Communication with trainees & parents
-  has_homework: z.boolean(),
-  homework_trainee_ids: z.array(z.string()),
-  homework_details: optionalText,
-  homework_per_trainee: z.record(z.string(), perTraineeEntry).optional(),
-
   has_video_feedback: z.boolean(),
   video_feedback_trainee_ids: z.array(z.string()),
   video_feedback_details: optionalText,
@@ -145,6 +120,9 @@ export const shiftReportSchema = z.object({
 
   facility_cleaned_scheduled: z.boolean(),
   facility_not_cleaned_reason: optionalText,
+
+  // Last: the coach's own free-text notes
+  trainer_notes: optionalText,
 });
 
 export type ShiftReportFormData = z.infer<typeof shiftReportSchema>;
@@ -179,26 +157,6 @@ export const DEFAULT_SHIFT_REPORT: ShiftReportFormData = {
   mental_state_trainee_ids: [],
   mental_state_details: "",
   mental_state_per_trainee: {},
-  has_complaints: false,
-  complaints_trainee_ids: [],
-  complaints_details: "",
-  complaints_per_trainee: {},
-  has_insufficient_attention: false,
-  insufficient_attention_trainee_ids: [],
-  insufficient_attention_details: "",
-  insufficient_attention_per_trainee: {},
-  has_pro_candidates: false,
-  pro_candidates_trainee_ids: [],
-  pro_candidates_details: "",
-  pro_candidates_per_trainee: {},
-  has_social_skills: false,
-  social_skills_trainee_ids: [],
-  social_skills_details: "",
-  social_skills_per_trainee: {},
-  has_homework: false,
-  homework_trainee_ids: [],
-  homework_details: "",
-  homework_per_trainee: {},
   has_video_feedback: false,
   video_feedback_trainee_ids: [],
   video_feedback_details: "",
@@ -217,4 +175,18 @@ export const DEFAULT_SHIFT_REPORT: ShiftReportFormData = {
   facility_not_clean_reason: "",
   facility_cleaned_scheduled: true,
   facility_not_cleaned_reason: "",
+  trainer_notes: "",
 };
+
+const SHIFT_REPORT_FIELDS = Object.keys(shiftReportSchema.shape) as ReadonlyArray<keyof ShiftReportFormData>;
+
+/**
+ * The report's values limited to the schema's own fields. A draft restored from
+ * before a question was removed can still carry that question's keys, and the
+ * table no longer has those columns.
+ */
+export function pickShiftReportFields(values: ShiftReportFormData): ShiftReportFormData {
+  return Object.fromEntries(
+    SHIFT_REPORT_FIELDS.filter((key) => key in values).map((key) => [key, values[key]]),
+  ) as ShiftReportFormData;
+}

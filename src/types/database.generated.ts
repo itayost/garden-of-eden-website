@@ -4790,9 +4790,6 @@ export type Database = {
           achievements_details: string | null
           achievements_per_trainee: Json | null
           achievements_trainee_ids: string[] | null
-          complaints_details: string | null
-          complaints_per_trainee: Json
-          complaints_trainee_ids: string[] | null
           discipline_details: string | null
           discipline_per_trainee: Json
           discipline_trainee_ids: string[] | null
@@ -4802,31 +4799,20 @@ export type Database = {
           facility_not_clean_reason: string | null
           facility_not_cleaned_reason: string | null
           has_achievements: boolean
-          has_complaints: boolean
           has_discipline_issues: boolean
           has_external_visitors: boolean
-          has_homework: boolean
           has_injuries: boolean
-          has_insufficient_attention: boolean
           has_parent_complaints: boolean
           has_parent_seeking_staff: boolean
           has_physical_limitations: boolean
           has_poor_mental_state: boolean
           has_praise: boolean
-          has_pro_candidates: boolean
-          has_social_skills: boolean
           has_video_feedback: boolean
           has_worked_on_focus: boolean
-          homework_details: string | null
-          homework_per_trainee: Json
-          homework_trainee_ids: string[]
           id: string
           injuries_details: string | null
           injuries_per_trainee: Json
           injuries_trainee_ids: string[] | null
-          insufficient_attention_details: string | null
-          insufficient_attention_per_trainee: Json
-          insufficient_attention_trainee_ids: string[] | null
           limitations_details: string | null
           limitations_per_trainee: Json
           limitations_trainee_ids: string[] | null
@@ -4841,17 +4827,12 @@ export type Database = {
           praise_details: string | null
           praise_per_trainee: Json
           praise_trainee_ids: string[]
-          pro_candidates_details: string | null
-          pro_candidates_per_trainee: Json
-          pro_candidates_trainee_ids: string[] | null
           report_date: string
-          social_skills_details: string | null
-          social_skills_per_trainee: Json
-          social_skills_trainee_ids: string[] | null
           submitted_at: string | null
           trained_new_trainees: boolean
           trainer_id: string
           trainer_name: string
+          trainer_notes: string | null
           updated_at: string | null
           video_feedback_details: string | null
           video_feedback_per_trainee: Json
@@ -4864,9 +4845,6 @@ export type Database = {
           achievements_details?: string | null
           achievements_per_trainee?: Json | null
           achievements_trainee_ids?: string[] | null
-          complaints_details?: string | null
-          complaints_per_trainee?: Json
-          complaints_trainee_ids?: string[] | null
           discipline_details?: string | null
           discipline_per_trainee?: Json
           discipline_trainee_ids?: string[] | null
@@ -4876,31 +4854,20 @@ export type Database = {
           facility_not_clean_reason?: string | null
           facility_not_cleaned_reason?: string | null
           has_achievements?: boolean
-          has_complaints?: boolean
           has_discipline_issues?: boolean
           has_external_visitors?: boolean
-          has_homework?: boolean
           has_injuries?: boolean
-          has_insufficient_attention?: boolean
           has_parent_complaints?: boolean
           has_parent_seeking_staff?: boolean
           has_physical_limitations?: boolean
           has_poor_mental_state?: boolean
           has_praise?: boolean
-          has_pro_candidates?: boolean
-          has_social_skills?: boolean
           has_video_feedback?: boolean
           has_worked_on_focus?: boolean
-          homework_details?: string | null
-          homework_per_trainee?: Json
-          homework_trainee_ids?: string[]
           id?: string
           injuries_details?: string | null
           injuries_per_trainee?: Json
           injuries_trainee_ids?: string[] | null
-          insufficient_attention_details?: string | null
-          insufficient_attention_per_trainee?: Json
-          insufficient_attention_trainee_ids?: string[] | null
           limitations_details?: string | null
           limitations_per_trainee?: Json
           limitations_trainee_ids?: string[] | null
@@ -4915,17 +4882,12 @@ export type Database = {
           praise_details?: string | null
           praise_per_trainee?: Json
           praise_trainee_ids?: string[]
-          pro_candidates_details?: string | null
-          pro_candidates_per_trainee?: Json
-          pro_candidates_trainee_ids?: string[] | null
           report_date: string
-          social_skills_details?: string | null
-          social_skills_per_trainee?: Json
-          social_skills_trainee_ids?: string[] | null
           submitted_at?: string | null
           trained_new_trainees?: boolean
           trainer_id: string
           trainer_name: string
+          trainer_notes?: string | null
           updated_at?: string | null
           video_feedback_details?: string | null
           video_feedback_per_trainee?: Json
@@ -4938,9 +4900,6 @@ export type Database = {
           achievements_details?: string | null
           achievements_per_trainee?: Json | null
           achievements_trainee_ids?: string[] | null
-          complaints_details?: string | null
-          complaints_per_trainee?: Json
-          complaints_trainee_ids?: string[] | null
           discipline_details?: string | null
           discipline_per_trainee?: Json
           discipline_trainee_ids?: string[] | null
@@ -4950,31 +4909,20 @@ export type Database = {
           facility_not_clean_reason?: string | null
           facility_not_cleaned_reason?: string | null
           has_achievements?: boolean
-          has_complaints?: boolean
           has_discipline_issues?: boolean
           has_external_visitors?: boolean
-          has_homework?: boolean
           has_injuries?: boolean
-          has_insufficient_attention?: boolean
           has_parent_complaints?: boolean
           has_parent_seeking_staff?: boolean
           has_physical_limitations?: boolean
           has_poor_mental_state?: boolean
           has_praise?: boolean
-          has_pro_candidates?: boolean
-          has_social_skills?: boolean
           has_video_feedback?: boolean
           has_worked_on_focus?: boolean
-          homework_details?: string | null
-          homework_per_trainee?: Json
-          homework_trainee_ids?: string[]
           id?: string
           injuries_details?: string | null
           injuries_per_trainee?: Json
           injuries_trainee_ids?: string[] | null
-          insufficient_attention_details?: string | null
-          insufficient_attention_per_trainee?: Json
-          insufficient_attention_trainee_ids?: string[] | null
           limitations_details?: string | null
           limitations_per_trainee?: Json
           limitations_trainee_ids?: string[] | null
@@ -4989,17 +4937,12 @@ export type Database = {
           praise_details?: string | null
           praise_per_trainee?: Json
           praise_trainee_ids?: string[]
-          pro_candidates_details?: string | null
-          pro_candidates_per_trainee?: Json
-          pro_candidates_trainee_ids?: string[] | null
           report_date?: string
-          social_skills_details?: string | null
-          social_skills_per_trainee?: Json
-          social_skills_trainee_ids?: string[] | null
           submitted_at?: string | null
           trained_new_trainees?: boolean
           trainer_id?: string
           trainer_name?: string
+          trainer_notes?: string | null
           updated_at?: string | null
           video_feedback_details?: string | null
           video_feedback_per_trainee?: Json
