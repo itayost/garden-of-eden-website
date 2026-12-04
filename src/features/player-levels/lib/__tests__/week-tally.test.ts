@@ -3,6 +3,7 @@ import type { RosterAttendance } from "@/lib/attendance/types";
 import {
   completedWeeks,
   frozenInWeek,
+  startedBy,
   tallyWeek,
   targetForWeek,
   trainingsInWeek,
@@ -60,6 +61,15 @@ describe("trainingsInWeek", () => {
   it("adds an Arbox entrance only on a day with no attended Roster row", () => {
     const roster = [row("2026-12-07")];
     expect(trainingsInWeek(roster, ["2026-12-07", "2026-12-08", "2026-12-08", "2026-12-14"], WEEK)).toBe(2);
+  });
+});
+
+describe("startedBy", () => {
+  it("counts today's training only once it starts", () => {
+    const now = { date: "2026-12-08", minutes: 17 * 60 };
+    expect(startedBy(row("2026-12-07"), now)).toBe(true);
+    expect(startedBy(row("2026-12-08"), now)).toBe(true);
+    expect(startedBy(row("2026-12-08", { startTime: "18:30" }), now)).toBe(false);
   });
 });
 

@@ -44,12 +44,12 @@ describe("levelCardView", () => {
     const view = levelCardView({ totalPoints: 1410, streakWeeks: 9, weekTrained: 1, weekTarget: 2 });
     expect(view.standing.level).toBe(8);
     expect(view).toMatchObject({ multiplier: 1.5, weekPending: 15, weekMet: false });
-    expect(view.nextStep).toEqual({ weeksLeft: 3, multiplier: 2 });
+    expect(view.nextStep).toEqual({ weeksLeft: 3, multiplier: 2, perTraining: 20 });
   });
 
   it("counts a met week toward the next step", () => {
     const view = levelCardView({ totalPoints: 0, streakWeeks: 3, weekTrained: 1, weekTarget: 1 });
-    expect(view.nextStep).toEqual({ weeksLeft: 0, multiplier: 1.2 });
+    expect(view.nextStep).toEqual({ weeksLeft: 0, multiplier: 1.2, perTraining: 12 });
   });
 });
 

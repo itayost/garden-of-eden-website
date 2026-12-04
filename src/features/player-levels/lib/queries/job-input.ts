@@ -6,7 +6,7 @@
  */
 import "server-only";
 
-import { loadArboxEntrances } from "@/lib/attendance/arbox";
+import { loadArboxEntrances, type ArboxEntrances } from "@/lib/attendance/arbox";
 import { loadFreezeSpans } from "@/lib/attendance/freezes";
 import { must, type Db } from "@/lib/attendance/read";
 import { loadRosterAttendance } from "@/lib/attendance/roster";
@@ -14,8 +14,9 @@ import type { ArboxEntrance, FreezeSpan, RosterAttendance } from "@/lib/attendan
 import { resolvePlanQueue } from "@/lib/plans/plan-queue";
 import { readAllPages, readInChunks } from "@/lib/supabase/in-chunks";
 import { unique } from "@/lib/utils/collections";
+import { addDays } from "@/lib/utils/iso-date";
 import { loadChargeableQueueRows, loadStoredPlans } from "@/features/plans/lib/queries";
-import type { PlanSpan, TraineeWeeks } from "../week-tally";
+import { weekEndOf, type PlanSpan, type TraineeWeeks } from "../week-tally";
 import { statusTable, weeksTable, type LevelStatusRow } from "./tables";
 
 interface TraineeRead {
@@ -88,6 +89,30 @@ async function loadPlanSpans(db: Db, ids: readonly string[], today: string): Pro
   );
 }
 
+/**
+ * The Arbox entrances from `from` to `today`, one read per week: Arbox's
+ * report stops at 20 pages of 500 without saying so, and a backlog of weeks
+ * in one read could pass it, turning cut days into missed weeks for good.
+ */
+async function loadArboxByWeek(
+  profiles: readonly { id: string; arboxUserId: number | null }[],
+  from: string,
+  today: string,
+): Promise<ArboxEntrances> {
+  const reads: ArboxEntrances[] = [];
+  for (let start = from; start <= today; start = addDays(weekEndOf(start), 1)) {
+    const end = weekEndOf(start) < today ? weekEndOf(start) : today;
+    const read = await loadArboxEntrances(profiles, start, end);
+    if (read.failed) return { byProfile: new Map(), failed: true };
+    reads.push(read);
+  }
+  const byProfile = new Map<string, ArboxEntrance[]>();
+  for (const read of reads) {
+    for (const [id, entrances] of read.byProfile) byProfile.set(id, [...(byProfile.get(id) ?? []), ...entrances]);
+  }
+  return { byProfile, failed: false };
+}
+
 export interface JobInput {
   traineeIds: string[];
   statuses: Map<string, LevelStatusRow>;
@@ -99,7 +124,7 @@ export async function loadJobInput(db: Db, from: string, today: string): Promise
   const ids = unique(trainees.map((t) => t.id));
   const [roster, arbox, freezes, plans] = await Promise.all([
     loadRosterAttendance(db, ids, from, today),
-    loadArboxEntrances(
+    loadArboxByWeek(
       trainees.map((t) => ({ id: t.id, arboxUserId: t.arbox_user_id })),
       from,
       today,

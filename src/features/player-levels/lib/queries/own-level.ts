@@ -3,20 +3,25 @@
  * and last night's week in progress, plus this week's Roster read live, so a
  * training booked and held today shows before the night's job. Reads only.
  * Service role: the level tables have no browser grants; the caller passes
- * the id of a Trainee it already checked.
+ * the id of a Trainee it already checked. Null before the first week that
+ * earns points, so the card never promises points the job will not give.
  */
 import "server-only";
 
 import { loadRosterAttendance } from "@/lib/attendance/roster";
+import type { IsraelNow } from "@/lib/schedule/booking-rules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readAllPages } from "@/lib/supabase/in-chunks";
 import { levelCardView, type LevelCardView } from "../level-card";
-import { trainingsInWeek, weekStartOf } from "../week-tally";
+import { POINTS_FROM_WEEK } from "../week-points";
+import { startedBy, trainingsInWeek, weekStartOf } from "../week-tally";
 import { pointsTable, statusTable, type LevelStatusRow } from "./tables";
 
-export async function loadOwnLevel(traineeId: string, today: string): Promise<LevelCardView | null> {
-  const db = createAdminClient();
+export async function loadOwnLevel(traineeId: string, now: IsraelNow): Promise<LevelCardView | null> {
+  const today = now.date;
   const week = weekStartOf(today);
+  if (week < POINTS_FROM_WEEK) return null;
+  const db = createAdminClient();
   try {
     const [points, status, roster] = await Promise.all([
       readAllPages<{ points: number }>(() =>
@@ -34,7 +39,11 @@ export async function loadOwnLevel(traineeId: string, today: string): Promise<Le
     return levelCardView({
       totalPoints: points.data.reduce((sum, row) => sum + row.points, 0),
       streakWeeks: status.data?.streak_weeks ?? 0,
-      weekTrained: trainingsInWeek(roster.get(traineeId) ?? [], current?.week_arbox_dates ?? [], week),
+      weekTrained: trainingsInWeek(
+        (roster.get(traineeId) ?? []).filter((row) => startedBy(row, now)),
+        current?.week_arbox_dates ?? [],
+        week,
+      ),
       weekTarget: current?.week_target ?? 1,
     });
   } catch (error) {

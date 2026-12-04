@@ -5,13 +5,13 @@ import { toast } from "sonner";
 import { readSeenLevel, writeSeenLevel } from "../lib/seen-level";
 
 /**
- * Celebrates a new level once on this device: the last level seen is kept in
+ * Celebrates a new level once on this device: the Trainee's last level seen is kept in
  * localStorage, and a first visit only records it.
  */
-export function LevelUpWatcher({ level, tier }: { level: number; tier: string }) {
+export function LevelUpWatcher({ traineeId, level, tier }: { traineeId: string; level: number; tier: string }) {
   useEffect(() => {
-    const seen = readSeenLevel();
-    writeSeenLevel(level);
+    const seen = readSeenLevel(traineeId);
+    writeSeenLevel(traineeId, level);
     if (seen === null || level <= seen) return;
     toast.success(
       <div className="flex flex-col gap-0.5">
@@ -20,7 +20,7 @@ export function LevelUpWatcher({ level, tier }: { level: number; tier: string })
       </div>,
       { duration: 6000 },
     );
-  }, [level, tier]);
+  }, [traineeId, level, tier]);
 
   return null;
 }

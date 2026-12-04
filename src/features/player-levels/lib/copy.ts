@@ -1,4 +1,7 @@
-/** The level card's Hebrew lines. Pure. */
+/**
+ * The level card's Hebrew lines. Pure. Written for a ten year old: points per
+ * training rather than a bare multiplier, and no gendered verbs.
+ */
 import type { LevelCardView } from "./level-card";
 import { multiplierLabel } from "./level-card";
 
@@ -9,24 +12,49 @@ export function toNextLine(view: LevelCardView): string {
 }
 
 export function streakLine(view: LevelCardView): string {
-  if (view.streakWeeks === 0) return "עוד לא התחלת רצף";
-  return view.streakWeeks === 1 ? "שבוע אחד ברצף" : `${view.streakWeeks} שבועות ברצף`;
+  if (view.streakWeeks === 0) {
+    return view.standing.total === 0 ? `האימון הראשון שווה ${view.perTraining} נקודות` : "הרצף מתחיל באימון הבא";
+  }
+  return view.streakWeeks === 1 ? "שבוע מלא אחד ברצף" : `${view.streakWeeks} שבועות מלאים ברצף`;
 }
 
 export function weekLine(view: LevelCardView): string {
-  const done = `${view.weekTrained} מתוך ${view.weekTarget}`;
-  return view.weekTarget === 1 ? `אימונים השבוע: ${done}` : `אימונים השבוע: ${done} (יעד השבוע ${view.weekTarget})`;
+  return `אימונים השבוע: ${view.weekTrained} מתוך ${view.weekTarget}`;
 }
 
-export function nextStepLine(view: LevelCardView): string | null {
-  if (!view.nextStep) return "הגעת למכפיל הכי גבוה";
-  const label = multiplierLabel(view.nextStep.multiplier);
-  if (view.nextStep.weeksLeft === 0) return `השבוע הזה מעלה אותך למכפיל ${label}`;
-  if (view.nextStep.weeksLeft === 1) return `עוד שבוע מלא אחד למכפיל ${label}`;
-  return `עוד ${view.nextStep.weeksLeft} שבועות מלאים למכפיל ${label}`;
+/** The pill's spoken text: the multiplier and what it means. */
+export function multiplierSpoken(view: LevelCardView): string {
+  return `מכפיל ${multiplierLabel(view.multiplier)}: כל אימון שווה ${view.perTraining} נקודות`;
+}
+
+export interface NextStepLine {
+  text: string;
+  /** The top multiplier: the best a player can reach, shown as such. */
+  top: boolean;
+}
+
+export function nextStepLine(view: LevelCardView): NextStepLine {
+  if (!view.nextStep) return { text: `מכפיל השיא: כל אימון שווה ${view.perTraining} נקודות`, top: true };
+  const worth = `כל אימון יהיה שווה ${view.nextStep.perTraining} נקודות`;
+  if (view.nextStep.weeksLeft === 0) return { text: `מהשבוע הבא ${worth}`, top: false };
+  if (view.nextStep.weeksLeft === 1) return { text: `עוד שבוע מלא אחד, ו${worth}`, top: false };
+  return { text: `עוד ${view.nextStep.weeksLeft} שבועות מלאים, ו${worth}`, top: false };
 }
 
 export function pendingLine(view: LevelCardView): string | null {
   if (view.weekPending === 0) return null;
   return `${n(view.weekPending)} נקודות מהשבוע הזה ייכנסו ביום ראשון`;
+}
+
+/** "How do I earn points", for the card's fold. */
+export function howItWorks(weekTarget: number): string[] {
+  return [
+    "כל אימון שווה 10 נקודות, כפול המכפיל.",
+    weekTarget > 1
+      ? `שבוע מלא: ${weekTarget} אימונים בשבוע (ראשון עד שבת).`
+      : "שבוע מלא: לפחות אימון אחד בשבוע (ראשון עד שבת).",
+    "4 שבועות מלאים ברצף מעלים את המכפיל: פי 1.2, אחרי 8 פי 1.5, אחרי 12 פי 2.",
+    "שבוע בלי אימונים מוריד את המכפיל שלב אחד. שבוע בהקפאה או שהמועדון סגור לא שובר את הרצף.",
+    "הנקודות של השבוע נכנסות ביום ראשון בבוקר, והן מעלות רמה.",
+  ];
 }

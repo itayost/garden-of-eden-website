@@ -8,6 +8,7 @@ import { ArrowLeft, Salad } from "lucide-react";
 import type { PlayerGoalRow } from "@/types/database";
 import { hebrewWeekday } from "@/lib/utils/date";
 import { israelToday } from "@/lib/utils/tasks";
+import { israelMinutesOfDay } from "@/lib/utils/israel-time";
 import { ActionTile, type ActionTileIcon } from "@/components/dashboard/ActionTile";
 import { LevelCard } from "@/features/player-levels/components/LevelCard";
 import { loadOwnLevel } from "@/features/player-levels/lib/queries/own-level";
@@ -73,7 +74,7 @@ export default async function DashboardPage() {
     supabase.from("video_progress").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("watched", true) as unknown as { count: number | null },
     supabase.from("player_goals").select("*").eq("user_id", userId).order("created_at", { ascending: false }) as unknown as { data: PlayerGoalRow[] | null },
     supabase.from("user_achievements").select("id, achievement_id, badge_type, unlocked_at, celebrated").eq("user_id", userId).order("unlocked_at", { ascending: false }) as unknown as { data: UserAchievementRow[] | null },
-    loadOwnLevel(userId, israelToday()),
+    loadOwnLevel(userId, { date: israelToday(), minutes: israelMinutesOfDay(new Date()) }),
     getOwnNextGame(),
     getOwnClipWithSignedUrl(),
     loadOwnPlanQueue(israelToday()),
@@ -141,7 +142,7 @@ export default async function DashboardPage() {
       </div>
 
       <TraineeNotices notices={notices} />
-      {level && <LevelCard view={level} />}
+      {level && <LevelCard view={level} traineeId={user.id} />}
       <Suspense fallback={null}>
         <ParentPhoneSection userId={user.id} />
       </Suspense>

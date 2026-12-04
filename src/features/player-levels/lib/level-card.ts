@@ -20,13 +20,15 @@ export interface LevelCardView {
   standing: LevelStanding;
   streakWeeks: number;
   multiplier: number;
+  /** What one training is worth now. */
+  perTraining: number;
   weekTrained: number;
   weekTarget: number;
   weekMet: boolean;
   /** Points this week will add when it ends. */
   weekPending: number;
   /** Full weeks still needed for the next multiplier, counting this one once it is met. */
-  nextStep: { weeksLeft: number; multiplier: number } | null;
+  nextStep: { weeksLeft: number; multiplier: number; perTraining: number } | null;
 }
 
 export function levelCardView(input: LevelCardInput): LevelCardView {
@@ -37,11 +39,16 @@ export function levelCardView(input: LevelCardInput): LevelCardView {
     standing: levelFor(input.totalPoints),
     streakWeeks: input.streakWeeks,
     multiplier,
+    perTraining: trainingPoints(1, multiplier),
     weekTrained: input.weekTrained,
     weekTarget: input.weekTarget,
     weekMet,
     weekPending: trainingPoints(input.weekTrained, multiplier),
-    nextStep: next && { ...next, weeksLeft: Math.max(0, next.weeksLeft - (weekMet ? 1 : 0)) },
+    nextStep: next && {
+      ...next,
+      weeksLeft: Math.max(0, next.weeksLeft - (weekMet ? 1 : 0)),
+      perTraining: trainingPoints(1, next.multiplier),
+    },
   };
 }
 

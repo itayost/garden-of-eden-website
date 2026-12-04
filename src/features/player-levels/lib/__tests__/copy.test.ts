@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { levelCardView } from "../level-card";
-import { nextStepLine, pendingLine, streakLine, toNextLine, weekLine } from "../copy";
+import { howItWorks, multiplierSpoken, nextStepLine, pendingLine, streakLine, toNextLine, weekLine } from "../copy";
 
 const view = (over: Partial<Parameters<typeof levelCardView>[0]> = {}) =>
   levelCardView({ totalPoints: 1410, streakWeeks: 9, weekTrained: 1, weekTarget: 2, ...over });
@@ -10,25 +10,37 @@ describe("level card lines", () => {
     expect(toNextLine(view())).toBe("עוד 90 נקודות לרמה 9");
   });
 
-  it("names the streak", () => {
-    expect(streakLine(view({ streakWeeks: 0 }))).toBe("עוד לא התחלת רצף");
-    expect(streakLine(view({ streakWeeks: 1 }))).toBe("שבוע אחד ברצף");
-    expect(streakLine(view())).toBe("9 שבועות ברצף");
+  it("names the streak, and opens a new player with what a training is worth", () => {
+    expect(streakLine(view({ totalPoints: 0, streakWeeks: 0 }))).toBe("האימון הראשון שווה 10 נקודות");
+    expect(streakLine(view({ streakWeeks: 0 }))).toBe("הרצף מתחיל באימון הבא");
+    expect(streakLine(view({ streakWeeks: 1 }))).toBe("שבוע מלא אחד ברצף");
+    expect(streakLine(view())).toBe("9 שבועות מלאים ברצף");
   });
 
-  it("names the week's target only when it is more than one", () => {
-    expect(weekLine(view())).toBe("אימונים השבוע: 1 מתוך 2 (יעד השבוע 2)");
-    expect(weekLine(view({ weekTarget: 1, weekTrained: 0 }))).toBe("אימונים השבוע: 0 מתוך 1");
+  it("names the week once", () => {
+    expect(weekLine(view())).toBe("אימונים השבוע: 1 מתוך 2");
   });
 
-  it("names the next multiplier", () => {
-    expect(nextStepLine(view())).toBe("עוד 3 שבועות מלאים למכפיל x2");
-    expect(nextStepLine(view({ streakWeeks: 3, weekTrained: 2 }))).toBe("השבוע הזה מעלה אותך למכפיל x1.2");
-    expect(nextStepLine(view({ streakWeeks: 12 }))).toBe("הגעת למכפיל הכי גבוה");
+  it("speaks the multiplier as points per training", () => {
+    expect(multiplierSpoken(view())).toBe("מכפיל x1.5: כל אימון שווה 15 נקודות");
+  });
+
+  it("names the next multiplier by what a training will be worth", () => {
+    expect(nextStepLine(view())).toEqual({ text: "עוד 3 שבועות מלאים, וכל אימון יהיה שווה 20 נקודות", top: false });
+    expect(nextStepLine(view({ streakWeeks: 6, weekTrained: 2 })).text).toBe(
+      "עוד שבוע מלא אחד, וכל אימון יהיה שווה 15 נקודות",
+    );
+    expect(nextStepLine(view({ streakWeeks: 3, weekTrained: 2 })).text).toBe("מהשבוע הבא כל אימון יהיה שווה 12 נקודות");
+    expect(nextStepLine(view({ streakWeeks: 12 }))).toEqual({ text: "מכפיל השיא: כל אימון שווה 20 נקודות", top: true });
   });
 
   it("shows the week's points only when there are some", () => {
     expect(pendingLine(view())).toBe("15 נקודות מהשבוע הזה ייכנסו ביום ראשון");
     expect(pendingLine(view({ weekTrained: 0 }))).toBeNull();
+  });
+
+  it("explains the week by its own target", () => {
+    expect(howItWorks(2)[1]).toBe("שבוע מלא: 2 אימונים בשבוע (ראשון עד שבת).");
+    expect(howItWorks(1)[1]).toBe("שבוע מלא: לפחות אימון אחד בשבוע (ראשון עד שבת).");
   });
 });

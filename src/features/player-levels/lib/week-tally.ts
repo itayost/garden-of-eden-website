@@ -9,7 +9,7 @@
  * attended Roster row, so one training seen in both is counted once.
  */
 import type { FreezeSpan, RosterAttendance } from "@/lib/attendance/types";
-import { weekBounds } from "@/lib/schedule/booking-rules";
+import { timeToMinutes, weekBounds, type IsraelNow } from "@/lib/schedule/booking-rules";
 import { addDays } from "@/lib/utils/iso-date";
 import type { PlanKind } from "@/types/plans";
 import type { WeekOutcome } from "./streak";
@@ -36,6 +36,11 @@ const inWeek = (date: string, weekStart: string) => date >= weekStart && date <=
 
 /** Whether a Roster row is a training the Trainee came to. */
 export const attended = (row: RosterAttendance) => row.counts && !row.lateCancel;
+
+/** Whether the row's training has started by `now`: a later booking today is not a training yet. */
+export function startedBy(row: RosterAttendance, now: IsraelNow): boolean {
+  return row.date < now.date || (row.date === now.date && timeToMinutes(row.startTime) <= now.minutes);
+}
 
 export function trainingsInWeek(
   roster: readonly RosterAttendance[],
