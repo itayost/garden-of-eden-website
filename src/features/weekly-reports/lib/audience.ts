@@ -8,6 +8,7 @@
  * Trainee who trains through Arbox only is never told we missed them.
  */
 import { type AudienceCandidate, inSurveyAudience } from "@/features/surveys/lib/audience";
+import type { FreezeSpan } from "@/lib/attendance/types";
 import { reportWeekEnd, reportWeekStart, weeksBetween } from "./report-week";
 
 export type ReportMode = "off" | "approval" | "automatic";
@@ -63,12 +64,6 @@ export function trainingDays(
 }
 
 /** A Freeze; `endedOn` is the Israel day of `ended_at` when it was ended early. */
-export interface FreezeSpan {
-  startsOn: string;
-  endsOn: string | null;
-  endedOn: string | null;
-}
-
 /**
  * Whether the Freeze covers any day of the week: it starts on or before the
  * week's Thursday, and it neither ended nor was ended early before the week's

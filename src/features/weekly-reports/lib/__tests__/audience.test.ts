@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { AudienceCandidate } from "@/features/surveys/lib/audience";
+import type { FreezeSpan } from "@/lib/attendance/types";
 import {
-  type FreezeSpan,
   type ReportSetting,
   classifyWeek,
   freezeTouchesWeek,

@@ -8,12 +8,12 @@
  * counts as training, a failed Arbox read turns "התגעגענו" off, and a Freeze
  * on any day of the week means nothing goes out.
  */
+import type { FreezeSpan } from "@/lib/attendance/types";
 import {
   classifyWeek,
   freezeTouchesWeek,
   missedYouAllowed,
   trainingDays,
-  type FreezeSpan,
   type ReportSetting,
   type TrainingRow,
   type WeekKind,

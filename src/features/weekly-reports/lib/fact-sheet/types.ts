@@ -9,6 +9,7 @@
  */
 
 import type { Checkin } from "@/features/checkins/lib/checkin";
+import type { ArboxEntrance, RosterAttendance } from "@/lib/attendance/types";
 import type { NutritionMeasurementRow, SleepRange } from "@/features/nutrition/types";
 import type { QuickTagKey } from "@/features/quick-tags/lib/tags";
 import type { GroupStats } from "@/lib/assessment-to-rating";
@@ -53,17 +54,6 @@ export const MISSING_GENDER_HOLD: HoldReason = { code: "missing_gender", text: "
 // The input: one Trainee, one Report week
 // ---------------------------------------------------------------------------
 
-export interface WeekRosterRow {
-  date: string;
-  startTime: string;
-  focus: string | null;
-  slotId: string;
-  /** rowCounts() of the row, worked out by the loader. */
-  counts: boolean;
-  lateCancel: boolean;
-  trainerFirstNames: string[];
-}
-
 export interface WeekTag {
   slotId: string;
   date: string;
@@ -86,11 +76,6 @@ export interface WeekExercise {
 export interface WeekSession {
   date: string;
   exercises: WeekExercise[];
-}
-
-export interface ArboxEntrance {
-  date: string;
-  className: string | null;
 }
 
 /** The measurement columns the Fact sheet reads. */
@@ -126,7 +111,7 @@ export interface TraineeWeekInput {
     ageGroup: string | null;
     branchNames: string[];
   };
-  roster: WeekRosterRow[];
+  roster: RosterAttendance[];
   arbox: ArboxEntrance[];
   /** The week's Shift reports that name the Trainee. */
   shiftReports: ShiftReportForNotes[];
