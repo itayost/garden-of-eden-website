@@ -9,9 +9,9 @@
  */
 
 import type { Checkin } from "@/features/checkins/lib/checkin";
-import type { ArboxEntrance, RosterAttendance } from "@/lib/attendance/types";
 import type { NutritionMeasurementRow, SleepRange } from "@/features/nutrition/types";
 import type { QuickTagKey } from "@/features/quick-tags/lib/tags";
+import type { ArboxEntrance, RosterAttendance } from "@/lib/attendance/types";
 import type { GroupStats } from "@/lib/assessment-to-rating";
 import type { Gender } from "@/lib/profile/gender";
 import type { ShiftReportForNotes } from "@/lib/utils/trainee-notes";

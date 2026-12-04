@@ -63,7 +63,6 @@ export function trainingDays(
   return [...new Set([...counted, ...arboxDates])].sort();
 }
 
-/** A Freeze; `endedOn` is the Israel day of `ended_at` when it was ended early. */
 /**
  * Whether the Freeze covers any day of the week: it starts on or before the
  * week's Thursday, and it neither ended nor was ended early before the week's
