@@ -3,7 +3,6 @@
 import { useRef, type KeyboardEvent } from "react";
 import { type UseFormReturn, useWatch } from "react-hook-form";
 import { Check } from "lucide-react";
-import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import {
   EXCEPTION_KINDS,
@@ -12,11 +11,14 @@ import {
   type ExceptionKind,
   type ShiftReportFormData,
 } from "@/lib/validations/shift-report";
+import type { ReportField, ReportProblem } from "@/lib/shift-report/steps";
 import { ChipToggle } from "./ChipToggle";
+import { FieldError, LimitedTextarea, errorId, fieldId, problemFor } from "./ReportFields";
 
 interface StepWrapUpProps {
   form: UseFormReturn<ShiftReportFormData>;
   names: ReadonlyMap<string, string>;
+  problems: readonly ReportProblem[];
 }
 
 const TEXT_PLACEHOLDER: Record<ExceptionKind, string> = {
@@ -33,10 +35,14 @@ function YesNo({
   value,
   onChange,
   labelledBy,
+  invalid,
+  describedBy,
 }: {
   value: boolean | null;
   onChange: (v: boolean) => void;
   labelledBy: string;
+  invalid: boolean;
+  describedBy?: string;
 }) {
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -48,7 +54,14 @@ function YesNo({
   };
 
   return (
-    <div role="radiogroup" aria-labelledby={labelledBy} className="grid grid-cols-2 overflow-hidden rounded-lg border">
+    <div
+      role="radiogroup"
+      aria-labelledby={labelledBy}
+      aria-required="true"
+      aria-invalid={invalid || undefined}
+      aria-describedby={describedBy}
+      className={cn("grid grid-cols-2 overflow-hidden rounded-lg border", invalid && "border-destructive ring-2 ring-destructive/20")}
+    >
       {YES_NO.map((option, i) => (
         <button
           key={String(option)}
@@ -78,14 +91,19 @@ function ExceptionBlock({
   kind,
   pickedIds,
   names,
+  problems,
 }: {
   form: UseFormReturn<ShiftReportFormData>;
   kind: ExceptionKind;
   pickedIds: string[];
   names: ReadonlyMap<string, string>;
+  problems: readonly ReportProblem[];
 }) {
   const entry = useWatch({ control: form.control, name: `exceptions.${kind}` }) as ExceptionEntry;
-  const textId = `exception-${kind}`;
+    const traineesField = kind === "parents" ? null : (`${kind}_trainees` as ReportField);
+  const textField = `${kind}_text` as ReportField;
+  const traineesError = traineesField ? problemFor(problems, traineesField) : null;
+  const textError = problemFor(problems, textField);
   const toggle = (id: string) =>
     form.setValue(
       `exceptions.${kind}.traineeIds`,
@@ -95,42 +113,59 @@ function ExceptionBlock({
 
   return (
     <div className="space-y-2 rounded-xl border bg-card p-3">
-      <p className="text-sm font-semibold">{EXCEPTION_LABELS[kind]}</p>
-      {kind !== "parents" && (
-        <div className="flex flex-wrap gap-1.5">
-          {pickedIds.length === 0 ? (
-            <p className="text-sm text-muted-foreground">אין מתאמנים בדוח. אפשר להוסיף אותם בשלב הראשון.</p>
-          ) : (
-            pickedIds.map((id) => (
-              <ChipToggle key={id} size="sm" pressed={entry.traineeIds.includes(id)} onToggle={() => toggle(id)}>
-                {names.get(id) ?? "מתאמן"}
-              </ChipToggle>
-            ))
-          )}
+      <p id={`exception-${kind}-label`} className="text-sm font-semibold">
+        {EXCEPTION_LABELS[kind]}
+      </p>
+      {traineesField && (
+        <div className="space-y-1.5">
+          <div
+            id={fieldId(traineesField)}
+            role="group"
+            aria-labelledby={`exception-${kind}-label`}
+            aria-describedby={traineesError ? errorId(traineesField) : undefined}
+            tabIndex={-1}
+            className="flex flex-wrap gap-1.5 rounded-lg outline-none"
+          >
+            {pickedIds.length === 0 ? (
+              <p className="text-sm text-muted-foreground">אין מתאמנים בדוח. אפשר להוסיף אותם בשלב הראשון.</p>
+            ) : (
+              pickedIds.map((id) => (
+                <ChipToggle key={id} size="sm" pressed={entry.traineeIds.includes(id)} onToggle={() => toggle(id)}>
+                  {names.get(id) ?? "מתאמן"}
+                </ChipToggle>
+              ))
+            )}
+          </div>
+          <FieldError field={traineesField} message={traineesError} />
         </div>
       )}
-      <label htmlFor={textId} className="sr-only">
-        פרטים על {EXCEPTION_LABELS[kind]}
+      <label htmlFor={fieldId(textField)} className="sr-only">
+        מה קרה: {EXCEPTION_LABELS[kind]}
       </label>
-      <Textarea
-        id={textId}
-        rows={2}
+      <LimitedTextarea
+        id={fieldId(textField)}
+        field={textField}
+        error={textError}
         value={entry.text}
         placeholder={TEXT_PLACEHOLDER[kind]}
-        onChange={(e) => form.setValue(`exceptions.${kind}.text`, e.target.value, { shouldDirty: true })}
+        onChange={(v) => form.setValue(`exceptions.${kind}.text`, v, { shouldDirty: true })}
       />
     </div>
   );
 }
 
 /** Step 2: one question for anything the staff must know, the facility, and the coach's notes. */
-export function StepWrapUp({ form, names }: StepWrapUpProps) {
+export function StepWrapUp({ form, names, problems }: StepWrapUpProps) {
   const pickedIds = (useWatch({ control: form.control, name: "trainee_ids" }) as string[]) ?? [];
   const hasExceptions = useWatch({ control: form.control, name: "has_exceptions" }) as boolean | null;
   const kinds = (useWatch({ control: form.control, name: "exception_kinds" }) as ExceptionKind[]) ?? [];
   const facilityOk = useWatch({ control: form.control, name: "facility_ok" }) as boolean;
   const facilityProblem = (useWatch({ control: form.control, name: "facility_problem" }) as string) ?? "";
   const notes = (useWatch({ control: form.control, name: "trainer_notes" }) as string) ?? "";
+
+  const answerError = problemFor(problems, "has_exceptions");
+  const kindsError = problemFor(problems, "exception_kinds");
+  const facilityError = problemFor(problems, "facility_problem");
 
   const toggleKind = (kind: ExceptionKind) =>
     form.setValue(
@@ -145,22 +180,37 @@ export function StepWrapUp({ form, names }: StepWrapUpProps) {
         <h2 id="exceptions-heading" className="text-base font-bold">
           קרה משהו שהצוות צריך לדעת?
         </h2>
-        <YesNo
-          labelledBy="exceptions-heading"
-          value={hasExceptions}
-          onChange={(v) => form.setValue("has_exceptions", v, { shouldDirty: true })}
-        />
+        <div id={fieldId("has_exceptions")} className="space-y-1.5">
+          <YesNo
+            labelledBy="exceptions-heading"
+            value={hasExceptions}
+            invalid={answerError !== null}
+            describedBy={answerError ? errorId("has_exceptions") : undefined}
+            onChange={(v) => form.setValue("has_exceptions", v, { shouldDirty: true })}
+          />
+          <FieldError field="has_exceptions" message={answerError} />
+        </div>
         {hasExceptions && (
           <>
-            <div className="flex flex-wrap gap-2">
-              {EXCEPTION_KINDS.map((kind) => (
-                <ChipToggle key={kind} pressed={kinds.includes(kind)} onToggle={() => toggleKind(kind)}>
-                  {EXCEPTION_LABELS[kind]}
-                </ChipToggle>
-              ))}
+            <div className="space-y-1.5">
+              <div
+                id={fieldId("exception_kinds")}
+                role="group"
+                aria-label="מה קרה"
+                aria-describedby={kindsError ? errorId("exception_kinds") : undefined}
+                tabIndex={-1}
+                className="flex flex-wrap gap-2 rounded-lg outline-none"
+              >
+                {EXCEPTION_KINDS.map((kind) => (
+                  <ChipToggle key={kind} pressed={kinds.includes(kind)} onToggle={() => toggleKind(kind)}>
+                    {EXCEPTION_LABELS[kind]}
+                  </ChipToggle>
+                ))}
+              </div>
+              <FieldError field="exception_kinds" message={kindsError} />
             </div>
             {kinds.map((kind) => (
-              <ExceptionBlock key={kind} form={form} kind={kind} pickedIds={pickedIds} names={names} />
+              <ExceptionBlock key={kind} form={form} kind={kind} pickedIds={pickedIds} names={names} problems={problems} />
             ))}
           </>
         )}
@@ -186,14 +236,15 @@ export function StepWrapUp({ form, names }: StepWrapUpProps) {
         </button>
         {!facilityOk && (
           <>
-            <label htmlFor="facility-problem" className="text-sm text-muted-foreground">
+            <label htmlFor={fieldId("facility_problem")} className="text-sm text-muted-foreground">
               מה הבעיה במתקן?
             </label>
-            <Textarea
-              id="facility-problem"
-              rows={2}
+            <LimitedTextarea
+              id={fieldId("facility_problem")}
+              field="facility_problem"
+              error={facilityError}
               value={facilityProblem}
-              onChange={(e) => form.setValue("facility_problem", e.target.value, { shouldDirty: true })}
+              onChange={(v) => form.setValue("facility_problem", v, { shouldDirty: true })}
             />
           </>
         )}
@@ -203,12 +254,12 @@ export function StepWrapUp({ form, names }: StepWrapUpProps) {
         <label htmlFor="trainer-notes" className="text-base font-bold">
           הערות המאמן
         </label>
-        <Textarea
+        <LimitedTextarea
           id="trainer-notes"
           rows={3}
           placeholder="לא חובה"
           value={notes}
-          onChange={(e) => form.setValue("trainer_notes", e.target.value, { shouldDirty: true })}
+          onChange={(v) => form.setValue("trainer_notes", v, { shouldDirty: true })}
         />
       </section>
     </div>

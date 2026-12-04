@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 import { readAllPages } from "@/lib/supabase/in-chunks";
 import { ShiftReportForm, type ReportDay } from "@/components/admin/shift-report/ShiftReportForm";
@@ -57,6 +59,26 @@ export default async function EndOfShiftPage({ searchParams }: EndOfShiftPagePro
     ),
   ]);
 
+  // Without the stored report the form would open empty, and sending it would
+  // overwrite the report already filed for the day. Stop here instead.
+  if (reportResult.error) {
+    console.error("Load shift report error:", reportResult.error);
+    return (
+      <div className="mx-auto max-w-2xl space-y-6">
+        <h1 className="text-2xl font-bold sm:text-3xl">דוח סוף אימון</h1>
+        <div role="alert" className="space-y-3 rounded-xl border border-destructive/40 bg-destructive/10 p-4">
+          <p className="font-semibold text-destructive">לא הצלחנו לבדוק אם כבר נשלח דוח ליום הזה</p>
+          <p className="text-sm text-muted-foreground">
+            הטופס לא נפתח כדי לא לדרוס דוח קיים. טיוטה שמילאת במכשיר הזה נשמרה ותחזור כשהטופס ייפתח.
+          </p>
+          <Button asChild variant="outline" className="h-11">
+            <Link href={day.href}>לנסות שוב</Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   if (slotsResult.error) console.error("Load roster for shift report error:", slotsResult.error);
   if (traineesResult.error) console.error("Load trainees for shift report error:", traineesResult.error);
   const existingReport = (reportResult.data as TrainerShiftReport | null) ?? null;
@@ -88,7 +110,6 @@ export default async function EndOfShiftPage({ searchParams }: EndOfShiftPagePro
 
       <ShiftReportForm
         key={reportDate}
-        trainerId={user.id}
         trainerName={profile?.full_name || "מאמן"}
         day={day}
         days={days}
@@ -96,6 +117,8 @@ export default async function EndOfShiftPage({ searchParams }: EndOfShiftPagePro
         trainees={trainees}
         names={[...names.entries()]}
         existingReport={existingReport}
+        rosterFailed={slotsResult.error !== null}
+        traineesFailed={traineesResult.error !== null}
       />
     </div>
   );

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-const MAX_TEXT = 2000;
+/** The longest text any field of the report takes. */
+export const MAX_TEXT = 2000;
 
 /** Achievement categories a trainee can excel in */
 export const ACHIEVEMENT_CATEGORIES = [

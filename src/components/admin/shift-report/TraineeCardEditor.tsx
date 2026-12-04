@@ -3,7 +3,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { type UseFormReturn, useWatch } from "react-hook-form";
 import { ChevronDown } from "lucide-react";
-import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -15,6 +14,7 @@ import {
   type WorkTopic,
 } from "@/lib/validations/shift-report";
 import { ChipToggle } from "./ChipToggle";
+import { LimitedTextarea } from "./ReportFields";
 
 type Flag = "isNew" | "improved" | "video" | "praise";
 
@@ -139,11 +139,11 @@ export const TraineeCardEditor = memo(function TraineeCardEditor({
             <label htmlFor={textId} className="text-sm text-muted-foreground">
               מה עשיתם ומה צריך לשפר
             </label>
-            <Textarea
+            <LimitedTextarea
               id={textId}
               rows={3}
               value={card.text}
-              onChange={(e) => set("text", e.target.value)}
+              onChange={(v) => set("text", v)}
               placeholder="למשל: ניתורים על רגל אחת, צריך לשפר את הנחיתה"
             />
           </div>
@@ -176,12 +176,7 @@ export const TraineeCardEditor = memo(function TraineeCardEditor({
               <label htmlFor={praiseId} className="text-sm text-muted-foreground">
                 מה כתבת בפרגון
               </label>
-              <Textarea
-                id={praiseId}
-                rows={2}
-                value={card.praiseText}
-                onChange={(e) => set("praiseText", e.target.value)}
-              />
+              <LimitedTextarea id={praiseId} value={card.praiseText} onChange={(v) => set("praiseText", v)} />
             </div>
           )}
 

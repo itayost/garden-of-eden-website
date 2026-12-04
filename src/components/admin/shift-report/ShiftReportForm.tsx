@@ -1,20 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Check, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { AlertCircle, Check, ChevronLeft, ChevronRight, Loader2, RotateCw } from "lucide-react";
 import { toast } from "sonner";
-import { createClient } from "@/lib/supabase/client";
 import {
   emptyShiftReport,
   shiftReportSchema,
   type ShiftReportFormData,
 } from "@/lib/validations/shift-report";
-import { columnsToForm, formToColumns } from "@/lib/shift-report/report-columns";
-import { stepOneProblem, stepTwoProblem } from "@/lib/shift-report/steps";
+import { columnsToForm } from "@/lib/shift-report/report-columns";
+import { stepOneProblems, stepTwoProblems, type ReportProblem } from "@/lib/shift-report/steps";
 import type { TrainerRoster } from "@/lib/shift-report/roster";
+import { saveShiftReportAction, type SaveShiftReportCode } from "@/lib/actions/shift-report";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useFormDraft } from "@/features/form-drafts";
@@ -22,6 +23,7 @@ import type { TrainerShiftReport } from "@/types/database";
 import { StepTrainees } from "./StepTrainees";
 import { StepWrapUp } from "./StepWrapUp";
 import { ReportDayPicker } from "./ReportDayPicker";
+import { fieldId } from "./ReportFields";
 import type { TraineeOption } from "./TraineeMultiSelect";
 
 export interface ReportDay {
@@ -34,7 +36,6 @@ export interface ReportDay {
 }
 
 interface ShiftReportFormProps {
-  trainerId: string;
   trainerName: string;
   day: ReportDay;
   days: readonly ReportDay[];
@@ -43,18 +44,40 @@ interface ShiftReportFormProps {
   /** Names of every trainee the form may show: the roster, the list, and the stored report. */
   names: ReadonlyArray<readonly [string, string]>;
   existingReport: TrainerShiftReport | null;
+  /** The day's calendar or the trainee list could not be read. */
+  rosterFailed: boolean;
+  traineesFailed: boolean;
 }
 
 const STEPS = ["המתאמנים", "לסיום"] as const;
 
-/** A Supabase PostgrestError is a plain object; only a few codes get their own message. */
-function saveErrorMessage(error: unknown): string {
-  if (error instanceof Error && !("code" in error)) return error.message;
-  return "שגיאה בשמירת הדוח";
+type SaveFailure = { code: SaveShiftReportCode | "offline"; message: string };
+
+const OFFLINE: SaveFailure = {
+  code: "offline",
+  message: "אין חיבור לאינטרנט. הדוח שמור כטיוטה במכשיר, אפשר לנסות שוב כשהחיבור יחזור.",
+};
+
+function problemsOf(step: number, values: ShiftReportFormData): ReportProblem[] {
+  return step === 0 ? stepOneProblems(values) : stepTwoProblems(values);
+}
+
+/** Bring a field with a problem into view and put the keyboard on it. */
+function focusField(problem: ReportProblem | undefined) {
+  if (!problem) return;
+  // After the render that shows it (the step may have just changed).
+  setTimeout(() => {
+    const el = document.getElementById(fieldId(problem.field));
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    const target = el.matches("textarea, input")
+      ? el
+      : (el.querySelector<HTMLElement>('[tabindex="0"], textarea, input, button:not([disabled])') ?? el);
+    target.focus({ preventScroll: true });
+  }, 0);
 }
 
 export function ShiftReportForm({
-  trainerId,
   trainerName,
   day,
   days,
@@ -62,12 +85,18 @@ export function ShiftReportForm({
   trainees,
   names,
   existingReport,
+  rosterFailed,
+  traineesFailed,
 }: ShiftReportFormProps) {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
-  // What stops the step, shown beside the buttons that were just pressed.
-  const [problem, setProblem] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+  // Problems show once a button of their step was pressed, then follow every
+  // change, so each one goes as soon as it is fixed.
+  const [checkedStep, setCheckedStep] = useState<number | null>(null);
+  const [problems, setProblems] = useState<ReportProblem[]>([]);
+  const [failure, setFailure] = useState<SaveFailure | null>(null);
   const nameMap = useMemo(() => new Map(names), [names]);
 
   const defaultValues = useMemo(
@@ -90,84 +119,73 @@ export function ShiftReportForm({
     if (form.getValues("report_date") !== day.date) form.setValue("report_date", day.date);
   }, [form, day.date]);
 
-  // Any change may fix the problem, so the message goes until the next press.
   useEffect(() => {
-    const subscription = form.watch(() => setProblem(null));
+    if (checkedStep === null) return;
+    const subscription = form.watch(() => setProblems(problemsOf(checkedStep, form.getValues())));
     return () => subscription.unsubscribe();
-  }, [form]);
+  }, [form, checkedStep]);
 
   const goToStep = (next: number) => {
-    setProblem(null);
+    setCheckedStep(null);
+    setProblems([]);
+    setFailure(null);
     setStep(next);
     window.scrollTo({ top: 0 });
   };
 
-  const save = useCallback(async (): Promise<boolean> => {
-    setSaving(true);
-    try {
-      const supabase = createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) throw new Error("נא להתחבר מחדש");
-
-      const values = { ...form.getValues(), report_date: day.date };
-      const row = {
-        trainer_id: trainerId,
-        trainer_name: trainerName,
-        ...formToColumns(values, existingReport ?? {}),
-      };
-      // The (trainer_id, report_date) key makes a second save, or a report
-      // another tab already filed for the day, update the same row.
-      const { error } = await supabase
-        .from("trainer_shift_reports")
-        .upsert(row, { onConflict: "trainer_id,report_date" });
-      if (error) throw error;
-      return true;
-    } catch (error: unknown) {
-      console.error("Save shift report error:", error);
-      toast.error(saveErrorMessage(error));
-      return false;
-    } finally {
-      setSaving(false);
-    }
-  }, [form, day.date, trainerId, trainerName, existingReport]);
+  /** Shows a step's problems, opening that step; true when there are none. */
+  const checkStep = (target: number, values: ShiftReportFormData): boolean => {
+    const found = problemsOf(target, values);
+    if (found.length === 0) return true;
+    if (target !== step) setStep(target);
+    setCheckedStep(target);
+    setProblems(found);
+    focusField(found[0]);
+    return false;
+  };
 
   // Step 1 is kept in the draft, not saved: a report is filed only once step 2
   // is answered, so an unfinished one never reads as "facility clean, nothing
   // happened" or clears the staff dashboard's missing-report task.
   const handleNext = () => {
-    const found = stepOneProblem(form.getValues());
-    if (found) {
-      setProblem(found);
-      return;
-    }
-    goToStep(1);
+    if (checkStep(0, form.getValues())) goToStep(1);
   };
 
   const handleFinish = async () => {
-    if (saving) return;
-    const values = form.getValues();
-    const firstStep = stepOneProblem(values);
-    if (firstStep) {
-      goToStep(0);
-      setProblem(firstStep);
-      return;
-    }
-    const found = stepTwoProblem(values);
-    if (found) {
-      setProblem(found);
-      return;
-    }
-    if (await save()) {
-      draft.clearDraft();
-      toast.success("הדוח נשלח");
-      router.push("/admin/submissions?tab=shift-reports");
+    if (saving || sent) return;
+    setFailure(null);
+    const values = { ...form.getValues(), report_date: day.date };
+    if (!checkStep(0, values) || !checkStep(1, values)) return;
+
+    setSaving(true);
+    try {
+      const result = await saveShiftReportAction(values);
+      if (result.success) {
+        setSent(true);
+        draft.clearDraft();
+        toast.success("הדוח נשלח");
+        router.push("/admin/submissions?tab=shift-reports");
+        return;
+      }
+      setFailure({ code: result.code, message: result.message });
+
+    } catch (error: unknown) {
+      // The request itself failed: no connection, or the server did not answer.
+      console.error("Save shift report error:", error);
+      setFailure(
+        typeof navigator !== "undefined" && !navigator.onLine
+          ? OFFLINE
+          : { code: "failed", message: "לא הצלחנו להגיע לשרת. הדוח שמור כטיוטה במכשיר, נסו שוב בעוד רגע." },
+      );
+    } finally {
+      setSaving(false);
     }
   };
 
+  const loginHref = `/auth/login?redirect=${encodeURIComponent(day.href)}`;
+
   return (
-    <form onSubmit={(e) => e.preventDefault()} className="space-y-6">
+    <form onSubmit={(e) => e.preventDefault()} noValidate className="space-y-6">
       <div className="space-y-3 rounded-xl border bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-muted-foreground">{trainerName}</p>
@@ -186,22 +204,53 @@ export function ShiftReportForm({
       </div>
 
       {step === 0 ? (
-        <StepTrainees form={form} roster={roster} dayName={day.dayName} trainees={trainees} names={nameMap} />
+        <StepTrainees
+          form={form}
+          roster={roster}
+          dayName={day.dayName}
+          trainees={trainees}
+          names={nameMap}
+          problems={problems}
+          rosterFailed={rosterFailed}
+          traineesFailed={traineesFailed}
+        />
       ) : (
-        <StepWrapUp form={form} names={nameMap} />
+        <StepWrapUp form={form} names={nameMap} problems={problems} />
       )}
 
-      {problem && (
-        <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
-          {problem}
-        </p>
+      {failure && (
+        <div
+          role="alert"
+          className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-sm text-destructive"
+        >
+          <p className="flex items-start gap-2 font-medium">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            {failure.message}
+          </p>
+          {(failure.code === "failed" || failure.code === "offline") && (
+            <Button type="button" variant="outline" size="sm" onClick={handleFinish} disabled={saving} className="h-10">
+              <RotateCw className="me-2 h-4 w-4" aria-hidden="true" />
+              לנסות שוב
+            </Button>
+          )}
+          {failure.code === "signed_out" && (
+            <Button asChild variant="outline" size="sm" className="h-10">
+              <Link href={loginHref}>להתחבר שוב</Link>
+            </Button>
+          )}
+          {failure.code === "out_of_window" && days[0] && (
+            <Button asChild variant="outline" size="sm" className="h-10">
+              <Link href={days[0].href}>לדוח של היום</Link>
+            </Button>
+          )}
+        </div>
       )}
 
       <div className="flex items-center justify-between gap-3 border-t pt-4">
         {step === 0 ? (
           <span aria-hidden="true" />
         ) : (
-          <Button type="button" variant="outline" onClick={() => goToStep(0)} disabled={saving} className="h-11">
+          <Button type="button" variant="outline" onClick={() => goToStep(0)} disabled={saving || sent} className="h-11">
             <ChevronRight className="me-2 h-4 w-4" aria-hidden="true" />
             הקודם
           </Button>
@@ -212,13 +261,19 @@ export function ShiftReportForm({
             <ChevronLeft className="ms-2 h-4 w-4" aria-hidden="true" />
           </Button>
         ) : (
-          <Button type="button" onClick={handleFinish} disabled={saving} className="h-11 min-w-[120px]">
-            {saving ? (
+          <Button
+            type="button"
+            onClick={handleFinish}
+            disabled={saving || sent}
+            aria-busy={saving}
+            className="h-11 min-w-[120px]"
+          >
+            {saving || sent ? (
               <Loader2 className="me-2 h-4 w-4 animate-spin" aria-hidden="true" />
             ) : (
               <Check className="me-2 h-4 w-4" aria-hidden="true" />
             )}
-            שליחת הדוח
+            {saving ? "שולח..." : "שליחת הדוח"}
           </Button>
         )}
       </div>
