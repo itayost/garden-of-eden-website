@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -22,13 +21,14 @@ import { useFormDraft } from "@/features/form-drafts";
 import type { TrainerShiftReport } from "@/types/database";
 import { StepTrainees } from "./StepTrainees";
 import { StepWrapUp } from "./StepWrapUp";
+import { ReportDayPicker } from "./ReportDayPicker";
 import type { TraineeOption } from "./TraineeMultiSelect";
 
 export interface ReportDay {
   date: string;
-  /** "היום" or "אתמול, 3.12" */
+  /** "היום", "אתמול, 3.12" or "יום ב׳, 30.11" */
   label: string;
-  /** "היום" or "אתמול", for "מהיומן של ..." */
+  /** For "מהיומן של ...": "היום", "אתמול" or the label. */
   dayName: string;
   href: string;
 }
@@ -153,21 +153,7 @@ export function ShiftReportForm({
       <div className="space-y-3 rounded-xl border bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-muted-foreground">{trainerName}</p>
-          <nav aria-label="יום הדוח" className="inline-flex overflow-hidden rounded-lg border text-sm">
-            {days.map((d) => (
-              <Link
-                key={d.date}
-                href={d.href}
-                aria-current={d.date === day.date ? "page" : undefined}
-                className={cn(
-                  "px-3 py-1.5",
-                  d.date === day.date ? "bg-primary font-semibold text-primary-foreground" : "hover:bg-muted",
-                )}
-              >
-                {d.label}
-              </Link>
-            ))}
-          </nav>
+          <ReportDayPicker day={day} days={days} onPick={(href) => router.push(href)} />
         </div>
         <ol className="grid grid-cols-2 gap-2" aria-label="שלבי הדוח">
           {STEPS.map((title, i) => (

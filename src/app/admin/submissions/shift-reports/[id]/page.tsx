@@ -29,7 +29,7 @@ import {
   Star,
 } from "lucide-react";
 import { israelToday } from "@/lib/utils/tasks";
-import { editableReportDates } from "@/lib/shift-report/report-date";
+import { isEditableReportDate } from "@/lib/shift-report/report-date";
 import type { TrainerShiftReport } from "@/types/database";
 import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
 
@@ -263,8 +263,8 @@ export default async function ShiftReportDetailPage({ params }: ShiftReportDetai
   }
 
   const isOwner = currentUser.id === report.trainer_id;
-  // The form takes today and yesterday (Israel days) only.
-  const canEdit = isOwner && editableReportDates(israelToday()).includes(report.report_date);
+  // The form takes the last REPORT_WINDOW_DAYS Israel days only.
+  const canEdit = isOwner && isEditableReportDate(report.report_date, israelToday());
 
   return (
     <div className="space-y-6">

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { defaultReportDate, editableReportDates, reportDateFromParam } from "../report-date";
+import {
+  REPORT_WINDOW_DAYS,
+  defaultReportDate,
+  editableReportDates,
+  isEditableReportDate,
+  reportDateFromParam,
+  reportDayNames,
+} from "../report-date";
 
 describe("defaultReportDate", () => {
   it("is yesterday in the morning, when coaches fill in the evening before", () => {
@@ -14,20 +21,44 @@ describe("defaultReportDate", () => {
 });
 
 describe("editableReportDates", () => {
-  it("is today and yesterday", () => {
-    expect(editableReportDates("2026-12-01")).toEqual(["2026-12-01", "2026-11-30"]);
+  it("is today and the six days before it, newest first", () => {
+    expect(REPORT_WINDOW_DAYS).toBe(7);
+    expect(editableReportDates("2026-12-02")).toEqual([
+      "2026-12-02",
+      "2026-12-01",
+      "2026-11-30",
+      "2026-11-29",
+      "2026-11-28",
+      "2026-11-27",
+      "2026-11-26",
+    ]);
+  });
+
+  it("stops at the window's edge and never takes a future day", () => {
+    expect(isEditableReportDate("2026-11-26", "2026-12-02")).toBe(true);
+    expect(isEditableReportDate("2026-11-25", "2026-12-02")).toBe(false);
+    expect(isEditableReportDate("2026-12-03", "2026-12-02")).toBe(false);
   });
 });
 
 describe("reportDateFromParam", () => {
-  it("takes today or yesterday", () => {
+  it("takes any day in the window", () => {
     expect(reportDateFromParam("2026-12-03", "2026-12-04", 20 * 60)).toBe("2026-12-03");
     expect(reportDateFromParam("2026-12-04", "2026-12-04", 9 * 60)).toBe("2026-12-04");
+    expect(reportDateFromParam("2026-11-28", "2026-12-04", 20 * 60)).toBe("2026-11-28");
   });
 
   it("falls back to the default for anything else", () => {
-    expect(reportDateFromParam("2026-12-01", "2026-12-04", 20 * 60)).toBe("2026-12-04");
+    expect(reportDateFromParam("2026-11-27", "2026-12-04", 20 * 60)).toBe("2026-12-04");
     expect(reportDateFromParam(undefined, "2026-12-04", 9 * 60)).toBe("2026-12-03");
     expect(reportDateFromParam("junk", "2026-12-04", 9 * 60)).toBe("2026-12-03");
+  });
+});
+
+describe("reportDayNames", () => {
+  it("names today, yesterday, and an older day by its weekday and date", () => {
+    expect(reportDayNames("2026-12-04", "2026-12-04")).toEqual({ label: "היום", dayName: "היום" });
+    expect(reportDayNames("2026-12-03", "2026-12-04")).toEqual({ label: "אתמול, 3.12", dayName: "אתמול" });
+    expect(reportDayNames("2026-11-30", "2026-12-04")).toEqual({ label: "יום ב׳, 30.11", dayName: "יום ב׳, 30.11" });
   });
 });

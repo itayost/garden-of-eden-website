@@ -6,8 +6,7 @@ import type { TrainerShiftReport } from "@/types/database";
 import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
 import { israelToday } from "@/lib/utils/tasks";
 import { israelMinutesOfDay } from "@/lib/utils/israel-time";
-import { shortDate } from "@/lib/utils/iso-date";
-import { editableReportDates, reportDateFromParam } from "@/lib/shift-report/report-date";
+import { editableReportDates, reportDateFromParam, reportDayNames } from "@/lib/shift-report/report-date";
 import { trainerRoster, type RosterSlot } from "@/lib/shift-report/roster";
 import { columnsToForm } from "@/lib/shift-report/report-columns";
 
@@ -28,16 +27,11 @@ export default async function EndOfShiftPage({ searchParams }: EndOfShiftPagePro
   const { date: dateParam } = await searchParams;
   const today = israelToday();
   const reportDate = reportDateFromParam(dateParam, today, israelMinutesOfDay(new Date()));
-  const [todayDate, yesterdayDate] = editableReportDates(today);
-  const days: ReportDay[] = [
-    { date: todayDate, label: "היום", dayName: "היום", href: `/admin/end-of-shift?date=${todayDate}` },
-    {
-      date: yesterdayDate,
-      label: `אתמול, ${shortDate(yesterdayDate)}`,
-      dayName: "אתמול",
-      href: `/admin/end-of-shift?date=${yesterdayDate}`,
-    },
-  ];
+  const days: ReportDay[] = editableReportDates(today).map((date) => ({
+    date,
+    ...reportDayNames(date, today),
+    href: `/admin/end-of-shift?date=${date}`,
+  }));
   const day = days.find((d) => d.date === reportDate) ?? days[0];
 
   const supabase = await createClient();
