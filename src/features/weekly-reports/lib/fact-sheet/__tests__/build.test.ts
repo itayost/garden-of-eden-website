@@ -32,14 +32,6 @@ function fullWeek(overrides: Partial<TraineeWeekInput> = {}): TraineeWeekInput {
       shiftReport({ id: "report-2", report_date: "2026-11-17", injuries_trainee_ids: [ME], injuries_details: "PLANTED-INJURY" }),
     ],
     sessions: [{ date: "2026-11-16", exercises: [{ name: "סקוואט", category: "כוח", target: "3 סטים" }] }],
-    tags: [
-      { slotId: "slot-1", date: "2026-11-17", tag: "pain" },
-      { slotId: "slot-2", date: "2026-11-18", tag: "effort" },
-    ],
-    notes: [
-      { slotId: "slot-1", date: "2026-11-17", note: "PLANTED-PAIN-NOTE" },
-      { slotId: "slot-2", date: "2026-11-18", note: "השקיע מאוד" },
-    ],
     checkins: [
       { date: "2026-11-14", sleepHours: 7, energy: 3, soreness: false },
       { date: "2026-11-15", sleepHours: 8, energy: 4, soreness: true },
@@ -70,9 +62,7 @@ describe("buildFactSheet", () => {
     expect(sheet.attendance.total).toBe(3);
     expect(sheet.workedOn.map((w) => w.source)).toEqual(["אימון אישי", "דוח משמרת, המאמן יוסי"]);
     expect(sheet.workedOn[1].items).toEqual(["סריקות", "3 סטים של קפיצות"]);
-    expect(sheet.progress).toEqual([
-      { date: "2026-11-18", source: "תגיות מהאימון", label: "תגיות המאמן", details: "השקיע מאוד", categories: ["השקיע"] },
-    ]);
+    expect(sheet.progress).toEqual([]);
     expect(sheet.habits?.sleepAverage).toBe(7.5);
     expect(sheet.assessment?.improvements).toHaveLength(1);
     expect(sheet.goals).toHaveLength(1);
@@ -108,12 +98,11 @@ describe("buildFactSheet", () => {
     });
   });
 
-  test("sensitive entries and caution tags hold, each reason once", () => {
+  test("sensitive entries hold, each reason once", () => {
     const { holds } = buildFactSheet(fullWeek());
     expect(holds).toEqual([
       { code: "sensitive", text: "דוח משמרת מ-17/11 מציין פציעות" },
       { code: "sensitive", text: "דוח משמרת מ-17/11 מציין מצב נפשי" },
-      { code: "sensitive", text: "תגית כאב או פציעה מ-17/11" },
     ]);
   });
 

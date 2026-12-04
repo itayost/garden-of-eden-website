@@ -14,7 +14,7 @@ import { byDate } from "./format";
 import { goalFacts } from "./goals";
 import { habitsFacts } from "./habits";
 import { shiftReportFacts } from "./shift-notes";
-import { attendanceFacts, sessionFacts, tagFacts } from "./training";
+import { attendanceFacts, sessionFacts } from "./training";
 import { MISSING_GENDER_HOLD, type BuiltSheet, type FactSheet, type HoldReason, type TraineeWeekInput } from "./types";
 
 /** The first reason of each text, in order. */
@@ -33,7 +33,6 @@ function playerOf(profile: TraineeWeekInput["profile"]): FactSheet["player"] {
 
 export function buildFactSheet(input: TraineeWeekInput): BuiltSheet {
   const shift = shiftReportFacts(input.shiftReports, input.traineeId);
-  const tags = tagFacts(input.tags, input.notes);
   const body = bodyFacts(input.measurement, input.dietitianNote);
   const sheet: FactSheet = {
     version: 1,
@@ -41,7 +40,7 @@ export function buildFactSheet(input: TraineeWeekInput): BuiltSheet {
     player: playerOf(input.profile),
     attendance: attendanceFacts(input.roster, input.arbox),
     workedOn: byDate([...shift.workedOn, ...sessionFacts(input.sessions)]),
-    progress: byDate([...shift.progress, ...tags.progress]),
+    progress: byDate(shift.progress),
     habits: habitsFacts(input.checkins, input.preForms, input.postForms),
     assessment: assessmentFacts(input.assessment),
     goals: goalFacts(input.goals),
@@ -51,5 +50,5 @@ export function buildFactSheet(input: TraineeWeekInput): BuiltSheet {
     hasDietitianNote: body?.dietitianNote != null,
   };
   const genderHold = input.profile.gender === null ? [MISSING_GENDER_HOLD] : [];
-  return { sheet, body, holds: uniqueHolds([...shift.holds, ...tags.holds, ...genderHold]) };
+  return { sheet, body, holds: uniqueHolds([...shift.holds, ...genderHold]) };
 }

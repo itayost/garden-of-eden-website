@@ -1,13 +1,12 @@
 /**
  * What arrived for a Trainee during the Report week, with when it arrived:
- * Shift reports that name them (by `updated_at`), Quick tags (`created_at`)
- * and notes (`updated_at`) on the week's Slots. The queue compares these with
- * the text's `written_at` to show "נוספו נתונים". Service role; only the
- * columns that say who is named and when are read, never a note's text.
+ * Shift reports that name them (by `updated_at`). The queue compares these
+ * with the text's `written_at` to show "נוספו נתונים". Service role; only the
+ * columns that say who is named and when are read.
  */
 import "server-only";
 
-import { readAllPages, readInChunks } from "@/lib/supabase/in-chunks";
+import { readAllPages } from "@/lib/supabase/in-chunks";
 import { CATEGORY_COLUMNS } from "@/lib/utils/trainee-notes";
 import { groupBy, must, type Db } from "./read";
 
@@ -57,37 +56,6 @@ async function shiftReportTimes(db: Db, traineeIds: ReadonlySet<string>, range: 
   });
 }
 
-async function tagTimes(db: Db, traineeIds: readonly string[], range: DayRange) {
-  const rows = must(
-    "slot_trainee_tags",
-    await readInChunks(traineeIds, "trainee_id", () =>
-      db
-        .from("slot_trainee_tags")
-        .select("id, trainee_id, created_at, slot:daily_schedule_slots!inner(schedule_date)")
-        .gte("slot.schedule_date", range.from)
-        .lte("slot.schedule_date", range.to)
-        .order("id"),
-    ),
-  );
-  return rows.map((row) => ({ traineeId: row.trainee_id, at: row.created_at }));
-}
-
-async function noteTimes(db: Db, traineeIds: readonly string[], range: DayRange) {
-  const rows = must(
-    "slot_trainee_notes",
-    await readInChunks(traineeIds, "trainee_id", () =>
-      db
-        .from("slot_trainee_notes")
-        .select("slot_id, trainee_id, updated_at, slot:daily_schedule_slots!inner(schedule_date)")
-        .gte("slot.schedule_date", range.from)
-        .lte("slot.schedule_date", range.to)
-        .order("slot_id")
-        .order("trainee_id"),
-    ),
-  );
-  return rows.map((row) => ({ traineeId: row.trainee_id, at: row.updated_at }));
-}
-
 /** When something arrived for each Trainee during the week, by Trainee. */
 export async function readNewDataTimes(
   db: Db,
@@ -95,13 +63,9 @@ export async function readNewDataTimes(
   range: DayRange,
 ): Promise<Map<string, string[]>> {
   if (traineeIds.length === 0) return new Map();
-  const [shift, tags, notes] = await Promise.all([
-    shiftReportTimes(db, new Set(traineeIds), range),
-    tagTimes(db, traineeIds, range),
-    noteTimes(db, traineeIds, range),
-  ]);
+  const shift = await shiftReportTimes(db, new Set(traineeIds), range);
   return new Map(
-    [...groupBy([...shift, ...tags, ...notes], (event) => event.traineeId)].map(([id, events]) => [
+    [...groupBy(shift, (event) => event.traineeId)].map(([id, events]) => [
       id,
       events.map((event) => event.at),
     ]),

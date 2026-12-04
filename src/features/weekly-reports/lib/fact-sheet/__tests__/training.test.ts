@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { attendanceFacts, sessionFacts, tagFacts } from "../training";
+import { attendanceFacts, sessionFacts } from "../training";
 import type { WeekRosterRow } from "../types";
 
 function row(overrides: Partial<WeekRosterRow> = {}): WeekRosterRow {
@@ -82,63 +82,5 @@ describe("sessionFacts", () => {
         items: ["תרגיל: סקוואט (כוח), 3 סטים × 8", "תרגיל: קפיצות"],
       },
     ]);
-  });
-});
-
-describe("tagFacts", () => {
-  test("positive tags of one Slot with its note become one item", () => {
-    const facts = tagFacts(
-      [
-        { slotId: "slot-1", date: "2026-11-17", tag: "technique" },
-        { slotId: "slot-1", date: "2026-11-17", tag: "effort" },
-      ],
-      [{ slotId: "slot-1", date: "2026-11-17", note: "בעיטה ברגל שמאל" }],
-    );
-    expect(facts.holds).toEqual([]);
-    expect(facts.progress).toEqual([
-      {
-        date: "2026-11-17",
-        source: "תגיות מהאימון",
-        label: "תגיות המאמן",
-        details: "בעיטה ברגל שמאל",
-        categories: ["השקיע", "טכניקה טובה"],
-      },
-    ]);
-  });
-
-  test("a caution tag holds and drops that Slot's note, while another Slot's note stays", () => {
-    const facts = tagFacts(
-      [
-        { slotId: "slot-1", date: "2026-11-17", tag: "pain" },
-        { slotId: "slot-1", date: "2026-11-17", tag: "effort" },
-        { slotId: "slot-2", date: "2026-11-18", tag: "focus" },
-      ],
-      [
-        { slotId: "slot-1", date: "2026-11-17", note: "PLANTED-PAIN-NOTE" },
-        { slotId: "slot-2", date: "2026-11-18", note: "ריכוז מלא" },
-      ],
-    );
-    expect(facts.holds).toEqual([{ code: "sensitive", text: "תגית כאב או פציעה מ-17/11" }]);
-    expect(JSON.stringify(facts)).not.toContain("PLANTED-PAIN-NOTE");
-    expect(JSON.stringify(facts.progress)).not.toContain("כאב");
-    expect(facts.progress).toEqual([
-      { date: "2026-11-17", source: "תגיות מהאימון", label: "תגיות המאמן", details: null, categories: ["השקיע"] },
-      { date: "2026-11-18", source: "תגיות מהאימון", label: "תגיות המאמן", details: "ריכוז מלא", categories: ["ריכוז טוב"] },
-    ]);
-  });
-
-  test("a Slot with only a caution tag gives a hold and no item", () => {
-    const facts = tagFacts(
-      [{ slotId: "slot-1", date: "2026-11-17", tag: "behavior" }],
-      [{ slotId: "slot-1", date: "2026-11-17", note: "PLANTED-PAIN-NOTE" }],
-    );
-    expect(facts.progress).toEqual([]);
-    expect(facts.holds).toEqual([{ code: "sensitive", text: "תגית התנהגות מ-17/11" }]);
-    expect(JSON.stringify(facts.progress)).not.toContain("PLANTED");
-  });
-
-  test("a note on a Slot with no tag is not used", () => {
-    const facts = tagFacts([], [{ slotId: "slot-1", date: "2026-11-17", note: "PLANTED-NOTE" }]);
-    expect(facts).toEqual({ progress: [], holds: [] });
   });
 });

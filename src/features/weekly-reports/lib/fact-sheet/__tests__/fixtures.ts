@@ -125,8 +125,6 @@ export function emptyWeek(overrides: Partial<TraineeWeekInput> = {}): TraineeWee
     arbox: [],
     shiftReports: [],
     sessions: [],
-    tags: [],
-    notes: [],
     checkins: [],
     preForms: [],
     postForms: [],
