@@ -5,6 +5,8 @@ import {
   blocksInViewAs,
   minutesLeft,
   peekViewAs,
+  connectionFailureText,
+  pickerHint,
   pickerSearch,
   searchBranchIds,
   viewAsRefusal,
@@ -165,5 +167,48 @@ describe("searchBranchIds", () => {
 
   it("finds nobody for a trainer with no branches", () => {
     expect(searchBranchIds({ kind: "branches", ids: [] }, null)).toEqual([]);
+  });
+});
+
+describe("pickerHint", () => {
+  it("says nothing with nothing typed", () => {
+    expect(pickerHint("")).toBeNull();
+    expect(pickerHint("   ")).toBeNull();
+  });
+
+  it("says nothing once the term searches", () => {
+    expect(pickerHint("דנ")).toBeNull();
+    expect(pickerHint("0521")).toBeNull();
+    expect(pickerHint("052")).toBe("phone_short");
+  });
+
+  it("asks for a second letter", () => {
+    expect(pickerHint("ד")).toBe("name_short");
+  });
+
+  it("asks for a third digit", () => {
+    expect(pickerHint("05")).toBe("phone_short");
+    expect(pickerHint("+")).toBe("phone_short");
+  });
+
+  it("asks for letters or digits when only symbols were typed", () => {
+    expect(pickerHint("%%")).toBe("no_letters");
+    expect(pickerHint("( )")).toBe("no_letters");
+  });
+
+  it("agrees with pickerSearch on every term", () => {
+    for (const term of ["", "a", "ab", "1", "12", "123", "%", "%a", "a%b", "0", "+972"]) {
+      expect(pickerHint(term) === null || pickerSearch(term).kind === "none").toBe(true);
+    }
+  });
+});
+
+describe("connectionFailureText", () => {
+  it("names the missing connection when offline", () => {
+    expect(connectionFailureText(false)).toContain("אין חיבור");
+  });
+
+  it("asks to try again when online", () => {
+    expect(connectionFailureText(true)).toContain("נסו שוב");
   });
 });

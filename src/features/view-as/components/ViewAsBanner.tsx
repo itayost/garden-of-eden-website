@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-import { Clock, Eye, Lock, LogOut } from "lucide-react";
+import { Clock, Eye, Loader2, Lock, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { VIEW_AS_BLOCKED_HEADER, VIEW_AS_EXIT_PATH, minutesLeft } from "../lib/rules";
 import { VIEW_AS_READ_ONLY_TITLE, readOnlyDescription } from "./ViewAsContext";
@@ -29,6 +29,8 @@ function nowUnix(): number {
  */
 export function ViewAsBanner({ name, firstName, details, expiresAt }: ViewAsBannerProps) {
   const [left, setLeft] = useState(() => minutesLeft(expiresAt, nowUnix()));
+  // Which button sent the page away, so neither is pressed twice while it goes.
+  const [leaving, setLeaving] = useState<"switch" | "exit" | null>(null);
 
   useEffect(() => {
     const tick = () => {
@@ -40,6 +42,13 @@ export function ViewAsBanner({ name, firstName, details, expiresAt }: ViewAsBann
     const id = window.setInterval(tick, 15_000);
     return () => window.clearInterval(id);
   }, [expiresAt]);
+
+  // A page restored with the back button must not keep its buttons locked.
+  useEffect(() => {
+    const reset = () => setLeaving(null);
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
 
   // Every write is refused by the middleware while a view is open; a server
   // action then fails with that refusal. Say why, once, instead of a bare error.
@@ -97,21 +106,39 @@ export function ViewAsBanner({ name, firstName, details, expiresAt }: ViewAsBann
         <Clock className="size-3.5" aria-hidden="true" />
         נסגר בעוד {left} דקות
       </span>
-      <form method="post" action={VIEW_AS_EXIT_PATH} className="hidden shrink-0 md:block">
+      <form
+        method="post"
+        action={VIEW_AS_EXIT_PATH}
+        onSubmit={(event) => (leaving ? event.preventDefault() : setLeaving("switch"))}
+        className="hidden shrink-0 md:block"
+      >
         <input type="hidden" name="then" value="pick" />
         <button
           type="submit"
-          className="h-11 rounded-[10px] border border-neutral-500 px-4 text-sm font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-lime"
+          aria-disabled={leaving !== null}
+          aria-busy={leaving === "switch"}
+          className="h-11 rounded-[10px] border border-neutral-500 px-4 aria-disabled:cursor-wait aria-disabled:opacity-70 text-sm font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-lime"
         >
           החלפת שחקן
         </button>
       </form>
-      <form method="post" action={VIEW_AS_EXIT_PATH} className="shrink-0">
+      <form
+        method="post"
+        action={VIEW_AS_EXIT_PATH}
+        onSubmit={(event) => (leaving ? event.preventDefault() : setLeaving("exit"))}
+        className="shrink-0"
+      >
         <button
           type="submit"
-          className="flex h-11 items-center gap-2 rounded-[10px] bg-brand-lime px-3.5 text-sm font-bold text-ink transition-colors hover:bg-brand-lime-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-4"
+          aria-disabled={leaving !== null}
+          aria-busy={leaving === "exit"}
+          className="flex h-11 items-center gap-2 rounded-[10px] bg-brand-lime aria-disabled:cursor-wait aria-disabled:opacity-70 px-3.5 text-sm font-bold text-ink transition-colors hover:bg-brand-lime-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-4"
         >
-          <LogOut className="size-4" aria-hidden="true" />
+          {leaving === "exit" ? (
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <LogOut className="size-4" aria-hidden="true" />
+          )}
           <span className="sm:hidden">יציאה</span>
           <span className="hidden sm:inline">יציאה מהצפייה</span>
         </button>

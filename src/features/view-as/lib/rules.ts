@@ -124,6 +124,35 @@ export function pickerSearch(raw: string): PickerSearch {
   return text.length >= 2 ? { kind: "name", text } : { kind: "none" };
 }
 
+/** The longest term the picker's search box takes. */
+export const PICKER_INPUT_MAX = 60;
+
+export type PickerHint = "name_short" | "phone_short" | "no_letters";
+
+/**
+ * Why a typed term searches nothing yet, for the hint under the box, or null
+ * when it searches (or nothing is typed: the picker shows the recent list).
+ * Follows pickerSearch(), so the hint and the search never disagree.
+ */
+export function pickerHint(raw: string): PickerHint | null {
+  const term = raw.trim();
+  if (term === "" || pickerSearch(term).kind !== "none") return null;
+  if (/^[\d\s\-+]+$/.test(term)) return "phone_short";
+  if (term.replace(/[%_*,()\\\s]/g, "") === "") return "no_letters";
+  return "name_short";
+}
+
+export const PICKER_HINT_TEXT: Record<PickerHint, string> = {
+  name_short: "הקלידו לפחות שתי אותיות של השם",
+  phone_short: "לחיפוש לפי טלפון הקלידו עוד ספרות",
+  no_letters: "חפשו לפי שם או מספר טלפון",
+};
+
+/** The message for a request that never got an answer. */
+export function connectionFailureText(online: boolean): string {
+  return online ? "משהו השתבש בדרך לשרת. נסו שוב" : "אין חיבור לאינטרנט. בדקו את החיבור ונסו שוב";
+}
+
 /**
  * The branches a picker search is limited to: the chosen one when the caller
  * may see it, else the caller's own; null for an Admin with no branch chosen

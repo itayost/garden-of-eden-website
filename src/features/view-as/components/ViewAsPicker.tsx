@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { ArrowLeft, Loader2, Lock, Search } from "lucide-react";
-import { toast } from "sonner";
+import { unstable_rethrow } from "next/navigation";
+import { AlertCircle, ArrowLeft, Loader2, Lock, RotateCw, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { BranchOption } from "@/types/branches";
 import type { PickerRow, PickerTone } from "../types";
 import { searchViewAsTraineesAction, startViewAsAction } from "../lib/actions/view-as";
-import { pickerSearch } from "../lib/rules";
+import { PICKER_HINT_TEXT, PICKER_INPUT_MAX, connectionFailureText, pickerHint, pickerSearch } from "../lib/rules";
 
 const TONE_CLASS: Record<PickerTone, string> = {
   ok: "bg-success/10 text-success",
@@ -18,6 +18,7 @@ const TONE_CLASS: Record<PickerTone, string> = {
 const SEARCH_DELAY_MS = 300;
 /** The most rows a search returns (searchViewAsTraineesAction). */
 const SEARCH_LIMIT = 20;
+const STATUS_ID = "view-as-status";
 
 type SearchState =
   | { kind: "idle" }
@@ -30,6 +31,10 @@ interface ViewAsPickerProps {
   recent: PickerRow[];
 }
 
+function isOnline(): boolean {
+  return typeof navigator === "undefined" || navigator.onLine;
+}
+
 /**
  * Search a Trainee by name or phone, narrowed by branch, and open the trainee
  * area as them. With nothing typed it lists the ones this staff member viewed
@@ -39,10 +44,13 @@ export function ViewAsPicker({ branches, recent }: ViewAsPickerProps) {
   const [query, setQuery] = useState("");
   const [branchId, setBranchId] = useState<string | null>(null);
   const [search, setSearch] = useState<SearchState>({ kind: "idle" });
+  const [attempt, setAttempt] = useState(0);
   const [opening, setOpening] = useState<string | null>(null);
+  const [openError, setOpenError] = useState<{ id: string; message: string } | null>(null);
   const [, startTransition] = useTransition();
 
   const searching = pickerSearch(query).kind !== "none";
+  const hint = pickerHint(query);
 
   useEffect(() => {
     if (!searching) return;
@@ -56,21 +64,29 @@ export function ViewAsPicker({ branches, recent }: ViewAsPickerProps) {
         if (cancelled) return;
         setSearch("error" in result ? { kind: "error", message: result.error } : { kind: "done", rows: result.rows });
       } catch {
-        if (!cancelled) setSearch({ kind: "error", message: "החיפוש נכשל, נסו שוב" });
+        if (!cancelled) setSearch({ kind: "error", message: connectionFailureText(isOnline()) });
       }
     }, SEARCH_DELAY_MS);
     return () => {
       cancelled = true;
       window.clearTimeout(id);
     };
-  }, [query, branchId, searching]);
+  }, [query, branchId, searching, attempt]);
 
   const open = (row: PickerRow) => {
     setOpening(row.id);
+    setOpenError(null);
     startTransition(async () => {
-      const result = await startViewAsAction(row.id);
-      if (result?.error) {
-        toast.error(result.error);
+      try {
+        const result = await startViewAsAction(row.id);
+        if (result?.error) {
+          setOpenError({ id: row.id, message: result.error });
+          setOpening(null);
+        }
+      } catch (error) {
+        // The action redirects on success: let Next's navigation through.
+        unstable_rethrow(error);
+        setOpenError({ id: row.id, message: connectionFailureText(isOnline()) });
         setOpening(null);
       }
     });
@@ -78,6 +94,27 @@ export function ViewAsPicker({ branches, recent }: ViewAsPickerProps) {
 
   const visibleRecent = branchId === null ? recent : [];
   const rows = searching ? (search.kind === "done" || search.kind === "loading" ? search.rows : []) : visibleRecent;
+  const branchName = branches.find((branch) => branch.id === branchId)?.nameHe;
+
+  let status: string;
+  if (searching) {
+    status =
+      search.kind === "loading"
+        ? "מחפש..."
+        : search.kind === "done"
+          ? search.rows.length === 0
+            ? branchName
+              ? `לא נמצאו שחקנים ב${branchName}. נסו את כל הסניפים או בדקו את האיות`
+              : "לא נמצאו שחקנים. בדקו את האיות, או חפשו לפי מספר טלפון"
+            : search.rows.length >= SEARCH_LIMIT
+              ? `${SEARCH_LIMIT} הראשונים. הוסיפו עוד אותיות כדי לדייק`
+              : `${search.rows.length} שחקנים`
+          : "";
+  } else if (hint) {
+    status = PICKER_HINT_TEXT[hint];
+  } else {
+    status = visibleRecent.length > 0 ? "נצפו לאחרונה" : "הקלידו שם או מספר טלפון";
+  }
 
   return (
     <div className="mx-auto max-w-xl">
@@ -96,15 +133,25 @@ export function ViewAsPicker({ branches, recent }: ViewAsPickerProps) {
 
         <div className="space-y-3 px-5 pt-4 sm:px-7">
           <label className="flex h-12 items-center gap-2.5 rounded-xl border-2 border-input px-3.5 focus-within:border-primary">
-            <Search className="size-[18px] shrink-0 text-muted-foreground" aria-hidden="true" />
+            {search.kind === "loading" && searching ? (
+              <Loader2 className="size-[18px] shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
+            ) : (
+              <Search className="size-[18px] shrink-0 text-muted-foreground" aria-hidden="true" />
+            )}
             <span className="sr-only">חיפוש שחקן</span>
             <input
               id="view-as-search"
               type="search"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setOpenError(null);
+              }}
               placeholder="חיפוש לפי שם או טלפון"
               autoComplete="off"
+              enterKeyHint="search"
+              maxLength={PICKER_INPUT_MAX}
+              aria-describedby={STATUS_ID}
               autoFocus
               className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
             />
@@ -123,29 +170,32 @@ export function ViewAsPicker({ branches, recent }: ViewAsPickerProps) {
           )}
         </div>
 
-        <div
-          className={cn(
-            "px-5 pb-1 pt-4 text-[13px] font-semibold sm:px-7",
-            searching && search.kind === "error" ? "text-destructive" : "text-muted-foreground",
-          )}
-          aria-live="polite"
-        >
-          {searching
-            ? search.kind === "loading"
-              ? "מחפש..."
-              : search.kind === "done"
-                ? search.rows.length === 0
-                  ? "לא נמצאו שחקנים"
-                  : search.rows.length >= SEARCH_LIMIT
-                    ? `${SEARCH_LIMIT} הראשונים. הוסיפו עוד אותיות כדי לדייק`
-                    : `${search.rows.length} שחקנים`
-                : search.kind === "error"
-                  ? search.message
-                  : ""
-            : visibleRecent.length > 0
-              ? "נצפו לאחרונה"
-              : "הקלידו לפחות שתי אותיות של השם, או שלוש ספרות של הטלפון"}
-        </div>
+        {searching && search.kind === "error" ? (
+          <div
+            id={STATUS_ID}
+            role="alert"
+            className="mx-5 mt-4 flex items-center gap-2.5 rounded-xl border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-sm text-destructive sm:mx-7"
+          >
+            <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 flex-1">{search.message}</span>
+            <button
+              type="button"
+              onClick={() => setAttempt((n) => n + 1)}
+              className="flex h-9 shrink-0 items-center gap-1.5 rounded-[9px] px-2.5 font-semibold hover:bg-destructive/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destructive"
+            >
+              <RotateCw className="size-3.5" aria-hidden="true" />
+              נסו שוב
+            </button>
+          </div>
+        ) : (
+          <div
+            id={STATUS_ID}
+            className="px-5 pb-1 pt-4 text-[13px] font-semibold text-muted-foreground sm:px-7"
+            aria-live="polite"
+          >
+            {status}
+          </div>
+        )}
 
         <ul className="space-y-0.5 px-3 pb-3 sm:px-4">
           {rows.map((row) => (
@@ -154,6 +204,7 @@ export function ViewAsPicker({ branches, recent }: ViewAsPickerProps) {
                 type="button"
                 onClick={() => open(row)}
                 disabled={opening !== null}
+                aria-busy={opening === row.id}
                 className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary disabled:opacity-60"
               >
                 <span className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-[15px] font-bold text-primary">
@@ -190,6 +241,12 @@ export function ViewAsPicker({ branches, recent }: ViewAsPickerProps) {
                   )}
                 </span>
               </button>
+              {openError?.id === row.id && (
+                <p role="alert" className="flex items-start gap-1.5 px-3 pb-2 pt-1 text-[13px] text-destructive">
+                  <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                  {openError.message}
+                </p>
+              )}
             </li>
           ))}
         </ul>
