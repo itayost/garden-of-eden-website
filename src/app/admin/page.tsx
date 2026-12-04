@@ -1,222 +1,103 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
-import { typedFrom } from "@/lib/supabase/helpers";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, FileText, Video, Activity, Salad } from "lucide-react";
+import { redirect } from "next/navigation";
 import { ShiftStatusCard } from "@/components/admin/shifts/ShiftStatusCard";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { loadMemberBranchOptions } from "@/features/branches/lib/memberships";
-import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
+import { SignalMatrixCard } from "@/features/staff-tasks/components/SignalMatrixCard";
+import { TaskBoard } from "@/features/staff-tasks/components/TaskBoard";
+import { TeamReportsCard } from "@/features/staff-tasks/components/TeamReportsCard";
+import { loadStaffBoard } from "@/features/staff-tasks/lib/load";
+import { getBriefAction } from "@/lib/actions/daily-briefs";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getCurrentUser } from "@/lib/supabase/current-user";
+import { getIsraelTime } from "@/lib/utils/israel-time";
+import { israelToday } from "@/lib/utils/tasks";
 
 export const metadata: Metadata = {
   title: "ניהול | Garden of Eden",
 };
 
+function greeting(hour: number): string {
+  if (hour >= 5 && hour < 12) return "בוקר טוב";
+  if (hour >= 12 && hour < 17) return "צהריים טובים";
+  if (hour >= 17 && hour < 22) return "ערב טוב";
+  return "לילה טוב";
+}
+
+const DATE_LINE = new Intl.DateTimeFormat("he-IL", {
+  timeZone: "Asia/Jerusalem",
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+});
+
+/**
+ * The staff home: what each role still has to do (src/features/staff-tasks),
+ * the shift clock, and the day's brief. A trainer reads by time, a branch
+ * manager and an admin by whose work it is, with the team's shift reports
+ * beside it, and an admin with the open work of every branch.
+ */
 export default async function AdminDashboardPage() {
-  const supabase = await createClient();
-
-  // Get current user for shift status
   const user = await getCurrentUser();
+  if (!user) redirect("/auth/login?redirect=/admin");
 
-  const profile = user ? await getCurrentProfile() : null;
-
-  // Check for active shift (for trainers/admins)
-  const { data: activeShift } = user
-    ? await typedFrom(supabase, "trainer_shifts")
-        .select("id, start_time, shift_period")
-        .eq("trainer_id", user.id)
-        .is("end_time", null)
-        .maybeSingle()
-    : { data: null };
-
-  // Which branches the clock-in card may offer. One branch needs no choice.
-  const branchOptions =
-    user && (profile?.role === "trainer" || profile?.role === "admin")
-      ? await loadMemberBranchOptions(createAdminClient(), user.id)
-      : [];
-
-  // Fetch stats
-  const [
-    { count: totalUsers },
-    { count: preWorkoutCount },
-    { count: postWorkoutCount },
-    { count: nutritionCount },
-    { count: videosCount },
-    { data: recentPreWorkout },
-    { data: recentPostWorkout }
-  ] = await Promise.all([
-    supabase.from("profiles").select("id", { count: "exact", head: true }),
-    supabase.from("pre_workout_forms").select("id", { count: "exact", head: true }),
-    supabase.from("post_workout_forms").select("id", { count: "exact", head: true }),
-    supabase.from("nutrition_forms").select("id", { count: "exact", head: true }),
-    supabase.from("workout_videos").select("id", { count: "exact", head: true }),
-    supabase
-      .from("pre_workout_forms")
-      .select("*, profiles(full_name)")
-      .order("submitted_at", { ascending: false })
-      .limit(5),
-    supabase
-      .from("post_workout_forms")
-      .select("*")
-      .order("submitted_at", { ascending: false })
-      .limit(5),
+  const now = new Date();
+  const today = israelToday(now);
+  const db = createAdminClient();
+  const [board, activeShift, branchOptions, brief] = await Promise.all([
+    loadStaffBoard(),
+    db
+      .from("trainer_shifts")
+      .select("id, start_time, shift_period")
+      .eq("trainer_id", user.id)
+      .is("end_time", null)
+      .maybeSingle()
+      .then((r) => r.data),
+    loadMemberBranchOptions(db, user.id),
+    getBriefAction(today),
   ]);
+  if ("error" in board) redirect("/dashboard");
 
-  const stats = [
-    {
-      title: "משתמשים רשומים",
-      value: totalUsers || 0,
-      icon: Users,
-      color: "bg-blue-500",
-    },
-    {
-      title: "שאלונים לפני אימון",
-      value: preWorkoutCount || 0,
-      icon: Activity,
-      color: "bg-green-500",
-    },
-    {
-      title: "שאלונים אחרי אימון",
-      value: postWorkoutCount || 0,
-      icon: FileText,
-      color: "bg-purple-500",
-    },
-    {
-      title: "שאלוני תזונה",
-      value: nutritionCount || 0,
-      icon: Salad,
-      color: "bg-orange-500",
-    },
-    {
-      title: "סרטוני תרגילים",
-      value: videosCount || 0,
-      icon: Video,
-      color: "bg-pink-500",
-    },
-  ];
-
-  const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString("he-IL", {
-      day: "numeric",
-      month: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    });
-  };
+  const briefText = "success" in brief ? brief.data?.content?.trim() : undefined;
+  const hasAside = board.team !== null || board.matrix !== null;
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold mb-2">דשבורד ניהול</h1>
-        <p className="text-muted-foreground">
-          סקירה כללית של הנתונים במערכת
-        </p>
-      </div>
+    <div className="mx-auto flex max-w-[1120px] flex-col gap-6">
+      <header className="flex flex-col gap-1.5">
+        <span className="text-sm text-muted-foreground">
+          {DATE_LINE.format(now)} · {board.roleLine}
+        </span>
+        <h1 className="text-3xl font-extrabold tracking-tight">
+          {greeting(getIsraelTime(now).hour)}
+          {board.firstName ? `, ${board.firstName}` : ""}
+        </h1>
+        <p className="text-base text-foreground/85">{board.summary}</p>
+      </header>
 
-      {/* Shift Status Card - shown to trainers and admins */}
-      {(profile?.role === "trainer" || profile?.role === "admin") && (
-        <ShiftStatusCard initialShift={activeShift || null} branchOptions={branchOptions} />
+      <ShiftStatusCard initialShift={activeShift ?? null} branchOptions={branchOptions} />
+
+      {briefText && (
+        <div className="flex flex-col gap-1 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-[14.5px] leading-relaxed sm:flex-row sm:items-baseline sm:gap-3 dark:border-amber-900 dark:bg-amber-950/30">
+          <strong className="whitespace-nowrap font-bold">בריף היום</strong>
+          <span className="whitespace-pre-line text-foreground/85">{briefText}</span>
+        </div>
       )}
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-        {stats.map((stat) => (
-          <Card key={stat.title}>
-            <CardContent className="pt-6">
-              <div className="flex items-center gap-4">
-                <div className={`${stat.color} rounded-xl p-3`}>
-                  <stat.icon className="h-6 w-6 text-white" />
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">{stat.title}</p>
-                  <p className="text-3xl font-bold">{stat.value}</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      {board.failed.length > 0 && (
+        <p role="status" className="rounded-lg border border-dashed px-4 py-2.5 text-sm text-muted-foreground">
+          לא הצלחנו לטעון: {board.failed.join(", ")}. המשימות האלה לא מופיעות כאן. נסו לרענן את הדף.
+        </p>
+      )}
 
-      {/* Recent Activity */}
-      <div className="grid lg:grid-cols-2 gap-6">
-        {/* Recent Pre-Workout Forms */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Activity className="h-5 w-5" />
-              שאלונים אחרונים לפני אימון
-            </CardTitle>
-            <CardDescription>5 השאלונים האחרונים שהוגשו</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {recentPreWorkout && recentPreWorkout.length > 0 ? (
-              <div className="space-y-3">
-                {recentPreWorkout.map((form: Record<string, unknown>) => (
-                  <Link
-                    key={form.id as string}
-                    href={`/admin/submissions/pre-workout/${form.id as string}`}
-                    className="flex items-center justify-between p-3 bg-muted/50 rounded-lg hover:bg-muted transition-colors"
-                  >
-                    <div>
-                      <p className="font-medium">{form.full_name as string}</p>
-                      <p className="text-sm text-muted-foreground">
-                        שינה: {form.sleep_hours as string || "לא צוין"}
-                      </p>
-                    </div>
-                    <span className="text-sm text-muted-foreground">
-                      {formatDate(form.submitted_at as string)}
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <p className="text-muted-foreground text-center py-4">
-                אין שאלונים עדיין
-              </p>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Recent Post-Workout Forms */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <FileText className="h-5 w-5" />
-              שאלונים אחרונים אחרי אימון
-            </CardTitle>
-            <CardDescription>5 השאלונים האחרונים שהוגשו</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {recentPostWorkout && recentPostWorkout.length > 0 ? (
-              <div className="space-y-3">
-                {recentPostWorkout.map((form: Record<string, unknown>) => (
-                  <Link
-                    key={form.id as string}
-                    href={`/admin/submissions/post-workout/${form.id as string}`}
-                    className="flex items-center justify-between p-3 bg-muted/50 rounded-lg hover:bg-muted transition-colors"
-                  >
-                    <div>
-                      <p className="font-medium">{form.full_name as string}</p>
-                      <p className="text-sm text-muted-foreground">
-                        שביעות רצון: {form.satisfaction_level as number}/10 •
-                        קושי: {form.difficulty_level as number}/10
-                      </p>
-                    </div>
-                    <span className="text-sm text-muted-foreground">
-                      {formatDate(form.submitted_at as string)}
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <p className="text-muted-foreground text-center py-4">
-                אין שאלונים עדיין
-              </p>
-            )}
-          </CardContent>
-        </Card>
+      <div className="flex flex-wrap items-start gap-6">
+        <div className="min-w-0 flex-[999_1_560px]">
+          <TaskBoard sections={board.sections} />
+        </div>
+        {hasAside && (
+          <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-6">
+            {board.matrix && <SignalMatrixCard branches={board.matrix.branches} rows={board.matrix.rows} />}
+            {board.team && <TeamReportsCard title={board.team.title} rows={board.team.rows} />}
+          </aside>
+        )}
       </div>
     </div>
   );

@@ -1,0 +1,162 @@
+import "server-only";
+
+import { loadEndingRetentionForCaller } from "@/lib/retention/ending-soon-load";
+import { addDays, shortDate } from "@/lib/utils/iso-date";
+import { israelDateStr } from "@/lib/utils/israel-time";
+import type { BranchSignal, BranchSignalKey, SignalEntry } from "../rules/branch-signals";
+import { rowsOrThrow, sinceIsraelDay, type Db } from "./db";
+
+/**
+ * Branch signals read off orders, agreements, freezes and the ending-soon
+ * list. branchIds null means every branch (an admin).
+ */
+
+/** An agreement is asked about once the sale is this many days old. */
+const AGREEMENT_GRACE_DAYS = 2;
+/** Agreements older than this are left to the orders page. */
+const AGREEMENT_WINDOW_DAYS = 60;
+/** A payment link is asked about once it waits this many days. */
+const LINK_GRACE_DAYS = 3;
+/** An open-ended Freeze is asked about after this many days. */
+const LONG_FREEZE_DAYS = 21;
+
+const userHref = (profileId: string | null, fallback: string) => (profileId ? `/admin/users/${profileId}` : fallback);
+
+function grouped(key: BranchSignalKey, rows: readonly { branchId: string; entry: SignalEntry }[]): BranchSignal[] {
+  const byBranch = new Map<string, SignalEntry[]>();
+  for (const { branchId, entry } of rows) byBranch.set(branchId, [...(byBranch.get(branchId) ?? []), entry]);
+  return [...byBranch].map(([branchId, entries]) => ({ key, branchId, entries }));
+}
+
+/** Staff sales (paid) whose parent has not signed the agreement yet. */
+export async function unsignedAgreements(db: Db, branchIds: readonly string[] | null, today: string): Promise<BranchSignal[]> {
+  let query = db
+    .from("enrollment_agreements")
+    .select("id, child_name, plan_name, profile_id, created_at, orders!inner(branch_id, status)")
+    .is("signed_at", null)
+    .eq("orders.status", "paid")
+    .gte("created_at", sinceIsraelDay(addDays(today, -AGREEMENT_WINDOW_DAYS)))
+    .lt("created_at", `${addDays(today, -(AGREEMENT_GRACE_DAYS - 1))}T00:00:00Z`)
+    .limit(500);
+  if (branchIds !== null) query = query.in("orders.branch_id", [...branchIds]);
+  const rows = await query.then((r) =>
+    rowsOrThrow<{
+      id: string;
+      child_name: string;
+      plan_name: string;
+      profile_id: string | null;
+      created_at: string;
+      orders: { branch_id: string; status: string };
+    }>(r, "agreements"),
+  );
+  return grouped(
+    "unsigned_agreements",
+    rows.map((r) => ({
+      branchId: r.orders.branch_id,
+      entry: {
+        id: r.id,
+        label: r.child_name,
+        detail: `${r.plan_name}, נמכר ב-${shortDate(israelDateStr(r.created_at))}`,
+        href: userHref(r.profile_id, "/admin/orders"),
+        date: israelDateStr(r.created_at),
+      },
+    })),
+  );
+}
+
+/** Payment links sent to parents and not paid after a few days. */
+export async function openPaymentLinks(db: Db, branchIds: readonly string[] | null, today: string): Promise<BranchSignal[]> {
+  let query = db
+    .from("orders")
+    .select("id, child_name, amount_ils, profile_id, branch_id, created_at")
+    .eq("status", "pending")
+    .not("payment_link_by", "is", null)
+    .lt("created_at", `${addDays(today, -(LINK_GRACE_DAYS - 1))}T00:00:00Z`)
+    .limit(500);
+  if (branchIds !== null) query = query.in("branch_id", [...branchIds]);
+  const rows = await query.then((r) =>
+    rowsOrThrow<{
+      id: string;
+      child_name: string;
+      amount_ils: number;
+      profile_id: string | null;
+      branch_id: string;
+      created_at: string;
+    }>(r, "payment links"),
+  );
+  return grouped(
+    "open_payment_links",
+    rows.map((r) => ({
+      branchId: r.branch_id,
+      entry: {
+        id: r.id,
+        label: r.child_name,
+        detail: `${r.amount_ils} ₪, נשלח ב-${shortDate(israelDateStr(r.created_at))}`,
+        href: userHref(r.profile_id, "/admin/orders"),
+        date: israelDateStr(r.created_at),
+      },
+    })),
+  );
+}
+
+/** Medical Freezes with no end day that run for weeks: they hold every Plan behind them. */
+export async function longFreezes(db: Db, branchIds: readonly string[] | null, today: string): Promise<BranchSignal[]> {
+  let query = db
+    .from("plan_freezes")
+    .select("id, starts_on, trainee_plans!inner(profile_id, branch_id)")
+    .is("ended_at", null)
+    .is("ends_on", null)
+    .lte("starts_on", addDays(today, -LONG_FREEZE_DAYS))
+    .limit(200);
+  if (branchIds !== null) query = query.in("trainee_plans.branch_id", [...branchIds]);
+  const rows = await query.then((r) =>
+    rowsOrThrow<{ id: string; starts_on: string; trainee_plans: { profile_id: string; branch_id: string } }>(r, "freezes"),
+  );
+  if (rows.length === 0) return [];
+  const names = await db
+    .from("profiles")
+    .select("id, full_name")
+    .in("id", [...new Set(rows.map((r) => r.trainee_plans.profile_id))])
+    .then((r) => rowsOrThrow<{ id: string; full_name: string | null }>(r, "freeze names"));
+  const nameOf = new Map(names.map((n) => [n.id, n.full_name ?? "בלי שם"]));
+  return grouped(
+    "long_freezes",
+    rows.map((r) => ({
+      branchId: r.trainee_plans.branch_id,
+      entry: {
+        id: r.id,
+        label: nameOf.get(r.trainee_plans.profile_id) ?? "בלי שם",
+        detail: `מוקפא מ-${shortDate(r.starts_on)}`,
+        href: `/admin/users/${r.trainee_plans.profile_id}`,
+        date: r.starts_on,
+      },
+    })),
+  );
+}
+
+/**
+ * Plan queues ending soon with no retention note and no trainer assigned:
+ * nobody has picked the call up. Read through the retention page's own
+ * loader, so the caller's scope is the page's.
+ */
+export async function endingWithoutCall(branchIds: readonly string[] | null): Promise<BranchSignal[]> {
+  const result = await loadEndingRetentionForCaller();
+  if (!result.success) throw new Error(`ending soon: ${result.error}`);
+  const href = "/admin/retention?tab=ending";
+  return grouped(
+    "ending_without_call",
+    result.data.ending
+      .filter((row) => branchIds === null || branchIds.includes(row.branchId))
+      .filter((row) => row.note === null || (row.note.note.trim() === "" && row.note.assigned_trainer_id === null))
+      .map((row) => ({
+        branchId: row.branchId,
+        entry: {
+          id: row.profileId,
+          label: row.traineeName,
+          detail: row.by === "sessions" ? `${row.planName}, נשארו ${row.sessionsLeft ?? 0} אימונים` : `${row.planName}, נגמר ב-${shortDate(row.endsOn)}`,
+          href,
+          date: row.endsOn,
+        },
+      })),
+  );
+}
