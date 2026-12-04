@@ -55,11 +55,14 @@ async function activeBranches(db: Db): Promise<BranchColumn[]> {
 
 const firstNameOf = (fullName: string | null | undefined) => (fullName ?? "").trim().split(/\s+/)[0] ?? "";
 
+/** `{ error }` means the viewer is not staff. A failed read of their branches throws. */
 export async function loadStaffBoard(): Promise<StaffBoard | { error: string }> {
   const { error, user, profile } = await verifyAdminOrTrainer();
   if (error) return { error };
   const scopeResult = await getBranchScopeAction();
-  if ("error" in scopeResult) return { error: scopeResult.error };
+  // A staff member whose branches cannot be read gets the error screen with a
+  // retry, not the trainee app: the board would show the wrong branches.
+  if ("error" in scopeResult) throw new Error(`branch scope: ${scopeResult.error}`);
 
   const role = profile!.role as "admin" | "trainer";
   const userId = user!.id;

@@ -28,14 +28,14 @@ export function TaskRow({ task, primary }: { task: StaffTask; primary: boolean }
       <TaskIcon name={task.icon} tone={task.tone} />
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-[15.5px] font-semibold leading-snug">{task.title}</span>
+          <span className="min-w-0 text-[15.5px] font-semibold leading-snug [overflow-wrap:anywhere]">{task.title}</span>
           {task.dueLabel && (
             <span className={cn("rounded-md px-2 py-0.5 text-[12.5px] leading-none", DUE_STYLE[task.tone])}>
               {task.dueLabel}
             </span>
           )}
         </div>
-        {task.detail && <p className="text-sm leading-relaxed text-muted-foreground">{task.detail}</p>}
+        {task.detail && <p className="text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{task.detail}</p>}
         {task.items.length > 0 && (
           <button
             type="button"
@@ -55,7 +55,7 @@ export function TaskRow({ task, primary }: { task: StaffTask; primary: boolean }
                 key={item.id}
                 className="flex flex-wrap items-center justify-between gap-x-2.5 bg-muted/60 py-1 ps-3 pe-1 text-sm"
               >
-                <span className="min-w-0 py-1.5">
+                <span className="min-w-0 py-1.5 [overflow-wrap:anywhere]">
                   <span className="font-semibold">{item.label}</span>
                   {item.detail && <span className="text-muted-foreground"> {item.detail}</span>}
                 </span>

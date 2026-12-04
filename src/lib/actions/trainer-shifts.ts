@@ -19,7 +19,7 @@ import {
   normalizeShiftPeriod,
 } from "@/lib/validations/shift-change-requests";
 import { validateOtherPurpose } from "@/lib/utils/shift-other-purpose";
-import { pickClockInBranch } from "@/lib/branches/clock-in-branch";
+import { clockInBranchProblem, pickClockInBranch } from "@/lib/branches/clock-in-branch";
 
 type ActionResult =
   | { error: string; success?: never }
@@ -39,6 +39,8 @@ async function loadOwnBranchIds(
 export async function clockInAction(
   clientTimestamp?: string,
   branchId?: string | null,
+  /** A queued offline clock-in: never refused for a missing branch, so no shift is lost. */
+  replay = false,
 ): Promise<ActionResult> {
   const result = await verifyAdminOrTrainer();
   if (result.error) return { error: result.error };
@@ -65,8 +67,11 @@ export async function clockInAction(
   }
 
   if (branchId && !isValidUUID(branchId)) return { error: "מזהה סניף לא תקין" };
-  const pick = pickClockInBranch(await loadOwnBranchIds(supabase, user.id), branchId);
-  if (!pick.ok) return { error: "הסניף אינו בסניפים שלך" };
+  const ownBranchIds = await loadOwnBranchIds(supabase, user.id);
+  const branchProblem = replay ? null : clockInBranchProblem(ownBranchIds, branchId);
+  if (branchProblem) return { error: branchProblem };
+  const pick = pickClockInBranch(ownBranchIds, branchId);
+  if (!pick.ok) return { error: "הסניף שנבחר אינו מהסניפים שלך" };
 
   const timestamp = resolveTimestamp(clientTimestamp);
   if ("error" in timestamp) return { error: timestamp.error };

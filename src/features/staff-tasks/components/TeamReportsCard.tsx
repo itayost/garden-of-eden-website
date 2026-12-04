@@ -25,7 +25,7 @@ export function TeamReportsCard({ title, rows }: { title: string; rows: readonly
             <tbody>
               {rows.map((r) => (
                 <tr key={r.trainerId} className="border-t">
-                  <td className="py-2.5 font-medium">{r.name}</td>
+                  <td className="py-2.5 font-medium [overflow-wrap:anywhere]">{r.name}</td>
                   <td className="py-2.5 text-center tabular-nums">{r.shiftDays}</td>
                   <td
                     className={

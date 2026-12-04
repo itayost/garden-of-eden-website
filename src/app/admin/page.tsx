@@ -45,19 +45,29 @@ export default async function AdminDashboardPage() {
   const now = new Date();
   const today = israelToday(now);
   const db = createAdminClient();
-  const [board, activeShift, branchOptions, brief] = await Promise.all([
+  const [board, shiftRead, branchOptions, brief] = await Promise.all([
     loadStaffBoard(),
     db
       .from("trainer_shifts")
       .select("id, start_time, shift_period")
       .eq("trainer_id", user.id)
       .is("end_time", null)
-      .maybeSingle()
-      .then((r) => r.data),
-    loadMemberBranchOptions(db, user.id),
+      .maybeSingle(),
+    // Without the branch list the card still clocks in; the server picks or asks.
+    loadMemberBranchOptions(db, user.id).catch((err: unknown) => {
+      console.error("[admin] branch options failed:", err);
+      return null;
+    }),
     getBriefAction(today),
   ]);
   if ("error" in board) redirect("/dashboard");
+  if (shiftRead.error) console.error("[admin] open shift read failed:", shiftRead.error);
+
+  const failed = [
+    ...board.failed,
+    ...(shiftRead.error ? ["משמרת פתוחה"] : []),
+    ...(branchOptions === null ? ["סניפי המשמרת"] : []),
+  ];
 
   const briefText = "success" in brief ? brief.data?.content?.trim() : undefined;
   const hasAside = board.team !== null || board.matrix !== null;
@@ -75,7 +85,11 @@ export default async function AdminDashboardPage() {
         <p className="text-base font-medium text-foreground/85">{board.summary}</p>
       </header>
 
-      <ShiftStatusCard initialShift={activeShift ?? null} branchOptions={branchOptions} />
+      <ShiftStatusCard
+        initialShift={shiftRead.data ?? null}
+        branchOptions={branchOptions ?? []}
+        statusUnknown={Boolean(shiftRead.error)}
+      />
 
       {briefText && (
         <div className="flex flex-col gap-1 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-[14.5px] leading-relaxed sm:flex-row sm:items-baseline sm:gap-3 dark:border-amber-900 dark:bg-amber-950/30">
@@ -84,12 +98,15 @@ export default async function AdminDashboardPage() {
         </div>
       )}
 
-      {board.failed.length > 0 && (
+      {failed.length > 0 && (
         <div
           role="status"
           className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
         >
-          <p>לא הצלחנו לטעון: {board.failed.join(", ")}. ייתכן שחסרות כאן משימות.</p>
+          <p className="min-w-0 flex-[1_1_240px]">
+            <strong className="font-semibold">חלק מהדף לא נטען:</strong> {failed.join(", ")}.{" "}
+            {board.failed.length > 0 ? "ייתכן שחסרות כאן משימות. " : ""}רענון קורא הכול מחדש.
+          </p>
           <RefreshButton />
         </div>
       )}
