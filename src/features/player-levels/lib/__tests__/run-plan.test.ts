@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import type { RosterAttendance } from "@/lib/attendance/types";
+import type { LevelStatusRow } from "../types";
+import { planLevelRun } from "../run-plan";
+import type { TraineeWeeks } from "../week-tally";
+
+const row = (date: string): RosterAttendance => ({
+  date,
+  startTime: "17:00",
+  focus: null,
+  slotId: `s-${date}`,
+  counts: true,
+  lateCancel: false,
+  trainerFirstNames: [],
+});
+
+const empty: TraineeWeeks = { roster: [], arboxDates: [], freezes: [], plans: [] };
+const W1 = "2026-12-06";
+const W2 = "2026-12-13";
+const NOW = "2026-12-20";
+
+function run(weeksOf: Record<string, TraineeWeeks>, statuses: LevelStatusRow[] = []) {
+  return planLevelRun({
+    weeks: [W1, W2],
+    currentWeek: NOW,
+    traineeIds: Object.keys(weeksOf),
+    statuses: new Map(statuses.map((s) => [s.trainee_id, s])),
+    weeksOf: (id) => weeksOf[id] ?? empty,
+  });
+}
+
+describe("planLevelRun", () => {
+  it("scores each finished week and carries the streak", () => {
+    const plan = run({
+      a: { ...empty, roster: [row("2026-12-07"), row("2026-12-14")], arboxDates: ["2026-12-21"] },
+      b: empty,
+    });
+    expect(plan.points.map((p) => [p.trainee_id, p.source, p.points])).toEqual([
+      ["a", "week:2026-12-06", 10],
+      ["a", "week:2026-12-13", 10],
+    ]);
+    const a = plan.statuses.find((s) => s.trainee_id === "a");
+    expect(a).toMatchObject({ streak_weeks: 2, through_week: W2, week_start: NOW, week_arbox_dates: ["2026-12-21"] });
+    expect(plan.statuses.find((s) => s.trainee_id === "b")).toMatchObject({ streak_weeks: 0, through_week: W2 });
+    expect(plan.weeks).toEqual([
+      { week_start: W1, trainees: 2, rows_written: 1 },
+      { week_start: W2, trainees: 2, rows_written: 1 },
+    ]);
+  });
+
+  it("skips a week the Trainee was already counted through", () => {
+    const status: LevelStatusRow = {
+      trainee_id: "a",
+      streak_weeks: 5,
+      through_week: W1,
+      week_start: W2,
+      week_target: 1,
+      week_arbox_dates: [],
+    };
+    const plan = run({ a: { ...empty, roster: [row("2026-12-14")] } }, [status]);
+    expect(plan.points).toHaveLength(1);
+    expect(plan.points[0]).toMatchObject({ source: "week:2026-12-13", points: 12 });
+    expect(plan.statuses[0].streak_weeks).toBe(6);
+  });
+
+  it("excuses a week nobody trained in", () => {
+    const status: LevelStatusRow = {
+      trainee_id: "a",
+      streak_weeks: 5,
+      through_week: null,
+      week_start: null,
+      week_target: 1,
+      week_arbox_dates: [],
+    };
+    const plan = run({ a: { ...empty, roster: [row("2026-12-14")] } }, [status]);
+    expect(plan.points[0].detail).toMatchObject({ outcome: "excused", streak_after: 5 });
+    expect(plan.statuses[0].streak_weeks).toBe(6);
+  });
+});

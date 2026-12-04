@@ -12,7 +12,6 @@ import type {
   PlayerAssessment,
 } from "@/types/assessment";
 import { writeRatingSnapshot } from "../snapshot";
-import { grantAssessmentBadges } from "@/features/achievements/lib/actions/grant-assessment-badges";
 import { assertTraineeInScope } from "@/lib/actions/shared/assert-trainee";
 import { isValidUUID } from "@/lib/validations/common";
 import { assessmentInsertFields, assessmentUpdateFields } from "../assessment-fields";
@@ -72,9 +71,9 @@ function writeErrorMessage(
 
 /**
  * The single sanctioned way to insert a new player_assessments row.
- * After insert: writes a rating snapshot and grants any earned badges.
- * Both post-write steps are best-effort — failures log but don't fail
- * the assessment write.
+ * After insert: writes a rating snapshot, best-effort (a failure logs but
+ * doesn't fail the assessment write). Assessments no longer grant badges:
+ * points and progress come from the player levels; earned badges stay.
  */
 export async function recordAssessment(
   input: AssessmentInsertInput
@@ -96,13 +95,10 @@ export async function recordAssessment(
   }
   const assessment = data as PlayerAssessment;
 
-  // Service role for the post-write steps: player_rating_snapshots has no
-  // write policy at all, and user_achievements lets a user insert only their
-  // own badge, so the staff member's client was refused on both. The access
-  // checks above (verifyAdminOrTrainer, assertTraineeInScope) already ran.
-  const service = createAdminClient();
-  await writeRatingSnapshot(service, assessment);
-  await grantAssessmentBadges(service, assessment);
+  // Service role: player_rating_snapshots has no write policy at all, so the
+  // staff member's client is refused. The access checks above
+  // (verifyAdminOrTrainer, assertTraineeInScope) already ran.
+  await writeRatingSnapshot(createAdminClient(), assessment);
 
   return { success: true, data: assessment };
 }
@@ -111,10 +107,6 @@ export async function recordAssessment(
  * Update an existing assessment row (used by the multi-step admin form
  * which writes one step at a time). Re-snapshots after the update so the
  * cached rating reflects the latest values.
- *
- * Why no badge grant: the multi-step form calls this once per step. Granting
- * on each call would double-grant as the form fills in. Badges only fire on
- * the initial INSERT in `recordAssessment`.
  */
 export async function updateAssessment(
   assessmentId: string,
