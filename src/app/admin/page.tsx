@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ShiftStatusCard } from "@/components/admin/shifts/ShiftStatusCard";
 import { loadMemberBranchOptions } from "@/features/branches/lib/memberships";
+import { RefreshButton } from "@/features/staff-tasks/components/RefreshButton";
 import { SignalMatrixCard } from "@/features/staff-tasks/components/SignalMatrixCard";
 import { TaskBoard } from "@/features/staff-tasks/components/TaskBoard";
 import { TeamReportsCard } from "@/features/staff-tasks/components/TeamReportsCard";
 import { loadStaffBoard } from "@/features/staff-tasks/lib/load";
 import { getBriefAction } from "@/lib/actions/daily-briefs";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { cn } from "@/lib/utils";
 import { getCurrentUser } from "@/lib/supabase/current-user";
 import { getIsraelTime } from "@/lib/utils/israel-time";
 import { israelToday } from "@/lib/utils/tasks";
@@ -61,7 +63,7 @@ export default async function AdminDashboardPage() {
   const hasAside = board.team !== null || board.matrix !== null;
 
   return (
-    <div className="mx-auto flex max-w-[1120px] flex-col gap-6">
+    <div className={cn("mx-auto flex flex-col gap-6", hasAside ? "max-w-[1120px]" : "max-w-3xl")}>
       <header className="flex flex-col gap-1.5">
         <span className="text-sm text-muted-foreground">
           {DATE_LINE.format(now)} · {board.roleLine}
@@ -70,7 +72,7 @@ export default async function AdminDashboardPage() {
           {greeting(getIsraelTime(now).hour)}
           {board.firstName ? `, ${board.firstName}` : ""}
         </h1>
-        <p className="text-base text-foreground/85">{board.summary}</p>
+        <p className="text-base font-medium text-foreground/85">{board.summary}</p>
       </header>
 
       <ShiftStatusCard initialShift={activeShift ?? null} branchOptions={branchOptions} />
@@ -83,14 +85,18 @@ export default async function AdminDashboardPage() {
       )}
 
       {board.failed.length > 0 && (
-        <p role="status" className="rounded-lg border border-dashed px-4 py-2.5 text-sm text-muted-foreground">
-          לא הצלחנו לטעון: {board.failed.join(", ")}. המשימות האלה לא מופיעות כאן. נסו לרענן את הדף.
-        </p>
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          <p>לא הצלחנו לטעון: {board.failed.join(", ")}. ייתכן שחסרות כאן משימות.</p>
+          <RefreshButton />
+        </div>
       )}
 
       <div className="flex flex-wrap items-start gap-6">
         <div className="min-w-0 flex-[999_1_560px]">
-          <TaskBoard sections={board.sections} />
+          <TaskBoard sections={board.sections} someFailed={board.failed.length > 0} />
         </div>
         {hasAside && (
           <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-6">

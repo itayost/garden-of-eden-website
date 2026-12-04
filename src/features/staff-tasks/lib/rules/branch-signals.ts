@@ -51,6 +51,8 @@ interface SignalSpec {
 }
 
 const plural = (count: number, one: string, many: (n: number) => string) => (count === 1 ? one : many(count));
+/** The chip on the oldest waiting entry. */
+export const waiting = (days: number) => (days <= 0 ? "מהיום" : days === 1 ? "ממתין יום" : `ממתין ${days} ימים`);
 const ago = (days: number) => (days <= 0 ? "מהיום" : days === 1 ? "מאתמול" : `לפני ${days} ימים`);
 
 export const SIGNAL_SPECS: Record<BranchSignalKey, SignalSpec> = {
@@ -70,9 +72,9 @@ export const SIGNAL_SPECS: Record<BranchSignalKey, SignalSpec> = {
     icon: "sign",
     section: "branch",
     title: (n) => plural(n, "הורה אחד עוד לא חתם על ההסכם", (c) => `${c} הורים עוד לא חתמו על ההסכם`),
-    detail: (d) => `מכירות של הצוות. הוותיק ${ago(d)}. ההורה חותם מהקישור שקיבל בוואטסאפ.`,
+    detail: (d) => `מכירות של הצוות. הראשון נמכר ${ago(d)}. ההורה חותם מהקישור שקיבל בוואטסאפ.`,
     tone: (d) => (d >= 7 ? "late" : "soon"),
-    dueLabel: (d) => `הוותיק: ${d} ימים`,
+    dueLabel: (d) => waiting(d),
     itemAction: "לשחקן",
     listHref: "/admin/orders",
     matrixLabel: "הסכמים שלא נחתמו",
@@ -82,9 +84,9 @@ export const SIGNAL_SPECS: Record<BranchSignalKey, SignalSpec> = {
     icon: "link",
     section: "branch",
     title: (n) => plural(n, "קישור תשלום אחד לא שולם", (c) => `${c} קישורי תשלום לא שולמו`),
-    detail: (d) => `נשלחו להורים והתשלום לא הגיע. הוותיק ${ago(d)}.`,
+    detail: (d) => `נשלחו להורים והתשלום לא הגיע. הראשון נשלח ${ago(d)}.`,
     tone: () => "soon",
-    dueLabel: (d) => `הוותיק: ${d} ימים`,
+    dueLabel: (d) => waiting(d),
     itemAction: "לשחקן",
     listHref: "/admin/orders",
     matrixLabel: "קישורי תשלום פתוחים",
@@ -191,10 +193,15 @@ export function branchSignalTasks(
       dueLabel: spec.dueLabel(oldest, soonest),
       icon: spec.icon,
       title: spec.title(entries.length),
-      detail: spec.detail(oldest),
+      // With one entry the line names it, since there is no list to open.
+      detail:
+        entries.length === 1
+          ? `${[entries[0].label, entries[0].detail].filter(Boolean).join(", ").replace(/\.$/, "")}. ${spec.detail(oldest)}`
+          : spec.detail(oldest),
       href: entries.length === 1 ? entries[0].href : spec.listHref,
-      actionLabel: entries.length === 1 ? spec.itemAction : "הצג",
-      items,
+      actionLabel: entries.length === 1 ? spec.itemAction : "לרשימה",
+      // One entry is the task itself: its button opens it, so there is no list to show.
+      items: entries.length === 1 ? [] : items,
       rank: -oldest,
     };
     return [task];

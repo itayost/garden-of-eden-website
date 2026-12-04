@@ -145,7 +145,7 @@ export async function loadStaffBoard(): Promise<StaffBoard | { error: string }> 
     firstName: firstNameOf(profile!.full_name),
     roleLine,
     sections: arrangeBoard(tasks, kind, branchTitle),
-    summary: boardSummary(tasks),
+    summary: boardSummary(tasks, failed.length > 0),
     team: team && team.ok ? { title: kind === "admin" ? "דוחות סוף משמרת" : "דוחות הצוות", rows: team.value } : null,
     matrix:
       kind === "admin"

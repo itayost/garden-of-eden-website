@@ -36,16 +36,24 @@ describe("branchSignalTasks", () => {
   it("is late once the oldest agreement waits a week, and names the age", () => {
     const [task] = branchSignalTasks(signals, ["ka"], TODAY);
     expect(task.tone).toBe("late");
-    expect(task.dueLabel).toBe("הוותיק: 9 ימים");
+    expect(task.dueLabel).toBe("ממתין 9 ימים");
     expect(task.items.map((i) => i.id)).toEqual(["a", "b"]);
     expect(task.href).toBe("/admin/orders");
-    expect(task.actionLabel).toBe("הצג");
+    expect(task.actionLabel).toBe("לרשימה");
   });
 
   it("links straight to the one entry when there is one", () => {
     const [task] = branchSignalTasks(signals, ["haifa"], TODAY);
     expect(task.title).toBe("הורה אחד עוד לא חתם על ההסכם");
     expect(task.href).toBe("/admin/users/c");
+    expect(task.items).toEqual([]);
+    expect(task.detail?.startsWith("c. מכירות של הצוות.")).toBe(true);
+    const [named] = branchSignalTasks(
+      [{ key: "missing_birthdate", branchId: "ka", entries: [entry("g", "2026-12-01", "גיל פ.")] }],
+      ["ka"],
+      TODAY,
+    );
+    expect(named.detail?.startsWith("גיל פ. בלי")).toBe(true);
     expect(task.tone).toBe("soon");
   });
 

@@ -37,7 +37,7 @@ export function SignalMatrixCard({
               {rows.map((row) => (
                 <tr key={row.key} className="border-t">
                   <th scope="row" className="py-2.5 text-start font-normal">
-                    <Link href={row.href} className="font-medium hover:underline">
+                    <Link href={row.href} className="inline-flex min-h-9 items-center font-medium text-primary hover:underline">
                       {row.label}
                     </Link>
                     <span className="block text-[12.5px] text-muted-foreground">{row.note}</span>

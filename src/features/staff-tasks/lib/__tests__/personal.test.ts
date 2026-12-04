@@ -81,7 +81,7 @@ describe("assignedTasks", () => {
   it("tones each task by its due day", () => {
     const tasks = assignedTasks([row("late", "2026-12-03"), row("today", TODAY), row("soon", "2026-12-07")], TODAY);
     expect(tasks.map((t) => [t.tone, t.dueLabel])).toEqual([
-      ["late", "היה לאתמול"],
+      ["late", "באיחור מאתמול"],
       ["today", "היום"],
       ["soon", "יום שני 7.12"],
     ]);
@@ -89,7 +89,7 @@ describe("assignedTasks", () => {
   });
 
   it("names an older due day by its date", () => {
-    expect(assignedTasks([row("x", "2026-11-30")], TODAY)[0].dueLabel).toBe("היה ל-30.11");
+    expect(assignedTasks([row("x", "2026-11-30")], TODAY)[0].dueLabel).toBe("באיחור מ-30.11");
   });
 });
 

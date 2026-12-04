@@ -1,6 +1,7 @@
 import { addDays, daysBetween } from "@/lib/utils/iso-date";
 import { israelDateStr } from "@/lib/utils/israel-time";
 import type { StaffTask, TaskItem } from "../types";
+import { waiting as waitingLabel } from "./branch-signals";
 
 /**
  * Leads waiting for a call. Pure.
@@ -125,7 +126,7 @@ export function leadTasks(waiting: WaitingLeads, today: string, section: "mine" 
       source: "leads_hot",
       section,
       tone: days >= 1 ? "late" : "today",
-      dueLabel: days >= 1 ? `הוותיק: ${days === 1 ? "יום" : `${days} ימים`}` : "היום",
+      dueLabel: waitingLabel(days),
       icon: "lead",
       title: n === 1 ? `${waiting.hot[0].name} ענה לשאלון בוואטסאפ ולא קיבל שיחה` : `${n} לידים ענו לשאלון בוואטסאפ ולא קיבלו שיחה`,
       detail: "ענו על גיל, קבוצה ותדירות. אלה הלידים הכי חמים שיש.",
@@ -143,7 +144,7 @@ export function leadTasks(waiting: WaitingLeads, today: string, section: "mine" 
       source: "leads_new",
       section,
       tone: days >= 2 ? "late" : "soon",
-      dueLabel: days >= 1 ? `הוותיק: ${days === 1 ? "יום" : `${days} ימים`}` : "מהיום",
+      dueLabel: waitingLabel(days),
       icon: "lead",
       title: n === 1 ? `ליד חדש בלי שיחה ראשונה: ${waiting.fresh[0].name}` : `${n} לידים מהשבוע בלי שיחה ראשונה`,
       detail: "נכנסו בשבעת הימים האחרונים ואף אחד עוד לא דיבר איתם.",

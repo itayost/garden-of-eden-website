@@ -108,7 +108,7 @@ export function autoEndedTask(shifts: readonly ShiftRow[], today: string): Staff
   ];
 }
 
-/** "אתמול" or "-3.12", after "היה ל". */
+/** "אתמול" or "-3.12", after "באיחור מ". */
 const lateDay = (date: string, today: string) => (date === addDays(today, -1) ? "אתמול" : `-${shortDate(date)}`);
 
 export interface OpenTaskRow {
@@ -127,7 +127,7 @@ export function assignedTasks(rows: readonly OpenTaskRow[], today: string): Staf
       source: "trainer_tasks",
       section: "mine",
       tone,
-      dueLabel: tone === "late" ? `היה ל${lateDay(row.due_date, today)}` : dayName(row.due_date, today),
+      dueLabel: tone === "late" ? `באיחור מ${lateDay(row.due_date, today)}` : dayName(row.due_date, today),
       icon: "checklist",
       title: row.title,
       detail: `משימה מ${row.created_by_name}`,
@@ -154,7 +154,7 @@ export function weeklyReportsTask(reports: PendingReports): StaffTask[] {
       source: "weekly_reports",
       section: "branch",
       tone: "today",
-      dueLabel: reports.sendsNow ? "יוצא מיד" : null,
+      dueLabel: null,
       icon: "news",
       title:
         reports.pending === 1 ? "דוח שבועי אחד מחכה לאישור" : `${reports.pending} דוחות שבועיים מחכים לאישור`,

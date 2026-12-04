@@ -60,13 +60,21 @@ export function arrangeBoard(
 }
 
 /** The line under the greeting: how much is open and how much of it is late. */
-export function boardSummary(tasks: readonly StaffTask[]): string {
+/**
+ * The line under the greeting. "להיום" counts late and today together, as the
+ * trainer's להיום section does, so the line and the section agree. With a
+ * source that failed to load, "all closed" would be a claim the board cannot
+ * make, so it says what is missing instead.
+ */
+export function boardSummary(tasks: readonly StaffTask[], someFailed = false): string {
   const open = tasks.filter((t) => !isLater(t));
-  if (open.length === 0) return "אין משימות פתוחות. הכול סגור.";
+  if (open.length === 0) return someFailed ? "חלק מהמשימות לא נטענו." : "אין משימות פתוחות. הכול סגור.";
   const late = open.filter((t) => t.tone === "late").length;
-  const today = open.filter((t) => t.tone === "today").length;
-  const parts = [open.length === 1 ? "משימה אחת פתוחה" : `${open.length} משימות פתוחות`];
-  if (late > 0) parts.push(late === 1 ? "אחת באיחור" : `${late} באיחור`);
-  if (today > 0) parts.push(today === 1 ? "אחת להיום" : `${today} להיום`);
-  return `${parts.join(", ")}.`;
+  const urgent = late + open.filter((t) => t.tone === "today").length;
+  const head = open.length === 1 ? "משימה אחת פתוחה." : `${open.length} משימות פתוחות.`;
+  if (urgent === 0) return head;
+  const forToday = urgent === 1 ? "אחת להיום" : `${urgent} להיום`;
+  if (late === 0) return `${head} ${forToday}.`;
+  if (late === urgent) return `${head} ${forToday}, ${urgent === 1 ? "והיא" : "כולן"} באיחור.`;
+  return `${head} ${forToday}, מהן ${late === 1 ? "אחת" : late} באיחור.`;
 }

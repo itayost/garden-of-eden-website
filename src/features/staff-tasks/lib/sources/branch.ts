@@ -1,6 +1,8 @@
 import "server-only";
 
-import { loadEndingRetentionForCaller } from "@/lib/retention/ending-soon-load";
+import { unstable_cache } from "next/cache";
+import { ENDING_SOON_TAG } from "@/features/finance/lib/cache-tags";
+import { loadAllEndingRetention } from "@/lib/retention/ending-soon-load";
 import { addDays, shortDate } from "@/lib/utils/iso-date";
 import { israelDateStr } from "@/lib/utils/israel-time";
 import type { BranchSignal, BranchSignalKey, SignalEntry } from "../rules/branch-signals";
@@ -143,39 +145,93 @@ export async function longFreezes(db: Db, branchIds: readonly string[] | null, t
   );
 }
 
+interface EndingCandidate {
+  readonly profileId: string;
+  readonly traineeName: string;
+  readonly planName: string;
+  readonly branchId: string;
+  readonly endsOn: string;
+  readonly by: "date" | "sessions";
+  readonly sessionsLeft: number | null;
+  readonly reportMonth: string;
+  readonly phone: string;
+}
+
 /**
- * Plan queues ending soon with no retention note and no trainer assigned:
- * nobody has picked the call up. Read through the retention page's own
- * loader, so the caller's scope is the page's.
+ * The ending-soon list is the costly read here (every קריית אתא Plan queue,
+ * the stored Arbox report, every trainee profile), so the list itself is kept
+ * for ten minutes like the menu badge and cleared with it when a Plan changes.
+ * Notes and logged calls are read fresh on every load, so picking up a call
+ * clears the task at once.
+ */
+const cachedEndingCandidates = unstable_cache(
+  async (): Promise<EndingCandidate[]> => {
+    const { ending } = await loadAllEndingRetention();
+    return ending.map((row) => ({
+      profileId: row.profileId,
+      traineeName: row.traineeName,
+      planName: row.planName,
+      branchId: row.branchId,
+      endsOn: row.endsOn,
+      by: row.by,
+      sessionsLeft: row.sessionsLeft,
+      reportMonth: row.noteKey.reportMonth,
+      phone: row.noteKey.phone,
+    }));
+  },
+  ["staff-tasks-ending-candidates"],
+  { revalidate: 600, tags: [ENDING_SOON_TAG] },
+);
+
+/**
+ * Plan queues ending soon with no retention note, no trainer assigned and no
+ * logged call: nobody has picked the call up. Scoped by the Plan's branch.
  */
 export async function endingWithoutCall(db: Db, branchIds: readonly string[] | null): Promise<BranchSignal[]> {
-  const result = await loadEndingRetentionForCaller();
-  if (!result.success) throw new Error(`ending soon: ${result.error}`);
+  const candidates = (await cachedEndingCandidates()).filter(
+    (row) => branchIds === null || branchIds.includes(row.branchId),
+  );
+  if (candidates.length === 0) return [];
+  const phones = [...new Set(candidates.map((row) => row.phone))];
+  const months = [...new Set(candidates.map((row) => row.reportMonth))];
+  const [notes, calls] = await Promise.all([
+    db
+      .from("retention_notes")
+      .select("report_month, trainee_phone, note, assigned_trainer_id")
+      .in("report_month", months)
+      .in("trainee_phone", phones)
+      .then((r) =>
+        rowsOrThrow<{ report_month: string; trainee_phone: string; note: string; assigned_trainer_id: string | null }>(
+          r,
+          "retention notes",
+        ),
+      ),
+    // A logged call writes retention_call_log only, so it is checked apart from the note.
+    db
+      .from("retention_call_log")
+      .select("report_month, trainee_phone")
+      .in("trainee_phone", phones)
+      .then((r) => rowsOrThrow<{ report_month: string; trainee_phone: string }>(r, "retention calls")),
+  ]);
+  const key = (month: string, phone: string) => `${month}|${phone}`;
+  const handled = new Set([
+    ...notes.filter((n) => n.note.trim() !== "" || n.assigned_trainer_id !== null).map((n) => key(n.report_month, n.trainee_phone)),
+    ...calls.map((c) => key(c.report_month, c.trainee_phone)),
+  ]);
   const href = "/admin/retention?tab=ending";
-  const open = result.data.ending
-    .filter((row) => branchIds === null || branchIds.includes(row.branchId))
-    .filter((row) => row.note === null || (row.note.note.trim() === "" && row.note.assigned_trainer_id === null));
-  const phones = [...new Set(open.map((row) => row.noteKey.phone))];
-  // A logged call writes retention_call_log only, so it is checked apart from the note.
-  const calls =
-    phones.length === 0
-      ? []
-      : await db
-          .from("retention_call_log")
-          .select("report_month, trainee_phone")
-          .in("trainee_phone", phones)
-          .then((r) => rowsOrThrow<{ report_month: string; trainee_phone: string }>(r, "retention calls"));
-  const called = new Set(calls.map((c) => `${c.report_month}|${c.trainee_phone}`));
   return grouped(
     "ending_without_call",
-    open
-      .filter((row) => !called.has(`${row.noteKey.reportMonth}|${row.noteKey.phone}`))
+    candidates
+      .filter((row) => !handled.has(key(row.reportMonth, row.phone)))
       .map((row) => ({
         branchId: row.branchId,
         entry: {
           id: row.profileId,
           label: row.traineeName,
-          detail: row.by === "sessions" ? `${row.planName}, נשארו ${row.sessionsLeft ?? 0} אימונים` : `${row.planName}, נגמר ב-${shortDate(row.endsOn)}`,
+          detail:
+            row.by === "sessions"
+              ? `${row.planName}, נשארו ${row.sessionsLeft ?? 0} אימונים`
+              : `${row.planName}, נגמר ב-${shortDate(row.endsOn)}`,
           href,
           date: row.endsOn,
         },

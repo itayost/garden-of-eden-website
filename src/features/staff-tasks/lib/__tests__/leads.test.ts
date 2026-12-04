@@ -54,7 +54,7 @@ describe("leadTasks", () => {
       ],
     };
     const [hot, fresh] = leadTasks(waiting, TODAY, "mine");
-    expect([hot.tone, hot.dueLabel, hot.title]).toEqual(["late", "הוותיק: 2 ימים", "רון ענה לשאלון בוואטסאפ ולא קיבל שיחה"]);
+    expect([hot.tone, hot.dueLabel, hot.title]).toEqual(["late", "ממתין 2 ימים", "רון ענה לשאלון בוואטסאפ ולא קיבל שיחה"]);
     expect(hot.href).toBe("/admin/leads?tab=main&q=0501234567");
     expect([fresh.tone, fresh.title, fresh.items.length]).toEqual(["soon", "2 לידים מהשבוע בלי שיחה ראשונה", 2]);
   });

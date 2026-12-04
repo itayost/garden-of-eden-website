@@ -76,7 +76,15 @@ describe("boardSummary", () => {
   it("counts open work, late and today, and leaves later work out", () => {
     expect(
       boardSummary([task("a", { tone: "late" }), task("b", { tone: "today" }), task("c"), task("d", { tone: "later" })]),
-    ).toBe("3 משימות פתוחות, אחת באיחור, אחת להיום.");
+    ).toBe("3 משימות פתוחות. 2 להיום, מהן אחת באיחור.");
+  });
+
+  it("says when everything for today is late", () => {
+    expect(boardSummary([task("a", { tone: "late" }), task("b")])).toBe("2 משימות פתוחות. אחת להיום, והיא באיחור.");
+  });
+
+  it("does not claim all is closed when a source failed", () => {
+    expect(boardSummary([], true)).toBe("חלק מהמשימות לא נטענו.");
   });
 
   it("says so when nothing is open", () => {
@@ -85,5 +93,6 @@ describe("boardSummary", () => {
 
   it("reads one task in the singular", () => {
     expect(boardSummary([task("a")])).toBe("משימה אחת פתוחה.");
+    expect(boardSummary([task("a", { tone: "today" })])).toBe("משימה אחת פתוחה. אחת להיום.");
   });
 });

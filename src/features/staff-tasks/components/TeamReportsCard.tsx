@@ -35,6 +35,9 @@ export function TeamReportsCard({ title, rows }: { title: string; rows: readonly
                     }
                   >
                     {r.reportedDays}
+                    {r.reportedDays < r.shiftDays && (
+                      <span className="sr-only"> מתוך {r.shiftDays}, חסרים {r.shiftDays - r.reportedDays}</span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -44,11 +47,11 @@ export function TeamReportsCard({ title, rows }: { title: string; rows: readonly
       </div>
       <p className="px-1 text-[13px] leading-relaxed text-muted-foreground">
         {missing === 0
-          ? "כל המשמרות של השבוע עם דוח."
+          ? "לכל המשמרות בשבעת הימים האחרונים יש דוח."
           : missing === 1
             ? "חסר דוח אחד בשבעת הימים האחרונים."
             : `חסרים ${missing} דוחות בשבעת הימים האחרונים.`}{" "}
-        <Link href="/admin/shifts" className="font-semibold text-primary hover:underline">
+        <Link href="/admin/shifts" className="inline-flex min-h-10 items-center font-semibold text-primary hover:underline">
           למשמרות
         </Link>
       </p>
