@@ -1,7 +1,6 @@
 "use server";
 
 import { cache } from "react";
-import { createClient } from "@/lib/supabase/server";
 import { typedFrom } from "@/lib/supabase/helpers";
 import type {
   CourseChapterWithLessons,
@@ -14,6 +13,8 @@ import type { CourseViewer } from "../course-access-rule";
 import { COURSE_VIEWER_COLUMNS, courseViewerFromProfile } from "../course-viewer";
 import { coverUrlOrNull } from "../course-cover-rules";
 import { getCurrentUser } from "@/lib/supabase/current-user";
+import { getSubject } from "@/features/view-as/lib/subject";
+import { readClient } from "@/features/view-as/lib/subject";
 
 // --- Raw DB row shapes (snake_case) ---
 
@@ -85,7 +86,7 @@ function toLesson(row: RawLesson): CourseLesson {
 export async function getPublishedCourse(
   slug: string
 ): Promise<CourseWithChapters | null> {
-  const supabase = await createClient();
+  const supabase = await readClient();
 
   const { data: courseRow, error: courseError } = await typedFrom(supabase, "courses")
     .select("*")
@@ -180,9 +181,9 @@ function toCourse(row: RawCourse) {
  * RLS restricts this to their own rows, so no user id needs passing in.
  */
 export async function getMyLessonProgress(): Promise<LessonProgressMap> {
-  const userId = await getCourseUserId();
-  if (!userId) return {};
-  const supabase = await createClient();
+  const subject = await getSubject();
+  if (!subject) return {};
+  const { db: supabase, userId } = subject;
 
   const { data, error } = await typedFrom(supabase, "course_lesson_progress")
     .select("lesson_id, last_position_sec, watched_sec, completed_at")
@@ -205,10 +206,22 @@ export async function getMyLessonProgress(): Promise<LessonProgressMap> {
   return map;
 }
 
-/** The signed-in user's id, or null. Memoized per request so it is read once. */
+/**
+ * The signed-in user's id, or null. Memoized per request so it is read once.
+ * The id progress is WRITTEN for: null in a view as player, so nothing is
+ * written. Reads use getCourseSubjectId().
+ */
 export const getCourseUserId = cache(async (): Promise<string | null> => {
   const user = await getCurrentUser();
   return user?.id ?? null;
+});
+
+/**
+ * Whose course pages these are: the signed-in Trainee, or the one a staff
+ * member views as (src/features/view-as). For reads only.
+ */
+export const getCourseSubjectId = cache(async (): Promise<string | null> => {
+  return (await getSubject())?.userId ?? null;
 });
 
 /**
@@ -222,9 +235,9 @@ export const getCourseUserId = cache(async (): Promise<string | null> => {
  * auth.getUser() plus a profiles read.
  */
 export const getCourseViewer = cache(async (): Promise<CourseViewer> => {
-  const userId = await getCourseUserId();
-  if (!userId) return courseViewerFromProfile(null);
-  const supabase = await createClient();
+  const subject = await getSubject();
+  if (!subject) return courseViewerFromProfile(null);
+  const { db: supabase, userId } = subject;
   const { data, error } = await supabase
     .from("profiles")
     .select(COURSE_VIEWER_COLUMNS)

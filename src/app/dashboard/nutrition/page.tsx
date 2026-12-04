@@ -1,5 +1,4 @@
 import { EmptyState } from "@/components/ui/empty-state";
-import { redirect } from "next/navigation";
 import { Utensils } from "lucide-react";
 import {
   SleepChart,
@@ -10,18 +9,15 @@ import {
   getTraineeMeasurements,
 } from "@/features/nutrition";
 import type { Metadata } from "next";
-import { getCurrentUser } from "@/lib/supabase/current-user";
+import { requireSubject } from "@/features/view-as/lib/subject";
 
 export const metadata: Metadata = {
   title: "תזונה | Garden of Eden",
 };
 
 export default async function NutritionPage() {
-  const user = await getCurrentUser();
-
-  if (!user) {
-    redirect("/auth/login?redirect=/dashboard/nutrition");
-  }
+  const subject = await requireSubject("/dashboard/nutrition");
+  const user = { id: subject.userId };
 
   const [nutritionData, measurements] = await Promise.all([
     getNutritionData(user.id),

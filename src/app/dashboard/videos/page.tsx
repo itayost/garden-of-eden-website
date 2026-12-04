@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BrandProgress } from "@/components/ui/brand-progress";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,7 +10,7 @@ export const metadata: Metadata = {
 import { VideoCard } from "@/components/dashboard/VideoCard";
 import { Clock, Calendar, Dumbbell } from "lucide-react";
 import type { WorkoutVideo, VideoProgress } from "@/types/database";
-import { getCurrentUser } from "@/lib/supabase/current-user";
+import { requireSubject } from "@/features/view-as/lib/subject";
 
 const dayTopics = [
   { day: 1, topic: "גמישות תנועתיות", icon: "🤸" },
@@ -23,13 +21,9 @@ const dayTopics = [
 ];
 
 export default async function VideosPage() {
-  const supabase = await createClient();
-  const user = await getCurrentUser();
-
-  // Explicit auth check - redirect if not authenticated
-  if (!user) {
-    redirect("/auth/login?redirect=/dashboard/videos");
-  }
+  const subject = await requireSubject("/dashboard/videos");
+  const { db: supabase } = subject;
+  const user = { id: subject.userId };
 
   // Fetch videos and progress
   const [{ data: videos }, { data: progress }] = await Promise.all([

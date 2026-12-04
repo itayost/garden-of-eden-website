@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useSyncExternalStore } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -14,7 +15,7 @@ import {
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { BrandMenuTrigger } from "@/components/layout/BrandMenuTrigger";
 import { cn } from "@/lib/utils";
-import { LogOut, User as UserIcon } from "lucide-react";
+import { Eye, LogOut, User as UserIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { User } from "@supabase/supabase-js";
 import type { Profile } from "@/types/database";
@@ -37,6 +38,8 @@ type AppTopBarProps = {
   menuVariant?: "default" | "brand";
   /** Attention count shown on the brand tile. */
   menuBadge?: number;
+  /** Staff only: the user menu links to the view-as-player picker. */
+  viewAsHref?: string;
 };
 
 export function AppTopBar({
@@ -46,6 +49,7 @@ export function AppTopBar({
   fallbackTitle,
   menuVariant = "default",
   menuBadge = 0,
+  viewAsHref,
 }: AppTopBarProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -108,6 +112,14 @@ export function AppTopBar({
             <DropdownMenuItem className="text-muted-foreground">
               <span dir="ltr">{localPhone}</span>
             </DropdownMenuItem>
+            {viewAsHref && (
+              <DropdownMenuItem asChild>
+                <Link href={viewAsHref}>
+                  <Eye className="h-4 w-4" />
+                  צפייה כשחקן
+                </Link>
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={handleLogout}

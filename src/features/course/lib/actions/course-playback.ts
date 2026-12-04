@@ -1,6 +1,5 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { typedFrom } from "@/lib/supabase/helpers";
 import { isValidUUID } from "@/lib/validations/common";
@@ -8,7 +7,8 @@ import type { VideoQuality } from "../types";
 import { COURSE_VIDEO_BUCKET, PLAYBACK_URL_TTL_SEC } from "../playback-config";
 import { COURSE_ACCESS_DENIED } from "../course-access-rule";
 import { mayOpenCourse } from "../course-gate";
-import { getCourseUserId } from "./course-read";
+import { getCourseSubjectId } from "./course-read";
+import { readClient } from "@/features/view-as/lib/subject";
 
 interface PlaybackResult {
   url: string | null;
@@ -49,10 +49,11 @@ export async function getLessonPlaybackUrl(
     return { url: null, quality: null, error: "מזהה שיעור לא תקין" };
   }
 
-  if (!(await getCourseUserId())) {
+  // Reads only, so a staff member viewing as a player can watch too.
+  if (!(await getCourseSubjectId())) {
     return { url: null, quality: null, error: "לא מחובר" };
   }
-  const supabase = await createClient();
+  const supabase = await readClient();
 
   const { data: lesson, error: lessonError } = (await typedFrom(
     supabase,

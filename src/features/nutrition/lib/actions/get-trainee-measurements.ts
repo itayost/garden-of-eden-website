@@ -6,6 +6,7 @@ import { typedFrom } from "@/lib/supabase/helpers";
 import type { Profile } from "@/types/database";
 import type { NutritionMeasurementRow } from "../../types";
 import { getCurrentUser } from "@/lib/supabase/current-user";
+import { getViewAs } from "@/features/view-as/lib/session";
 
 /**
  * Get the measurement history for a trainee.
@@ -49,7 +50,8 @@ export async function getTraineeMeasurements(
 
   if (!data) return [];
 
-  if (callerRole === "trainee") {
+  // Staff viewing as a player see what the Trainee sees.
+  if (callerRole === "trainee" || (await getViewAs()) !== null) {
     return data.map((row) => ({ ...row, body_fat_percentage: null }));
   }
 

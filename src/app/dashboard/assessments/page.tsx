@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -32,20 +30,16 @@ const AssessmentChartsWrapper = dynamic(
 );
 import { ComparisonSelector } from "@/features/assessment-comparison";
 import { resolveAgeGroup } from "@/lib/age-group-override";
-import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
+import { requireSubject } from "@/features/view-as/lib/subject";
 
 export default async function DashboardAssessmentsPage() {
-  const supabase = await createClient();
-
-  const user = await getCurrentUser();
-
-  if (!user) {
-    redirect("/auth/login?redirect=/dashboard/assessments");
-  }
+  const subject = await requireSubject("/dashboard/assessments");
+  const { db: supabase } = subject;
+  const user = { id: subject.userId };
 
   // Fetch profile and assessments in parallel
   const [profile, { data: assessments }] = await Promise.all([
-    getCurrentProfile(),
+    Promise.resolve(subject.profile),
     supabase
       .from("player_assessments")
       .select("*")
