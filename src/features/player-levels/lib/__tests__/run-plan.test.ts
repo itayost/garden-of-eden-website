@@ -14,7 +14,7 @@ const row = (date: string): RosterAttendance => ({
   trainerFirstNames: [],
 });
 
-const empty: TraineeWeeks = { roster: [], arboxDates: [], freezes: [], plans: [] };
+const empty: TraineeWeeks = { roster: [], arboxDates: [], arboxLinked: false, freezes: [], plans: [] };
 const W1 = "2026-12-06";
 const W2 = "2026-12-13";
 const NOW = "2026-12-20";
@@ -61,6 +61,35 @@ describe("planLevelRun", () => {
     expect(plan.points).toHaveLength(1);
     expect(plan.points[0]).toMatchObject({ source: "week:2026-12-13", points: 12 });
     expect(plan.statuses[0].streak_weeks).toBe(6);
+  });
+
+  it("excuses an Arbox member's week when Arbox shows nobody", () => {
+    const plan = run({
+      a: { ...empty, roster: [row("2026-12-07"), row("2026-12-14")] },
+      h: { ...empty, arboxLinked: true, arboxDates: ["2026-12-15"] },
+    });
+    const h = plan.statuses.find((s) => s.trainee_id === "h");
+    expect(plan.points.filter((p) => p.trainee_id === "h").map((p) => p.source)).toEqual(["week:2026-12-13"]);
+    expect(h).toMatchObject({ streak_weeks: 1 });
+  });
+
+  it("misses an Arbox member's week when others came through Arbox", () => {
+    const status: LevelStatusRow = {
+      trainee_id: "h",
+      streak_weeks: 4,
+      through_week: null,
+      week_start: null,
+      week_target: 1,
+      week_arbox_dates: [],
+    };
+    const plan = run(
+      {
+        h: { ...empty, arboxLinked: true },
+        other: { ...empty, arboxLinked: true, arboxDates: ["2026-12-08", "2026-12-15"] },
+      },
+      [status],
+    );
+    expect(plan.statuses.find((s) => s.trainee_id === "h")?.streak_weeks).toBe(0);
   });
 
   it("excuses a week nobody trained in", () => {

@@ -33,16 +33,34 @@ export interface RunPlan {
   weeks: WeekSummary[];
 }
 
-/** A week nobody trained in is a closure, excused for everyone. */
-function academyOpen(input: RunInput, week: string): boolean {
-  return input.traineeIds.some((id) => {
-    const own = input.weeksOf(id);
-    return trainingsInWeek(own.roster, own.arboxDates, week) > 0;
-  });
+interface WeekOpen {
+  /** Somebody came to a calendar training. */
+  roster: boolean;
+  /** Arbox shows somebody's entrance. */
+  arbox: boolean;
+}
+
+function weekOpen(input: RunInput, week: string): WeekOpen {
+  const all = input.traineeIds.map((id) => input.weeksOf(id));
+  return {
+    roster: all.some((own) => trainingsInWeek(own.roster, [], week) > 0),
+    arbox: all.some((own) => trainingsInWeek([], own.arboxDates, week) > 0),
+  };
+}
+
+/**
+ * A week nobody trained in is a closure, excused for everyone. A week with no
+ * Arbox entrance at all is excused for an Arbox member too: it is a closure
+ * there, or an Arbox answer that came back empty, and neither should cost a
+ * streak. A week the Trainee met stays met either way.
+ */
+function openFor(open: WeekOpen, own: TraineeWeeks): boolean {
+  if (own.arboxLinked && !open.arbox) return false;
+  return open.roster || open.arbox;
 }
 
 export function planLevelRun(input: RunInput): RunPlan {
-  const open = new Map(input.weeks.map((week) => [week, academyOpen(input, week)]));
+  const open = new Map(input.weeks.map((week) => [week, weekOpen(input, week)]));
   const perTrainee = input.traineeIds.map((id) => {
     const own = input.weeksOf(id);
     const stored = input.statuses.get(id);
@@ -51,7 +69,8 @@ export function planLevelRun(input: RunInput): RunPlan {
     const rows: PointsRow[] = [];
     for (const week of input.weeks) {
       if (through !== null && through >= week) continue;
-      const scored = scoreWeek(streak, tallyWeek(own, week, open.get(week) ?? true));
+      const weekState = open.get(week) ?? { roster: true, arbox: true };
+      const scored = scoreWeek(streak, tallyWeek(own, week, openFor(weekState, own)));
       if (worthRecording(scored)) {
         rows.push({
           trainee_id: id,

@@ -108,6 +108,7 @@ export async function loadJobInput(db: Db, from: string, today: string): Promise
     loadPlanSpans(db, ids, today),
   ]);
   if (arbox.failed) throw new Error("Player levels: the Arbox entrance read failed");
+  const arboxLinked = new Set(trainees.flatMap((t) => (t.arbox_user_id === null ? [] : [t.id])));
   const none = { roster: [] as RosterAttendance[], arbox: [] as ArboxEntrance[], freezes: [] as FreezeSpan[] };
   return {
     traineeIds: ids,
@@ -115,6 +116,7 @@ export async function loadJobInput(db: Db, from: string, today: string): Promise
     weeksOf: (id) => ({
       roster: roster.get(id) ?? none.roster,
       arboxDates: (arbox.byProfile.get(id) ?? none.arbox).map((e) => e.date),
+      arboxLinked: arboxLinked.has(id),
       freezes: freezes.get(id) ?? none.freezes,
       plans: plans.get(id) ?? [],
     }),

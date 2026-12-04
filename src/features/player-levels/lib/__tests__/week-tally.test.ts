@@ -86,7 +86,7 @@ describe("targetForWeek", () => {
 
 describe("tallyWeek", () => {
   it("meets, excuses or misses the week", () => {
-    const base = { roster: [row("2026-12-07")], arboxDates: [], freezes: [], plans: [] };
+    const base = { roster: [row("2026-12-07")], arboxDates: [], arboxLinked: false, freezes: [], plans: [] };
     expect(tallyWeek(base, WEEK, true)).toEqual({ trained: 1, target: 1, outcome: "met" });
     expect(tallyWeek({ ...base, roster: [] }, WEEK, true).outcome).toBe("missed");
     expect(tallyWeek({ ...base, roster: [] }, WEEK, false).outcome).toBe("excused");

@@ -83,6 +83,8 @@ export function targetForWeek(plans: readonly PlanSpan[], weekStart: string): nu
 export interface TraineeWeeks {
   roster: readonly RosterAttendance[];
   arboxDates: readonly string[];
+  /** The profile has an Arbox user id, so its trainings may be Arbox entrances. */
+  arboxLinked: boolean;
   freezes: readonly FreezeSpan[];
   plans: readonly PlanSpan[];
 }
