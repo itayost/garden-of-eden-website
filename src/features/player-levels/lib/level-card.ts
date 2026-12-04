@@ -5,6 +5,7 @@
  * week in progress is shown apart, as points still to be counted: the ledger
  * gets them once the week ends, at the multiplier the week started with.
  */
+import { cleanCardInput } from "./inputs";
 import { levelFor, type LevelStanding } from "./levels";
 import { multiplierFor, trainingPoints } from "./streak";
 import { nextMultiplierStep } from "./week-points";
@@ -31,7 +32,8 @@ export interface LevelCardView {
   nextStep: { weeksLeft: number; multiplier: number; perTraining: number } | null;
 }
 
-export function levelCardView(input: LevelCardInput): LevelCardView {
+export function levelCardView(raw: LevelCardInput): LevelCardView {
+  const input = cleanCardInput(raw);
   const multiplier = multiplierFor(input.streakWeeks);
   const weekMet = input.weekTrained >= input.weekTarget;
   const next = nextMultiplierStep(input.streakWeeks);

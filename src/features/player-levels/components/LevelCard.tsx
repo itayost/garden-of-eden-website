@@ -10,6 +10,7 @@ import {
   toNextLine,
   weekLine,
 } from "../lib/copy";
+import { LevelCardFrame, LevelCardHeading } from "./LevelCardFrame";
 import { LevelUpWatcher } from "./LevelUpWatcher";
 
 /**
@@ -31,15 +32,9 @@ export function LevelCard({ view, traineeId }: { view: LevelCardView; traineeId:
   }));
 
   return (
-    <section
-      aria-labelledby="level-card-heading"
-      data-tour="level-card"
-      className="flex flex-col gap-4 overflow-hidden rounded-2xl bg-forest px-4 pb-4 pt-3.5 text-[#f5f5f0]"
-    >
+    <LevelCardFrame>
       <div className="flex items-center justify-between gap-3">
-        <h2 id="level-card-heading" className="text-sm font-bold text-[#b9cbb0]">
-          הרמה שלי
-        </h2>
+        <LevelCardHeading />
         <span
           aria-label={multiplierSpoken(view)}
           className={cn(
@@ -121,6 +116,6 @@ export function LevelCard({ view, traineeId }: { view: LevelCardView; traineeId:
       </details>
 
       <LevelUpWatcher traineeId={traineeId} level={standing.level} tier={standing.tier.labelHe} />
-    </section>
+    </LevelCardFrame>
   );
 }

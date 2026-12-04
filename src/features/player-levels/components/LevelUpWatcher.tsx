@@ -10,6 +10,7 @@ import { readSeenLevel, writeSeenLevel } from "../lib/seen-level";
  */
 export function LevelUpWatcher({ traineeId, level, tier }: { traineeId: string; level: number; tier: string }) {
   useEffect(() => {
+    if (!Number.isInteger(level) || level < 1) return;
     const seen = readSeenLevel(traineeId);
     writeSeenLevel(traineeId, level);
     if (seen === null || level <= seen) return;

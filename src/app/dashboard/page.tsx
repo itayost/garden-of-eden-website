@@ -10,8 +10,9 @@ import { hebrewWeekday } from "@/lib/utils/date";
 import { israelToday } from "@/lib/utils/tasks";
 import { israelMinutesOfDay } from "@/lib/utils/israel-time";
 import { ActionTile, type ActionTileIcon } from "@/components/dashboard/ActionTile";
-import { LevelCard } from "@/features/player-levels/components/LevelCard";
-import { loadOwnLevel } from "@/features/player-levels/lib/queries/own-level";
+import { LevelCardBoundary } from "@/features/player-levels/components/LevelCardBoundary";
+import { LevelCardSection } from "@/features/player-levels/components/LevelCardSection";
+import { LevelCardSkeleton } from "@/features/player-levels/components/LevelCardSkeleton";
 import { GoalsList, calculateGoalProgress } from "@/features/goals";
 import { AchievementsCard, AchievementCelebrationClient, enrichAchievement } from "@/features/achievements";
 import { PaymentStatusHandler } from "@/components/payments/PaymentStatusHandler";
@@ -59,7 +60,6 @@ export default async function DashboardPage() {
     { count: videosWatched },
     { data: goalsData },
     { data: achievementsData },
-    level,
     nextGame,
     ownClipWithUrl,
     ownPlan,
@@ -74,7 +74,6 @@ export default async function DashboardPage() {
     supabase.from("video_progress").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("watched", true) as unknown as { count: number | null },
     supabase.from("player_goals").select("*").eq("user_id", userId).order("created_at", { ascending: false }) as unknown as { data: PlayerGoalRow[] | null },
     supabase.from("user_achievements").select("id, achievement_id, badge_type, unlocked_at, celebrated").eq("user_id", userId).order("unlocked_at", { ascending: false }) as unknown as { data: UserAchievementRow[] | null },
-    loadOwnLevel(userId, { date: israelToday(), minutes: israelMinutesOfDay(new Date()) }),
     getOwnNextGame(),
     getOwnClipWithSignedUrl(),
     loadOwnPlanQueue(israelToday()),
@@ -142,7 +141,11 @@ export default async function DashboardPage() {
       </div>
 
       <TraineeNotices notices={notices} />
-      {level && <LevelCard view={level} traineeId={user.id} />}
+      <LevelCardBoundary>
+        <Suspense fallback={<LevelCardSkeleton />}>
+          <LevelCardSection traineeId={user.id} now={{ date: israelToday(), minutes: israelMinutesOfDay(new Date()) }} />
+        </Suspense>
+      </LevelCardBoundary>
       <Suspense fallback={null}>
         <ParentPhoneSection userId={user.id} />
       </Suspense>
