@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { typedFrom } from "@/lib/supabase/helpers";
+import { readAllPages } from "@/lib/supabase/in-chunks";
 import { ShiftReportForm, type ReportDay } from "@/components/admin/shift-report/ShiftReportForm";
 import type { TrainerShiftReport } from "@/types/database";
 import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
@@ -43,23 +43,25 @@ export default async function EndOfShiftPage({ searchParams }: EndOfShiftPagePro
       .eq("trainer_id", user.id)
       .eq("report_date", reportDate)
       .maybeSingle(),
-    typedFrom(supabase, "daily_schedule_slots").select(ROSTER_SELECT).eq("schedule_date", reportDate) as Promise<{
-      data: RosterSlot[] | null;
-      error: { message: string } | null;
-    }>,
-    supabase
-      .from("profiles")
-      .select("id, full_name")
-      .eq("role", "trainee")
-      .eq("is_active", true)
-      .is("deleted_at", null)
-      .order("full_name"),
+    supabase.from("daily_schedule_slots").select(ROSTER_SELECT).eq("schedule_date", reportDate),
+    // Every active trainee an admin may pick: past PostgREST's 1000-row page.
+    readAllPages(() =>
+      supabase
+        .from("profiles")
+        .select("id, full_name")
+        .eq("role", "trainee")
+        .eq("is_active", true)
+        .is("deleted_at", null)
+        .order("full_name")
+        .order("id"),
+    ),
   ]);
 
   if (slotsResult.error) console.error("Load roster for shift report error:", slotsResult.error);
+  if (traineesResult.error) console.error("Load trainees for shift report error:", traineesResult.error);
   const existingReport = (reportResult.data as TrainerShiftReport | null) ?? null;
-  const roster = trainerRoster(slotsResult.data ?? [], user.id);
-  const trainees = traineesResult.data ?? [];
+  const roster = trainerRoster((slotsResult.data ?? []) satisfies RosterSlot[], user.id);
+  const trainees = traineesResult.data;
 
   // A stored report can name a trainee who has since left the active list.
   const names = new Map<string, string>([
@@ -76,9 +78,11 @@ export default async function EndOfShiftPage({ searchParams }: EndOfShiftPagePro
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
-        <h1 className="mb-2 text-3xl font-bold">דוח סוף אימון</h1>
+        <h1 className="mb-2 text-2xl font-bold sm:text-3xl">דוח סוף אימון</h1>
         <p className="text-muted-foreground">
-          {existingReport ? "עריכת הדוח שכבר נשלח ליום הזה" : "שני שלבים: המתאמנים, ואז מה שהצוות צריך לדעת"}
+          {existingReport
+            ? "עריכת הדוח שכבר נשלח ליום הזה. השינויים נשמרים רק בסוף השלב השני."
+            : "הדוח נשלח רק בסוף השלב השני. עד אז הוא נשמר כטיוטה במכשיר הזה."}
         </p>
       </div>
 

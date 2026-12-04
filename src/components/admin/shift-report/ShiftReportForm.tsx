@@ -66,6 +66,8 @@ export function ShiftReportForm({
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
+  // What stops the step, shown beside the buttons that were just pressed.
+  const [problem, setProblem] = useState<string | null>(null);
   const nameMap = useMemo(() => new Map(names), [names]);
 
   const defaultValues = useMemo(
@@ -87,6 +89,18 @@ export function ShiftReportForm({
   useEffect(() => {
     if (form.getValues("report_date") !== day.date) form.setValue("report_date", day.date);
   }, [form, day.date]);
+
+  // Any change may fix the problem, so the message goes until the next press.
+  useEffect(() => {
+    const subscription = form.watch(() => setProblem(null));
+    return () => subscription.unsubscribe();
+  }, [form]);
+
+  const goToStep = (next: number) => {
+    setProblem(null);
+    setStep(next);
+    window.scrollTo({ top: 0 });
+  };
 
   const save = useCallback(async (): Promise<boolean> => {
     setSaving(true);
@@ -119,26 +133,30 @@ export function ShiftReportForm({
     }
   }, [form, day.date, trainerId, trainerName, existingReport]);
 
-  const handleNext = async () => {
-    if (saving) return;
-    const problem = stepOneProblem(form.getValues());
-    if (problem) {
-      toast.error(problem);
+  // Step 1 is kept in the draft, not saved: a report is filed only once step 2
+  // is answered, so an unfinished one never reads as "facility clean, nothing
+  // happened" or clears the staff dashboard's missing-report task.
+  const handleNext = () => {
+    const found = stepOneProblem(form.getValues());
+    if (found) {
+      setProblem(found);
       return;
     }
-    if (await save()) {
-      setStep(1);
-      window.scrollTo({ top: 0 });
-    }
+    goToStep(1);
   };
 
   const handleFinish = async () => {
     if (saving) return;
     const values = form.getValues();
-    const problem = stepOneProblem(values) ?? stepTwoProblem(values);
-    if (problem) {
-      toast.error(problem);
-      if (stepOneProblem(values)) setStep(0);
+    const firstStep = stepOneProblem(values);
+    if (firstStep) {
+      goToStep(0);
+      setProblem(firstStep);
+      return;
+    }
+    const found = stepTwoProblem(values);
+    if (found) {
+      setProblem(found);
       return;
     }
     if (await save()) {
@@ -173,19 +191,28 @@ export function ShiftReportForm({
         <StepWrapUp form={form} names={nameMap} />
       )}
 
-      <div className="flex items-center justify-between border-t pt-4">
-        <Button type="button" variant="outline" onClick={() => setStep(0)} disabled={step === 0 || saving}>
-          <ChevronRight className="me-2 h-4 w-4" aria-hidden="true" />
-          הקודם
-        </Button>
+      {problem && (
+        <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
+          {problem}
+        </p>
+      )}
+
+      <div className="flex items-center justify-between gap-3 border-t pt-4">
         {step === 0 ? (
-          <Button type="button" onClick={handleNext} disabled={saving} className="min-w-[120px]">
-            {saving ? <Loader2 className="me-2 h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+          <span aria-hidden="true" />
+        ) : (
+          <Button type="button" variant="outline" onClick={() => goToStep(0)} disabled={saving} className="h-11">
+            <ChevronRight className="me-2 h-4 w-4" aria-hidden="true" />
+            הקודם
+          </Button>
+        )}
+        {step === 0 ? (
+          <Button type="button" onClick={handleNext} className="h-11 min-w-[120px]">
             המשך
-            {!saving && <ChevronLeft className="ms-2 h-4 w-4" aria-hidden="true" />}
+            <ChevronLeft className="ms-2 h-4 w-4" aria-hidden="true" />
           </Button>
         ) : (
-          <Button type="button" onClick={handleFinish} disabled={saving} className="min-w-[120px]">
+          <Button type="button" onClick={handleFinish} disabled={saving} className="h-11 min-w-[120px]">
             {saving ? (
               <Loader2 className="me-2 h-4 w-4 animate-spin" aria-hidden="true" />
             ) : (

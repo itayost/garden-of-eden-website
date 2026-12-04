@@ -75,17 +75,17 @@ export function TraineeMultiSelect({
 
       {/* Search */}
       <div className="relative">
-        <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="חיפוש מתאמנים..."
-          className="pr-9"
+          className="pe-9"
         />
       </div>
 
       {/* Checkbox list */}
-      <div className="border rounded-md max-h-40 overflow-y-auto p-2 space-y-1">
+      <div className="border rounded-md max-h-60 overflow-y-auto p-2 space-y-1">
         {filtered.length === 0 ? (
           <p className="text-sm text-muted-foreground text-center py-2">
             לא נמצאו מתאמנים
@@ -94,7 +94,7 @@ export function TraineeMultiSelect({
           filtered.map((trainee) => (
             <label
               key={trainee.id}
-              className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-muted cursor-pointer text-sm"
+              className="flex min-h-11 items-center gap-2 px-2 py-1.5 rounded hover:bg-muted cursor-pointer text-sm"
             >
               <Checkbox
                 checked={selected.includes(trainee.id)}

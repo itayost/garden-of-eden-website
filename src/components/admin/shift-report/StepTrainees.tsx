@@ -32,12 +32,16 @@ export function StepTrainees({ form, roster, dayName, trainees, names }: StepTra
   const pickedIds = (useWatch({ control: form.control, name: "trainee_ids" }) as string[]) ?? [];
   const starIds = (useWatch({ control: form.control, name: "star_ids" }) as string[]) ?? [];
   const [openId, setOpenId] = useState<string | null>(null);
-  const [searching, setSearching] = useState(false);
+  // With nothing on the calendar the list is the only way in, so it starts open.
+  const [searching, setSearching] = useState(roster.trainees.length === 0);
 
   const nameOf = useCallback((id: string) => names.get(id) ?? "מתאמן", [names]);
+  const rosterIds = useMemo(() => roster.trainees.map((t) => t.id), [roster]);
 
+  // Cards follow the calendar's order, then the others in the order picked.
   const setPicked = useCallback(
-    (ids: string[]) => {
+    (picked: string[]) => {
+      const ids = [...rosterIds.filter((id) => picked.includes(id)), ...picked.filter((id) => !rosterIds.includes(id))];
       form.setValue("trainee_ids", ids, { shouldDirty: true });
       for (const id of ids) {
         if (!form.getValues(`cards.${id}`)) form.setValue(`cards.${id}`, emptyCard());
@@ -45,7 +49,7 @@ export function StepTrainees({ form, roster, dayName, trainees, names }: StepTra
       const stars = form.getValues("star_ids").filter((id) => ids.includes(id));
       form.setValue("star_ids", stars, { shouldDirty: true });
     },
-    [form],
+    [form, rosterIds],
   );
 
   const togglePicked = (id: string) =>
@@ -56,16 +60,22 @@ export function StepTrainees({ form, roster, dayName, trainees, names }: StepTra
     if (next.length <= MAX_TRAINING_STARS) form.setValue("star_ids", next, { shouldDirty: true });
   };
 
-  const rosterIds = useMemo(() => roster.trainees.map((t) => t.id), [roster]);
+  const goToStars = () => {
+    setOpenId(null);
+    requestAnimationFrame(() =>
+      document.getElementById("stars-heading")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
+  };
+
   const others = pickedIds.filter((id) => !rosterIds.includes(id));
 
   return (
     <div className="space-y-6">
       <section className="space-y-3" aria-labelledby="who-heading">
         <div>
-          <h3 id="who-heading" className="text-base font-bold">
+          <h2 id="who-heading" className="text-base font-bold">
             את מי אימנת?
-          </h3>
+          </h2>
           <p className="text-sm text-muted-foreground">
             {roster.times.length > 0
               ? `מהיומן של ${dayName}: ${joinTimes(roster.times)}`
@@ -87,7 +97,7 @@ export function StepTrainees({ form, roster, dayName, trainees, names }: StepTra
             type="button"
             onClick={() => setSearching((s) => !s)}
             aria-expanded={searching}
-            className="inline-flex min-h-9 items-center gap-1 rounded-full border border-dashed px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted"
+            className="inline-flex min-h-11 items-center gap-1 rounded-full border border-dashed px-3.5 py-1.5 text-sm text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <UserPlus className="h-4 w-4" aria-hidden="true" />
             מתאמן אחר
@@ -112,7 +122,7 @@ export function StepTrainees({ form, roster, dayName, trainees, names }: StepTra
                 open={openId === id}
                 onOpen={() => setOpenId(openId === id ? null : id)}
                 nextName={nextId ? nameOf(nextId) : null}
-                onNext={() => setOpenId(nextId)}
+                onNext={() => (nextId ? setOpenId(nextId) : goToStars())}
               />
             );
           })}
@@ -122,11 +132,13 @@ export function StepTrainees({ form, roster, dayName, trainees, names }: StepTra
       {pickedIds.length > 0 && (
         <section className="space-y-2" aria-labelledby="stars-heading">
           <div>
-            <h3 id="stars-heading" className="flex items-center gap-1.5 text-base font-bold">
+            <h2 id="stars-heading" className="flex scroll-mt-4 items-center gap-1.5 text-base font-bold">
               <Star className="h-4 w-4 text-amber-500" aria-hidden="true" />
               כוכבי האימון
-            </h3>
-            <p className="text-sm text-muted-foreground">בחרו 1 עד 2 מתאמנים שבלטו היום, בנפרד מפרגון</p>
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              1 עד 2 מתאמנים שבלטו היום. כוכב אימון לא שולח הודעה להורה.
+            </p>
           </div>
           <div className="flex flex-wrap gap-2">
             {pickedIds.map((id) => {

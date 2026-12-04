@@ -57,7 +57,7 @@ function toggled<E extends DetailsEntry>(
 }
 
 function exceptionColumns(form: ShiftReportFormData, kind: ExceptionKind) {
-  const on = form.has_exceptions && form.exception_kinds.includes(kind);
+  const on = form.has_exceptions === true && form.exception_kinds.includes(kind);
   const entry = form.exceptions[kind];
   const ids = on ? entry.traineeIds.filter((id) => form.trainee_ids.includes(id)) : [];
   const details = entry.text.trim();
@@ -87,7 +87,7 @@ export function formToColumns(form: ShiftReportFormData, previous: PreviousEntri
   const injury = exceptionColumns(form, "injury");
   const discipline = exceptionColumns(form, "discipline");
   const mood = exceptionColumns(form, "mood");
-  const parentsOn = form.has_exceptions && form.exception_kinds.includes("parents");
+  const parentsOn = form.has_exceptions === true && form.exception_kinds.includes("parents");
   const parentsText = parentsOn ? trimmedOrNull(form.exceptions.parents.text) : null;
 
   const facilityProblem = form.facility_ok ? null : trimmedOrNull(form.facility_problem);

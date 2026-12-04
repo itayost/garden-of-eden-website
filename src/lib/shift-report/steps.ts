@@ -15,22 +15,23 @@ export function stepOneProblem(form: ShiftReportFormData): string | null {
   if (form.trainee_ids.length === 0) return null;
   const stars = form.star_ids.filter((id) => form.trainee_ids.includes(id));
   if (stars.length > MAX_TRAINING_STARS) return "אפשר לבחור עד שני כוכבי אימון";
-  if (stars.length < MIN_TRAINING_STARS) return "בחרו כוכב אימון אחד או שניים";
+  if (stars.length < MIN_TRAINING_STARS) return "צריך לבחור כוכב אימון אחד או שניים";
   return null;
 }
 
 export function stepTwoProblem(form: ShiftReportFormData): string | null {
+  if (form.has_exceptions === null) return "צריך לענות: קרה משהו שהצוות צריך לדעת?";
   if (form.has_exceptions) {
-    if (form.exception_kinds.length === 0) return "בחרו מה קרה";
+    if (form.exception_kinds.length === 0) return "צריך לבחור מה קרה";
     for (const kind of TRAINEE_EXCEPTION_KINDS) {
       if (!form.exception_kinds.includes(kind)) continue;
       const named = form.exceptions[kind].traineeIds.filter((id) => form.trainee_ids.includes(id));
-      if (named.length === 0) return `בחרו את המתאמנים ב${EXCEPTION_LABELS[kind]}`;
+      if (named.length === 0) return `צריך לבחור מי מהמתאמנים ב${EXCEPTION_LABELS[kind]}`;
     }
     if (form.exception_kinds.includes("parents") && form.exceptions.parents.text.trim() === "") {
-      return "כתבו מה קרה עם ההורים או המבקרים";
+      return "צריך לכתוב מה קרה עם ההורים או המבקרים";
     }
   }
-  if (!form.facility_ok && form.facility_problem.trim() === "") return "כתבו מה הבעיה במתקן";
+  if (!form.facility_ok && form.facility_problem.trim() === "") return "צריך לכתוב מה הבעיה במתקן";
   return null;
 }

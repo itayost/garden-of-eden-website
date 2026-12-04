@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { type UseFormReturn, useWatch } from "react-hook-form";
 import { ChevronDown } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
@@ -58,6 +58,7 @@ export const TraineeCardEditor = memo(function TraineeCardEditor({
 }: TraineeCardEditorProps) {
   const card = (useWatch({ control: form.control, name: `cards.${traineeId}` }) as TraineeCard | undefined) ?? emptyCard();
   const [showAll, setShowAll] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   const textId = `card-text-${traineeId}`;
   const praiseId = `card-praise-${traineeId}`;
 
@@ -76,8 +77,18 @@ export const TraineeCardEditor = memo(function TraineeCardEditor({
     : [...TOP, ...card.topics.filter((t) => !TOP.includes(t))];
   const marks = FLAGS.filter((f) => card[f.key]);
 
+  // The card above closes as this one opens, so bring this one's top back into view.
+  useEffect(() => {
+    if (!open) return;
+    const frame = requestAnimationFrame(() => {
+      const top = rootRef.current?.getBoundingClientRect().top ?? 0;
+      if (top < 0) rootRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
+
   return (
-    <div className={cn("rounded-xl border bg-card", open && "ring-1 ring-primary/40")}>
+    <div ref={rootRef} className={cn("scroll-mt-4 rounded-xl border bg-card", open && "ring-1 ring-primary/40")}>
       <button
         type="button"
         onClick={onOpen}
@@ -89,7 +100,7 @@ export const TraineeCardEditor = memo(function TraineeCardEditor({
           {!open && marks.length > 0 && (
             <span className="mt-1 flex flex-wrap gap-1">
               {marks.map((m) => (
-                <span key={m.key} className="rounded-md bg-amber-500/15 px-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+                <span key={m.key} className="rounded-md bg-amber-500/15 px-1.5 text-xs font-medium text-amber-800 dark:text-amber-300">
                   {m.mark}
                 </span>
               ))}
@@ -116,7 +127,7 @@ export const TraineeCardEditor = memo(function TraineeCardEditor({
                 <button
                   type="button"
                   onClick={() => setShowAll(true)}
-                  className="rounded-full border border-dashed px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted"
+                  className="min-h-10 rounded-full border border-dashed px-3 py-1 text-sm text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   עוד {MORE_COUNT}
                 </button>
@@ -157,7 +168,7 @@ export const TraineeCardEditor = memo(function TraineeCardEditor({
                 </label>
               ))}
             </div>
-            <p className="text-xs text-muted-foreground">וידאו ופרגון: אחד בכל שעת אימון</p>
+            <p className="text-xs text-muted-foreground">בכל שעת אימון: וידאו אחד ופרגון אחד</p>
           </div>
 
           {card.praise && (
@@ -174,11 +185,9 @@ export const TraineeCardEditor = memo(function TraineeCardEditor({
             </div>
           )}
 
-          <div className="flex justify-end">
-            <Button type="button" variant="outline" size="sm" onClick={onNext}>
-              {nextName ? `הבא: ${nextName}` : "סגירה"}
-            </Button>
-          </div>
+          <Button type="button" variant="secondary" onClick={onNext} className="h-11 w-full">
+            {nextName ? `הבא: ${nextName}` : "לכוכבי האימון"}
+          </Button>
         </div>
       )}
     </div>

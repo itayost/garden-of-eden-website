@@ -96,7 +96,8 @@ export const shiftReportSchema = z.object({
   trainee_ids: z.array(z.string()),
   cards: z.record(z.string(), traineeCardSchema),
   star_ids: z.array(z.string()).max(MAX_TRAINING_STARS),
-  has_exceptions: z.boolean(),
+  /** null until the coach answers: step 2 never starts on "nothing happened". */
+  has_exceptions: z.boolean().nullable(),
   exception_kinds: z.array(z.enum(EXCEPTION_KINDS)),
   exceptions: z.object({
     injury: exceptionSchema,
@@ -126,7 +127,7 @@ export function emptyShiftReport(reportDate: string): ShiftReportFormData {
     trainee_ids: [],
     cards: {},
     star_ids: [],
-    has_exceptions: false,
+    has_exceptions: null,
     exception_kinds: [],
     exceptions: {
       injury: emptyException(),

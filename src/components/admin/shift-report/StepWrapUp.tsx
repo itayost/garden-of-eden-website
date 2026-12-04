@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef, type KeyboardEvent } from "react";
 import { type UseFormReturn, useWatch } from "react-hook-form";
 import { Check } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,18 +26,43 @@ const TEXT_PLACEHOLDER: Record<ExceptionKind, string> = {
   parents: "מי היה ומה רצה",
 };
 
-function YesNo({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+const YES_NO = [false, true] as const;
+
+/** A two-option radio group that starts unanswered. Arrow keys move between the options. */
+function YesNo({
+  value,
+  onChange,
+  labelledBy,
+}: {
+  value: boolean | null;
+  onChange: (v: boolean) => void;
+  labelledBy: string;
+}) {
+  const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+    e.preventDefault();
+    const other = 1 - index;
+    onChange(YES_NO[other]);
+    refs.current[other]?.focus();
+  };
+
   return (
-    <div role="radiogroup" aria-label={label} className="grid grid-cols-2 overflow-hidden rounded-lg border">
-      {[false, true].map((option) => (
+    <div role="radiogroup" aria-labelledby={labelledBy} className="grid grid-cols-2 overflow-hidden rounded-lg border">
+      {YES_NO.map((option, i) => (
         <button
           key={String(option)}
+          ref={(el) => {
+            refs.current[i] = el;
+          }}
           type="button"
           role="radio"
           aria-checked={value === option}
+          tabIndex={value === option || (value === null && i === 0) ? 0 : -1}
           onClick={() => onChange(option)}
+          onKeyDown={(e) => onKeyDown(e, i)}
           className={cn(
-            "min-h-10 py-2 text-sm",
+            "min-h-11 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
             value === option ? "bg-primary font-semibold text-primary-foreground" : "bg-card hover:bg-muted",
           )}
         >
@@ -73,7 +99,7 @@ function ExceptionBlock({
       {kind !== "parents" && (
         <div className="flex flex-wrap gap-1.5">
           {pickedIds.length === 0 ? (
-            <p className="text-sm text-muted-foreground">בחרו קודם מתאמנים בשלב הראשון</p>
+            <p className="text-sm text-muted-foreground">אין מתאמנים בדוח. אפשר להוסיף אותם בשלב הראשון.</p>
           ) : (
             pickedIds.map((id) => (
               <ChipToggle key={id} size="sm" pressed={entry.traineeIds.includes(id)} onToggle={() => toggle(id)}>
@@ -100,7 +126,7 @@ function ExceptionBlock({
 /** Step 2: one question for anything the staff must know, the facility, and the coach's notes. */
 export function StepWrapUp({ form, names }: StepWrapUpProps) {
   const pickedIds = (useWatch({ control: form.control, name: "trainee_ids" }) as string[]) ?? [];
-  const hasExceptions = useWatch({ control: form.control, name: "has_exceptions" }) as boolean;
+  const hasExceptions = useWatch({ control: form.control, name: "has_exceptions" }) as boolean | null;
   const kinds = (useWatch({ control: form.control, name: "exception_kinds" }) as ExceptionKind[]) ?? [];
   const facilityOk = useWatch({ control: form.control, name: "facility_ok" }) as boolean;
   const facilityProblem = (useWatch({ control: form.control, name: "facility_problem" }) as string) ?? "";
@@ -116,9 +142,11 @@ export function StepWrapUp({ form, names }: StepWrapUpProps) {
   return (
     <div className="space-y-6">
       <section className="space-y-3">
-        <h3 className="text-base font-bold">קרה משהו שהצוות צריך לדעת?</h3>
+        <h2 id="exceptions-heading" className="text-base font-bold">
+          קרה משהו שהצוות צריך לדעת?
+        </h2>
         <YesNo
-          label="קרה משהו שהצוות צריך לדעת?"
+          labelledBy="exceptions-heading"
           value={hasExceptions}
           onChange={(v) => form.setValue("has_exceptions", v, { shouldDirty: true })}
         />
@@ -144,7 +172,7 @@ export function StepWrapUp({ form, names }: StepWrapUpProps) {
           role="checkbox"
           aria-checked={facilityOk}
           onClick={() => form.setValue("facility_ok", !facilityOk, { shouldDirty: true })}
-          className="flex w-full items-start gap-2.5 rounded-xl border bg-card p-3 text-start text-sm"
+          className="flex min-h-11 w-full items-start gap-2.5 rounded-xl border bg-card p-3 text-start text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span
             className={cn(
@@ -154,7 +182,7 @@ export function StepWrapUp({ form, names }: StepWrapUpProps) {
           >
             {facilityOk && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
           </span>
-          המתקן נשאר נקי ומסודר, וניקיתי בימי ב׳, ד׳ ו-ו׳
+          המתקן נשאר נקי ומסודר, וניקיתי בימי ב׳, ד׳ ו־ו׳
         </button>
         {!facilityOk && (
           <>
