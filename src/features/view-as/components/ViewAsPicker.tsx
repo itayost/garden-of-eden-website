@@ -16,10 +16,12 @@ const TONE_CLASS: Record<PickerTone, string> = {
 };
 
 const SEARCH_DELAY_MS = 300;
+/** The most rows a search returns (searchViewAsTraineesAction). */
+const SEARCH_LIMIT = 20;
 
 type SearchState =
   | { kind: "idle" }
-  | { kind: "loading" }
+  | { kind: "loading"; rows: PickerRow[] }
   | { kind: "done"; rows: PickerRow[] }
   | { kind: "error"; message: string };
 
@@ -46,7 +48,9 @@ export function ViewAsPicker({ branches, recent }: ViewAsPickerProps) {
     if (!searching) return;
     let cancelled = false;
     const id = window.setTimeout(async () => {
-      setSearch({ kind: "loading" });
+      // Keep what is on screen while the next answer loads, so the list does
+      // not blink empty on every keystroke.
+      setSearch((prev) => ({ kind: "loading", rows: prev.kind === "done" || prev.kind === "loading" ? prev.rows : [] }));
       try {
         const result = await searchViewAsTraineesAction({ query, branchId });
         if (cancelled) return;
@@ -73,7 +77,7 @@ export function ViewAsPicker({ branches, recent }: ViewAsPickerProps) {
   };
 
   const visibleRecent = branchId === null ? recent : [];
-  const rows = searching ? (search.kind === "done" ? search.rows : []) : visibleRecent;
+  const rows = searching ? (search.kind === "done" || search.kind === "loading" ? search.rows : []) : visibleRecent;
 
   return (
     <div className="mx-auto max-w-xl">
@@ -119,14 +123,22 @@ export function ViewAsPicker({ branches, recent }: ViewAsPickerProps) {
           )}
         </div>
 
-        <div className="px-5 pb-1 pt-4 text-[13px] font-semibold text-muted-foreground sm:px-7" aria-live="polite">
+        <div
+          className={cn(
+            "px-5 pb-1 pt-4 text-[13px] font-semibold sm:px-7",
+            searching && search.kind === "error" ? "text-destructive" : "text-muted-foreground",
+          )}
+          aria-live="polite"
+        >
           {searching
             ? search.kind === "loading"
               ? "מחפש..."
               : search.kind === "done"
                 ? search.rows.length === 0
                   ? "לא נמצאו שחקנים"
-                  : `${search.rows.length} שחקנים`
+                  : search.rows.length >= SEARCH_LIMIT
+                    ? `${SEARCH_LIMIT} הראשונים. הוסיפו עוד אותיות כדי לדייק`
+                    : `${search.rows.length} שחקנים`
                 : search.kind === "error"
                   ? search.message
                   : ""
@@ -167,7 +179,7 @@ export function ViewAsPicker({ branches, recent }: ViewAsPickerProps) {
                 >
                   {row.plan.label}
                 </span>
-                <span className="flex h-9 shrink-0 items-center gap-1.5 rounded-[9px] bg-brand-lime px-3 text-sm font-bold text-ink opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 max-sm:opacity-100 max-sm:px-2">
+                <span className="flex h-9 shrink-0 items-center gap-1.5 rounded-[9px] bg-brand-lime px-3 text-sm font-bold text-ink opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 max-sm:px-2 max-sm:opacity-100 [@media(hover:none)]:opacity-100">
                   {opening === row.id ? (
                     <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                   ) : (

@@ -6,6 +6,7 @@ import {
   minutesLeft,
   peekViewAs,
   pickerSearch,
+  searchBranchIds,
   viewAsRefusal,
 } from "../rules";
 
@@ -139,5 +140,30 @@ describe("pickerSearch", () => {
   it("caps a long term", () => {
     const result = pickerSearch("א".repeat(100));
     expect(result.kind === "name" && result.text.length).toBe(40);
+  });
+});
+
+describe("searchBranchIds", () => {
+  const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+
+  it("leaves an Admin with no branch chosen unfiltered", () => {
+    expect(searchBranchIds({ kind: "all" }, null)).toBeNull();
+  });
+
+  it("narrows an Admin to the chosen branch", () => {
+    expect(searchBranchIds({ kind: "all" }, A)).toEqual([A]);
+  });
+
+  it("limits a trainer to their own branches", () => {
+    expect(searchBranchIds({ kind: "branches", ids: [A, B] }, null)).toEqual([A, B]);
+  });
+
+  it("finds nobody for a branch outside the trainer's scope", () => {
+    expect(searchBranchIds({ kind: "branches", ids: [A] }, B)).toEqual([]);
+  });
+
+  it("finds nobody for a trainer with no branches", () => {
+    expect(searchBranchIds({ kind: "branches", ids: [] }, null)).toEqual([]);
   });
 });

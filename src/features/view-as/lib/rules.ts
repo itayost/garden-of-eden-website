@@ -1,4 +1,5 @@
 import { UUID_REGEX } from "@/lib/validations/common";
+import type { BranchScope } from "@/lib/branches/branch-scope";
 
 /**
  * View as player: a staff member sees the trainee area exactly as one Trainee
@@ -121,4 +122,14 @@ export function pickerSearch(raw: string): PickerSearch {
   }
   const text = term.replace(/[%_*,()\\]/g, "").slice(0, MAX_SEARCH_LENGTH).trim();
   return text.length >= 2 ? { kind: "name", text } : { kind: "none" };
+}
+
+/**
+ * The branches a picker search is limited to: the chosen one when the caller
+ * may see it, else the caller's own; null for an Admin with no branch chosen
+ * (every Trainee). An empty list finds nobody.
+ */
+export function searchBranchIds(scope: BranchScope, branchId: string | null): string[] | null {
+  if (branchId !== null) return scope.kind === "all" || scope.ids.includes(branchId) ? [branchId] : [];
+  return scope.kind === "all" ? null : [...scope.ids];
 }

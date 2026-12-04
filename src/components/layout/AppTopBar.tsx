@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo, useRef, useSyncExternalStore } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,6 +20,8 @@ import { toast } from "sonner";
 import type { User } from "@supabase/supabase-js";
 import type { Profile } from "@/types/database";
 import { formatPhoneToLocal } from "@/lib/validations/common";
+import { useViewAs } from "@/features/view-as/components/ViewAsContext";
+import { VIEW_AS_EXIT_PATH } from "@/features/view-as/lib/rules";
 
 const emptySubscribe = () => () => {};
 
@@ -53,6 +55,8 @@ export function AppTopBar({
 }: AppTopBarProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const { viewing } = useViewAs();
+  const exitFormRef = useRef<HTMLFormElement>(null);
   const mounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
@@ -121,18 +125,28 @@ export function AppTopBar({
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onClick={handleLogout}
-              className="text-destructive"
-            >
-              <LogOut className="h-4 w-4" />
-              התנתקות
-            </DropdownMenuItem>
+            {viewing ? (
+              // In a view as player the session is the staff member's own:
+              // signing out here would end it, so this menu leaves the view.
+              <DropdownMenuItem onSelect={() => exitFormRef.current?.requestSubmit()}>
+                <LogOut className="h-4 w-4" />
+                יציאה מהצפייה
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem
+                onClick={handleLogout}
+                className="text-destructive"
+              >
+                <LogOut className="h-4 w-4" />
+                התנתקות
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
         triggerButton
       )}
+      {viewing && <form ref={exitFormRef} method="post" action={VIEW_AS_EXIT_PATH} hidden />}
     </header>
   );
 }

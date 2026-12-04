@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { cn } from "@/lib/utils";
 import { Clock, Eye, Lock, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { VIEW_AS_BLOCKED_HEADER, VIEW_AS_EXIT_PATH, minutesLeft } from "../lib/rules";
@@ -13,6 +14,9 @@ interface ViewAsBannerProps {
   details: string;
   expiresAt: number;
 }
+
+/** Minutes left at which the time chip turns to a warning. */
+const ENDING_SOON_MINUTES = 5;
 
 function nowUnix(): number {
   return Math.floor(Date.now() / 1000);
@@ -54,12 +58,18 @@ export function ViewAsBanner({ name, firstName, details, expiresAt }: ViewAsBann
     };
   }, [firstName]);
 
+  const endingSoon = left <= ENDING_SOON_MINUTES;
+
   return (
-    <div
-      role="status"
+    // A landmark, not a live region: the minutes change every few seconds and
+    // must not be read out each time. Only the warning below is announced.
+    <aside
       aria-label={`צופה כשחקן: ${name}`}
       className="fixed inset-x-0 top-0 z-[60] flex h-14 items-center gap-3 bg-ink px-3 text-white sm:gap-4 sm:px-6"
     >
+      <span className="sr-only" aria-live="polite">
+        {endingSoon ? `הצפייה תיסגר בעוד ${left} דקות` : ""}
+      </span>
       <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-brand-lime">
         <Eye className="size-5 text-ink" aria-hidden="true" />
       </span>
@@ -71,14 +81,19 @@ export function ViewAsBanner({ name, firstName, details, expiresAt }: ViewAsBann
         </strong>
         {details && <span className="hidden truncate text-sm text-neutral-400 md:inline">{details}</span>}
         <span className="text-xs text-neutral-400 sm:hidden">
-          קריאה בלבד · עוד {left} דק׳
+          קריאה בלבד · <span className={cn(endingSoon && "font-semibold text-warning")}>עוד {left} דק׳</span>
         </span>
       </div>
       <span className="hidden h-[30px] shrink-0 items-center gap-1.5 rounded-full border border-neutral-600 px-3 text-[13px] text-neutral-200 sm:flex">
         <Lock className="size-3.5 text-brand-lime" aria-hidden="true" />
         קריאה בלבד
       </span>
-      <span className="hidden h-[30px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-neutral-600 px-3 text-[13px] text-neutral-200 lg:flex">
+      <span
+        className={cn(
+          "hidden h-[30px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[13px] lg:flex",
+          endingSoon ? "border-warning font-semibold text-warning" : "border-neutral-600 text-neutral-200",
+        )}
+      >
         <Clock className="size-3.5" aria-hidden="true" />
         נסגר בעוד {left} דקות
       </span>
@@ -86,7 +101,7 @@ export function ViewAsBanner({ name, firstName, details, expiresAt }: ViewAsBann
         <input type="hidden" name="then" value="pick" />
         <button
           type="submit"
-          className="h-10 rounded-[10px] border border-neutral-500 px-4 text-sm font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-lime"
+          className="h-11 rounded-[10px] border border-neutral-500 px-4 text-sm font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-lime"
         >
           החלפת שחקן
         </button>
@@ -94,13 +109,13 @@ export function ViewAsBanner({ name, firstName, details, expiresAt }: ViewAsBann
       <form method="post" action={VIEW_AS_EXIT_PATH} className="shrink-0">
         <button
           type="submit"
-          className="flex h-10 items-center gap-2 rounded-[10px] bg-brand-lime px-3.5 text-sm font-bold text-ink transition-colors hover:bg-brand-lime-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-4"
+          className="flex h-11 items-center gap-2 rounded-[10px] bg-brand-lime px-3.5 text-sm font-bold text-ink transition-colors hover:bg-brand-lime-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-4"
         >
           <LogOut className="size-4" aria-hidden="true" />
           <span className="sm:hidden">יציאה</span>
           <span className="hidden sm:inline">יציאה מהצפייה</span>
         </button>
       </form>
-    </div>
+    </aside>
   );
 }
