@@ -1,126 +1,76 @@
 "use client";
 
-import { useState, useCallback, useMemo, useEffect } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Check, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
-import { typedFrom } from "@/lib/supabase/helpers";
 import {
+  emptyShiftReport,
   shiftReportSchema,
   type ShiftReportFormData,
-  DEFAULT_SHIFT_REPORT,
-  pickShiftReportFields,
 } from "@/lib/validations/shift-report";
+import { columnsToForm, formToColumns } from "@/lib/shift-report/report-columns";
+import { stepOneProblem, stepTwoProblem } from "@/lib/shift-report/steps";
+import type { TrainerRoster } from "@/lib/shift-report/roster";
 import { Button } from "@/components/ui/button";
-import { Form } from "@/components/ui/form";
-import { ProgressStepper } from "@/components/ui/progress-stepper";
-import {
-  ShiftReportStepContent,
-  SHIFT_REPORT_STEPS,
-} from "./ShiftReportStepContent";
-import { Loader2, ChevronLeft, ChevronRight, Check } from "lucide-react";
-import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { useFormDraft } from "@/features/form-drafts";
-import type { TraineeOption } from "./TraineeMultiSelect";
 import type { TrainerShiftReport } from "@/types/database";
+import { StepTrainees } from "./StepTrainees";
+import { StepWrapUp } from "./StepWrapUp";
+import type { TraineeOption } from "./TraineeMultiSelect";
+
+export interface ReportDay {
+  date: string;
+  /** "היום" or "אתמול, 3.12" */
+  label: string;
+  /** "היום" or "אתמול", for "מהיומן של ..." */
+  dayName: string;
+  href: string;
+}
 
 interface ShiftReportFormProps {
   trainerId: string;
   trainerName: string;
+  day: ReportDay;
+  days: readonly ReportDay[];
+  roster: TrainerRoster;
   trainees: TraineeOption[];
-  existingReport?: TrainerShiftReport | null;
+  /** Names of every trainee the form may show: the roster, the list, and the stored report. */
+  names: ReadonlyArray<readonly [string, string]>;
+  existingReport: TrainerShiftReport | null;
 }
 
-/** Turn an unknown thrown value into a user-facing Hebrew message. Supabase
- * PostgrestError is a plain object (not an Error), so `instanceof Error` misses
- * it; map the codes worth a specific message and otherwise fall back to a
- * generic Hebrew string. The raw (English) DB message is never surfaced to the
- * user — the full error is already logged to the console for diagnosis. */
-function getSaveErrorMessage(error: unknown): string {
-  if (error && typeof error === "object" && "code" in error) {
-    if ((error as { code?: string }).code === "23505") {
-      return "כבר קיים דוח לתאריך זה. רענן את הדף כדי לערוך את הדוח הקיים.";
-    }
-    return "שגיאה בשמירת הדוח";
-  }
-  if (error instanceof Error) return error.message;
+const STEPS = ["המתאמנים", "לסיום"] as const;
+
+/** A Supabase PostgrestError is a plain object; only a few codes get their own message. */
+function saveErrorMessage(error: unknown): string {
+  if (error instanceof Error && !("code" in error)) return error.message;
   return "שגיאה בשמירת הדוח";
-}
-
-function reportToFormData(report: TrainerShiftReport): ShiftReportFormData {
-  return {
-    report_date: report.report_date,
-    trained_new_trainees: report.trained_new_trainees,
-    new_trainees_ids: report.new_trainees_ids || [],
-    new_trainees_details: report.new_trainees_details || "",
-    new_trainees_per_trainee: (report.new_trainees_per_trainee as ShiftReportFormData["new_trainees_per_trainee"]) || {},
-    has_discipline_issues: report.has_discipline_issues,
-    discipline_trainee_ids: report.discipline_trainee_ids || [],
-    discipline_details: report.discipline_details || "",
-    discipline_per_trainee: (report.discipline_per_trainee as ShiftReportFormData["discipline_per_trainee"]) || {},
-    has_injuries: report.has_injuries,
-    injuries_trainee_ids: report.injuries_trainee_ids || [],
-    injuries_details: report.injuries_details || "",
-    injuries_per_trainee: (report.injuries_per_trainee as ShiftReportFormData["injuries_per_trainee"]) || {},
-    has_physical_limitations: report.has_physical_limitations,
-    limitations_trainee_ids: report.limitations_trainee_ids || [],
-    limitations_details: report.limitations_details || "",
-    limitations_per_trainee: (report.limitations_per_trainee as ShiftReportFormData["limitations_per_trainee"]) || {},
-    has_worked_on_focus: report.has_worked_on_focus ?? false,
-    worked_on_trainee_ids: report.worked_on_trainee_ids || [],
-    worked_on_details: report.worked_on_details || "",
-    worked_on_per_trainee: (report.worked_on_per_trainee as ShiftReportFormData["worked_on_per_trainee"]) || {},
-    has_achievements: report.has_achievements,
-    achievements_trainee_ids: report.achievements_trainee_ids || [],
-    achievements_details: report.achievements_details || "",
-    achievements_per_trainee: (report.achievements_per_trainee as ShiftReportFormData["achievements_per_trainee"]) || {},
-    has_poor_mental_state: report.has_poor_mental_state,
-    mental_state_trainee_ids: report.mental_state_trainee_ids || [],
-    mental_state_details: report.mental_state_details || "",
-    mental_state_per_trainee: (report.mental_state_per_trainee as ShiftReportFormData["mental_state_per_trainee"]) || {},
-    has_video_feedback: report.has_video_feedback ?? false,
-    video_feedback_trainee_ids: report.video_feedback_trainee_ids || [],
-    video_feedback_details: report.video_feedback_details || "",
-    video_feedback_per_trainee: (report.video_feedback_per_trainee as ShiftReportFormData["video_feedback_per_trainee"]) || {},
-    has_praise: report.has_praise ?? false,
-    praise_trainee_ids: report.praise_trainee_ids || [],
-    praise_details: report.praise_details || "",
-    praise_per_trainee: (report.praise_per_trainee as ShiftReportFormData["praise_per_trainee"]) || {},
-    has_parent_seeking_staff: report.has_parent_seeking_staff,
-    parent_seeking_details: report.parent_seeking_details || "",
-    has_external_visitors: report.has_external_visitors,
-    external_visitors_details: report.external_visitors_details || "",
-    has_parent_complaints: report.has_parent_complaints,
-    parent_complaints_details: report.parent_complaints_details || "",
-    facility_left_clean: report.facility_left_clean,
-    facility_not_clean_reason: report.facility_not_clean_reason || "",
-    facility_cleaned_scheduled: report.facility_cleaned_scheduled,
-    facility_not_cleaned_reason: report.facility_not_cleaned_reason || "",
-    trainer_notes: report.trainer_notes || "",
-  };
 }
 
 export function ShiftReportForm({
   trainerId,
   trainerName,
+  day,
+  days,
+  roster,
   trainees,
+  names,
   existingReport,
 }: ShiftReportFormProps) {
-  const [currentStep, setCurrentStep] = useState(0);
-  const [reportId, setReportId] = useState<string | null>(
-    existingReport?.id || null
-  );
-  const [completedSteps, setCompletedSteps] = useState<Set<number>>(
-    existingReport ? new Set([0, 1, 2, 3, 4]) : new Set()
-  );
-  const [saving, setSaving] = useState(false);
   const router = useRouter();
+  const [step, setStep] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const nameMap = useMemo(() => new Map(names), [names]);
 
   const defaultValues = useMemo(
-    () =>
-      existingReport ? reportToFormData(existingReport) : DEFAULT_SHIFT_REPORT,
-    [existingReport]
+    () => (existingReport ? columnsToForm(existingReport) : emptyShiftReport(day.date)),
+    [existingReport, day.date],
   );
 
   const form = useForm<ShiftReportFormData>({
@@ -128,236 +78,137 @@ export function ShiftReportForm({
     defaultValues,
   });
 
-  // Auto-save draft (only for new reports without existing data)
-  const draft = useFormDraft(
-    form,
-    { formId: "shift-report" },
-    DEFAULT_SHIFT_REPORT
-  );
+  // One draft per report day, in the new form's shape (the old form's drafts
+  // were under "shift-report" and are never read).
+  const draft = useFormDraft(form, { formId: `shift-report-v2:${day.date}` }, defaultValues);
 
-  // A restored draft can carry a stale report_date from a previous shift, which
-  // silently shifts a new report off "today" and collides with the existing
-  // report for that date on the unique (trainer_id, report_date) index. For a
-  // new report the date always means today, so reset it after the draft restore.
-  // Registered after useFormDraft so it runs after the hook's restore effect.
+  // The day comes from the page, never from a restored draft.
+  // Registered after useFormDraft so it runs after the draft restore.
   useEffect(() => {
-    if (existingReport) return;
-    const today = new Date().toISOString().split("T")[0];
-    if (form.getValues("report_date") !== today) {
-      form.setValue("report_date", today);
-    }
-    // Mount-only: the draft restore is one-time, so re-syncing once is enough.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (form.getValues("report_date") !== day.date) form.setValue("report_date", day.date);
+  }, [form, day.date]);
 
-  const saveStep = useCallback(async () => {
+  const save = useCallback(async (): Promise<boolean> => {
     setSaving(true);
-
     try {
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) throw new Error("נא להתחבר מחדש");
 
-      if (!user) {
-        throw new Error("נא להתחבר מחדש");
-      }
-
-      // Only the schema's own fields: a draft saved before a question was
-      // removed can still carry its keys, which the table no longer has.
-      const data = pickShiftReportFields(form.getValues());
-      const reportData = {
+      const values = { ...form.getValues(), report_date: day.date };
+      const row = {
         trainer_id: trainerId,
         trainer_name: trainerName,
-        ...data,
-        // Per-trainee sections: sync trainee_ids from JSONB keys, store JSONB,
-        // and null out the legacy single-textarea details column.
-        new_trainees_ids: Object.keys(data.new_trainees_per_trainee || {}),
-        new_trainees_per_trainee: data.new_trainees_per_trainee || {},
-        new_trainees_details: null,
-        discipline_trainee_ids: Object.keys(data.discipline_per_trainee || {}),
-        discipline_per_trainee: data.discipline_per_trainee || {},
-        discipline_details: null,
-        injuries_trainee_ids: Object.keys(data.injuries_per_trainee || {}),
-        injuries_per_trainee: data.injuries_per_trainee || {},
-        injuries_details: null,
-        limitations_trainee_ids: Object.keys(data.limitations_per_trainee || {}),
-        limitations_per_trainee: data.limitations_per_trainee || {},
-        limitations_details: null,
-        worked_on_trainee_ids: Object.keys(data.worked_on_per_trainee || {}),
-        worked_on_per_trainee: data.worked_on_per_trainee || {},
-        worked_on_details: data.worked_on_details || null,
-        achievements_trainee_ids: Object.keys(data.achievements_per_trainee || {}),
-        achievements_per_trainee: data.achievements_per_trainee || {},
-        achievements_details: null,
-        mental_state_trainee_ids: Object.keys(data.mental_state_per_trainee || {}),
-        mental_state_per_trainee: data.mental_state_per_trainee || {},
-        mental_state_details: null,
-        video_feedback_trainee_ids: Object.keys(data.video_feedback_per_trainee || {}),
-        video_feedback_per_trainee: data.video_feedback_per_trainee || {},
-        video_feedback_details: null,
-        praise_trainee_ids: Object.keys(data.praise_per_trainee || {}),
-        praise_per_trainee: data.praise_per_trainee || {},
-        praise_details: null,
-        // Shift-level (non-trainee) text fields — keep textarea pattern
-        parent_seeking_details: data.parent_seeking_details || null,
-        external_visitors_details: data.external_visitors_details || null,
-        parent_complaints_details: data.parent_complaints_details || null,
-        facility_not_clean_reason: data.facility_not_clean_reason || null,
-        facility_not_cleaned_reason: data.facility_not_cleaned_reason || null,
-        trainer_notes: data.trainer_notes?.trim() || null,
+        ...formToColumns(values, existingReport ?? {}),
       };
-
-      if (reportId) {
-        // Update existing report
-        const { error } = await typedFrom(supabase, "trainer_shift_reports")
-          .update(reportData)
-          .eq("id", reportId);
-
-        if (error) throw error;
-      } else {
-        // Create or merge — upsert on the (trainer_id, report_date) natural key
-        // so a stale draft date or an already-existing report for the same day
-        // updates the row instead of colliding with the unique index.
-        const { data: newReport, error } = await typedFrom(supabase, "trainer_shift_reports")
-          .upsert(reportData, { onConflict: "trainer_id,report_date" })
-          .select("id")
-          .single();
-
-        if (error) throw error;
-        if (newReport) {
-          setReportId(newReport.id);
-        }
-      }
-
-      setCompletedSteps((prev) => {
-        if (prev.has(currentStep)) return prev;
-        return new Set([...prev, currentStep]);
-      });
+      // The (trainer_id, report_date) key makes a second save, or a report
+      // another tab already filed for the day, update the same row.
+      const { error } = await supabase
+        .from("trainer_shift_reports")
+        .upsert(row, { onConflict: "trainer_id,report_date" });
+      if (error) throw error;
       return true;
     } catch (error: unknown) {
-      console.error("Save error:", error);
-      toast.error(getSaveErrorMessage(error));
+      console.error("Save shift report error:", error);
+      toast.error(saveErrorMessage(error));
       return false;
     } finally {
       setSaving(false);
     }
-  }, [reportId, currentStep, form, trainerId, trainerName]);
+  }, [form, day.date, trainerId, trainerName, existingReport]);
 
   const handleNext = async () => {
     if (saving) return;
-    const saved = await saveStep();
-    if (saved && currentStep < SHIFT_REPORT_STEPS.length - 1) {
-      setCurrentStep((prev) => prev + 1);
-      toast.success("נשמר בהצלחה");
+    const problem = stepOneProblem(form.getValues());
+    if (problem) {
+      toast.error(problem);
+      return;
     }
-  };
-
-  const handlePrevious = () => {
-    if (currentStep > 0) {
-      setCurrentStep((prev) => prev - 1);
-    }
-  };
-
-  const handleStepClick = (stepIndex: number) => {
-    if (reportId || stepIndex === 0) {
-      if (stepIndex <= currentStep || completedSteps.has(stepIndex)) {
-        setCurrentStep(stepIndex);
-      }
+    if (await save()) {
+      setStep(1);
+      window.scrollTo({ top: 0 });
     }
   };
 
   const handleFinish = async () => {
     if (saving) return;
-    const saved = await saveStep();
-    if (saved) {
+    const values = form.getValues();
+    const problem = stepOneProblem(values) ?? stepTwoProblem(values);
+    if (problem) {
+      toast.error(problem);
+      if (stepOneProblem(values)) setStep(0);
+      return;
+    }
+    if (await save()) {
       draft.clearDraft();
-      toast.success("הדוח נשמר בהצלחה!");
+      toast.success("הדוח נשלח");
       router.push("/admin/submissions?tab=shift-reports");
     }
   };
 
-  const isFirstStep = currentStep === 0;
-  const isLastStep = currentStep === SHIFT_REPORT_STEPS.length - 1;
-
   return (
-    <Form {...form}>
-      <form onSubmit={(e) => e.preventDefault()} className="space-y-6">
-        {/* Header */}
-        <div className="mb-8">
-          <h2 className="text-lg font-semibold mb-4">
-            דוח סוף משמרת{existingReport ? " (עריכה)" : ""}
-          </h2>
-
-          <ProgressStepper
-            steps={SHIFT_REPORT_STEPS.map((s) => ({ key: s.key, title: s.title }))}
-            currentStep={currentStep}
-            onStepClick={handleStepClick}
-            completedSteps={completedSteps}
-          />
+    <form onSubmit={(e) => e.preventDefault()} className="space-y-6">
+      <div className="space-y-3 rounded-xl border bg-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-muted-foreground">{trainerName}</p>
+          <nav aria-label="יום הדוח" className="inline-flex overflow-hidden rounded-lg border text-sm">
+            {days.map((d) => (
+              <Link
+                key={d.date}
+                href={d.href}
+                aria-current={d.date === day.date ? "page" : undefined}
+                className={cn(
+                  "px-3 py-1.5",
+                  d.date === day.date ? "bg-primary font-semibold text-primary-foreground" : "hover:bg-muted",
+                )}
+              >
+                {d.label}
+              </Link>
+            ))}
+          </nav>
         </div>
+        <ol className="grid grid-cols-2 gap-2" aria-label="שלבי הדוח">
+          {STEPS.map((title, i) => (
+            <li key={title} aria-current={i === step ? "step" : undefined} className="space-y-1">
+              <span className={cn("block h-1 rounded-full", i <= step ? "bg-primary" : "bg-muted")} />
+              <span className={cn("text-xs", i === step ? "font-semibold" : "text-muted-foreground")}>
+                שלב {i + 1}: {title}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
 
-        {/* Step Content */}
-        <ShiftReportStepContent
-          step={currentStep}
-          form={form}
-          trainees={trainees}
-          trainerName={trainerName}
-        />
+      {step === 0 ? (
+        <StepTrainees form={form} roster={roster} dayName={day.dayName} trainees={trainees} names={nameMap} />
+      ) : (
+        <StepWrapUp form={form} names={nameMap} />
+      )}
 
-        {/* Navigation Buttons */}
-        <div className="flex items-center justify-between pt-6 border-t">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handlePrevious}
-            disabled={isFirstStep || saving}
-          >
-            <ChevronRight className="h-4 w-4 ml-2" />
-            הקודם
+      <div className="flex items-center justify-between border-t pt-4">
+        <Button type="button" variant="outline" onClick={() => setStep(0)} disabled={step === 0 || saving}>
+          <ChevronRight className="me-2 h-4 w-4" aria-hidden="true" />
+          הקודם
+        </Button>
+        {step === 0 ? (
+          <Button type="button" onClick={handleNext} disabled={saving} className="min-w-[120px]">
+            {saving ? <Loader2 className="me-2 h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+            המשך
+            {!saving && <ChevronLeft className="ms-2 h-4 w-4" aria-hidden="true" />}
           </Button>
-
-          <div className="flex items-center gap-2">
-            {isLastStep ? (
-              <Button
-                type="button"
-                onClick={handleFinish}
-                disabled={saving}
-                className="min-w-[120px]"
-              >
-                {saving ? (
-                  <>
-                    <Loader2 className="h-4 w-4 ml-2 animate-spin" />
-                    שומר...
-                  </>
-                ) : (
-                  <>
-                    <Check className="h-4 w-4 ml-2" />
-                    סיום
-                  </>
-                )}
-              </Button>
+        ) : (
+          <Button type="button" onClick={handleFinish} disabled={saving} className="min-w-[120px]">
+            {saving ? (
+              <Loader2 className="me-2 h-4 w-4 animate-spin" aria-hidden="true" />
             ) : (
-              <Button
-                type="button"
-                onClick={handleNext}
-                disabled={saving}
-                className="min-w-[120px]"
-              >
-                {saving ? (
-                  <>
-                    <Loader2 className="h-4 w-4 ml-2 animate-spin" />
-                    שומר...
-                  </>
-                ) : (
-                  <>
-                    המשך
-                    <ChevronLeft className="h-4 w-4 mr-2" />
-                  </>
-                )}
-              </Button>
+              <Check className="me-2 h-4 w-4" aria-hidden="true" />
             )}
-          </div>
-        </div>
-      </form>
-    </Form>
+            שליחת הדוח
+          </Button>
+        )}
+      </div>
+    </form>
   );
 }

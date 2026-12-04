@@ -3928,101 +3928,6 @@ export type Database = {
           },
         ]
       }
-      slot_trainee_notes: {
-        Row: {
-          note: string
-          slot_id: string
-          trainee_id: string
-          updated_at: string
-          updated_by: string | null
-        }
-        Insert: {
-          note: string
-          slot_id: string
-          trainee_id: string
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Update: {
-          note?: string
-          slot_id?: string
-          trainee_id?: string
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "slot_trainee_notes_slot_id_fkey"
-            columns: ["slot_id"]
-            isOneToOne: false
-            referencedRelation: "daily_schedule_slots"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "slot_trainee_notes_trainee_id_fkey"
-            columns: ["trainee_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "slot_trainee_notes_updated_by_fkey"
-            columns: ["updated_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      slot_trainee_tags: {
-        Row: {
-          created_at: string
-          created_by: string | null
-          id: string
-          slot_id: string
-          tag: string
-          trainee_id: string
-        }
-        Insert: {
-          created_at?: string
-          created_by?: string | null
-          id?: string
-          slot_id: string
-          tag: string
-          trainee_id: string
-        }
-        Update: {
-          created_at?: string
-          created_by?: string | null
-          id?: string
-          slot_id?: string
-          tag?: string
-          trainee_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "slot_trainee_tags_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "slot_trainee_tags_slot_id_fkey"
-            columns: ["slot_id"]
-            isOneToOne: false
-            referencedRelation: "daily_schedule_slots"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "slot_trainee_tags_trainee_id_fkey"
-            columns: ["trainee_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       slot_workout_exercises: {
         Row: {
           exercise_id: string
@@ -4833,6 +4738,7 @@ export type Database = {
           trainer_id: string
           trainer_name: string
           trainer_notes: string | null
+          training_star_ids: string[]
           updated_at: string | null
           video_feedback_details: string | null
           video_feedback_per_trainee: Json
@@ -4888,6 +4794,7 @@ export type Database = {
           trainer_id: string
           trainer_name: string
           trainer_notes?: string | null
+          training_star_ids?: string[]
           updated_at?: string | null
           video_feedback_details?: string | null
           video_feedback_per_trainee?: Json
@@ -4943,6 +4850,7 @@ export type Database = {
           trainer_id?: string
           trainer_name?: string
           trainer_notes?: string | null
+          training_star_ids?: string[]
           updated_at?: string | null
           video_feedback_details?: string | null
           video_feedback_per_trainee?: Json

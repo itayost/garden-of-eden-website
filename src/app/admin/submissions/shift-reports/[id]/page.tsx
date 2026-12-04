@@ -26,7 +26,10 @@ import {
   Target,
   MessageSquare,
   StickyNote,
+  Star,
 } from "lucide-react";
+import { israelToday } from "@/lib/utils/tasks";
+import { editableReportDates } from "@/lib/shift-report/report-date";
 import type { TrainerShiftReport } from "@/types/database";
 import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
 
@@ -236,6 +239,7 @@ export default async function ShiftReportDetailPage({ params }: ShiftReportDetai
       for (const tid of Object.keys(perTrainee)) allTraineeIds.add(tid);
     }
   }
+  for (const tid of report.training_star_ids ?? []) allTraineeIds.add(tid);
 
   // Resolve trainee names with the service-role client. The page is reachable by both
   // admins and trainers, but RLS lets trainers read only their own profile — so a
@@ -259,8 +263,8 @@ export default async function ShiftReportDetailPage({ params }: ShiftReportDetai
   }
 
   const isOwner = currentUser.id === report.trainer_id;
-  const today = new Date().toISOString().split("T")[0];
-  const canEdit = isOwner && report.report_date === today;
+  // The form takes today and yesterday (Israel days) only.
+  const canEdit = isOwner && editableReportDates(israelToday()).includes(report.report_date);
 
   return (
     <div className="space-y-6">
@@ -285,7 +289,7 @@ export default async function ShiftReportDetailPage({ params }: ShiftReportDetai
         <div className="flex gap-2">
           {canEdit && (
             <Button variant="outline" asChild>
-              <Link href="/admin/end-of-shift">
+              <Link href={`/admin/end-of-shift?date=${report.report_date}`}>
                 <Pencil className="ml-2 h-4 w-4" />
                 עריכה
               </Link>
@@ -442,6 +446,21 @@ export default async function ShiftReportDetailPage({ params }: ShiftReportDetai
           </CardContent>
         </Card>
 
+        {/* Training stars: 1 to 2 per report since the two-step form */}
+        {(report.training_star_ids ?? []).length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Star className="h-5 w-5" />
+                כוכבי האימון
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <TraineeNames ids={report.training_star_ids} traineeMap={traineeMap} />
+            </CardContent>
+          </Card>
+        )}
+
         {/* Step 4: Parents */}
         <Card>
           <CardHeader>
@@ -452,7 +471,7 @@ export default async function ShiftReportDetailPage({ params }: ShiftReportDetai
           </CardHeader>
           <CardContent className="space-y-1">
             <ReportSection
-              label="הורה חיפש איש צוות"
+              label="הורים או מבקרים"
               isYes={report.has_parent_seeking_staff}
               details={report.parent_seeking_details}
               traineeMap={traineeMap}

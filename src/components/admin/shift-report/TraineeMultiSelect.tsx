@@ -15,12 +15,15 @@ interface TraineeMultiSelectProps {
   trainees: TraineeOption[];
   selected: string[];
   onChange: (ids: string[]) => void;
+  /** Leave out the badges of the picked trainees when the caller already shows them. */
+  hideSelected?: boolean;
 }
 
 export function TraineeMultiSelect({
   trainees,
   selected,
   onChange,
+  hideSelected = false,
 }: TraineeMultiSelectProps) {
   const [search, setSearch] = useState("");
 
@@ -52,7 +55,7 @@ export function TraineeMultiSelect({
   return (
     <div className="space-y-2">
       {/* Selected badges */}
-      {selectedTrainees.length > 0 && (
+      {!hideSelected && selectedTrainees.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {selectedTrainees.map((t) => (
             <Badge key={t.id} variant="secondary" className="gap-1">
