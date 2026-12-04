@@ -40,8 +40,8 @@ export function TaskRow({ task, primary }: { task: StaffTask; primary: boolean }
             {open ? "הסתר" : `הצג את ה-${task.items.length}`}
           </button>
         )}
-        {open && (
-          <ul id={listId} className="mt-1.5 flex flex-col gap-px overflow-hidden rounded-lg bg-border">
+        {task.items.length > 0 && (
+          <ul id={listId} hidden={!open} className="mt-1.5 flex flex-col gap-px overflow-hidden rounded-lg bg-border">
             {task.items.map((item) => (
               <li
                 key={item.id}

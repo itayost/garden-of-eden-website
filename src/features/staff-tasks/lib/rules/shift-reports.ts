@@ -8,8 +8,9 @@ import { israelDateStr } from "@/lib/utils/israel-time";
 
 /**
  * How far back a missing report is still asked for, in days before today:
- * today and the six days before, the window the end-of-shift page lets a
- * trainer file in (REPORT_WINDOW_DAYS = 7 in the shift report's report-date).
+ * today and the six days before, the window in which the end-of-shift page
+ * lets a trainer file a past day's report (?date=, the two-step shift
+ * report's REPORT_WINDOW_DAYS = 7).
  */
 export const SHIFT_REPORT_LOOKBACK_DAYS = 6;
 

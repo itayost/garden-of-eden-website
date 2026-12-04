@@ -14,7 +14,16 @@ import {
 const TODAY = "2026-12-04";
 
 function slot(id: string, date: string, trainers: string[] = ["coach"], over: Partial<SlotRow> = {}): SlotRow {
-  return { id, branch_id: "ka", schedule_date: date, start_time: "18:00:00", called_off_at: null, trainerIds: trainers, ...over };
+  return {
+    id,
+    branch_id: "ka",
+    schedule_date: date,
+    start_time: "18:00:00",
+    called_off_at: null,
+    trainerIds: trainers,
+    trainerCount: trainers.length,
+    ...over,
+  };
 }
 
 function row(id: string, slotId: string, trainee: string | null, name = trainee ?? "", over: Partial<RosterRow> = {}): RosterRow {
@@ -112,7 +121,17 @@ describe("unlinkedNameEntries", () => {
 
 describe("unstaffedSlotEntries", () => {
   it("lists Slots in the coming week with no trainer", () => {
-    expect(unstaffedSlotEntries(slots, TODAY).get("ka")!.map((e) => e.id)).toEqual(["empty"]);
+    expect(unstaffedSlotEntries(slots, TODAY, "08:00").get("ka")!.map((e) => e.id)).toEqual(["empty"]);
+  });
+
+  it("counts a trainer typed by name, and skips a Slot that already started today", () => {
+    const extra = [
+      slot("named", "2026-12-07", [], { trainerCount: 1 }),
+      slot("started", TODAY, [], { start_time: "07:30:00" }),
+      slot("later-today", TODAY, [], { start_time: "19:00:00" }),
+    ];
+    const ids = unstaffedSlotEntries([...slots, ...extra], TODAY, "08:00").get("ka")!.map((e) => e.id);
+    expect(ids).toEqual(["empty", "later-today"]);
   });
 });
 

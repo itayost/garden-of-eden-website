@@ -91,7 +91,7 @@ export async function loadStaffBoard(): Promise<StaffBoard | { error: string }> 
       settle("תשלומים בבדיקה", () => chargingOrders(db, now)),
     );
   }
-  const trainingRead = settle("יומן", () => trainingWork(db, userId, signalBranches, today));
+  const trainingRead = settle("יומן", () => trainingWork(db, userId, signalBranches, today, now));
   const signalReads: Promise<Settled<BranchSignal[]>>[] =
     signalBranches === undefined
       ? []
@@ -99,7 +99,7 @@ export async function loadStaffBoard(): Promise<StaffBoard | { error: string }> 
           settle("הסכמים", () => unsignedAgreements(db, signalBranches, today)),
           settle("קישורי תשלום", () => openPaymentLinks(db, signalBranches, today)),
           settle("הקפאות", () => longFreezes(db, signalBranches, today)),
-          settle("מסתיימים בקרוב", () => endingWithoutCall(signalBranches)),
+          settle("מסתיימים בקרוב", () => endingWithoutCall(db, signalBranches)),
         ];
   const teamRead = signalBranches === undefined ? null : settle("דוחות הצוות", () => teamReports(db, signalBranches, today));
 

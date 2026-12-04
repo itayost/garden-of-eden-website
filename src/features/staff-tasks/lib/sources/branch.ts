@@ -20,6 +20,9 @@ const LINK_GRACE_DAYS = 3;
 /** An open-ended Freeze is asked about after this many days. */
 const LONG_FREEZE_DAYS = 21;
 
+/** The sale's Israel day is more than `days` days before today. */
+const olderThan = (createdAt: string, today: string, days: number) => israelDateStr(createdAt) < addDays(today, -days);
+
 const userHref = (profileId: string | null, fallback: string) => (profileId ? `/admin/users/${profileId}` : fallback);
 
 function grouped(key: BranchSignalKey, rows: readonly { branchId: string; entry: SignalEntry }[]): BranchSignal[] {
@@ -37,6 +40,7 @@ export async function unsignedAgreements(db: Db, branchIds: readonly string[] | 
     .eq("orders.status", "paid")
     .gte("created_at", sinceIsraelDay(addDays(today, -AGREEMENT_WINDOW_DAYS)))
     .lt("created_at", `${addDays(today, -(AGREEMENT_GRACE_DAYS - 1))}T00:00:00Z`)
+    .order("created_at")
     .limit(500);
   if (branchIds !== null) query = query.in("orders.branch_id", [...branchIds]);
   const rows = await query.then((r) =>
@@ -51,7 +55,7 @@ export async function unsignedAgreements(db: Db, branchIds: readonly string[] | 
   );
   return grouped(
     "unsigned_agreements",
-    rows.map((r) => ({
+    rows.filter((r) => olderThan(r.created_at, today, AGREEMENT_GRACE_DAYS)).map((r) => ({
       branchId: r.orders.branch_id,
       entry: {
         id: r.id,
@@ -72,6 +76,7 @@ export async function openPaymentLinks(db: Db, branchIds: readonly string[] | nu
     .eq("status", "pending")
     .not("payment_link_by", "is", null)
     .lt("created_at", `${addDays(today, -(LINK_GRACE_DAYS - 1))}T00:00:00Z`)
+    .order("created_at")
     .limit(500);
   if (branchIds !== null) query = query.in("branch_id", [...branchIds]);
   const rows = await query.then((r) =>
@@ -86,7 +91,7 @@ export async function openPaymentLinks(db: Db, branchIds: readonly string[] | nu
   );
   return grouped(
     "open_payment_links",
-    rows.map((r) => ({
+    rows.filter((r) => olderThan(r.created_at, today, LINK_GRACE_DAYS)).map((r) => ({
       branchId: r.branch_id,
       entry: {
         id: r.id,
@@ -107,6 +112,10 @@ export async function longFreezes(db: Db, branchIds: readonly string[] | null, t
     .is("ended_at", null)
     .is("ends_on", null)
     .lte("starts_on", addDays(today, -LONG_FREEZE_DAYS))
+    // A Void, Cancellation or Early end leaves the Freeze row open; only a running Plan holds anything.
+    .eq("trainee_plans.status", "active")
+    .is("trainee_plans.ended_on", null)
+    .order("starts_on")
     .limit(200);
   if (branchIds !== null) query = query.in("trainee_plans.branch_id", [...branchIds]);
   const rows = await query.then((r) =>
@@ -139,15 +148,28 @@ export async function longFreezes(db: Db, branchIds: readonly string[] | null, t
  * nobody has picked the call up. Read through the retention page's own
  * loader, so the caller's scope is the page's.
  */
-export async function endingWithoutCall(branchIds: readonly string[] | null): Promise<BranchSignal[]> {
+export async function endingWithoutCall(db: Db, branchIds: readonly string[] | null): Promise<BranchSignal[]> {
   const result = await loadEndingRetentionForCaller();
   if (!result.success) throw new Error(`ending soon: ${result.error}`);
   const href = "/admin/retention?tab=ending";
+  const open = result.data.ending
+    .filter((row) => branchIds === null || branchIds.includes(row.branchId))
+    .filter((row) => row.note === null || (row.note.note.trim() === "" && row.note.assigned_trainer_id === null));
+  const phones = [...new Set(open.map((row) => row.noteKey.phone))];
+  // A logged call writes retention_call_log only, so it is checked apart from the note.
+  const calls =
+    phones.length === 0
+      ? []
+      : await db
+          .from("retention_call_log")
+          .select("report_month, trainee_phone")
+          .in("trainee_phone", phones)
+          .then((r) => rowsOrThrow<{ report_month: string; trainee_phone: string }>(r, "retention calls"));
+  const called = new Set(calls.map((c) => `${c.report_month}|${c.trainee_phone}`));
   return grouped(
     "ending_without_call",
-    result.data.ending
-      .filter((row) => branchIds === null || branchIds.includes(row.branchId))
-      .filter((row) => row.note === null || (row.note.note.trim() === "" && row.note.assigned_trainer_id === null))
+    open
+      .filter((row) => !called.has(`${row.noteKey.reportMonth}|${row.noteKey.phone}`))
       .map((row) => ({
         branchId: row.branchId,
         entry: {

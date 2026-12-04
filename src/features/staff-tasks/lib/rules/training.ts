@@ -29,7 +29,10 @@ export interface SlotRow {
   readonly schedule_date: string;
   readonly start_time: string;
   readonly called_off_at: string | null;
+  /** Trainers with an account; a trainer typed by name only is not here. */
   readonly trainerIds: readonly string[];
+  /** Every trainer on the Slot, named or linked. */
+  readonly trainerCount: number;
 }
 
 export interface RosterRow {
@@ -232,17 +235,19 @@ export function unlinkedNameEntries(
   return byBranch;
 }
 
-/** Per branch: Slots in the coming week with nobody to run them. */
+/** Per branch: Slots in the coming week, not started yet, with nobody to run them. nowTime is Israel "HH:MM". */
 export function unstaffedSlotEntries(
   slots: readonly SlotRow[],
   today: string,
+  nowTime: string,
   days: number = STAFFING_AHEAD_DAYS,
 ): Map<string, SignalEntry[]> {
   const until = addDays(today, days - 1);
   const byBranch = new Map<string, SignalEntry[]>();
   for (const slot of slots) {
-    if (!slot.branch_id || slot.called_off_at !== null || slot.trainerIds.length > 0) continue;
+    if (!slot.branch_id || slot.called_off_at !== null || slot.trainerCount > 0) continue;
     if (slot.schedule_date < today || slot.schedule_date > until) continue;
+    if (slot.schedule_date === today && hhmm(slot.start_time) <= nowTime) continue;
     const entry: SignalEntry = {
       id: slot.id,
       label: slotLabel(slot),

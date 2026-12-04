@@ -2,6 +2,7 @@ import "server-only";
 
 import { readInChunks } from "@/lib/supabase/in-chunks";
 import { addDays } from "@/lib/utils/iso-date";
+import { getIsraelTime, israelDateStr } from "@/lib/utils/israel-time";
 import type { StaffTask } from "../types";
 import type { BranchSignal, BranchSignalKey, SignalEntry } from "../rules/branch-signals";
 import {
@@ -34,10 +35,11 @@ interface SlotRecord {
   schedule_date: string;
   start_time: string;
   called_off_at: string | null;
-  daily_schedule_slot_trainers: { trainer_id: string | null }[];
+  daily_schedule_slot_trainers: { trainer_id: string | null; trainer_name: string }[];
 }
 
-const SLOT_COLUMNS = "id, branch_id, schedule_date, start_time, called_off_at, daily_schedule_slot_trainers(trainer_id)";
+const SLOT_COLUMNS =
+  "id, branch_id, schedule_date, start_time, called_off_at, daily_schedule_slot_trainers(trainer_id, trainer_name)";
 
 const toSlot = (r: SlotRecord): SlotRow => ({
   id: r.id,
@@ -46,6 +48,7 @@ const toSlot = (r: SlotRecord): SlotRow => ({
   start_time: r.start_time,
   called_off_at: r.called_off_at,
   trainerIds: r.daily_schedule_slot_trainers.flatMap((t) => (t.trainer_id ? [t.trainer_id] : [])),
+  trainerCount: r.daily_schedule_slot_trainers.filter((t) => t.trainer_id !== null || t.trainer_name.trim() !== "").length,
 });
 
 /** Every Slot of these branches (null: all) between two days. */
@@ -134,6 +137,13 @@ async function sessionsOf(db: Db, slotIds: readonly string[]): Promise<SessionRo
     .then((r) => rowsOrThrow<SessionRow>(r, "sessions"));
 }
 
+const nowClock = (now: Date) => {
+  const { hour, minute } = getIsraelTime(now);
+  return `${String(hour % 24).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+};
+
+const openedDay = (p: TraineeProfile | undefined) => (p?.created_at ? israelDateStr(p.created_at) : "");
+
 const live = (p: TraineeProfile | undefined) => p !== undefined && p.role === "trainee" && p.deleted_at === null;
 
 /**
@@ -146,6 +156,7 @@ export async function trainingWork(
   viewerId: string,
   signalBranches: readonly string[] | null | undefined,
   today: string,
+  now: Date,
 ): Promise<TrainingRead> {
   const withSignals = signalBranches !== undefined;
   const from = addDays(today, -((withSignals ? TRAINING_WINDOW_DAYS : COACHED_WINDOW_DAYS) - 1));
@@ -158,7 +169,7 @@ export async function trainingWork(
   const slots = [...slotById.values()];
 
   const roster = await rosterOf(db, slots.map((s) => s.id));
-  const trained = trainedTrainees(slots, roster, today);
+  const trained = trainedTrainees(slots, roster, today, withSignals ? TRAINING_WINDOW_DAYS : COACHED_WINDOW_DAYS);
   const traineeIds = trained.map((t) => t.traineeId);
   const [assessed, profiles] = await Promise.all([assessedOf(db, traineeIds), profilesOf(db, traineeIds)]);
   const liveTrained = trained.filter((t) => live(profiles.get(t.traineeId)));
@@ -171,7 +182,7 @@ export async function trainingWork(
     sessionsOf(db, soonMine.map((s) => s.id)),
   ]);
 
-  const opened = new Map(liveTrained.map((t) => [t.traineeId, profiles.get(t.traineeId)?.created_at?.slice(0, 10) ?? ""]));
+  const opened = new Map(liveTrained.map((t) => [t.traineeId, openedDay(profiles.get(t.traineeId))]));
   const personal = [
     ...firstAssessmentTask(liveTrained, assessed, opened, viewerId, today),
     ...unbuiltSessionsTask(soonMine, roster, sessions, building, viewerId, today),
@@ -187,7 +198,7 @@ export async function trainingWork(
   };
   add("never_assessed", neverAssessedEntries(liveTrained, assessed));
   add("unlinked_roster_names", unlinkedNameEntries(branchRead, roster, today));
-  add("slots_without_trainer", unstaffedSlotEntries(branchRead, today));
+  add("slots_without_trainer", unstaffedSlotEntries(branchRead, today, nowClock(now)));
   add("missing_birthdate", missingBirthdateEntries(liveTrained, new Set([...profiles.values()].flatMap((p) => (p.birthdate ? [p.id] : [])))));
   return { personal, signals };
 }
