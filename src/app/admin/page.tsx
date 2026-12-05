@@ -88,6 +88,7 @@ export default async function AdminDashboardPage() {
       <ShiftStatusCard
         initialShift={shiftRead.data ?? null}
         branchOptions={branchOptions ?? []}
+        branchesUnknown={branchOptions === null}
         statusUnknown={Boolean(shiftRead.error)}
       />
 
@@ -117,7 +118,9 @@ export default async function AdminDashboardPage() {
         </div>
         {hasAside && (
           <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-6">
-            {board.matrix && <SignalMatrixCard branches={board.matrix.branches} rows={board.matrix.rows} />}
+            {board.matrix && (
+              <SignalMatrixCard branches={board.matrix.branches} rows={board.matrix.rows} partial={failed.length > 0} />
+            )}
             {board.team && <TeamReportsCard title={board.team.title} rows={board.team.rows} />}
           </aside>
         )}

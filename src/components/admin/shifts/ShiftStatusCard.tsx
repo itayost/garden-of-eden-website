@@ -43,6 +43,8 @@ interface ShiftStatusCardProps {
   } | null;
   /** Active branches the trainer belongs to. More than one means they must pick. */
   branchOptions: BranchOption[];
+  /** The branch list failed to load: no picker, so the server picks (as for an offline replay). */
+  branchesUnknown?: boolean;
   /** The open shift could not be read, so "not on shift" may not be true. */
   statusUnknown?: boolean;
 }
@@ -64,7 +66,12 @@ function getHoursElapsed(startTime: string): number {
   return (Date.now() - start.getTime()) / (1000 * 60 * 60);
 }
 
-export function ShiftStatusCard({ initialShift, branchOptions, statusUnknown = false }: ShiftStatusCardProps) {
+export function ShiftStatusCard({
+  initialShift,
+  branchOptions,
+  branchesUnknown = false,
+  statusUnknown = false,
+}: ShiftStatusCardProps) {
   const [activeShift, setActiveShift] = useState(initialShift);
   const [loading, setLoading] = useState(false);
   const [elapsed, setElapsed] = useState(
@@ -214,7 +221,7 @@ export function ShiftStatusCard({ initialShift, branchOptions, statusUnknown = f
     }
 
     try {
-      const result = await clockInAction(clientTimestamp, branchId);
+      const result = await clockInAction(clientTimestamp, branchId, branchesUnknown);
       if (result.error) {
         // A branch problem belongs under the branch picker when there is one.
         if (needsBranchChoice && result.error === CHOOSE_BRANCH) setBranchError(result.error);
@@ -231,7 +238,7 @@ export function ShiftStatusCard({ initialShift, branchOptions, statusUnknown = f
     }
 
     setLoading(false);
-  }, [isConnected, router, branchId, needsBranchChoice]);
+  }, [isConnected, router, branchId, needsBranchChoice, branchesUnknown]);
 
   const handleClockOut = useCallback(async () => {
     setActionError(null);

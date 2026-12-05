@@ -3,6 +3,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { ENDING_SOON_TAG } from "@/features/finance/lib/cache-tags";
 import { loadAllEndingRetention } from "@/lib/retention/ending-soon-load";
+import { readInChunks } from "@/lib/supabase/in-chunks";
 import { addDays, shortDate } from "@/lib/utils/iso-date";
 import { israelDateStr } from "@/lib/utils/israel-time";
 import type { BranchSignal, BranchSignalKey, SignalEntry } from "../rules/branch-signals";
@@ -194,24 +195,23 @@ export async function endingWithoutCall(db: Db, branchIds: readonly string[] | n
   if (candidates.length === 0) return [];
   const phones = [...new Set(candidates.map((row) => row.phone))];
   const months = [...new Set(candidates.map((row) => row.reportMonth))];
+  // Phones grow with the ending list, so both reads go a slice of phones at a time.
   const [notes, calls] = await Promise.all([
-    db
-      .from("retention_notes")
-      .select("report_month, trainee_phone, note, assigned_trainer_id")
-      .in("report_month", months)
-      .in("trainee_phone", phones)
-      .then((r) =>
-        rowsOrThrow<{ report_month: string; trainee_phone: string; note: string; assigned_trainer_id: string | null }>(
-          r,
-          "retention notes",
-        ),
+    readInChunks(phones, "trainee_phone", () =>
+      db
+        .from("retention_notes")
+        .select("report_month, trainee_phone, note, assigned_trainer_id")
+        .in("report_month", months),
+    ).then((r) =>
+      rowsOrThrow<{ report_month: string; trainee_phone: string; note: string; assigned_trainer_id: string | null }>(
+        r,
+        "retention notes",
       ),
+    ),
     // A logged call writes retention_call_log only, so it is checked apart from the note.
-    db
-      .from("retention_call_log")
-      .select("report_month, trainee_phone")
-      .in("trainee_phone", phones)
-      .then((r) => rowsOrThrow<{ report_month: string; trainee_phone: string }>(r, "retention calls")),
+    readInChunks(phones, "trainee_phone", () =>
+      db.from("retention_call_log").select("report_month, trainee_phone").in("report_month", months),
+    ).then((r) => rowsOrThrow<{ report_month: string; trainee_phone: string }>(r, "retention calls")),
   ]);
   const key = (month: string, phone: string) => `${month}|${phone}`;
   const handled = new Set([

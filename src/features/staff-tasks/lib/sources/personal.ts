@@ -2,7 +2,7 @@ import "server-only";
 
 import { loadCallerAttempts } from "@/features/call-reminders/lib/queries";
 import { reminderState } from "@/features/call-reminders/lib/rules";
-import { weeklyReportsBadgeCount } from "@/features/weekly-reports/lib/badge";
+import { weeklyReportsCount } from "@/features/weekly-reports/lib/badge";
 import { approvalSendLabel, sendsOnApproval } from "@/features/weekly-reports/lib/report-week";
 import { reportMonthOf } from "@/lib/retention/note-key";
 import { addDays } from "@/lib/utils/iso-date";
@@ -80,9 +80,10 @@ export async function myUndocumentedCalls(db: Db, userId: string, now: Date, tod
   );
 }
 
-/** The current week's reports waiting for approval in the viewer's branches. */
+/** The current week's reports waiting for a person (held or pending) in the viewer's branches. */
 export async function pendingWeeklyReports(now: Date): Promise<StaffTask[]> {
-  const pending = await weeklyReportsBadgeCount();
+  // Held reports wait for a person too: the queue lists them first under לטיפול.
+  const pending = await weeklyReportsCount(["held", "pending"]);
   const israelNow = getIsraelTime(now);
   return weeklyReportsTask({
     pending,

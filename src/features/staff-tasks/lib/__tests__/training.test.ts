@@ -58,18 +58,23 @@ const roster = [
 
 describe("trainedTrainees", () => {
   it("collects who came in the window, by branch and coach; a Called off or cancelled row does not count", () => {
-    const trained = trainedTrainees(slots, roster, TODAY);
+    const trained = trainedTrainees(slots, roster, TODAY, "20:00");
     const dan = trained.find((t) => t.traineeId === "dan")!;
     expect(dan.branchIds).toEqual(["haifa", "ka"]);
     expect([dan.firstDate, dan.lastDate]).toEqual(["2026-11-20", TODAY]);
     expect(Object.fromEntries(dan.coachedBy)).toEqual({ coach: TODAY, other: "2026-12-02" });
     expect(trained.map((t) => t.traineeId).sort()).toEqual(["dan", "maya"]);
   });
+
+  it("does not count a Slot today that has not started yet", () => {
+    const dan = trainedTrainees(slots, roster, TODAY, "08:00").find((t) => t.traineeId === "dan")!;
+    expect(dan.coachedBy.get("coach")).not.toBe(TODAY);
+  });
 });
 
 describe("neverAssessedEntries", () => {
   it("lists the unassessed trainee in each branch they trained in", () => {
-    const entries = neverAssessedEntries(trainedTrainees(slots, roster, TODAY), new Set(["maya"]));
+    const entries = neverAssessedEntries(trainedTrainees(slots, roster, TODAY, "20:00"), new Set(["maya"]));
     expect([...entries.keys()].sort()).toEqual(["haifa", "ka"]);
     expect(entries.get("ka")!.map((e) => [e.id, e.href, e.date])).toEqual([
       ["dan", "/admin/assessments/dan", "2026-11-20"],
@@ -79,14 +84,14 @@ describe("neverAssessedEntries", () => {
 
 describe("missingBirthdateEntries", () => {
   it("lists trainees with no birthdate in each branch they trained in", () => {
-    const entries = missingBirthdateEntries(trainedTrainees(slots, roster, TODAY), new Set(["dan"]));
+    const entries = missingBirthdateEntries(trainedTrainees(slots, roster, TODAY, "20:00"), new Set(["dan"]));
     expect([...entries.keys()]).toEqual(["ka"]);
     expect(entries.get("ka")!.map((e) => [e.id, e.href])).toEqual([["maya", "/admin/users/maya"]]);
   });
 });
 
 describe("firstAssessmentTask", () => {
-  const trained = trainedTrainees(slots, roster, TODAY);
+  const trained = trainedTrainees(slots, roster, TODAY, "20:00");
   const opened = new Map([
     ["dan", "2026-11-15"],
     ["maya", "2025-01-01"],
@@ -138,7 +143,7 @@ describe("unstaffedSlotEntries", () => {
 describe("unbuiltSessionsTask", () => {
   it("counts the coach's linked trainees today and tomorrow with no session, in branches that build", () => {
     const sessions = [{ slot_id: "today", trainee_id: "dan" }];
-    const [task] = unbuiltSessionsTask(slots, roster, sessions, new Set(["ka"]), "coach", TODAY);
+    const [task] = unbuiltSessionsTask(slots, roster, sessions, new Set(["ka"]), "coach", TODAY, "08:00");
     expect(task.title).toBe("לבנות אימון ל-2 שחקנים ב-2 אימונים");
     expect(task.tone).toBe("today");
     expect(task.items.map((i) => [i.label, i.detail])).toEqual([
@@ -147,7 +152,12 @@ describe("unbuiltSessionsTask", () => {
     ]);
   });
 
+  it("leaves out a Slot today that has already started", () => {
+    const [task] = unbuiltSessionsTask(slots, roster, [], new Set(["ka"]), "coach", TODAY, "18:30");
+    expect(task.title).toBe("לבנות אימון ל-שחקן אחד באימון מחר 10:30");
+  });
+
   it("stays quiet in a branch that does not build sessions", () => {
-    expect(unbuiltSessionsTask(slots, roster, [], new Set(["haifa"]), "coach", TODAY)).toEqual([]);
+    expect(unbuiltSessionsTask(slots, roster, [], new Set(["haifa"]), "coach", TODAY, "08:00")).toEqual([]);
   });
 });

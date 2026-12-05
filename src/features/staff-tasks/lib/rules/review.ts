@@ -119,7 +119,8 @@ export function chargingOrdersTask(rows: readonly ChargingOrderRow[], now: Date)
         sorted.length === 1
           ? []
           : sorted.map((r) => ({ id: r.id, label: label(r), detail: null, href: "/admin/orders", actionLabel: "פתח" })),
-      rank: -hours,
+      // Ranked in days like the other review tasks, so hours do not outweigh them.
+      rank: -Math.floor(hours / 24),
     },
   ];
 }

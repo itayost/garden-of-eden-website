@@ -62,11 +62,16 @@ export interface TrainedTrainee {
   readonly coachedBy: ReadonlyMap<string, string>;
 }
 
-/** Trainees who came to a Slot in the window, up to today; a Called off Slot does not count. */
+/**
+ * Trainees who came to a Slot in the window, up to now (a Slot today that has
+ * not started does not count yet); a Called off Slot does not count. nowTime
+ * is Israel "HH:MM".
+ */
 export function trainedTrainees(
   slots: readonly SlotRow[],
   roster: readonly RosterRow[],
   today: string,
+  nowTime: string,
   days: number = TRAINING_WINDOW_DAYS,
 ): TrainedTrainee[] {
   const from = addDays(today, -(days - 1));
@@ -80,6 +85,7 @@ export function trainedTrainees(
     const slot = slotById.get(row.slot_id);
     if (!slot || slot.called_off_at !== null) continue;
     if (slot.schedule_date < from || slot.schedule_date > today) continue;
+    if (slot.schedule_date === today && hhmm(slot.start_time) > nowTime) continue;
     const entry = byTrainee.get(row.trainee_id) ?? {
       name: row.trainee_name,
       branches: new Set<string>(),
@@ -266,9 +272,10 @@ export interface SessionRow {
 }
 
 /**
- * The coach's Slots today and tomorrow whose linked Trainees have no session
- * built yet. Only in branches that build sessions (one built lately), so a
- * branch that does not work this way is never nagged.
+ * The coach's Slots from now to the end of tomorrow whose linked Trainees have
+ * no session built yet. Only in branches that build sessions (one built
+ * lately), so a branch that does not work this way is never nagged. nowTime
+ * is Israel "HH:MM".
  */
 export function unbuiltSessionsTask(
   slots: readonly SlotRow[],
@@ -277,13 +284,14 @@ export function unbuiltSessionsTask(
   buildingBranches: ReadonlySet<string>,
   trainerId: string,
   today: string,
+  nowTime: string,
 ): StaffTask[] {
   const tomorrow = addDays(today, 1);
   const built = new Set(sessions.map((s) => `${s.slot_id}|${s.trainee_id}`));
   const mine = slots
     .filter((s) => s.trainerIds.includes(trainerId) && s.called_off_at === null)
     .filter((s) => s.branch_id !== null && buildingBranches.has(s.branch_id))
-    .filter((s) => s.schedule_date === today || s.schedule_date === tomorrow)
+    .filter((s) => (s.schedule_date === today && hhmm(s.start_time) > nowTime) || s.schedule_date === tomorrow)
     .sort((a, b) => a.schedule_date.localeCompare(b.schedule_date) || a.start_time.localeCompare(b.start_time));
   const open = mine
     .map((slot) => ({

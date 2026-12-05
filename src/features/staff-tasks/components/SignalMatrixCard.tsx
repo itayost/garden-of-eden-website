@@ -6,9 +6,12 @@ import type { BranchColumn } from "../lib/types";
 export function SignalMatrixCard({
   branches,
   rows,
+  partial,
 }: {
   branches: readonly BranchColumn[];
   rows: readonly MatrixRow[];
+  /** Some reads failed, so an empty table does not mean nothing is open. */
+  partial: boolean;
 }) {
   return (
     <section aria-labelledby="branch-matrix" className="flex flex-col gap-2.5">
@@ -17,7 +20,9 @@ export function SignalMatrixCard({
       </h2>
       <div className="overflow-x-auto rounded-xl border bg-card px-4 py-2">
         {rows.length === 0 ? (
-          <p className="py-3 text-sm text-muted-foreground">אין עבודה פתוחה בסניפים.</p>
+          <p className="py-3 text-sm text-muted-foreground">
+            {partial ? "חלק מהנתונים לא נטענו, אז ייתכן שיש עבודה פתוחה שלא מוצגת." : "אין עבודה פתוחה בסניפים."}
+          </p>
         ) : (
           <table className="w-full text-sm">
             <caption className="sr-only">עבודה פתוחה לפי סניף</caption>

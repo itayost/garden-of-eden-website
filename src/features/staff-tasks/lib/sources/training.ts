@@ -162,14 +162,17 @@ export async function trainingWork(
   const from = addDays(today, -((withSignals ? TRAINING_WINDOW_DAYS : COACHED_WINDOW_DAYS) - 1));
   const until = addDays(today, withSignals ? STAFFING_AHEAD_DAYS - 1 : 1);
 
-  const branchRead = withSignals ? await branchSlots(db, signalBranches, from, until) : [];
+  const nowTime = nowClock(now);
   // A manager's own Slots can be in a branch they only belong to.
-  const mineRead = await trainerSlots(db, viewerId, addDays(today, -(COACHED_WINDOW_DAYS - 1)), addDays(today, 1));
+  const [branchRead, mineRead] = await Promise.all([
+    withSignals ? branchSlots(db, signalBranches, from, until) : Promise.resolve([]),
+    trainerSlots(db, viewerId, addDays(today, -(COACHED_WINDOW_DAYS - 1)), addDays(today, 1)),
+  ]);
   const slotById = new Map([...branchRead, ...mineRead].map((s) => [s.id, s]));
   const slots = [...slotById.values()];
 
   const roster = await rosterOf(db, slots.map((s) => s.id));
-  const trained = trainedTrainees(slots, roster, today, withSignals ? TRAINING_WINDOW_DAYS : COACHED_WINDOW_DAYS);
+  const trained = trainedTrainees(slots, roster, today, nowTime, withSignals ? TRAINING_WINDOW_DAYS : COACHED_WINDOW_DAYS);
   const traineeIds = trained.map((t) => t.traineeId);
   const [assessed, profiles] = await Promise.all([assessedOf(db, traineeIds), profilesOf(db, traineeIds)]);
   const liveTrained = trained.filter((t) => live(profiles.get(t.traineeId)));
@@ -185,7 +188,7 @@ export async function trainingWork(
   const opened = new Map(liveTrained.map((t) => [t.traineeId, openedDay(profiles.get(t.traineeId))]));
   const personal = [
     ...firstAssessmentTask(liveTrained, assessed, opened, viewerId, today),
-    ...unbuiltSessionsTask(soonMine, roster, sessions, building, viewerId, today),
+    ...unbuiltSessionsTask(soonMine, roster, sessions, building, viewerId, today, nowTime),
   ];
   if (!withSignals) return { personal, signals: [] };
 
@@ -198,7 +201,7 @@ export async function trainingWork(
   };
   add("never_assessed", neverAssessedEntries(liveTrained, assessed));
   add("unlinked_roster_names", unlinkedNameEntries(branchRead, roster, today));
-  add("slots_without_trainer", unstaffedSlotEntries(branchRead, today, nowClock(now)));
+  add("slots_without_trainer", unstaffedSlotEntries(branchRead, today, nowTime));
   add("missing_birthdate", missingBirthdateEntries(liveTrained, new Set([...profiles.values()].flatMap((p) => (p.birthdate ? [p.id] : [])))));
   return { personal, signals };
 }

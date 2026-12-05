@@ -39,8 +39,12 @@ async function loadOwnBranchIds(
 export async function clockInAction(
   clientTimestamp?: string,
   branchId?: string | null,
-  /** A queued offline clock-in: never refused for a missing branch, so no shift is lost. */
-  replay = false,
+  /**
+   * The trainer could not choose a branch: a queued offline clock-in, or the
+   * branch picker did not load. Never refused for a missing branch, so no
+   * shift is lost; membership is still checked.
+   */
+  noChoice = false,
 ): Promise<ActionResult> {
   const result = await verifyAdminOrTrainer();
   if (result.error) return { error: result.error };
@@ -68,7 +72,7 @@ export async function clockInAction(
 
   if (branchId && !isValidUUID(branchId)) return { error: "מזהה סניף לא תקין" };
   const ownBranchIds = await loadOwnBranchIds(supabase, user.id);
-  const branchProblem = replay ? null : clockInBranchProblem(ownBranchIds, branchId);
+  const branchProblem = noChoice ? null : clockInBranchProblem(ownBranchIds, branchId);
   if (branchProblem) return { error: branchProblem };
   const pick = pickClockInBranch(ownBranchIds, branchId);
   if (!pick.ok) return { error: "הסניף שנבחר אינו מהסניפים שלך" };
