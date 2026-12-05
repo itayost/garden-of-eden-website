@@ -3,14 +3,13 @@
  * Pure.
  */
 
+import type { ArboxEntrance, RosterAttendance } from "@/lib/attendance/types";
 import { hebrewWeekday } from "@/lib/utils/date";
 import { byDate, distinct, firstWord, textOrNull } from "./format";
 import type {
-  ArboxEntrance,
   AttendanceDay,
   FactSheet,
   WeekExercise,
-  WeekRosterRow,
   WeekSession,
   WorkedOnFact,
 } from "./types";
@@ -21,7 +20,7 @@ function joined(values: readonly (string | null)[]): string | null {
   return kept.length === 0 ? null : kept.join(", ");
 }
 
-function rosterDay(date: string, rows: readonly WeekRosterRow[]): AttendanceDay {
+function rosterDay(date: string, rows: readonly RosterAttendance[]): AttendanceDay {
   const ordered = [...rows].sort((a, b) => a.startTime.localeCompare(b.startTime));
   const trainers = ordered.flatMap((r) => r.trainerFirstNames.map(firstWord)).filter((name) => name !== "");
   return {
@@ -49,7 +48,7 @@ function arboxDay(date: string, entrances: readonly ArboxEntrance[]): Attendance
  * is counted in `lateCancels`.
  */
 export function attendanceFacts(
-  roster: readonly WeekRosterRow[],
+  roster: readonly RosterAttendance[],
   arbox: readonly ArboxEntrance[],
 ): FactSheet["attendance"] {
   const trained = roster.filter((r) => r.counts && !r.lateCancel);

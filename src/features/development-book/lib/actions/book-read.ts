@@ -1,7 +1,5 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
-import { getCurrentUser } from "@/lib/supabase/current-user";
 import { typedFrom } from "@/lib/supabase/helpers";
 import { isValidUUID } from "@/lib/validations/common";
 import { deriveAgeGroup } from "../age-group";
@@ -21,6 +19,7 @@ import type {
   CardPhasePoint,
   CardMetric,
 } from "../types";
+import { getSubject, readClient } from "@/features/view-as/lib/subject";
 
 // --- Raw DB row shapes (snake_case) ---
 
@@ -224,8 +223,9 @@ export async function getBookTree(
   position: string | null;
   doneMap: DrillProgressMap;
 }> {
-  const supabase = await createClient();
-  const user = await getCurrentUser();
+  const subject = await getSubject();
+  const supabase = subject?.db ?? (await readClient());
+  const user = subject ? { id: subject.userId } : null;
 
   const { data: profile } = user
     ? await supabase
@@ -375,7 +375,7 @@ export async function getDrillCard(
 ): Promise<{ drill: BookDrill; card: BookDrillCard | null; isDone: boolean } | null> {
   if (!isValidUUID(drillId)) return null;
 
-  const supabase = await createClient();
+  const supabase = await readClient();
 
   // Load drill
   const { data: rawDrill } = (await typedFrom(supabase, "book_drills")
@@ -386,7 +386,8 @@ export async function getDrillCard(
   if (!rawDrill) return null;
 
   // Load muscles and current user's progress for this drill in parallel
-  const user = await getCurrentUser();
+  const subject = await getSubject();
+  const user = subject ? { id: subject.userId } : null;
 
   const [muscleLinksResult, allMusclesResult, progressResult] = await Promise.all([
     typedFrom(supabase, "book_drill_muscles")

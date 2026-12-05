@@ -1,8 +1,7 @@
-import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadStaffOptions } from "@/lib/staff-options";
 import { PostWorkoutForm } from "./PostWorkoutForm";
-import { getCurrentUser } from "@/lib/supabase/current-user";
+import { requireSubject } from "@/features/view-as/lib/subject";
 
 /**
  * The post-training report. The trainer list is every active trainer and
@@ -12,8 +11,7 @@ import { getCurrentUser } from "@/lib/supabase/current-user";
  * a layout renders in parallel and does not guard a page's data.
  */
 export default async function PostWorkoutFormPage() {
-  const user = await getCurrentUser();
-  if (!user) redirect("/auth/login?redirect=/dashboard/forms/post-workout");
+  await requireSubject("/dashboard/forms/post-workout");
   const trainers = (await loadStaffOptions(createAdminClient())) ?? [];
   return <PostWorkoutForm trainers={trainers} />;
 }

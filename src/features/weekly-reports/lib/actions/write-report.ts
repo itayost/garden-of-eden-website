@@ -6,13 +6,14 @@
  */
 import "server-only";
 
+import { loadRosterAttendance } from "@/lib/attendance/roster";
+import type { ArboxEntrance } from "@/lib/attendance/types";
 import type { TablesUpdate } from "@/types/database";
 import { buildFactSheet } from "../fact-sheet/build";
-import type { ArboxEntrance, BuiltSheet, FactSheet, HoldReason } from "../fact-sheet/types";
+import type { BuiltSheet, FactSheet, HoldReason } from "../fact-sheet/types";
 import { replaceTextProblems, reportProblems } from "../guardrails";
 import type { Db } from "../queries/read";
 import { offeredDrillIds, toJson, type StoredSheet } from "../queries/stored";
-import { loadTrainingRows } from "../queries/training";
 import { loadWeekInputs } from "../queries/week-input";
 import { reportWeekEnd } from "../report-week";
 import { anthropicClient, QUEUE_LIMITS } from "../writer/client";
@@ -84,7 +85,7 @@ export interface RebuildTarget {
  * Trainee's profile is gone.
  */
 export async function rebuildSheet(db: Db, target: RebuildTarget, today: string): Promise<BuiltSheet | null> {
-  const roster = await loadTrainingRows(db, [target.traineeId], target.weekStart, reportWeekEnd(target.weekStart));
+  const roster = await loadRosterAttendance(db, [target.traineeId], target.weekStart, reportWeekEnd(target.weekStart));
   const inputs = await loadWeekInputs(
     db,
     [{ id: target.traineeId, branchIds: [...target.branchIds] }],

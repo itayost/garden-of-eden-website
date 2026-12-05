@@ -6,8 +6,20 @@ import {
   resolveAccessTier,
   type AccessOverride,
 } from "@/lib/access/course-access";
+import {
+  VIEW_AS_BLOCKED_HEADER,
+  VIEW_AS_COOKIE,
+  VIEW_AS_HEADER,
+  blocksInViewAs,
+  isTraineeAreaPath,
+  peekViewAs,
+} from "@/features/view-as/lib/rules";
 
 export async function updateSession(request: NextRequest) {
+  // Only this middleware may say a request is a view-as render; never trust
+  // the header from the browser.
+  request.headers.delete(VIEW_AS_HEADER);
+
   let supabaseResponse = NextResponse.next({
     request,
   });
@@ -43,6 +55,30 @@ export async function updateSession(request: NextRequest) {
   const { data: claimsData } = await supabase.auth.getClaims();
   const userId = claimsData?.claims?.sub ?? null;
   const user = userId ? { id: userId } : null;
+
+  // View as player (src/features/view-as). The cookie is only routed on here:
+  // its signature, and whether this staff member may still see the Trainee,
+  // are checked on the server for every trainee-area render (getViewAs()).
+  const viewAsToken = request.cookies.get(VIEW_AS_COOKIE)?.value;
+  const viewAsClaim = user ? peekViewAs(viewAsToken, Math.floor(Date.now() / 1000)) : null;
+  const viewing = viewAsClaim !== null && viewAsClaim.staffId === user?.id;
+  if (viewAsToken && !viewing) {
+    supabaseResponse.cookies.delete(VIEW_AS_COOKIE);
+  }
+  if (
+    viewing &&
+    blocksInViewAs({
+      method: request.method,
+      pathname: request.nextUrl.pathname,
+      referer: request.headers.get("referer"),
+      serverAction: request.headers.has("next-action"),
+    })
+  ) {
+    return new NextResponse("במצב צפייה לא שומרים שינויים", {
+      status: 403,
+      headers: { [VIEW_AS_BLOCKED_HEADER]: "1", "content-type": "text/plain; charset=utf-8" },
+    });
+  }
 
   // Protected routes
   const protectedPaths = ["/dashboard", "/admin"];
@@ -89,8 +125,15 @@ export async function updateSession(request: NextRequest) {
 
   // Profile completion check for dashboard routes
   if (user && request.nextUrl.pathname.startsWith("/dashboard")) {
-    // Admin/trainer users should use the admin area (skip onboarding)
+    // Admin/trainer users should use the admin area (skip onboarding), unless
+    // they are viewing as a player: then the trainee area renders the Trainee.
     if (profile?.role === "admin" || profile?.role === "trainer") {
+      if (viewing && isTraineeAreaPath(request.nextUrl.pathname)) {
+        request.headers.set(VIEW_AS_HEADER, "1");
+        const forwarded = NextResponse.next({ request });
+        supabaseResponse.cookies.getAll().forEach((cookie) => forwarded.cookies.set(cookie));
+        return forwarded;
+      }
       const url = request.nextUrl.clone();
       url.pathname = "/admin";
       return NextResponse.redirect(url);

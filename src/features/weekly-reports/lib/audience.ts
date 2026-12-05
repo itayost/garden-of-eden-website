@@ -8,6 +8,7 @@
  * Trainee who trains through Arbox only is never told we missed them.
  */
 import { type AudienceCandidate, inSurveyAudience } from "@/features/surveys/lib/audience";
+import type { FreezeSpan } from "@/lib/attendance/types";
 import { reportWeekEnd, reportWeekStart, weeksBetween } from "./report-week";
 
 export type ReportMode = "off" | "approval" | "automatic";
@@ -60,13 +61,6 @@ export function trainingDays(
 ): string[] {
   const counted = roster.filter((row) => row.counts && !row.lateCancel).map((row) => row.date);
   return [...new Set([...counted, ...arboxDates])].sort();
-}
-
-/** A Freeze; `endedOn` is the Israel day of `ended_at` when it was ended early. */
-export interface FreezeSpan {
-  startsOn: string;
-  endsOn: string | null;
-  endedOn: string | null;
 }
 
 /**

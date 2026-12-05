@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { attendanceFacts, sessionFacts } from "../training";
-import type { WeekRosterRow } from "../types";
+import type { RosterAttendance } from "@/lib/attendance/types";
 
-function row(overrides: Partial<WeekRosterRow> = {}): WeekRosterRow {
+function row(overrides: Partial<RosterAttendance> = {}): RosterAttendance {
   return {
     date: "2026-11-17",
     startTime: "17:00",

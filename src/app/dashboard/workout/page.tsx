@@ -1,5 +1,5 @@
+import { redirectWithoutSubject } from "@/features/view-as/lib/subject";
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 
 import { TodayWorkout } from "@/components/dashboard/workout/TodayWorkout";
 import {
@@ -36,7 +36,7 @@ export default async function WorkoutPage({ searchParams }: PageProps) {
   ]);
 
   if ("error" in sessionsResult && sessionsResult.error === "לא מחובר") {
-    redirect("/auth/login?redirect=/dashboard/workout");
+    return redirectWithoutSubject("/dashboard/workout");
   }
 
   const sessions = "success" in sessionsResult ? sessionsResult.data : [];

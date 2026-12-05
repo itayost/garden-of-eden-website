@@ -43,6 +43,8 @@ export const ACTIVITY_ACTION_LABELS_HE = {
   age_group_override_changed: "קבוצת גיל שונתה",
   plays_up_changed: "סימון A שונה",
   course_access_mark_changed: "סימון גישה לקורסים",
+  view_as_started: "צפייה כשחקן נפתחה",
+  view_as_ended: "צפייה כשחקן נסגרה",
 } as const satisfies Record<string, string>;
 
 export type ActivityAction = keyof typeof ACTIVITY_ACTION_LABELS_HE;

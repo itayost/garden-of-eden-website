@@ -2,7 +2,8 @@ import "server-only";
 
 import { cache } from "react";
 import type { User } from "@supabase/supabase-js";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createSessionClient } from "@/lib/supabase/server";
+import { isViewAsRequest } from "@/features/view-as/lib/request";
 import type { Profile } from "@/types/database";
 
 /**
@@ -19,7 +20,20 @@ import type { Profile } from "@/types/database";
  * session from its own client after the change.
  */
 export const getCurrentUser = cache(async (): Promise<User | null> => {
-  const supabase = await createClient();
+  // A staff member viewing the trainee area as a player has no identity in
+  // that request (src/features/view-as/lib/request.ts): every write refuses,
+  // and trainee-area reads go through getSubject() instead.
+  if (await isViewAsRequest()) return null;
+  return getSignedInUser();
+});
+
+/**
+ * Whoever holds the session, even inside a view as player. Only for the view
+ * itself (who opened it, the menus' own account); everything else uses
+ * getCurrentUser().
+ */
+export const getSignedInUser = cache(async (): Promise<User | null> => {
+  const supabase = await createSessionClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

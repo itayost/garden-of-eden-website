@@ -7,6 +7,7 @@
 import "server-only";
 import { readDrillsByIds } from "@/features/development-book/lib/queries/drill-pool";
 
+import { loadRosterAttendance } from "@/lib/attendance/roster";
 import { parseGender, type Gender } from "@/lib/profile/gender";
 import { byFullName, readAllPages } from "@/lib/supabase/in-chunks";
 import { addDays } from "@/lib/utils/iso-date";
@@ -29,7 +30,6 @@ import { must, unique, type Db } from "./read";
 import type { ReportKind } from "./rows";
 import { inTraineeScope } from "./scope";
 import { holdReasonsOf, storedSheetOf, type StoredSheet } from "./stored";
-import { loadTrainingRows } from "./training";
 
 export type { QueueTab, TabCounts } from "../queue-view";
 
@@ -115,7 +115,7 @@ function namesOf(branchIds: readonly string[], names: ReadonlyMap<string, string
  */
 async function lastTrainedDays(db: Db, traineeIds: readonly string[], weekStart: string) {
   if (traineeIds.length === 0) return new Map<string, string>();
-  const rows = await loadTrainingRows(db, traineeIds, addDays(weekStart, -28), addDays(weekStart, -1));
+  const rows = await loadRosterAttendance(db, traineeIds, addDays(weekStart, -28), addDays(weekStart, -1));
   return new Map(
     [...rows].flatMap(([id, roster]): [string, string][] => {
       const days = roster.filter((row) => row.counts).map((row) => row.date);
