@@ -23,7 +23,11 @@ export interface ArboxEntrance {
   className: string | null;
 }
 
-/** A Freeze's days: it starts on `startsOn` and ends at the earlier of its end and an early end. */
+/**
+ * A Freeze's days: it starts on `startsOn` and ends at the earlier of its end
+ * and an early end; `endedOn` is the Israel day of `ended_at` when it was
+ * ended early.
+ */
 export interface FreezeSpan {
   startsOn: string;
   endsOn: string | null;

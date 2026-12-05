@@ -5,17 +5,11 @@
  */
 import "server-only";
 
-import type { createAdminClient } from "@/lib/supabase/admin";
+import { mustRead } from "@/lib/supabase/must-read";
 
-export type Db = ReturnType<typeof createAdminClient>;
+export type { Db } from "@/lib/supabase/must-read";
 
 /** The rows of a finished read, or a logged and thrown failure naming the table. */
-export function must<T>(table: string, result: { data: T; error: { message: string } | null }): T {
-  if (result.error) {
-    console.error(`[weekly-reports] ${table} read failed:`, result.error.message);
-    throw new Error(`Weekly reports: ${table} read failed`);
-  }
-  return result.data;
-}
+export const must = mustRead("weekly-reports");
 
 export { groupBy, unique } from "@/lib/utils/collections";
