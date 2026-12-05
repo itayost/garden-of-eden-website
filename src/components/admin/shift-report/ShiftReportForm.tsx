@@ -111,7 +111,14 @@ export function ShiftReportForm({
 
   // One draft per report day, in the new form's shape (the old form's drafts
   // were under "shift-report" and are never read).
-  const draft = useFormDraft(form, { formId: `shift-report-v2:${day.date}` }, defaultValues);
+  // A draft older than the filed report (written on another device, or before
+  // a later edit) is dropped rather than restored over it.
+  const filedAt = existingReport?.updated_at ? Date.parse(existingReport.updated_at) : undefined;
+  const draft = useFormDraft(
+    form,
+    { formId: `shift-report-v2:${day.date}`, staleBefore: Number.isNaN(filedAt) ? undefined : filedAt },
+    defaultValues,
+  );
 
   // The day comes from the page, never from a restored draft.
   // Registered after useFormDraft so it runs after the draft restore.

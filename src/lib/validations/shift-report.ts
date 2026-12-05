@@ -70,9 +70,13 @@ export const TRAINEE_EXCEPTION_KINDS = ["injury", "discipline", "mood"] as const
 
 const text = z.string().max(MAX_TEXT);
 
+/** A bound on every id list and the card set, above the 60 trainees a report takes, so a forged body is cheap to refuse. */
+const LIST_CAP = 100;
+const ids = z.array(z.string()).max(LIST_CAP);
+
 /** One trainee's card in step 1. */
 export const traineeCardSchema = z.object({
-  topics: z.array(z.enum(WORK_TOPICS)),
+  topics: z.array(z.enum(WORK_TOPICS)).max(WORK_TOPICS.length),
   /** "מה עשיתם ומה צריך לשפר" */
   text,
   isNew: z.boolean(),
@@ -85,7 +89,7 @@ export const traineeCardSchema = z.object({
 export type TraineeCard = z.infer<typeof traineeCardSchema>;
 
 const exceptionSchema = z.object({
-  traineeIds: z.array(z.string()),
+  traineeIds: ids,
   text,
 });
 
@@ -94,8 +98,10 @@ export type ExceptionEntry = z.infer<typeof exceptionSchema>;
 export const shiftReportSchema = z.object({
   report_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "נא לבחור תאריך"),
   /** Every trainee the coach trained, in the order picked. */
-  trainee_ids: z.array(z.string()),
-  cards: z.record(z.string(), traineeCardSchema),
+  trainee_ids: ids,
+  cards: z
+    .record(z.string(), traineeCardSchema)
+    .refine((cards) => Object.keys(cards).length <= LIST_CAP, "יותר מדי מתאמנים בדוח"),
   star_ids: z.array(z.string()).max(MAX_TRAINING_STARS),
   /** null until the coach answers: step 2 never starts on "nothing happened". */
   has_exceptions: z.boolean().nullable(),

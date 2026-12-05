@@ -201,3 +201,27 @@ describe("columnsToForm", () => {
     expect(columnsToForm(row).cards[A]?.topics).toEqual(["ניתור"]);
   });
 });
+
+describe("re-saving an old per-trainee exception", () => {
+  const stored = {
+    report_date: "2026-12-02",
+    worked_on_per_trainee: { [A]: { details: "", categories: [] }, [B]: { details: "", categories: [] } },
+    worked_on_trainee_ids: [A, B],
+    injuries_per_trainee: { [A]: { details: "כאב בברך" }, [B]: { details: "נקע ביד" } },
+    injuries_trainee_ids: [A, B],
+    has_injuries: true,
+  } as unknown as ShiftReportColumns;
+
+  it("keeps each trainee's own text while the shown text is left as it was", () => {
+    const row = formToColumns(columnsToForm(stored), { injuries_per_trainee: stored.injuries_per_trainee });
+    expect(row.injuries_per_trainee).toEqual({ [A]: { details: "כאב בברך" }, [B]: { details: "נקע ביד" } });
+  });
+
+  it("writes the edited text for everyone named once it is changed", () => {
+    const read = columnsToForm(stored);
+    const edited = { ...read, exceptions: { ...read.exceptions, injury: { ...read.exceptions.injury, text: "שניהם נפגעו" } } };
+    const row = formToColumns(edited, { injuries_per_trainee: stored.injuries_per_trainee });
+    expect(row.injuries_per_trainee).toEqual({ [A]: { details: "שניהם נפגעו" }, [B]: { details: "שניהם נפגעו" } });
+  });
+});
+

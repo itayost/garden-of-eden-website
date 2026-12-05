@@ -20,6 +20,11 @@ export interface UseFormDraftOptions {
   expiryDays?: number;
   /** Auto-save interval in milliseconds (default: 10000 = 10s) */
   autoSaveInterval?: number;
+  /**
+   * When the stored record the form edits was last saved (ms). A draft saved
+   * before it is older than the record and is dropped, never restored over it.
+   */
+  staleBefore?: number;
 }
 
 export interface UseFormDraftReturn {

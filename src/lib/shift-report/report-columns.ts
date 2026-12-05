@@ -29,8 +29,23 @@ type CategoriesEntry = { details: string; categories: string[] };
 
 /** The columns an earlier version of the report wrote, kept for a toggle still on. */
 export type PreviousEntries = Partial<
-  Record<"new_trainees_per_trainee" | "achievements_per_trainee" | "video_feedback_per_trainee", unknown>
+  Record<
+    | "new_trainees_per_trainee"
+    | "achievements_per_trainee"
+    | "video_feedback_per_trainee"
+    | "injuries_per_trainee"
+    | "discipline_per_trainee"
+    | "mental_state_per_trainee",
+    unknown
+  >
 >;
+
+/** The one text the form shows for a stored exception: its first non-empty per-trainee text. */
+function firstText(entries: PerTraineeEntries): string | undefined {
+  return Object.values(entries)
+    .map((entry) => entry.details?.trim() ?? "")
+    .find((text) => text !== "");
+}
 
 function trimmedOrNull(value: string): string | null {
   const trimmed = value.trim();
@@ -56,12 +71,24 @@ function toggled<E extends DetailsEntry>(
   );
 }
 
-function exceptionColumns(form: ShiftReportFormData, kind: ExceptionKind) {
+/**
+ * One exception kind's columns. An older report kept a text per trainee and
+ * the form shows one; while that shown text is left as it was, each trainee
+ * keeps their own stored text, so a re-save never gives one child another's.
+ */
+function exceptionColumns(form: ShiftReportFormData, kind: ExceptionKind, previous: unknown) {
   const on = form.has_exceptions === true && form.exception_kinds.includes(kind);
   const entry = form.exceptions[kind];
   const ids = on ? entry.traineeIds.filter((id) => form.trainee_ids.includes(id)) : [];
   const details = entry.text.trim();
-  const perTrainee: Record<string, DetailsEntry> = Object.fromEntries(ids.map((id) => [id, { details }]));
+  const before = parsePerTrainee(previous) ?? {};
+  const unchanged = details === (firstText(before) ?? "");
+  const perTrainee: Record<string, DetailsEntry> = Object.fromEntries(
+    ids.map((id) => [
+      id,
+      unchanged && Object.hasOwn(before, id) && before[id].details?.trim() ? { details: before[id].details!.trim() } : { details },
+    ]),
+  );
   return { has: ids.length > 0, ids, perTrainee };
 }
 
@@ -84,9 +111,9 @@ export function formToColumns(form: ShiftReportFormData, previous: PreviousEntri
     cards.filter(([, card]) => card.praise).map(([id, card]) => [id, { details: card.praiseText.trim() }]),
   );
 
-  const injury = exceptionColumns(form, "injury");
-  const discipline = exceptionColumns(form, "discipline");
-  const mood = exceptionColumns(form, "mood");
+  const injury = exceptionColumns(form, "injury", previous.injuries_per_trainee);
+  const discipline = exceptionColumns(form, "discipline", previous.discipline_per_trainee);
+  const mood = exceptionColumns(form, "mood", previous.mental_state_per_trainee);
   const parentsOn = form.has_exceptions === true && form.exception_kinds.includes("parents");
   const parentsText = parentsOn ? trimmedOrNull(form.exceptions.parents.text) : null;
 
@@ -203,9 +230,7 @@ export function columnsToForm(row: ShiftReportColumns): ShiftReportFormData {
   const exceptions = (["injury", "discipline", "mood"] as const).map((kind) => {
     const { category, flag, details } = EXCEPTION_CATEGORY[kind];
     const ids = namedIn(row, category);
-    const own = Object.values(entriesOf(row, category))
-      .map((entry) => entry.details?.trim() ?? "")
-      .find((text) => text !== "");
+    const own = firstText(entriesOf(row, category));
     const shared = row[details];
     const text = own ?? (typeof shared === "string" ? shared.trim() : "");
     const on = row[flag] === true || ids.length > 0;

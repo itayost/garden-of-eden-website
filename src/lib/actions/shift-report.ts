@@ -44,10 +44,13 @@ export async function saveShiftReportAction(input: unknown): Promise<SaveShiftRe
 
   const supabase = await createClient();
 
-  // A toggle still on keeps what an earlier version of the report wrote for it.
+  // A toggle still on, and an exception text left as shown, keep what an
+  // earlier version of the report wrote for each trainee.
   const { data: previous, error: readError } = await supabase
     .from("trainer_shift_reports")
-    .select("new_trainees_per_trainee, achievements_per_trainee, video_feedback_per_trainee")
+    .select(
+      "new_trainees_per_trainee, achievements_per_trainee, video_feedback_per_trainee, injuries_per_trainee, discipline_per_trainee, mental_state_per_trainee",
+    )
     .eq("trainer_id", user.id)
     .eq("report_date", form.report_date)
     .maybeSingle();
