@@ -1,0 +1,159 @@
+import "server-only";
+
+import { getBranchScopeAction, verifyAdminOrTrainer } from "@/lib/actions/shared";
+import { isBranchManager } from "@/lib/branches/branch-scope";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { firstWord } from "@/lib/utils/profile";
+import { israelToday } from "@/lib/utils/tasks";
+import { arrangeBoard, boardSummary, type BoardKind, type BoardSection } from "./arrange";
+import { branchSignalTasks, signalMatrix, type BranchSignal, type MatrixRow } from "./rules/branch-signals";
+import type { TeamReportRow } from "./rules/shift-reports";
+import type { BranchColumn, StaffTask } from "./types";
+import { endingWithoutCall, longFreezes, openPaymentLinks, unsignedAgreements } from "./sources/branch";
+import type { Db } from "./sources/db";
+import { waitingLeadTasks } from "./sources/leads";
+import { myAssignedTasks, myRetentionCalls, myUndocumentedCalls, pendingWeeklyReports } from "./sources/personal";
+import { chargingOrders, doneTasksForReview, pendingShiftRequests } from "./sources/review";
+import { myShiftTasks, teamReports } from "./sources/shifts";
+import { trainingWork } from "./sources/training";
+
+/**
+ * The /admin board: every task source the viewer's role reads, run at once.
+ * A source that fails is named on the board and the rest still show.
+ */
+
+export interface StaffBoard {
+  readonly kind: BoardKind;
+  readonly firstName: string;
+  /** Who the board is for, under the date: "מנהל סניף קריית אתא". */
+  readonly roleLine: string;
+  readonly sections: readonly BoardSection[];
+  readonly summary: string;
+  /** Shift reports per trainer, for managers and admins. */
+  readonly team: { readonly title: string; readonly rows: readonly TeamReportRow[] } | null;
+  /** The admin's table: branch signals counted per branch. */
+  readonly matrix: { readonly branches: readonly BranchColumn[]; readonly rows: readonly MatrixRow[] } | null;
+  /** Hebrew names of the sources that could not be read. */
+  readonly failed: readonly string[];
+}
+
+type Settled<T> = { ok: true; value: T } | { ok: false; label: string };
+
+async function settle<T>(label: string, work: () => Promise<T>): Promise<Settled<T>> {
+  try {
+    return { ok: true, value: await work() };
+  } catch (err) {
+    console.error(`[staff-tasks] ${label} failed:`, err);
+    return { ok: false, label };
+  }
+}
+
+async function activeBranches(db: Db): Promise<BranchColumn[]> {
+  const { data, error } = await db.from("branches").select("id, name_he").eq("is_active", true).order("order_index");
+  if (error) throw new Error(`branches: ${error.message}`);
+  return (data ?? []).map((b) => ({ id: b.id, name: b.name_he }));
+}
+
+
+/** `{ error }` means the viewer is not staff. A failed read of their branches throws. */
+export async function loadStaffBoard(): Promise<StaffBoard | { error: string }> {
+  const { error, user, profile } = await verifyAdminOrTrainer();
+  if (error) return { error };
+  const scopeResult = await getBranchScopeAction();
+  // A staff member whose branches cannot be read gets the error screen with a
+  // retry, not the trainee app: the board would show the wrong branches.
+  if ("error" in scopeResult) throw new Error(`branch scope: ${scopeResult.error}`);
+
+  const role = profile!.role as "admin" | "trainer";
+  const userId = user!.id;
+  const managed = scopeResult.data.managedBranchIds;
+  const kind: BoardKind = role === "admin" ? "admin" : isBranchManager(role, managed) ? "manager" : "trainer";
+  const today = israelToday();
+  const now = new Date();
+  const db = createAdminClient();
+
+  // The branches whose signals this board reads: a manager's own, an admin's all.
+  const signalBranches: readonly string[] | null | undefined =
+    kind === "admin" ? null : kind === "manager" ? managed : undefined;
+
+  const branchesRead = settle("סניפים", () => activeBranches(db));
+  const taskReads: Promise<Settled<StaffTask[]>>[] = [
+    settle("דוחות סוף משמרת", () => myShiftTasks(db, userId, today)),
+    settle("משימות", () => myAssignedTasks(db, userId, today)),
+    settle("שיחות שימור", () => myRetentionCalls(db, userId, today)),
+    settle("שיחות לתיעוד", () => myUndocumentedCalls(db, userId, now, today)),
+    settle("דוחות שבועיים", () => pendingWeeklyReports(now)),
+    kind === "admin"
+      ? settle("לידים", () => waitingLeadTasks(db, null, today, "review"))
+      : settle("לידים", () => waitingLeadTasks(db, userId, today, "mine")),
+  ];
+  if (kind === "admin") {
+    taskReads.push(
+      settle("משימות שנסגרו", () => doneTasksForReview(db, today)),
+      settle("בקשות לתיקון שעות", () => pendingShiftRequests(db, today)),
+      settle("תשלומים בבדיקה", () => chargingOrders(db, now)),
+    );
+  }
+  const trainingRead = settle("יומן", () => trainingWork(db, userId, signalBranches, today, now));
+  const signalReads: Promise<Settled<BranchSignal[]>>[] =
+    signalBranches === undefined
+      ? []
+      : [
+          settle("הסכמים", () => unsignedAgreements(db, signalBranches, today)),
+          settle("קישורי תשלום", () => openPaymentLinks(db, signalBranches, today)),
+          settle("הקפאות", () => longFreezes(db, signalBranches, today)),
+          settle("מסתיימים בקרוב", () => endingWithoutCall(db, signalBranches)),
+        ];
+  const teamRead = signalBranches === undefined ? null : settle("דוחות הצוות", () => teamReports(db, signalBranches, today));
+
+  const [branches, tasksSettled, training, signalsSettled, team] = await Promise.all([
+    branchesRead,
+    Promise.all(taskReads),
+    trainingRead,
+    Promise.all(signalReads),
+    teamRead,
+  ]);
+
+  const failed = [branches, ...tasksSettled, training, ...signalsSettled, ...(team ? [team] : [])].flatMap((s) =>
+    s.ok ? [] : [s.label],
+  );
+  const signals = [
+    ...(training.ok ? training.value.signals : []),
+    ...signalsSettled.flatMap((s) => (s.ok ? s.value : [])),
+  ];
+  const branchList = branches.ok ? branches.value : [];
+  const nameOf = (id: string) => branchList.find((b) => b.id === id)?.name ?? "";
+
+  const tasks: StaffTask[] = [
+    ...tasksSettled.flatMap((s) => (s.ok ? s.value : [])),
+    ...(training.ok ? training.value.personal : []),
+    ...(kind === "manager" ? branchSignalTasks(signals, managed, today) : []),
+  ];
+
+  const managedNames = managed.map(nameOf).filter((n) => n !== "");
+  const branchTitle =
+    kind === "admin" ? "הסניפים" : managedNames.length === 1 ? `הסניף: ${managedNames[0]}` : "הסניפים שלך";
+  const roleLine =
+    kind === "admin"
+      ? "אדמין"
+      : kind === "manager"
+        ? managedNames.length === 1
+          ? `מנהל סניף ${managedNames[0]}`
+          : "מנהל סניפים"
+        : "מאמן";
+
+  const matrixBranches = kind === "admin" ? branchList : [];
+  return {
+    kind,
+    firstName: firstWord(profile!.full_name),
+    roleLine,
+    sections: arrangeBoard(tasks, kind, branchTitle),
+    summary: boardSummary(tasks, failed.length > 0),
+    team: team && team.ok ? { title: kind === "admin" ? "דוחות סוף משמרת" : "דוחות הצוות", rows: team.value } : null,
+    matrix:
+      kind === "admin"
+        ? { branches: matrixBranches, rows: signalMatrix(signals, matrixBranches.map((b) => b.id)) }
+        : null,
+    failed,
+  };
+}

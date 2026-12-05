@@ -75,6 +75,12 @@ const ISRAEL_DAY_FORMATTER = new Intl.DateTimeFormat("en-CA", {
  * Returns the calendar date in Israel time as an ISO YYYY-MM-DD string.
  * Hoisted formatter — safe to call inside hot loops.
  */
+/** "18:05": the Israel wall-clock time of a moment. */
+export function israelClock(value: string | Date): string {
+  const { hour, minute } = getIsraelTime(typeof value === "string" ? new Date(value) : value);
+  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+}
+
 export function israelDateStr(value: string | Date): string {
   const d = typeof value === "string" ? new Date(value) : value;
   return ISRAEL_DAY_FORMATTER.format(d);
