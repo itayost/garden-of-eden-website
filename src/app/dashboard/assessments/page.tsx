@@ -44,6 +44,8 @@ export default async function DashboardAssessmentsPage() {
       .from("player_assessments")
       .select("*")
       .eq("user_id", user.id)
+      // RLS hides deleted ones from a Trainee; a view as player reads with the service role.
+      .is("deleted_at", null)
       .order("assessment_date", { ascending: true }) as unknown as { data: PlayerAssessment[] | null },
   ]);
 

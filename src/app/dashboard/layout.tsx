@@ -17,7 +17,7 @@ import {
   type AccessOverride,
 } from "@/lib/access/course-access";
 import { getSignedInUser } from "@/lib/supabase/current-user";
-import { getSubject } from "@/features/view-as/lib/subject";
+import { getSubject, redirectWithoutSubject } from "@/features/view-as/lib/subject";
 import { ViewAsShell } from "@/features/view-as/components/ViewAsShell";
 
 export default async function DashboardLayout({
@@ -29,8 +29,11 @@ export default async function DashboardLayout({
   // no signed-in user), for the menus; everything shown is the subject's.
   const [user, subject] = await Promise.all([getSignedInUser(), getSubject()]);
 
-  if (!user || !subject) {
+  if (!user) {
     redirect("/auth/login?redirect=/dashboard");
+  }
+  if (!subject) {
+    return redirectWithoutSubject("/dashboard");
   }
 
   // While a staff member views as a player, everything below renders the
@@ -57,7 +60,10 @@ export default async function DashboardLayout({
       } as Profile)
     : null;
 
+  // In a view the staff member stays in the trainee area; the onboarding
+  // form is a write.
   if (
+    !viewAs &&
     profile &&
     !profile.profile_completed &&
     profile.role !== "admin" &&

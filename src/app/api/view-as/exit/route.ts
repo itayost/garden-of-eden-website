@@ -42,3 +42,14 @@ export async function POST(request: NextRequest) {
   response.cookies.delete(VIEW_AS_COOKIE);
   return response;
 }
+
+/**
+ * Leaves a view the server no longer honors (getViewAs() refused it, see
+ * redirectWithoutSubject()): clears the cookie and opens the picker. Nothing
+ * is logged, since the claim may not be this staff member's to end.
+ */
+export async function GET(request: NextRequest) {
+  const response = NextResponse.redirect(new URL("/admin/view-as", request.nextUrl.origin), 303);
+  response.cookies.delete(VIEW_AS_COOKIE);
+  return response;
+}

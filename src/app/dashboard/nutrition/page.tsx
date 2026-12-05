@@ -5,9 +5,8 @@ import {
   MealPlanPdfViewer,
   NutritionRecommendations,
   TraineeMeasurementsHistory,
-  getNutritionData,
-  getTraineeMeasurements,
 } from "@/features/nutrition";
+import { readMeasurements, readNutritionData } from "@/features/nutrition/lib/queries/read";
 import type { Metadata } from "next";
 import { requireSubject } from "@/features/view-as/lib/subject";
 
@@ -17,11 +16,11 @@ export const metadata: Metadata = {
 
 export default async function NutritionPage() {
   const subject = await requireSubject("/dashboard/nutrition");
-  const user = { id: subject.userId };
-
+  // Read for the subject (the Trainee, or the viewed one in a view as
+  // player); the trainee area never shows the body fat percentage.
   const [nutritionData, measurements] = await Promise.all([
-    getNutritionData(user.id),
-    getTraineeMeasurements(user.id),
+    readNutritionData(subject.db, subject.userId),
+    readMeasurements(subject.db, subject.userId, { maskBodyFat: true }),
   ]);
 
   const allEmpty =

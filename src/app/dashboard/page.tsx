@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Suspense } from "react";
 import dynamic from "next/dynamic";
@@ -42,7 +41,7 @@ import { loadNextBooking } from "@/features/booking/lib/next-booking";
 import type { UserAchievementRow } from "@/types/database";
 import { resolveAgeGroup } from "@/lib/age-group-override";
 import { firstNameOf } from "@/lib/utils/profile";
-import { getSubject } from "@/features/view-as/lib/subject";
+import { requireSubject } from "@/features/view-as/lib/subject";
 
 const MiniRatingChartWrapper = dynamic(
   () => import("./MiniRatingChartWrapper").then(m => ({ default: m.MiniRatingChartWrapper }))
@@ -51,12 +50,7 @@ const MiniRatingChartWrapper = dynamic(
 export default async function DashboardPage() {
   // The signed-in Trainee, or the Trainee a staff member views as. Every read
   // below names userId: in a view `supabase` is the service role.
-  const subject = await getSubject();
-
-  // Explicit auth check - redirect if not authenticated
-  if (!subject) {
-    redirect("/auth/login?redirect=/dashboard");
-  }
+  const subject = await requireSubject("/dashboard");
 
   // Every read below depends only on the signed-in user, so they all run at
   // once: one round trip of latency instead of five stages in a row.
@@ -82,7 +76,7 @@ export default async function DashboardPage() {
     Promise.resolve(subject.profile),
     supabase.from("nutrition_forms").select("id").eq("user_id", userId).limit(1).maybeSingle() as unknown as { data: { id: string } | null },
     // Only whether any assessment exists is used here.
-    supabase.from("player_assessments").select("id").eq("user_id", userId).limit(1) as unknown as { data: { id: string }[] | null },
+    supabase.from("player_assessments").select("id").eq("user_id", userId).is("deleted_at", null).limit(1) as unknown as { data: { id: string }[] | null },
     supabase.from("pre_workout_forms").select("id", { count: "exact", head: true }).eq("user_id", userId) as unknown as { count: number | null },
     supabase.from("post_workout_forms").select("id", { count: "exact", head: true }).eq("user_id", userId) as unknown as { count: number | null },
     supabase.from("video_progress").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("watched", true) as unknown as { count: number | null },

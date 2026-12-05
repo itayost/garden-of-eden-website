@@ -2,11 +2,10 @@
 
 import { verifyUserAccess } from "@/lib/actions/shared/verify-user-access";
 import { isValidUUID } from "@/lib/validations/common";
-import { typedFrom } from "@/lib/supabase/helpers";
 import type { Profile } from "@/types/database";
 import type { NutritionMeasurementRow } from "../../types";
 import { getCurrentUser } from "@/lib/supabase/current-user";
-import { getViewAs } from "@/features/view-as/lib/session";
+import { readMeasurements } from "../queries/read";
 
 /**
  * Get the measurement history for a trainee.
@@ -38,22 +37,5 @@ export async function getTraineeMeasurements(
     .single()) as { data: Pick<Profile, "role"> | null };
 
   const callerRole = callerProfile?.role ?? "trainee";
-
-  const { data } = (await typedFrom(supabase, "nutrition_measurements")
-    .select("*")
-    .eq("user_id", userId)
-    .is("deleted_at", null)
-    .order("measurement_date", { ascending: false })
-    .order("created_at", { ascending: false })) as {
-    data: NutritionMeasurementRow[] | null;
-  };
-
-  if (!data) return [];
-
-  // Staff viewing as a player see what the Trainee sees.
-  if (callerRole === "trainee" || (await getViewAs()) !== null) {
-    return data.map((row) => ({ ...row, body_fat_percentage: null }));
-  }
-
-  return data;
+  return readMeasurements(supabase, userId, { maskBodyFat: callerRole === "trainee" });
 }

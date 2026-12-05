@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
 import type { Database, Profile } from "@/types/database";
 import { getViewAs, type ViewAs } from "./session";
+import { isViewAsRequest } from "./request";
 
 /**
  * Whose trainee area this request renders, and how to read it.
@@ -41,10 +42,24 @@ export const getSubject = cache(async (): Promise<Subject | null> => {
   return { userId: user.id, profile, db: db as unknown as SupabaseClient<Database>, viewAs: null };
 });
 
+/**
+ * Where a trainee-area request with no subject goes. A view the middleware
+ * routed but the server refused (the Trainee left the staff member's
+ * branches, was deleted, the staff member's role changed) leaves the view:
+ * the request has no signed-in user, so the login page would loop.
+ */
+export async function redirectWithoutSubject(returnTo: string): Promise<never> {
+  if (await isViewAsRequest()) redirect(VIEW_AS_LEAVE_PATH);
+  redirect(`/auth/login?redirect=${returnTo}`);
+}
+
+/** Clears the view cookie and returns to the picker (GET on the exit route). */
+export const VIEW_AS_LEAVE_PATH = "/api/view-as/exit";
+
 /** The subject of a trainee page, or a redirect to the login with this page to return to. */
 export async function requireSubject(returnTo: string): Promise<Subject> {
   const subject = await getSubject();
-  if (!subject) redirect(`/auth/login?redirect=${returnTo}`);
+  if (!subject) return redirectWithoutSubject(returnTo);
   return subject;
 }
 
