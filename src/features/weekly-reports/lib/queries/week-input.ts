@@ -8,10 +8,11 @@ import "server-only";
 
 import { loadDrillPool, readDrillsDone } from "@/features/development-book/lib/queries/drill-pool";
 import { resolveAgeGroup } from "@/lib/age-group-override";
+import type { ArboxEntrance, RosterAttendance } from "@/lib/attendance/types";
 import { addDays } from "@/lib/utils/iso-date";
 import { CATEGORY_COLUMNS, type ShiftReportForNotes } from "@/lib/utils/trainee-notes";
 import { sheetDrills } from "../fact-sheet/drills";
-import type { ArboxEntrance, TraineeWeekInput, WeekRosterRow } from "../fact-sheet/types";
+import type { TraineeWeekInput } from "../fact-sheet/types";
 import { reportWeekEnd } from "../report-week";
 import { readGoalDrills } from "./goal-drills";
 import {
@@ -45,12 +46,12 @@ export interface WeekTrainee {
 }
 
 /**
- * Who trained, as the job already read it for the classifier (loadTrainingRows
- * and loadArboxDays over five weeks). Passed in so the Arbox report is read
+ * Who trained, as the job already read it for the classifier (loadRosterAttendance
+ * and loadArboxEntrances over five weeks). Passed in so the Arbox report is read
  * once a run and the sheet agrees with the classification; cut to the week here.
  */
 export interface LoadedTraining {
-  roster: ReadonlyMap<string, readonly WeekRosterRow[]>;
+  roster: ReadonlyMap<string, readonly RosterAttendance[]>;
   arbox: ReadonlyMap<string, readonly ArboxEntrance[]>;
 }
 
@@ -78,7 +79,7 @@ function inRange(range: DayRange) {
  * Slot (not called off, not cancelled, not a late cancel); a personal
  * session always counts.
  */
-function attendedSessions(sessions: readonly SessionRead[], roster: readonly WeekRosterRow[]) {
+function attendedSessions(sessions: readonly SessionRead[], roster: readonly RosterAttendance[]) {
   const attended = new Set(roster.filter((r) => r.counts && !r.lateCancel).map((r) => r.slotId));
   return sessions.filter((s) => s.slotId === null || attended.has(s.slotId)).map((s) => s.session);
 }

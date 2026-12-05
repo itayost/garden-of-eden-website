@@ -1,10 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isValidUUID } from "@/lib/validations/common";
 import { getCurrentUser } from "@/lib/supabase/current-user";
+import { getSubject } from "@/features/view-as/lib/subject";
 
 export interface TraineeNotice {
   id: string;
@@ -14,13 +14,13 @@ export interface TraineeNotice {
 
 /** The signed-in Trainee's open notices, newest first; RLS lets them read only their own. */
 export async function getMyNoticesAction(): Promise<TraineeNotice[]> {
-  const supabase = await createClient();
-  const user = await getCurrentUser();
-  if (!user) return [];
+  const subject = await getSubject();
+  if (!subject) return [];
+  const { db: supabase, userId } = subject;
   const { data, error } = await supabase
     .from("trainee_notices")
     .select("id, body_he, created_at")
-    .eq("profile_id", user.id)
+    .eq("profile_id", userId)
     .is("dismissed_at", null)
     .order("created_at", { ascending: false })
     .limit(10);

@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -32,37 +30,30 @@ const AssessmentChartsWrapper = dynamic(
 );
 import { ComparisonSelector } from "@/features/assessment-comparison";
 import { resolveAgeGroup } from "@/lib/age-group-override";
-import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
+import { requireSubject } from "@/features/view-as/lib/subject";
 
 export default async function DashboardAssessmentsPage() {
-  const supabase = await createClient();
+  const subject = await requireSubject("/dashboard/assessments");
+  const { db: supabase, userId, profile } = subject;
 
-  const user = await getCurrentUser();
-
-  if (!user) {
-    redirect("/auth/login?redirect=/dashboard/assessments");
-  }
-
-  // Fetch profile and assessments in parallel
-  const [profile, { data: assessments }] = await Promise.all([
-    getCurrentProfile(),
-    supabase
+  const { data: assessments } = (await supabase
       .from("player_assessments")
       .select("*")
-      .eq("user_id", user.id)
-      .order("assessment_date", { ascending: true }) as unknown as { data: PlayerAssessment[] | null },
-  ]);
+      .eq("user_id", userId)
+      // RLS hides deleted ones from a Trainee; a view as player reads with the service role.
+      .is("deleted_at", null)
+      .order("assessment_date", { ascending: true })) as unknown as { data: PlayerAssessment[] | null };
 
   // Get age group
   const ageGroup = profile ? resolveAgeGroup(profile) : null;
 
   // FIFA-style ratings: read latest snapshot + full history for the chart.
   const hasAssessments = assessments && assessments.length > 0;
-  const calculatedRatings = hasAssessments && user
-    ? (await getPlayerRatings(supabase, user.id)).ratings
+  const calculatedRatings = hasAssessments
+    ? (await getPlayerRatings(supabase, userId)).ratings
     : null;
-  const ratingHistory = hasAssessments && user
-    ? await transformToRatingChartData(supabase, user.id)
+  const ratingHistory = hasAssessments
+    ? await transformToRatingChartData(supabase, userId)
     : [];
 
   // Helper functions

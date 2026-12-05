@@ -24,6 +24,7 @@ import { CommunicationHistoryCard } from "@/components/admin/users/Communication
 import { NextGameAdminCard } from "@/components/admin/NextGameAdminCard";
 import { ClipPlaybackCard } from "@/components/admin/ClipPlaybackCard";
 import { RadarStatsChartWrapper } from "./RadarStatsChartWrapper";
+import { StartViewAsButton } from "@/features/view-as/components/StartViewAsButton";
 import { getPlayerRatings } from "@/lib/utils/get-player-ratings";
 import { parseAccessOverride } from "@/lib/access/course-access";
 import type { Profile, UserRole } from "@/types/database";
@@ -170,7 +171,10 @@ export default async function UserEditPage({ params }: UserEditPageProps) {
             {userToEdit.full_name || "משתמש ללא שם"}
           </h1>
         </div>
-        <div className="flex gap-2 self-start sm:self-auto">
+        <div className="flex flex-wrap gap-2 self-start sm:self-auto">
+          {userToEdit.role === "trainee" && userToEdit.deleted_at === null && (
+            <StartViewAsButton traineeId={userToEdit.id} />
+          )}
           {userToEdit.role === "trainee" && (
             <Button variant="outline" asChild data-testid="generate-report-link">
               <Link href={`/admin/reports/generate/${userToEdit.id}`}>

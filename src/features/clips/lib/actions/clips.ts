@@ -7,6 +7,7 @@ import { verifyAdminOrTrainer } from "@/lib/actions/shared";
 import { cleanupUploadedFiles } from "@/lib/api/storage";
 import { CLIPS_BUCKET } from "@/lib/api/clip-validation";
 import { getCurrentUser } from "@/lib/supabase/current-user";
+import { getSubject } from "@/features/view-as/lib/subject";
 
 export interface ClipRow {
   readonly id: string;
@@ -41,13 +42,13 @@ async function signClipUrl(
 }
 
 export async function getOwnClipWithSignedUrl(): Promise<ClipWithSignedUrl | null> {
-  const supabase = await createClient();
-  const user = await getCurrentUser();
-  if (!user) return null;
+  const subject = await getSubject();
+  if (!subject) return null;
+  const { db: supabase, userId } = subject;
 
   const { data } = await typedFrom(supabase, "trainee_clips")
     .select(CLIP_COLUMNS)
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .maybeSingle();
 
   const clip = data as ClipRow | null;

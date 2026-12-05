@@ -93,4 +93,5 @@ export const ADMIN_PAGE_TITLES = derivePageTitles(ADMIN_NAV_FLAT, {
   "/admin/reports/generate": "סיכום שחקן",
   "/admin/plans/products": "קטלוג מסלולים",
   "/admin/surveys/new": "סקר חדש",
+  "/admin/view-as": "צפייה כשחקן",
 });

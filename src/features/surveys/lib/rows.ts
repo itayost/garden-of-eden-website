@@ -4,6 +4,7 @@
  * the service role; nothing here touches the database, so it is all testable.
  */
 import { parseAccessOverride, resolveAccessTier } from "@/lib/access/course-access";
+import { groupBy } from "@/lib/utils/collections";
 import type { Tables } from "@/types/database";
 import { birthYearOf, inSurveyAudience, type AudienceCandidate } from "./audience";
 import {
@@ -142,21 +143,6 @@ export function toCandidate(row: CandidateRow, branchIds: readonly string[]): Au
   };
 }
 
-/**
- * Items under their key, in the order given. The built-in grouping helpers are
- * missing on Node 20 (CI), so this stands in for them. The map and its lists
- * are built here and handed out finished.
- */
-export function groupBy<T>(items: readonly T[], keyOf: (item: T) => string): Map<string, T[]> {
-  const groups = new Map<string, T[]>();
-  for (const item of items) {
-    const key = keyOf(item);
-    const group = groups.get(key);
-    if (group === undefined) groups.set(key, [item]);
-    else group.push(item);
-  }
-  return groups;
-}
 
 export function branchIdsByProfile(rows: readonly MembershipRow[]): Map<string, string[]> {
   const grouped = groupBy(rows, (row) => row.profile_id);

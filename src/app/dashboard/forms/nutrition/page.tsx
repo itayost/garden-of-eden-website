@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createClient } from "@/lib/supabase/client";
+import { hasSentNutritionFormAction } from "@/features/nutrition/lib/actions/nutrition-form-status";
 import { nutritionSchema, type NutritionFormData, type NutritionFormInput, convertFormNumbers } from "@/lib/validations/forms";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -77,22 +77,15 @@ export default function NutritionFormPage() {
   });
 
   useEffect(() => {
-    const checkExisting = async () => {
-      const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-
-      if (user) {
-        const { data } = await supabase
-          .from("nutrition_forms")
-          .select("id")
-          .eq("user_id", user.id)
-          .maybeSingle();
-
-        if (data) setAlreadyCompleted(true);
-      }
+    let cancelled = false;
+    hasSentNutritionFormAction()
+      .then((sent) => {
+        if (sent && !cancelled) setAlreadyCompleted(true);
+      })
+      .catch((error) => console.error("Nutrition form check failed:", error));
+    return () => {
+      cancelled = true;
     };
-
-    checkExisting();
   }, []);
 
   // eslint-disable-next-line react-hooks/incompatible-library
