@@ -11,13 +11,15 @@
 import "server-only";
 
 import { loadAudienceCandidates } from "@/features/surveys/lib/queries";
+import { loadArboxEntrances } from "@/lib/attendance/arbox";
+import { loadFreezeSpans } from "@/lib/attendance/freezes";
+import { loadRosterAttendance } from "@/lib/attendance/roster";
 import { readInChunks } from "@/lib/supabase/in-chunks";
 import { addDays } from "@/lib/utils/iso-date";
 import { reportBranches, type ReportSetting } from "../audience";
 import { buildFactSheet } from "../fact-sheet/build";
 import type { BuiltSheet } from "../fact-sheet/types";
 import { must, unique, type Db } from "../queries/read";
-import { loadArboxDays, loadFreezes, loadTrainingRows } from "../queries/training";
 import { loadWeekInputs, type LoadedTraining } from "../queries/week-input";
 import { reportWeekEnd } from "../report-week";
 import { classifyTrainee, type ClassifiedTrainee } from "./week-rows";
@@ -66,13 +68,13 @@ export async function planWeek(db: Db, weekStart: string, settings: readonly Rep
   const to = reportWeekEnd(weekStart);
   const arboxIds = await readArboxIds(db, ids);
   const [roster, arbox, freezes] = await Promise.all([
-    loadTrainingRows(db, ids, from, to),
-    loadArboxDays(
+    loadRosterAttendance(db, ids, from, to),
+    loadArboxEntrances(
       ids.map((id) => ({ id, arboxUserId: arboxIds.get(id) ?? null })),
       from,
       to,
     ),
-    loadFreezes(db, ids, weekStart),
+    loadFreezeSpans(db, ids, to),
   ]);
 
   const trainees = audience.map(({ candidate, branchIds }): PlannedTrainee => {

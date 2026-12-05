@@ -8,7 +8,6 @@ import {
 import {
   audienceReportPeople,
   branchIdsByProfile,
-  groupBy,
   surveyListTotals,
   toCandidate,
   toOfferableSurvey,
@@ -263,27 +262,6 @@ describe("toReportSeen", () => {
     expect(toReportSeen([{ profile_id: "p1", first_seen_at: "2026-10-04T09:00:00Z" }])).toEqual([
       { profileId: "p1", firstSeenAt: "2026-10-04T09:00:00Z" },
     ]);
-  });
-});
-
-describe("groupBy", () => {
-  test("groups items under their key and keeps their order", () => {
-    const grouped = groupBy(
-      [
-        { survey: "s1", n: 1 },
-        { survey: "s2", n: 2 },
-        { survey: "s1", n: 3 },
-      ],
-      (item) => item.survey,
-    );
-
-    expect(grouped.get("s1")?.map((item) => item.n)).toEqual([1, 3]);
-    expect(grouped.get("s2")?.map((item) => item.n)).toEqual([2]);
-    expect(grouped.get("s3")).toBeUndefined();
-  });
-
-  test("nothing in, nothing out", () => {
-    expect(groupBy([], (item: string) => item).size).toBe(0);
   });
 });
 

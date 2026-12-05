@@ -3,13 +3,18 @@ import type { Profile } from "@/types/database";
 /** What a Trainee with no usable name is greeted as. */
 const GENERIC_FIRST_NAME = "מתאמן";
 
+/** The first word of a name, or "" when it is missing or blank. */
+export function firstWord(name: string | null | undefined): string {
+  return (name ?? "").trim().split(/\s+/)[0] ?? "";
+}
+
 /**
  * The name a Trainee is greeted by: the first word of the full name, with the
  * generic greeting for a missing or blank one. The one rule behind every
  * "היי, <name>" on the dashboard.
  */
 export function firstNameOf(fullName: string | null): string {
-  return fullName?.trim().split(/\s+/)[0] || GENERIC_FIRST_NAME;
+  return firstWord(fullName) || GENERIC_FIRST_NAME;
 }
 
 /**

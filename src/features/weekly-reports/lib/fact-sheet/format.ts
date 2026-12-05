@@ -8,10 +8,7 @@ export function holdDate(date: string): string {
   return `${day}/${month}`;
 }
 
-/** The first word of a name: "יוסי כהן" gives "יוסי". */
-export function firstWord(name: string | null | undefined): string {
-  return (name ?? "").trim().split(/\s+/)[0] ?? "";
-}
+export { firstWord } from "@/lib/utils/profile";
 
 /** A trimmed text, or null when it is missing or blank. */
 export function textOrNull(value: string | null | undefined): string | null {
