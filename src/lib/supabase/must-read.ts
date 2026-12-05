@@ -10,11 +10,11 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 export type Db = ReturnType<typeof createAdminClient>;
 
 /** A `must(table, result)` for one module: its rows, or a thrown failure. */
-export function mustRead(logTag: string, errorLabel: string) {
+export function mustRead(tag: string) {
   return function must<T>(table: string, result: { data: T; error: { message: string } | null }): T {
     if (result.error) {
-      console.error(`[${logTag}] ${table} read failed:`, result.error.message);
-      throw new Error(`${errorLabel}: ${table} read failed`);
+      console.error(`[${tag}] ${table} read failed:`, result.error.message);
+      throw new Error(`[${tag}] ${table} read failed`);
     }
     return result.data;
   };

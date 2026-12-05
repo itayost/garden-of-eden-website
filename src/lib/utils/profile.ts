@@ -14,7 +14,7 @@ export function firstWord(name: string | null | undefined): string {
  * "היי, <name>" on the dashboard.
  */
 export function firstNameOf(fullName: string | null): string {
-  return fullName?.trim().split(/\s+/)[0] || GENERIC_FIRST_NAME;
+  return firstWord(fullName) || GENERIC_FIRST_NAME;
 }
 
 /**

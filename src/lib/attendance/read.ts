@@ -10,4 +10,4 @@ import { mustRead } from "@/lib/supabase/must-read";
 export type { Db } from "@/lib/supabase/must-read";
 
 /** The rows of a finished read, or a logged and thrown failure naming the table. */
-export const must = mustRead("attendance", "Attendance");
+export const must = mustRead("attendance");

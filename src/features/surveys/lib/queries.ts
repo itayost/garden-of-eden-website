@@ -13,12 +13,12 @@ import "server-only";
 
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { readAllPages, readInChunks } from "@/lib/supabase/in-chunks";
+import { groupBy } from "@/lib/utils/collections";
 import { inSurveyAudience, type AudienceCandidate } from "./audience";
 import { canListSurvey, visibleSurveyBranches } from "./permissions";
 import type { ReportResponse, ReportSeen } from "./report";
 import {
   branchIdsByProfile,
-  groupBy,
   surveyListTotals,
   toCandidate,
   toOfferableSurvey,

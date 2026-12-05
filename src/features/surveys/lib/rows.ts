@@ -143,7 +143,6 @@ export function toCandidate(row: CandidateRow, branchIds: readonly string[]): Au
   };
 }
 
-export { groupBy };
 
 export function branchIdsByProfile(rows: readonly MembershipRow[]): Map<string, string[]> {
   const grouped = groupBy(rows, (row) => row.profile_id);

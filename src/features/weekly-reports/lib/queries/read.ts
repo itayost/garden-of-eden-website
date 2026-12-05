@@ -10,6 +10,6 @@ import { mustRead } from "@/lib/supabase/must-read";
 export type { Db } from "@/lib/supabase/must-read";
 
 /** The rows of a finished read, or a logged and thrown failure naming the table. */
-export const must = mustRead("weekly-reports", "Weekly reports");
+export const must = mustRead("weekly-reports");
 
 export { groupBy, unique } from "@/lib/utils/collections";
