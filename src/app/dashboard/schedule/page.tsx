@@ -1,3 +1,4 @@
+import { redirectWithoutSubject } from "@/features/view-as/lib/subject";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getMyScheduleAction } from "@/features/booking/lib/actions/schedule";
@@ -10,7 +11,7 @@ export const metadata: Metadata = { title: "אימונים | Garden of Eden" };
 
 export default async function TraineeSchedulePage() {
   const [view, notices] = await Promise.all([getMyScheduleAction(), getMyNoticesAction()]);
-  if ("error" in view) redirect("/auth/login?redirect=/dashboard/schedule");
+  if ("error" in view) return redirectWithoutSubject("/dashboard/schedule");
   if (!view.canBook) redirect("/dashboard");
 
   return (

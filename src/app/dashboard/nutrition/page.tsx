@@ -1,31 +1,26 @@
 import { EmptyState } from "@/components/ui/empty-state";
-import { redirect } from "next/navigation";
 import { Utensils } from "lucide-react";
 import {
   SleepChart,
   MealPlanPdfViewer,
   NutritionRecommendations,
   TraineeMeasurementsHistory,
-  getNutritionData,
-  getTraineeMeasurements,
 } from "@/features/nutrition";
+import { readMeasurements, readNutritionData } from "@/features/nutrition/lib/queries/read";
 import type { Metadata } from "next";
-import { getCurrentUser } from "@/lib/supabase/current-user";
+import { requireSubject } from "@/features/view-as/lib/subject";
 
 export const metadata: Metadata = {
   title: "תזונה | Garden of Eden",
 };
 
 export default async function NutritionPage() {
-  const user = await getCurrentUser();
-
-  if (!user) {
-    redirect("/auth/login?redirect=/dashboard/nutrition");
-  }
-
+  const subject = await requireSubject("/dashboard/nutrition");
+  // Read for the subject (the Trainee, or the viewed one in a view as
+  // player); the trainee area never shows the body fat percentage.
   const [nutritionData, measurements] = await Promise.all([
-    getNutritionData(user.id),
-    getTraineeMeasurements(user.id),
+    readNutritionData(subject.db, subject.userId),
+    readMeasurements(subject.db, subject.userId, { maskBodyFat: true }),
   ]);
 
   const allEmpty =

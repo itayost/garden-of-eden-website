@@ -1,6 +1,5 @@
 import "server-only";
 
-import { createClient } from "@/lib/supabase/server";
 import {
   getCourseViewer,
   getMyLessonProgress,
@@ -9,10 +8,11 @@ import {
 import { canOpenCourse } from "./course-access-rule";
 import { getCourseAccessContext } from "./course-access-context";
 import { courseCardFor, type CourseCard } from "./course-card";
+import { readClient } from "@/features/view-as/lib/subject";
 
 /** Published course slugs in the order admins set (ties by id, as moveCourse). */
 async function readPublishedSlugs(): Promise<string[]> {
-  const supabase = await createClient();
+  const supabase = await readClient();
   const { data, error } = await supabase
     .from("courses")
     .select("slug")

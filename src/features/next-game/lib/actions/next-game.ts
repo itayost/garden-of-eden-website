@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { typedFrom, upsertIntoTable } from "@/lib/supabase/helpers";
 import { nextGameSchema, type NextGameInput } from "@/lib/validations/next-game";
 import { getCurrentUser } from "@/lib/supabase/current-user";
+import { getSubject } from "@/features/view-as/lib/subject";
 
 export interface NextGameRow {
   readonly id: string;
@@ -40,13 +41,13 @@ async function getTraineeUserId(): Promise<
 }
 
 export async function getOwnNextGame(): Promise<NextGameRow | null> {
-  const supabase = await createClient();
-  const user = await getCurrentUser();
-  if (!user) return null;
+  const subject = await getSubject();
+  if (!subject) return null;
+  const { db: supabase, userId } = subject;
 
   const { data } = await typedFrom(supabase, "trainee_next_games")
     .select("id, user_id, game_date, opponent, updated_at")
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .maybeSingle();
 
   return (data as NextGameRow | null) ?? null;

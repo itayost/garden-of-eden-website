@@ -1,6 +1,5 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { typedFrom } from "@/lib/supabase/helpers";
 import { isValidUUID } from "@/lib/validations/common";
@@ -8,7 +7,7 @@ import type { VideoQuality } from "../types";
 import { COURSE_VIDEO_BUCKET, PLAYBACK_URL_TTL_SEC } from "../playback-config";
 import { COURSE_ACCESS_DENIED } from "../course-access-rule";
 import { mayOpenCourse } from "../course-gate";
-import { getCourseUserId } from "./course-read";
+import { getSubject } from "@/features/view-as/lib/subject";
 
 interface PlaybackResult {
   url: string | null;
@@ -49,18 +48,24 @@ export async function getLessonPlaybackUrl(
     return { url: null, quality: null, error: "מזהה שיעור לא תקין" };
   }
 
-  if (!(await getCourseUserId())) {
+  // Reads only, so a staff member viewing as a player can watch too.
+  const subject = await getSubject();
+  if (!subject) {
     return { url: null, quality: null, error: "לא מחובר" };
   }
-  const supabase = await createClient();
 
-  const { data: lesson, error: lessonError } = (await typedFrom(
-    supabase,
-    "course_lessons"
-  )
+  let query = typedFrom(subject.db, "course_lessons")
     .select("video_path, video_path_sd, chapter:course_chapters!inner(course:courses!inner(slug, active_only))")
-    .eq("id", lessonId)
-    .maybeSingle()) as { data: LessonVideoRow | null; error: unknown };
+    .eq("id", lessonId);
+  // A view as player reads with the service role, which skips the RLS of step
+  // 2: filter as RLS does for the Trainee it shows.
+  if (subject.viewAs) {
+    query = query.eq("is_published", true).eq("chapter.course.is_published", true);
+  }
+  const { data: lesson, error: lessonError } = (await query.maybeSingle()) as {
+    data: LessonVideoRow | null;
+    error: unknown;
+  };
 
   if (lessonError) {
     console.error("getLessonPlaybackUrl lookup failed:", lessonError);
