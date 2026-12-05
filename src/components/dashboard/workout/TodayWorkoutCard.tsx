@@ -2,11 +2,10 @@ import Link from "next/link";
 import { ChevronLeft, Dumbbell } from "lucide-react";
 
 import { Card, CardContent } from "@/components/ui/card";
-import { createClient } from "@/lib/supabase/server";
 import { typedFrom } from "@/lib/supabase/helpers";
 import { cn } from "@/lib/utils";
 import { israelToday } from "@/lib/utils/tasks";
-import { getCurrentUser } from "@/lib/supabase/current-user";
+import { getSubject } from "@/features/view-as/lib/subject";
 
 /**
  * Dashboard-home teaser for today's session — part of the player-card family:
@@ -14,13 +13,13 @@ import { getCurrentUser } from "@/lib/supabase/current-user";
  * component; renders nothing when no session was built for today.
  */
 export async function TodayWorkoutCard() {
-  const supabase = await createClient();
-  const user = await getCurrentUser();
-  if (!user) return null;
+  const subject = await getSubject();
+  if (!subject) return null;
+  const { db: supabase, userId } = subject;
 
   const { data } = await typedFrom(supabase, "training_sessions")
     .select("id, completed_at, exercises:training_session_exercises(id, logs:exercise_logs(id))")
-    .eq("trainee_id", user.id)
+    .eq("trainee_id", userId)
     .eq("session_date", israelToday())
     .maybeSingle();
 

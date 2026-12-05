@@ -5,6 +5,11 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { insertIntoTable } from "@/lib/supabase/helpers";
 import { toast } from "sonner";
+import {
+  VIEW_AS_READ_ONLY_TITLE,
+  readOnlyDescription,
+  useViewAs,
+} from "@/features/view-as/components/ViewAsContext";
 
 interface UseFormSubmissionOptions<TFormData> {
   /** Table name in Supabase */
@@ -39,8 +44,15 @@ export function useFormSubmission<TFormData>({
 }: UseFormSubmissionOptions<TFormData>): UseFormSubmissionResult<TFormData> {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+  const viewAs = useViewAs();
 
   const onSubmit = useCallback(async (data: TFormData) => {
+    // These forms write from the browser with the browser's session, which in
+    // a view as player is the staff member's: never send them.
+    if (viewAs.viewing) {
+      toast(VIEW_AS_READ_ONLY_TITLE, { description: readOnlyDescription(viewAs.firstName) });
+      return;
+    }
     setLoading(true);
 
     try {
@@ -73,7 +85,7 @@ export function useFormSubmission<TFormData>({
     } finally {
       setLoading(false);
     }
-  }, [tableName, successMessage, redirectPath, transformData, onSuccess, router]);
+  }, [tableName, successMessage, redirectPath, transformData, onSuccess, router, viewAs]);
 
   return { loading, onSubmit };
 }

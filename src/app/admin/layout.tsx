@@ -92,6 +92,7 @@ export default async function AdminLayout({
             fallbackTitle="ניהול"
             menuVariant="brand"
             menuBadge={menuBadge}
+            viewAsHref="/admin/view-as"
           />
           <main id="main-content" tabIndex={-1} className="outline-none container mx-auto px-4 pt-6 pb-[max(env(safe-area-inset-bottom),2rem)]">
             {children}

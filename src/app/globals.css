@@ -309,3 +309,14 @@ html[dir="rtl"] {
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
+
+/* View as player (src/features/view-as): the staff banner sits fixed above the
+   trainee area, so the fixed sidebar and the sticky top bar start below it.
+   Unlayered on purpose: it beats the top-0 / inset-y-0 utilities. */
+[data-view-as] [data-slot="sidebar-container"] {
+  top: var(--view-as-bar);
+  height: calc(100svh - var(--view-as-bar));
+}
+[data-view-as] header.sticky {
+  top: var(--view-as-bar);
+}

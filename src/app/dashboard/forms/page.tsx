@@ -1,22 +1,16 @@
 import type { Metadata } from "next";
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
 
 import { ActionTile, type ActionTileIcon } from "@/components/dashboard/ActionTile";
-import { getCurrentUser } from "@/lib/supabase/current-user";
+import { requireSubject } from "@/features/view-as/lib/subject";
 
 export const metadata: Metadata = {
   title: "טפסים | Garden of Eden",
 };
 
 export default async function FormsPage() {
-  const supabase = await createClient();
-  const user = await getCurrentUser();
-
-  // Explicit auth check - redirect if not authenticated
-  if (!user) {
-    redirect("/auth/login?redirect=/dashboard/forms");
-  }
+  const subject = await requireSubject("/dashboard/forms");
+  const { db: supabase } = subject;
+  const user = { id: subject.userId };
 
   const { data: nutritionForm } = await supabase
     .from("nutrition_forms")

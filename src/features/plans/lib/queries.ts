@@ -18,7 +18,7 @@ import { PLAN_FREEZES_EMBED, toQueuePlan, type PlanFreezeRow } from "@/lib/plans
 import { orderPlanName } from "@/lib/plans/manual-card";
 import { arboxCardName } from "@/lib/plans/arbox-card-name";
 import type { Order, PlanProduct, PlanStatus, TraineePlan } from "@/types/plans";
-import { getCurrentUser } from "@/lib/supabase/current-user";
+import { getSubject } from "@/features/view-as/lib/subject";
 
 type ProductBits = Pick<PlanProduct, "name_he" | "kind">;
 
@@ -231,10 +231,11 @@ export async function loadPlanQueues(
  * the admin client does the read because the roster tables are staff-only.
  */
 export async function loadOwnPlanQueue(today: string): Promise<PlanQueueView | null> {
-  const user = await getCurrentUser();
-  if (!user) return null;
-  const map = await loadPlanQueues(createAdminClient(), [user.id], today);
-  return map.get(user.id) ?? null;
+  const subject = await getSubject();
+  if (!subject) return null;
+  const { userId } = subject;
+  const map = await loadPlanQueues(createAdminClient(), [userId], today);
+  return map.get(userId) ?? null;
 }
 
 /** Whether a Trainee has a Plan current or queued, so a new one waits behind it. */

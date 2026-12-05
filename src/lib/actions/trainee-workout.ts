@@ -23,6 +23,7 @@ import {
   type TrainingSession,
 } from "@/types/training-session";
 import { getCurrentUser } from "@/lib/supabase/current-user";
+import { getSubject } from "@/features/view-as/lib/subject";
 
 /**
  * Trainee-facing actions. Every query runs on the user-scoped client, so RLS
@@ -46,13 +47,13 @@ type CompleteResult = { success: true } | { error: string };
  * decides which one the screen opens.
  */
 export async function getMyTodaySessionsAction(): Promise<MySessionsResult> {
-  const supabase = await createClient();
-  const user = await getCurrentUser();
-  if (!user) return { error: "לא מחובר" };
+  const subject = await getSubject();
+  if (!subject) return { error: "לא מחובר" };
+  const { db: supabase, userId } = subject;
 
   const { data, error } = await typedFrom(supabase, "training_sessions")
     .select(`${SESSION_SELECT_WITH_EXERCISES}, slot:daily_schedule_slots(start_time)`)
-    .eq("trainee_id", user.id)
+    .eq("trainee_id", userId)
     .eq("session_date", israelToday());
 
   if (error) {
@@ -257,9 +258,9 @@ export async function resolveEquipmentCodeAction(code: string): Promise<
   | { success: true; data: { id: string; name_he: string } | null }
   | { error: string }
 > {
-  const supabase = await createClient();
-  const user = await getCurrentUser();
-  if (!user) return { error: "לא מחובר" };
+  const subject = await getSubject();
+  if (!subject) return { error: "לא מחובר" };
+  const { db: supabase } = subject;
 
   const trimmed = code.trim();
   if (!trimmed || trimmed.length > 32) return { success: true, data: null };
@@ -299,9 +300,9 @@ export async function getPreviousLogsAction(
   exerciseIds: string[],
   excludeSessionExerciseIds: string[],
 ): Promise<{ success: true; data: PreviousLogMap } | { error: string }> {
-  const supabase = await createClient();
-  const user = await getCurrentUser();
-  if (!user) return { error: "לא מחובר" };
+  const subject = await getSubject();
+  if (!subject) return { error: "לא מחובר" };
+  const { db: supabase, userId } = subject;
 
   const ids = exerciseIds.filter(isValidUUID);
   if (ids.length === 0) return { success: true, data: {} };
@@ -310,7 +311,7 @@ export async function getPreviousLogsAction(
     .select(
       "exercise_id, session_exercise_id, sets, reps, weight_kg, duration_seconds, distance_m, logged_at",
     )
-    .eq("trainee_id", user.id)
+    .eq("trainee_id", userId)
     .in("exercise_id", ids)
     .order("logged_at", { ascending: false })
     .limit(200);
@@ -360,9 +361,9 @@ export async function getEquipmentExercisesAction(equipmentId: string): Promise<
     }
   | { error: string }
 > {
-  const supabase = await createClient();
-  const user = await getCurrentUser();
-  if (!user) return { error: "לא מחובר" };
+  const subject = await getSubject();
+  if (!subject) return { error: "לא מחובר" };
+  const { db: supabase } = subject;
 
   if (!isValidUUID(equipmentId)) return { error: "מזהה ציוד לא תקין" };
 
