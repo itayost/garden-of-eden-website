@@ -1,5 +1,3 @@
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -38,22 +36,17 @@ import { NextTrainingCard } from "@/features/booking/components/NextTrainingCard
 import { loadNextBooking } from "@/features/booking/lib/next-booking";
 import type { UserAchievementRow } from "@/types/database";
 import { firstNameOf } from "@/lib/utils/profile";
-import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
+import { requireSubject } from "@/features/view-as/lib/subject";
 
 export default async function DashboardPage() {
-  const supabase = await createClient();
-  const user = await getCurrentUser();
-
-  // Explicit auth check - redirect if not authenticated
-  if (!user) {
-    redirect("/auth/login?redirect=/dashboard");
-  }
+  // The signed-in Trainee, or the Trainee a staff member views as. Every read
+  // below names userId: in a view `supabase` is the service role.
+  const subject = await requireSubject("/dashboard");
 
   // Every read below depends only on the signed-in user, so they all run at
   // once: one round trip of latency instead of five stages in a row.
-  const userId = user.id;
+  const { userId, db: supabase, profile } = subject;
   const [
-    profile,
     { data: nutritionForm },
     { count: preWorkoutCount },
     { count: postWorkoutCount },
@@ -67,7 +60,6 @@ export default async function DashboardPage() {
     notices,
     canAskParent,
   ] = await Promise.all([
-    getCurrentProfile(),
     supabase.from("nutrition_forms").select("id").eq("user_id", userId).limit(1).maybeSingle() as unknown as { data: { id: string } | null },
     supabase.from("pre_workout_forms").select("id", { count: "exact", head: true }).eq("user_id", userId) as unknown as { count: number | null },
     supabase.from("post_workout_forms").select("id", { count: "exact", head: true }).eq("user_id", userId) as unknown as { count: number | null },
@@ -143,20 +135,20 @@ export default async function DashboardPage() {
       <TraineeNotices notices={notices} />
       <LevelCardBoundary>
         <Suspense fallback={<LevelCardSkeleton />}>
-          <LevelCardSection traineeId={user.id} now={{ date: israelToday(), minutes: israelMinutesOfDay(new Date()) }} />
+          <LevelCardSection traineeId={userId} now={{ date: israelToday(), minutes: israelMinutesOfDay(new Date()) }} />
         </Suspense>
       </LevelCardBoundary>
       <Suspense fallback={null}>
-        <ParentPhoneSection userId={user.id} />
+        <ParentPhoneSection userId={userId} />
       </Suspense>
       <Suspense fallback={null}>
-        <WeeklyReportSection userId={user.id} canBook={canBook} />
+        <WeeklyReportSection userId={userId} canBook={canBook} />
       </Suspense>
       <Suspense fallback={null}>
-        <OpenSurveysSection userId={user.id} firstName={firstName} />
+        <OpenSurveysSection userId={userId} firstName={firstName} />
       </Suspense>
       <Suspense fallback={null}>
-        <CheckinSection userId={user.id} />
+        <CheckinSection userId={userId} />
       </Suspense>
       {canBook && <NextTrainingCard next={nextBooking} />}
       {ownPlan ? <MyPlanCard planQueue={ownPlan} canAskParent={canAskParent} /> : canAskParent && <BuyPlanCard />}
@@ -277,7 +269,7 @@ export default async function DashboardPage() {
           <h2 className="text-xl font-semibold mb-4">היעדים שלי</h2>
           <GoalsList
             goals={goalsWithProgress}
-            userId={user.id}
+            userId={userId}
             variant="dashboard"
           />
         </div>

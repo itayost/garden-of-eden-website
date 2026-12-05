@@ -20,7 +20,7 @@ import { PLAN_STATUS_LABELS_HE, type PlanStatus } from "@/types/plans";
 import { materializeBookableSlots } from "../materialize";
 import { loadBookableBranchForUser, loadBookableSlots, loadTraineeRosterRows } from "../queries";
 import { canAskParentToBuy } from "@/features/plans/lib/can-ask-parent";
-import { getCurrentUser } from "@/lib/supabase/current-user";
+import { getSubject } from "@/features/view-as/lib/subject";
 
 const END_OF_DAY = "23:59:59";
 
@@ -84,13 +84,14 @@ export interface TraineeScheduleView {
  * always there.
  */
 export async function getMyScheduleAction(): Promise<TraineeScheduleView | { error: string }> {
-  const user = await getCurrentUser();
-  if (!user) return { error: "נדרשת התחברות" };
+  const subject = await getSubject();
+  if (!subject) return { error: "נדרשת התחברות" };
+  const { userId } = subject;
 
   const db = createAdminClient();
   const today = israelToday();
   const now = { date: today, minutes: israelMinutesOfDay(new Date()) };
-  const branchId = await loadBookableBranchForUser(db, user.id);
+  const branchId = await loadBookableBranchForUser(db, userId);
   if (!branchId) {
     return { canBook: false, branchId: null, today, plan: null, block: null, canAskParent: false, bookings: [], days: [] };
   }
@@ -99,11 +100,11 @@ export async function getMyScheduleAction(): Promise<TraineeScheduleView | { err
   const to = addDays(today, BOOKING_WINDOW_DAYS);
   const [slots, rows, storedPlans, canAskParent] = await Promise.all([
     loadBookableSlots(db, branchId, today, to),
-    loadTraineeRosterRows(db, user.id),
-    loadStoredPlans(db, [user.id]),
-    canAskParentToBuy(db, user.id, [branchId]),
+    loadTraineeRosterRows(db, userId),
+    loadStoredPlans(db, [userId]),
+    canAskParentToBuy(db, userId, [branchId]),
   ]);
-  const plans = storedPlans.get(user.id) ?? [];
+  const plans = storedPlans.get(userId) ?? [];
   const queue = resolvePlanQueue(plans, rows, today);
   const view = toPlanQueueView(queue);
   const mySlotIds = new Set(rows.filter((r) => r.cancelled_at === null).map((r) => r.slot_id));

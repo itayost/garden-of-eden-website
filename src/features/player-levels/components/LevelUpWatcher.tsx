@@ -2,15 +2,19 @@
 
 import { useEffect } from "react";
 import { toast } from "sonner";
+import { useViewAs } from "@/features/view-as/components/ViewAsContext";
 import { readSeenLevel, writeSeenLevel } from "../lib/seen-level";
 
 /**
  * Celebrates a new level once on this device: the Trainee's last level seen is kept in
- * localStorage, and a first visit only records it.
+ * localStorage, and a first visit only records it. A staff member viewing as
+ * the Trainee neither sees the toast nor records anything.
  */
 export function LevelUpWatcher({ traineeId, level, tier }: { traineeId: string; level: number; tier: string }) {
+  const { viewing } = useViewAs();
+
   useEffect(() => {
-    if (!Number.isInteger(level) || level < 1) return;
+    if (viewing || !Number.isInteger(level) || level < 1) return;
     const seen = readSeenLevel(traineeId);
     writeSeenLevel(traineeId, level);
     if (seen === null || level <= seen) return;
@@ -21,7 +25,7 @@ export function LevelUpWatcher({ traineeId, level, tier }: { traineeId: string; 
       </div>,
       { duration: 6000 },
     );
-  }, [traineeId, level, tier]);
+  }, [viewing, traineeId, level, tier]);
 
   return null;
 }
