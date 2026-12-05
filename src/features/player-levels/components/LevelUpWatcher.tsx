@@ -7,11 +7,12 @@ import { readSeenLevel, writeSeenLevel } from "../lib/seen-level";
 
 /**
  * Celebrates a new level once on this device: the Trainee's last level seen is kept in
- * localStorage, and a first visit only records it.
+ * localStorage, and a first visit only records it. A staff member viewing as
+ * the Trainee neither sees the toast nor records anything.
  */
 export function LevelUpWatcher({ traineeId, level, tier }: { traineeId: string; level: number; tier: string }) {
-  // A staff member viewing as the Trainee neither sees nor uses up the celebration.
   const { viewing } = useViewAs();
+
   useEffect(() => {
     if (viewing || !Number.isInteger(level) || level < 1) return;
     const seen = readSeenLevel(traineeId);
