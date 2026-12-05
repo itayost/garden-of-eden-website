@@ -1,7 +1,6 @@
 "use server";
 
 import { cache } from "react";
-import { createClient } from "@/lib/supabase/server";
 import { typedFrom } from "@/lib/supabase/helpers";
 import type {
   CourseChapterWithLessons,
@@ -11,9 +10,10 @@ import type {
   LessonProgressMap,
 } from "../types";
 import type { CourseViewer } from "../course-access-rule";
-import { COURSE_VIEWER_COLUMNS, courseViewerFromProfile } from "../course-viewer";
+import { courseViewerFromProfile } from "../course-viewer";
 import { coverUrlOrNull } from "../course-cover-rules";
 import { getCurrentUser } from "@/lib/supabase/current-user";
+import { getSubject, readClient } from "@/features/view-as/lib/subject";
 
 // --- Raw DB row shapes (snake_case) ---
 
@@ -85,7 +85,7 @@ function toLesson(row: RawLesson): CourseLesson {
 export async function getPublishedCourse(
   slug: string
 ): Promise<CourseWithChapters | null> {
-  const supabase = await createClient();
+  const supabase = await readClient();
 
   const { data: courseRow, error: courseError } = await typedFrom(supabase, "courses")
     .select("*")
@@ -180,9 +180,9 @@ function toCourse(row: RawCourse) {
  * RLS restricts this to their own rows, so no user id needs passing in.
  */
 export async function getMyLessonProgress(): Promise<LessonProgressMap> {
-  const userId = await getCourseUserId();
-  if (!userId) return {};
-  const supabase = await createClient();
+  const subject = await getSubject();
+  if (!subject) return {};
+  const { db: supabase, userId } = subject;
 
   const { data, error } = await typedFrom(supabase, "course_lesson_progress")
     .select("lesson_id, last_position_sec, watched_sec, completed_at")
@@ -205,11 +205,16 @@ export async function getMyLessonProgress(): Promise<LessonProgressMap> {
   return map;
 }
 
-/** The signed-in user's id, or null. Memoized per request so it is read once. */
+/**
+ * The signed-in user's id, or null. Memoized per request so it is read once.
+ * The id progress is WRITTEN for: null in a view as player, so nothing is
+ * written. Reads use getSubject().
+ */
 export const getCourseUserId = cache(async (): Promise<string | null> => {
   const user = await getCurrentUser();
   return user?.id ?? null;
 });
+
 
 /**
  * The signed-in viewer as canOpenCourse sees him: role, `is_active` (for the
@@ -222,15 +227,7 @@ export const getCourseUserId = cache(async (): Promise<string | null> => {
  * auth.getUser() plus a profiles read.
  */
 export const getCourseViewer = cache(async (): Promise<CourseViewer> => {
-  const userId = await getCourseUserId();
-  if (!userId) return courseViewerFromProfile(null);
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("profiles")
-    .select(COURSE_VIEWER_COLUMNS)
-    .eq("id", userId)
-    .is("deleted_at", null)
-    .maybeSingle();
-  if (error) console.error("getCourseViewer failed:", error);
-  return courseViewerFromProfile(data ?? null);
+  // The subject already holds the whole profile row, read once per request.
+  const profile = (await getSubject())?.profile ?? null;
+  return courseViewerFromProfile(profile && profile.deleted_at === null ? profile : null);
 });

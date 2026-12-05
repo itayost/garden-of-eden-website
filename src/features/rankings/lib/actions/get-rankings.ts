@@ -1,6 +1,5 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
 import type { PlayerAssessment } from "@/types/assessment";
 import { ASSESSMENT_LABELS_HE, ASSESSMENT_UNITS } from "@/types/assessment";
 import type {
@@ -27,7 +26,7 @@ import {
   buildAgeGroupOptions,
 } from "../utils/ranking-utils";
 import { resolveAgeGroup, type AgeGroupProfile } from "@/lib/age-group-override";
-import { getCurrentUser } from "@/lib/supabase/current-user";
+import { getSubject, readClient } from "@/features/view-as/lib/subject";
 
 // ===========================================
 // TYPES
@@ -61,10 +60,11 @@ export async function getRankingsData(
   category: RankingCategory = "sprint",
   branchId: string = ALL_BRANCHES,
 ): Promise<RankingsData> {
-  const supabase = await createClient();
-
-  // Get current user
-  const user = await getCurrentUser();
+  // The rankings read shared rows; in a view as player the caller's client
+  // has no session (src/features/view-as), so both come from the subject.
+  const subject = await getSubject();
+  const supabase = subject?.db ?? (await readClient());
+  const user = subject ? { id: subject.userId } : null;
 
   // Nothing below the login gate should touch the service role: an
   // unauthenticated call gets the empty shape and no membership read.

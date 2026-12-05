@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { toast } from "sonner";
+import { useViewAs } from "@/features/view-as/components/ViewAsContext";
 import { readSeenLevel, writeSeenLevel } from "../lib/seen-level";
 
 /**
@@ -9,8 +10,10 @@ import { readSeenLevel, writeSeenLevel } from "../lib/seen-level";
  * localStorage, and a first visit only records it.
  */
 export function LevelUpWatcher({ traineeId, level, tier }: { traineeId: string; level: number; tier: string }) {
+  // A staff member viewing as the Trainee neither sees nor uses up the celebration.
+  const { viewing } = useViewAs();
   useEffect(() => {
-    if (!Number.isInteger(level) || level < 1) return;
+    if (viewing || !Number.isInteger(level) || level < 1) return;
     const seen = readSeenLevel(traineeId);
     writeSeenLevel(traineeId, level);
     if (seen === null || level <= seen) return;
@@ -21,7 +24,7 @@ export function LevelUpWatcher({ traineeId, level, tier }: { traineeId: string; 
       </div>,
       { duration: 6000 },
     );
-  }, [traineeId, level, tier]);
+  }, [viewing, traineeId, level, tier]);
 
   return null;
 }

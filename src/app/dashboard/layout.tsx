@@ -1,7 +1,6 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { createClient } from "@/lib/supabase/server";
 import { DashboardBottomNav } from "@/components/dashboard/DashboardBottomNav";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DASHBOARD_PAGE_TITLES } from "@/lib/navigation/dashboard-nav";
@@ -17,21 +16,35 @@ import {
   resolveAccessTier,
   type AccessOverride,
 } from "@/lib/access/course-access";
-import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
+import { getSignedInUser } from "@/lib/supabase/current-user";
+import { getSubject, redirectWithoutSubject } from "@/features/view-as/lib/subject";
+import { ViewAsShell } from "@/features/view-as/components/ViewAsShell";
 
 export default async function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const supabase = await createClient();
-  const user = await getCurrentUser();
+  // The session's own user, even in a view as player (where the request has
+  // no signed-in user), for the menus; everything shown is the subject's.
+  const [user, subject] = await Promise.all([getSignedInUser(), getSubject()]);
 
   if (!user) {
     redirect("/auth/login?redirect=/dashboard");
   }
+  if (!subject) {
+    return redirectWithoutSubject("/dashboard");
+  }
 
-  const profile = await getCurrentProfile();
+  // While a staff member views as a player, everything below renders the
+  // viewed Trainee (src/features/view-as). Staff without an open view belong
+  // in the admin area; the middleware sends them there, this is the backstop.
+  const { profile, viewAs, db: supabase } = subject;
+  if (!viewAs && (profile?.role === "admin" || profile?.role === "trainer")) {
+    redirect("/admin");
+  }
+  // The menus show the viewed Trainee's phone, never the staff member's.
+  const shownUser = viewAs ? { ...user, phone: viewAs.trainee.phone ?? undefined } : user;
   // Only the columns the menus read are sent to the client components.
   const navProfile = profile
     ? ({
@@ -47,7 +60,10 @@ export default async function DashboardLayout({
       } as Profile)
     : null;
 
+  // In a view the staff member stays in the trainee area; the onboarding
+  // form is a write.
   if (
+    !viewAs &&
     profile &&
     !profile.profile_completed &&
     profile.role !== "admin" &&
@@ -68,7 +84,7 @@ export default async function DashboardLayout({
   // The menu shows "קורסים" while any course is published. Locked courses
   // still appear in the list with a lock, so this does not depend on access.
   const [canBook, { data: publishedCourse, error: coursesError }] = await Promise.all([
-    profile?.role === "trainee" ? canBookForUser(user.id) : Promise.resolve(false),
+    profile?.role === "trainee" ? canBookForUser(subject.userId) : Promise.resolve(false),
     supabase
       .from("courses")
       .select("id")
@@ -87,12 +103,13 @@ export default async function DashboardLayout({
   return (
     // MotionConfig(reducedMotion="user") so the workout screen's springs and
     // celebration respect prefers-reduced-motion.
+    <ViewAsShell viewAs={viewAs}>
     <MotionProvider>
     <SidebarProvider defaultOpen={sidebarOpen}>
-      <DashboardSidebar user={user} profile={navProfile} tier={tier} capabilities={capabilities} />
+      <DashboardSidebar user={shownUser} profile={navProfile} tier={tier} capabilities={capabilities} />
       <SidebarInset>
         <AppTopBar
-          user={user}
+          user={shownUser}
           profile={navProfile}
           titles={DASHBOARD_PAGE_TITLES}
           fallbackTitle="ראשי"
@@ -102,19 +119,25 @@ export default async function DashboardLayout({
         </main>
         <DashboardBottomNav tier={tier} capabilities={capabilities} />
       </SidebarInset>
-      <Suspense fallback={null}>
-        <OnboardingTourProvider
-          tourCompleted={profile?.tour_completed ?? true}
-        />
-      </Suspense>
-      <Suspense fallback={null}>
-        <SurveyPromptLoader
-          userId={user.id}
-          tourCompleted={profile?.tour_completed ?? true}
-          firstName={firstName}
-        />
-      </Suspense>
+      {/* The tour and the survey popup write as they run: never in a view. */}
+      {!viewAs && (
+        <Suspense fallback={null}>
+          <OnboardingTourProvider
+            tourCompleted={profile?.tour_completed ?? true}
+          />
+        </Suspense>
+      )}
+      {!viewAs && (
+        <Suspense fallback={null}>
+          <SurveyPromptLoader
+            userId={subject.userId}
+            tourCompleted={profile?.tour_completed ?? true}
+            firstName={firstName}
+          />
+        </Suspense>
+      )}
     </SidebarProvider>
     </MotionProvider>
+    </ViewAsShell>
   );
 }
