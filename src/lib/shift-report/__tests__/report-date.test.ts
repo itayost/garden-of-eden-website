@@ -3,6 +3,8 @@ import {
   REPORT_WINDOW_DAYS,
   defaultReportDate,
   editableReportDates,
+  facilityStatement,
+  isCleaningDay,
   isEditableReportDate,
   reportDateFromParam,
   reportDayNames,
@@ -60,5 +62,26 @@ describe("reportDayNames", () => {
     expect(reportDayNames("2026-12-04", "2026-12-04")).toEqual({ label: "היום", dayName: "היום" });
     expect(reportDayNames("2026-12-03", "2026-12-04")).toEqual({ label: "אתמול, 3.12", dayName: "אתמול" });
     expect(reportDayNames("2026-11-30", "2026-12-04")).toEqual({ label: "יום ב׳, 30.11", dayName: "יום ב׳, 30.11" });
+  });
+});
+
+describe("isCleaningDay", () => {
+  it("is Monday, Wednesday and Friday", () => {
+    expect(isCleaningDay("2026-11-30")).toBe(true);
+    expect(isCleaningDay("2026-12-02")).toBe(true);
+    expect(isCleaningDay("2026-12-04")).toBe(true);
+  });
+
+  it("is no other day", () => {
+    for (const date of ["2026-12-01", "2026-12-03", "2026-12-05", "2026-12-06"]) {
+      expect(isCleaningDay(date)).toBe(false);
+    }
+  });
+});
+
+describe("facilityStatement", () => {
+  it("adds the cleaning only on a cleaning day", () => {
+    expect(facilityStatement("2026-12-02")).toBe("המתקן נשאר נקי ומסודר, וניקיתי אותו היום");
+    expect(facilityStatement("2026-12-03")).toBe("המתקן נשאר נקי ומסודר");
   });
 });

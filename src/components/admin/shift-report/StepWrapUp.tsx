@@ -12,6 +12,7 @@ import {
   type ShiftReportFormData,
 } from "@/lib/validations/shift-report";
 import type { ReportField, ReportProblem } from "@/lib/shift-report/steps";
+import { facilityStatement } from "@/lib/shift-report/report-date";
 import { ChipToggle } from "./ChipToggle";
 import { FieldError, LimitedTextarea, errorId, fieldId, problemFor } from "./ReportFields";
 
@@ -160,6 +161,7 @@ export function StepWrapUp({ form, names, problems }: StepWrapUpProps) {
   const hasExceptions = useWatch({ control: form.control, name: "has_exceptions" }) as boolean | null;
   const kinds = (useWatch({ control: form.control, name: "exception_kinds" }) as ExceptionKind[]) ?? [];
   const facilityOk = useWatch({ control: form.control, name: "facility_ok" }) as boolean;
+  const reportDate = useWatch({ control: form.control, name: "report_date" }) as string;
   const facilityProblem = (useWatch({ control: form.control, name: "facility_problem" }) as string) ?? "";
   const notes = (useWatch({ control: form.control, name: "trainer_notes" }) as string) ?? "";
 
@@ -232,7 +234,7 @@ export function StepWrapUp({ form, names, problems }: StepWrapUpProps) {
           >
             {facilityOk && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
           </span>
-          המתקן נשאר נקי ומסודר, וניקיתי בימי ב׳, ד׳ ו־ו׳
+          {facilityStatement(reportDate)}
         </button>
         {!facilityOk && (
           <>

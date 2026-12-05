@@ -106,7 +106,7 @@ export const shiftReportSchema = z.object({
     mood: exceptionSchema,
     parents: exceptionSchema,
   }),
-  /** "המתקן נשאר נקי ומסודר, וניקיתי בימי ב׳, ד׳ ו-ו׳" */
+  /** The facility line of the day, facilityStatement() in report-date.ts. */
   facility_ok: z.boolean(),
   facility_problem: text,
   trainer_notes: text,
