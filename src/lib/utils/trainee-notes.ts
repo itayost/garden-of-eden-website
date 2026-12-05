@@ -28,22 +28,6 @@ export type ShiftReportForNotes = Pick<
   | "mental_state_trainee_ids"
   | "mental_state_details"
   | "mental_state_per_trainee"
-  | "complaints_trainee_ids"
-  | "complaints_details"
-  | "complaints_per_trainee"
-  | "insufficient_attention_trainee_ids"
-  | "insufficient_attention_details"
-  | "insufficient_attention_per_trainee"
-  | "pro_candidates_trainee_ids"
-  | "pro_candidates_details"
-  | "pro_candidates_per_trainee"
-  | "has_social_skills"
-  | "social_skills_trainee_ids"
-  | "social_skills_details"
-  | "social_skills_per_trainee"
-  | "homework_trainee_ids"
-  | "homework_details"
-  | "homework_per_trainee"
   | "video_feedback_trainee_ids"
   | "video_feedback_details"
   | "video_feedback_per_trainee"
@@ -61,11 +45,6 @@ export type NoteCategoryType =
   | "worked_on"
   | "achievements"
   | "mental_state"
-  | "complaints"
-  | "insufficient_attention"
-  | "pro_candidates"
-  | "social_skills"
-  | "homework"
   | "video_feedback"
   | "praise";
 
@@ -78,11 +57,6 @@ export const NOTE_CATEGORY_LABELS: Record<NoteCategoryType, string> = {
   worked_on: "עבודה ממוקדת",
   achievements: "הישגים",
   mental_state: "מצב נפשי",
-  complaints: "תלונות",
-  insufficient_attention: "חוסר תשומת לב",
-  pro_candidates: "מועמד למקצוענות",
-  social_skills: "כישורים חברתיים",
-  homework: "שיעורי בית",
   video_feedback: "פידבק וידאו להורים",
   praise: "פרגון",
 };
@@ -96,11 +70,6 @@ export const NOTE_CATEGORY_VARIANT: Record<NoteCategoryType, "destructive" | "wa
   worked_on: "info",
   achievements: "success",
   mental_state: "destructive",
-  complaints: "warning",
-  insufficient_attention: "warning",
-  pro_candidates: "success",
-  social_skills: "info",
-  homework: "info",
   video_feedback: "success",
   praise: "success",
 };
@@ -135,11 +104,6 @@ export const CATEGORY_COLUMNS = [
   { type: "worked_on", traineeIdsKey: "worked_on_trainee_ids", detailsKey: "worked_on_details", perTraineeKey: "worked_on_per_trainee", hasCategories: true },
   { type: "achievements", traineeIdsKey: "achievements_trainee_ids", detailsKey: "achievements_details", perTraineeKey: "achievements_per_trainee", hasCategories: true },
   { type: "mental_state", traineeIdsKey: "mental_state_trainee_ids", detailsKey: "mental_state_details", perTraineeKey: "mental_state_per_trainee", hasCategories: false },
-  { type: "complaints", traineeIdsKey: "complaints_trainee_ids", detailsKey: "complaints_details", perTraineeKey: "complaints_per_trainee", hasCategories: false },
-  { type: "insufficient_attention", traineeIdsKey: "insufficient_attention_trainee_ids", detailsKey: "insufficient_attention_details", perTraineeKey: "insufficient_attention_per_trainee", hasCategories: false },
-  { type: "pro_candidates", traineeIdsKey: "pro_candidates_trainee_ids", detailsKey: "pro_candidates_details", perTraineeKey: "pro_candidates_per_trainee", hasCategories: false },
-  { type: "social_skills", traineeIdsKey: "social_skills_trainee_ids", detailsKey: "social_skills_details", perTraineeKey: "social_skills_per_trainee", hasCategories: false },
-  { type: "homework", traineeIdsKey: "homework_trainee_ids", detailsKey: "homework_details", perTraineeKey: "homework_per_trainee", hasCategories: false },
   { type: "video_feedback", traineeIdsKey: "video_feedback_trainee_ids", detailsKey: "video_feedback_details", perTraineeKey: "video_feedback_per_trainee", hasCategories: false },
   { type: "praise", traineeIdsKey: "praise_trainee_ids", detailsKey: "praise_details", perTraineeKey: "praise_per_trainee", hasCategories: false },
 ] as const satisfies ReadonlyArray<{

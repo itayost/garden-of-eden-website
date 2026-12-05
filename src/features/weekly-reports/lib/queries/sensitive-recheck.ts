@@ -1,6 +1,6 @@
 /**
- * Holds a report before it is approved or sent when a caution Quick tag or a
- * sensitive Shift report entry naming its Trainee arrived after the Fact sheet
+ * Holds a report before it is approved or sent when a sensitive Shift report
+ * entry naming its Trainee arrived after the Fact sheet
  * was built. The content still never reaches the report; only the Hold does.
  */
 import "server-only";
@@ -8,9 +8,9 @@ import "server-only";
 import type { HoldReason } from "../fact-sheet/types";
 import { reportWeekEnd } from "../report-week";
 import { newSensitiveHolds, sensitiveHoldsNow } from "../sensitive-recheck";
-import { unique, type Db } from "./read";
+import type { Db } from "./read";
 import { toJson } from "./stored";
-import { readShiftReports, readTags } from "./week-reads";
+import { readShiftReports } from "./week-reads";
 
 export interface RecheckRow {
   id: string;
@@ -29,17 +29,14 @@ export interface RecheckRow {
 export async function holdLateSensitive(db: Db, weekStart: string, rows: readonly RecheckRow[]): Promise<Set<string>> {
   if (rows.length === 0) return new Set();
   const range = { from: weekStart, to: reportWeekEnd(weekStart) };
-  const [reports, tags] = await Promise.all([
-    readShiftReports(db, range),
-    readTags(db, unique(rows.map((row) => row.traineeId)), range),
-  ]);
+  const reports = await readShiftReports(db, range);
 
   const flagged = new Set<string>();
   const heldAt = new Date().toISOString();
   for (const row of rows) {
     const fresh = newSensitiveHolds(
       row.holdReasons,
-      sensitiveHoldsNow(reports, tags.get(row.traineeId) ?? [], row.traineeId),
+      sensitiveHoldsNow(reports, row.traineeId),
     );
     if (fresh.length === 0) continue;
     flagged.add(row.id);

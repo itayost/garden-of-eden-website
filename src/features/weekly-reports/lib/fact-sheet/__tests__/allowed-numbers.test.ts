@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { allowedNumbers, allowedNumbersIn, foreignDigitsIn, normalizeNumber, numbersIn } from "../allowed-numbers";
 import { buildFactSheet } from "../build";
-import { emptyWeek } from "./fixtures";
+import { emptyWeek, ME, shiftReport } from "./fixtures";
 
 describe("normalizeNumber", () => {
   test.each([
@@ -58,8 +58,9 @@ describe("allowedNumbers", () => {
       roster: [
         { date: "2026-11-17", startTime: "17:00", focus: null, slotId: "slot-1", counts: true, lateCancel: false, trainerFirstNames: [] },
       ],
-      tags: [{ slotId: "slot-1", date: "2026-11-17", tag: "effort" }],
-      notes: [{ slotId: "slot-1", date: "2026-11-17", note: "3 סטים" }],
+      shiftReports: [
+        shiftReport({ report_date: "2026-11-17", praise_trainee_ids: [ME], praise_per_trainee: { [ME]: { details: "3 סטים" } } }),
+      ],
       drillCandidates: [
         {
           id: "4b3f9a21-0c55-4e77-9d1e-777777777777",

@@ -19,32 +19,28 @@ const mockNotes: readonly TraineeReportNotes[] = [
     trainerName: "Coach B",
     trainerId: "trainer-b-id",
     notes: [
-      { type: "social_skills", label: "כישורים חברתיים", details: "Great team player" },
-      { type: "pro_candidates", label: "מועמד למקצוענות", details: "Ready for advanced program" },
+      { type: "praise", label: "פרגון", details: "Great team player" },
+      { type: "mental_state", label: "מצב נפשי", details: "Seemed tired" },
     ],
   },
 ];
 
 describe("categorizeNotes", () => {
-  it("separates strengths, weaknesses, and social skills", () => {
+  it("separates strengths and weaknesses, leaving other categories out", () => {
     const result = categorizeNotes(mockNotes);
 
-    expect(result.strengths).toHaveLength(2);
+    expect(result.strengths).toHaveLength(1);
     expect(result.strengths[0].text).toContain("Great speed improvement");
-    expect(result.strengths[1].text).toContain("Ready for advanced program");
 
-    expect(result.weaknesses).toHaveLength(1);
+    expect(result.weaknesses).toHaveLength(2);
     expect(result.weaknesses[0].text).toContain("Needs flexibility work");
-
-    expect(result.socialSkills).toHaveLength(1);
-    expect(result.socialSkills[0].text).toContain("Great team player");
+    expect(result.weaknesses[1].text).toContain("Seemed tired");
   });
 
   it("returns empty arrays for no notes", () => {
     const result = categorizeNotes([]);
     expect(result.strengths).toHaveLength(0);
     expect(result.weaknesses).toHaveLength(0);
-    expect(result.socialSkills).toHaveLength(0);
   });
 
   it("skips notes without details", () => {

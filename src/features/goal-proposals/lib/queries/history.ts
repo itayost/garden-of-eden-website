@@ -16,7 +16,7 @@ import { readDrillsDone } from "@/features/development-book/lib/queries/drill-po
 import { GOAL_METRICS, type GoalMetric } from "@/features/goals/lib/config/goal-config";
 import type { HoldReason } from "@/features/weekly-reports/lib/fact-sheet/types";
 import { groupBy, must, unique, type Db } from "@/features/weekly-reports/lib/queries/read";
-import { readShiftReports, readTags } from "@/features/weekly-reports/lib/queries/week-reads";
+import { readShiftReports } from "@/features/weekly-reports/lib/queries/week-reads";
 import { newSensitiveHolds, sensitiveHoldsNow } from "@/features/weekly-reports/lib/sensitive-recheck";
 import { readAllPages, readInChunks } from "@/lib/supabase/in-chunks";
 import { addDays } from "@/lib/utils/iso-date";
@@ -165,7 +165,7 @@ async function readRejected(
 
 /**
  * The sensitive Holds of the SENSITIVE_LOOKBACK_DAYS up to today: a sensitive
- * Shift report entry or a caution Quick tag naming the Trainee, through the
+ * Shift report entry naming the Trainee, through the
  * Weekly report's own rules and texts, each text once (`newSensitiveHolds`
  * against none stored). A Trainee with none is not in the map.
  */
@@ -175,10 +175,10 @@ async function readSensitive(
   today: string,
 ): Promise<Map<string, HoldReason[]>> {
   const range = { from: addDays(today, -(SENSITIVE_LOOKBACK_DAYS - 1)), to: today };
-  const [reports, tags] = await Promise.all([readShiftReports(db, range), readTags(db, traineeIds, range)]);
+  const reports = await readShiftReports(db, range);
   return new Map(
     traineeIds
-      .map((id) => [id, newSensitiveHolds([], sensitiveHoldsNow(reports, tags.get(id) ?? [], id))] as const)
+      .map((id) => [id, newSensitiveHolds([], sensitiveHoldsNow(reports, id))] as const)
       .filter(([, holds]) => holds.length > 0),
   );
 }

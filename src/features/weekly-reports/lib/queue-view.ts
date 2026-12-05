@@ -167,8 +167,8 @@ export function playerOutcome(row: {
 }
 
 /**
- * "נוספו נתונים": a Shift report, Quick tag or note for the Trainee arrived
- * after the text was written. Compares instants, so offsets do not matter.
+ * "נוספו נתונים": a Shift report naming the Trainee arrived after the text
+ * was written. Compares instants, so offsets do not matter.
  */
 export function hasNewData(writtenAt: string | null, eventTimes: readonly string[]): boolean {
   if (writtenAt === null) return false;
