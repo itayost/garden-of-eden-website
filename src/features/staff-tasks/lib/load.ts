@@ -3,6 +3,7 @@ import "server-only";
 import { getBranchScopeAction, verifyAdminOrTrainer } from "@/lib/actions/shared";
 import { isBranchManager } from "@/lib/branches/branch-scope";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { firstWord } from "@/lib/utils/profile";
 import { israelToday } from "@/lib/utils/tasks";
 import { arrangeBoard, boardSummary, type BoardKind, type BoardSection } from "./arrange";
 import { branchSignalTasks, signalMatrix, type BranchSignal, type MatrixRow } from "./rules/branch-signals";
@@ -53,7 +54,6 @@ async function activeBranches(db: Db): Promise<BranchColumn[]> {
   return (data ?? []).map((b) => ({ id: b.id, name: b.name_he }));
 }
 
-const firstNameOf = (fullName: string | null | undefined) => (fullName ?? "").trim().split(/\s+/)[0] ?? "";
 
 /** `{ error }` means the viewer is not staff. A failed read of their branches throws. */
 export async function loadStaffBoard(): Promise<StaffBoard | { error: string }> {
@@ -145,7 +145,7 @@ export async function loadStaffBoard(): Promise<StaffBoard | { error: string }> 
   const matrixBranches = kind === "admin" ? branchList : [];
   return {
     kind,
-    firstName: firstNameOf(profile!.full_name),
+    firstName: firstWord(profile!.full_name),
     roleLine,
     sections: arrangeBoard(tasks, kind, branchTitle),
     summary: boardSummary(tasks, failed.length > 0),

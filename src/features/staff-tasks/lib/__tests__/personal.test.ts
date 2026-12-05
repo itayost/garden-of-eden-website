@@ -95,14 +95,14 @@ describe("assignedTasks", () => {
 
 describe("weeklyReportsTask", () => {
   it("counts the pending reports and says when they go out", () => {
-    const [task] = weeklyReportsTask({ pending: 7, sendLabel: "דוח שמאשרים נשלח מיד", sendsNow: true });
+    const [task] = weeklyReportsTask({ pending: 7, sendLabel: "דוח שמאשרים נשלח מיד" });
     expect(task.title).toBe("7 דוחות שבועיים מחכים לאישור");
     expect(task.detail).toBe("דוח שמאשרים נשלח מיד.");
     expect(task.section).toBe("branch");
   });
 
   it("gives nothing when nothing waits", () => {
-    expect(weeklyReportsTask({ pending: 0, sendLabel: "", sendsNow: false })).toEqual([]);
+    expect(weeklyReportsTask({ pending: 0, sendLabel: "" })).toEqual([]);
   });
 });
 

@@ -3,7 +3,7 @@ import "server-only";
 import { loadCallerAttempts } from "@/features/call-reminders/lib/queries";
 import { reminderState } from "@/features/call-reminders/lib/rules";
 import { weeklyReportsCount } from "@/features/weekly-reports/lib/badge";
-import { approvalSendLabel, sendsOnApproval } from "@/features/weekly-reports/lib/report-week";
+import { approvalSendLabel } from "@/features/weekly-reports/lib/report-week";
 import { reportMonthOf } from "@/lib/retention/note-key";
 import { addDays } from "@/lib/utils/iso-date";
 import { getIsraelTime } from "@/lib/utils/israel-time";
@@ -88,6 +88,5 @@ export async function pendingWeeklyReports(now: Date): Promise<StaffTask[]> {
   return weeklyReportsTask({
     pending,
     sendLabel: approvalSendLabel(israelNow),
-    sendsNow: sendsOnApproval(israelNow),
   });
 }

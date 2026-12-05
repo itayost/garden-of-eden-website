@@ -1,4 +1,4 @@
-import { addDays, daysBetween } from "@/lib/utils/iso-date";
+import { addDays } from "@/lib/utils/iso-date";
 import { israelDateStr } from "@/lib/utils/israel-time";
 
 /**
@@ -130,7 +130,3 @@ export function unreviewedAutoEnded(
     .sort((a, b) => b.start_time.localeCompare(a.start_time));
 }
 
-/** Days from a date to today, for ranking older work first. */
-export function ageInDays(date: string, today: string): number {
-  return daysBetween(date, today);
-}

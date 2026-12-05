@@ -59,7 +59,6 @@ export function arrangeBoard(
   ];
 }
 
-/** The line under the greeting: how much is open and how much of it is late. */
 /**
  * The line under the greeting. "להיום" counts late and today together, as the
  * trainer's להיום section does, so the line and the section agree. With a

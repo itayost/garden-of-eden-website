@@ -1,6 +1,7 @@
 import { daysBetween, shortDate } from "@/lib/utils/iso-date";
 import { israelDateStr } from "@/lib/utils/israel-time";
 import type { StaffTask } from "../types";
+import { waiting } from "./branch-signals";
 import { dayName, israelClock } from "./personal";
 
 /**
@@ -69,7 +70,7 @@ export function changeRequestsTask(rows: readonly ChangeRequestRow[], today: str
       source: "shift_requests",
       section: "review",
       tone: waited >= 3 ? "late" : "soon",
-      dueLabel: waited <= 0 ? "מהיום" : waited === 1 ? "ממתין יום" : `ממתין ${waited} ימים`,
+      dueLabel: waiting(waited),
       icon: "clock",
       title:
         sorted.length === 1 ? `בקשת תיקון שעות מ${sorted[0].trainer_name}` : `${sorted.length} בקשות לתיקון שעות`,

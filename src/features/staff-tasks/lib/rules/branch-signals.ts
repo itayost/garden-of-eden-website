@@ -53,7 +53,8 @@ interface SignalSpec {
 const plural = (count: number, one: string, many: (n: number) => string) => (count === 1 ? one : many(count));
 /** The chip on the oldest waiting entry. */
 export const waiting = (days: number) => (days <= 0 ? "מהיום" : days === 1 ? "ממתין יום" : `ממתין ${days} ימים`);
-const ago = (days: number) => (days <= 0 ? "מהיום" : days === 1 ? "מאתמול" : `לפני ${days} ימים`);
+/** How long ago something came in. */
+export const ago = (days: number) => (days <= 0 ? "מהיום" : days === 1 ? "מאתמול" : `לפני ${days} ימים`);
 
 export const SIGNAL_SPECS: Record<BranchSignalKey, SignalSpec> = {
   ending_without_call: {

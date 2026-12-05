@@ -1,8 +1,9 @@
 import "server-only";
 
 import { readInChunks } from "@/lib/supabase/in-chunks";
+import { unique } from "@/lib/utils/collections";
 import { addDays } from "@/lib/utils/iso-date";
-import { getIsraelTime, israelDateStr } from "@/lib/utils/israel-time";
+import { israelClock, israelDateStr } from "@/lib/utils/israel-time";
 import type { StaffTask } from "../types";
 import type { BranchSignal, BranchSignalKey, SignalEntry } from "../rules/branch-signals";
 import {
@@ -78,6 +79,9 @@ async function rosterOf(db: Db, slotIds: readonly string[]): Promise<RosterRow[]
     db
       .from("daily_schedule_slot_trainees")
       .select("id, slot_id, trainee_id, trainee_name, cancelled_at, removed_at")
+      // Every rule reads only rows still on the roster.
+      .is("cancelled_at", null)
+      .is("removed_at", null)
       .order("id"),
   );
   if (error) throw new Error(`roster: ${error.message}`);
@@ -137,10 +141,6 @@ async function sessionsOf(db: Db, slotIds: readonly string[]): Promise<SessionRo
     .then((r) => rowsOrThrow<SessionRow>(r, "sessions"));
 }
 
-const nowClock = (now: Date) => {
-  const { hour, minute } = getIsraelTime(now);
-  return `${String(hour % 24).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
-};
 
 const openedDay = (p: TraineeProfile | undefined) => (p?.created_at ? israelDateStr(p.created_at) : "");
 
@@ -162,7 +162,7 @@ export async function trainingWork(
   const from = addDays(today, -((withSignals ? TRAINING_WINDOW_DAYS : COACHED_WINDOW_DAYS) - 1));
   const until = addDays(today, withSignals ? STAFFING_AHEAD_DAYS - 1 : 1);
 
-  const nowTime = nowClock(now);
+  const nowTime = israelClock(now);
   // A manager's own Slots can be in a branch they only belong to.
   const [branchRead, mineRead] = await Promise.all([
     withSignals ? branchSlots(db, signalBranches, from, until) : Promise.resolve([]),
@@ -171,19 +171,20 @@ export async function trainingWork(
   const slotById = new Map([...branchRead, ...mineRead].map((s) => [s.id, s]));
   const slots = [...slotById.values()];
 
-  const roster = await rosterOf(db, slots.map((s) => s.id));
+  const tomorrow = addDays(today, 1);
+  const soonMine = mineRead.filter((s) => s.schedule_date === today || s.schedule_date === tomorrow);
+  const soonBranches = unique(soonMine.flatMap((s) => (s.branch_id ? [s.branch_id] : [])));
+  // No rule reads the roster of a Called off Slot or of a Slot after tomorrow.
+  const rosterSlotIds = slots.filter((s) => s.called_off_at === null && s.schedule_date <= tomorrow).map((s) => s.id);
+  const [roster, building, sessions] = await Promise.all([
+    rosterOf(db, rosterSlotIds),
+    buildingBranchesOf(db, soonBranches, today),
+    sessionsOf(db, soonMine.map((s) => s.id)),
+  ]);
   const trained = trainedTrainees(slots, roster, today, nowTime, withSignals ? TRAINING_WINDOW_DAYS : COACHED_WINDOW_DAYS);
   const traineeIds = trained.map((t) => t.traineeId);
   const [assessed, profiles] = await Promise.all([assessedOf(db, traineeIds), profilesOf(db, traineeIds)]);
   const liveTrained = trained.filter((t) => live(profiles.get(t.traineeId)));
-
-  const tomorrow = addDays(today, 1);
-  const soonMine = mineRead.filter((s) => s.schedule_date === today || s.schedule_date === tomorrow);
-  const soonBranches = [...new Set(soonMine.flatMap((s) => (s.branch_id ? [s.branch_id] : [])))];
-  const [building, sessions] = await Promise.all([
-    buildingBranchesOf(db, soonBranches, today),
-    sessionsOf(db, soonMine.map((s) => s.id)),
-  ]);
 
   const opened = new Map(liveTrained.map((t) => [t.traineeId, openedDay(profiles.get(t.traineeId))]));
   const personal = [

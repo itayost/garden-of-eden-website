@@ -1,6 +1,6 @@
 import { addDays, daysBetween, shortDate } from "@/lib/utils/iso-date";
 import { hebrewWeekday } from "@/lib/utils/date";
-import { getIsraelTime, israelDateStr } from "@/lib/utils/israel-time";
+import { israelClock, israelDateStr } from "@/lib/utils/israel-time";
 import type { StaffTask, TaskItem, TaskTone } from "../types";
 import type { MissingReportDay, ShiftRow } from "./shift-reports";
 
@@ -9,13 +9,7 @@ import type { MissingReportDay, ShiftRow } from "./shift-reports";
  * read, so every rule here is pure and pinned by tests.
  */
 
-const pad = (n: number) => String(n).padStart(2, "0");
-
-/** "18:05" in Israel time. */
-export function israelClock(iso: string): string {
-  const { hour, minute } = getIsraelTime(new Date(iso));
-  return `${pad(hour % 24)}:${pad(minute)}`;
-}
+export { israelClock };
 
 /** "יום חמישי 3.12", or "היום" / "אתמול". */
 export function dayName(date: string, today: string): string {
@@ -63,7 +57,7 @@ export function shiftReportTask(days: readonly MissingReportDay[], today: string
 
 const hoursLabel = (startIso: string, endIso: string) => {
   const minutes = Math.max(0, Math.round((Date.parse(endIso) - Date.parse(startIso)) / 60000));
-  return `${Math.floor(minutes / 60)}:${pad(minutes % 60)}`;
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
 };
 
 /** Shifts the system closed by itself: the trainer checks the hours, and asks for a fix when they are wrong. */
@@ -143,7 +137,6 @@ export interface PendingReports {
   readonly pending: number;
   /** When an approval reaches the family, from approvalSendLabel(). */
   readonly sendLabel: string;
-  readonly sendsNow: boolean;
 }
 
 export function weeklyReportsTask(reports: PendingReports): StaffTask[] {

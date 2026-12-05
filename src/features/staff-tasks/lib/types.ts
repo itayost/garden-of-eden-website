@@ -19,7 +19,6 @@ export type TaskIcon =
   | "news"
   | "checklist"
   | "phone"
-  | "pen"
   | "ruler"
   | "lead"
   | "sign"

@@ -6,6 +6,7 @@ import type { StaffTask } from "../types";
 import {
   leadTasks,
   NEW_LEAD_DAYS,
+  OPEN_LEAD_STATUSES,
   waitingLeads,
   type LeadContactRow,
   type LeadFlowRow,
@@ -16,7 +17,6 @@ import { sinceIsraelDay, type Db } from "./db";
 /** A questionnaire answered longer ago than this is no longer a hot lead. */
 const HOT_WINDOW_DAYS = 30;
 
-const OPEN_STATUSES = ["new", "callback", "in_progress"] as const;
 
 interface LeadRecord extends Omit<LeadRow, "tab_slug"> {
   readonly lead_tabs: { slug: string } | null;
@@ -52,12 +52,12 @@ export async function waitingLeadTasks(
     assignedTo === null ? query : query.eq("assigned_trainer_id", assignedTo);
   const [fresh, answered] = await Promise.all([
     readAllPages<LeadRecord>(() =>
-      scoped(db.from("leads").select(select).in("status", OPEN_STATUSES).gte("created_at", newSince)).order("id"),
+      scoped(db.from("leads").select(select).in("status", OPEN_LEAD_STATUSES).gte("created_at", newSince)).order("id"),
     ),
     answeredIds.length === 0
       ? Promise.resolve({ data: [] as LeadRecord[], error: null })
       : readInChunks<LeadRecord>(answeredIds, "id", () =>
-          scoped(db.from("leads").select(select).in("status", OPEN_STATUSES)).order("id"),
+          scoped(db.from("leads").select(select).in("status", OPEN_LEAD_STATUSES)).order("id"),
         ),
   ]);
   if (fresh.error) throw new Error(`leads: ${fresh.error.message}`);

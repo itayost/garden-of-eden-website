@@ -1,5 +1,6 @@
 import { addDays, daysBetween, shortDate } from "@/lib/utils/iso-date";
 import { hebrewWeekday } from "@/lib/utils/date";
+import { cleanGuestName, guestNameKey } from "@/lib/schedule/training-history";
 import type { StaffTask } from "../types";
 import type { SignalEntry } from "./branch-signals";
 
@@ -219,9 +220,10 @@ export function unlinkedNameEntries(
     const slot = slotById.get(row.slot_id);
     if (!slot || !slot.branch_id || slot.called_off_at !== null) continue;
     if (slot.schedule_date < from || slot.schedule_date > today) continue;
-    const name = row.trainee_name.trim();
+    // The same spelling rule as the users list's "ביומן ללא משתמש".
+    const name = cleanGuestName(row.trainee_name);
     if (name === "") continue;
-    const key = `${slot.branch_id}|${name}`;
+    const key = `${slot.branch_id}|${guestNameKey(name)}`;
     const prev = byKey.get(key);
     // The latest Slot is where it is easiest to link from.
     const latest = prev && prev.slot.schedule_date >= slot.schedule_date ? prev.slot : slot;

@@ -4,6 +4,7 @@ import { unstable_cache } from "next/cache";
 import { ENDING_SOON_TAG } from "@/features/finance/lib/cache-tags";
 import { loadAllEndingRetention } from "@/lib/retention/ending-soon-load";
 import { readInChunks } from "@/lib/supabase/in-chunks";
+import { groupBy } from "@/lib/utils/collections";
 import { addDays, shortDate } from "@/lib/utils/iso-date";
 import { israelDateStr } from "@/lib/utils/israel-time";
 import type { BranchSignal, BranchSignalKey, SignalEntry } from "../rules/branch-signals";
@@ -29,9 +30,11 @@ const olderThan = (createdAt: string, today: string, days: number) => israelDate
 const userHref = (profileId: string | null, fallback: string) => (profileId ? `/admin/users/${profileId}` : fallback);
 
 function grouped(key: BranchSignalKey, rows: readonly { branchId: string; entry: SignalEntry }[]): BranchSignal[] {
-  const byBranch = new Map<string, SignalEntry[]>();
-  for (const { branchId, entry } of rows) byBranch.set(branchId, [...(byBranch.get(branchId) ?? []), entry]);
-  return [...byBranch].map(([branchId, entries]) => ({ key, branchId, entries }));
+  return [...groupBy(rows, (row) => row.branchId)].map(([branchId, group]) => ({
+    key,
+    branchId,
+    entries: group.map((row) => row.entry),
+  }));
 }
 
 /** Staff sales (paid) whose parent has not signed the agreement yet. */

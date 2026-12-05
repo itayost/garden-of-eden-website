@@ -1,7 +1,8 @@
 import { addDays, daysBetween } from "@/lib/utils/iso-date";
 import { israelDateStr } from "@/lib/utils/israel-time";
+import type { LeadStatus } from "@/types/leads";
 import type { StaffTask, TaskItem } from "../types";
-import { waiting as waitingLabel } from "./branch-signals";
+import { ago, waiting as waitingLabel } from "./branch-signals";
 
 /**
  * Leads waiting for a call. Pure.
@@ -17,7 +18,9 @@ import { waiting as waitingLabel } from "./branch-signals";
 /** A lead is new for this many days after it came in. */
 export const NEW_LEAD_DAYS = 7;
 
-const OPEN_STATUSES = new Set(["new", "callback", "in_progress"]);
+/** The statuses of a lead someone still has to call; the loader reads only these. */
+export const OPEN_LEAD_STATUSES = ["new", "callback", "in_progress"] as const satisfies readonly LeadStatus[];
+const OPEN_STATUSES = new Set<string>(OPEN_LEAD_STATUSES);
 
 export interface LeadRow {
   readonly id: string;
@@ -99,10 +102,7 @@ export function leadHref(lead: Pick<WaitingLead, "name" | "phone" | "tabSlug">):
   return `/admin/leads?${params.toString()}`;
 }
 
-const ageLabel = (since: string, today: string) => {
-  const days = daysBetween(israelDateStr(since), today);
-  return days <= 0 ? "מהיום" : days === 1 ? "מאתמול" : `לפני ${days} ימים`;
-};
+const ageLabel = (since: string, today: string) => ago(daysBetween(israelDateStr(since), today));
 
 function leadItems(leads: readonly WaitingLead[], today: string): TaskItem[] {
   return leads.map((lead) => ({
