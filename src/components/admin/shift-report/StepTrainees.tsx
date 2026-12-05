@@ -140,7 +140,7 @@ export function StepTrainees({
           (traineesFailed ? (
             <LoadNotice>לא הצלחנו לטעון את רשימת המתאמנים. רעננו את הדף כדי לנסות שוב.</LoadNotice>
           ) : (
-            <TraineeMultiSelect trainees={trainees} selected={pickedIds} onChange={setPicked} hideSelected />
+            <TraineeMultiSelect trainees={trainees} selected={pickedIds} onChange={setPicked} />
           ))}
       </section>
 

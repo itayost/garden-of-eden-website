@@ -85,13 +85,14 @@ export default async function EndOfShiftPage({ searchParams }: EndOfShiftPagePro
   const roster = trainerRoster((slotsResult.data ?? []) satisfies RosterSlot[], user.id);
   const trainees = traineesResult.data;
 
-  // A stored report can name a trainee who has since left the active list.
-  const names = new Map<string, string>([
-    ...trainees.map((t): [string, string] => [t.id, t.full_name || "ללא שם"]),
-    ...roster.trainees.map((t): [string, string] => [t.id, t.full_name]),
-  ]);
+  // Names the active list does not hold: the roster's, and a stored report's
+  // trainee who has since left the list. The form adds the list's own names.
+  const listed = new Set(trainees.map((t) => t.id));
+  const names = new Map<string, string>(
+    roster.trainees.filter((t) => !listed.has(t.id)).map((t): [string, string] => [t.id, t.full_name]),
+  );
   const storedIds = existingReport ? columnsToForm(existingReport).trainee_ids : [];
-  const missing = storedIds.filter((id) => !names.has(id));
+  const missing = storedIds.filter((id) => !listed.has(id) && !names.has(id));
   if (missing.length > 0) {
     const { data } = await supabase.from("profiles").select("id, full_name").in("id", missing);
     for (const p of data ?? []) names.set(p.id, p.full_name || "ללא שם");

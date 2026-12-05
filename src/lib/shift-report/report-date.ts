@@ -7,7 +7,8 @@
  * noon.
  */
 
-import { addDays } from "@/lib/utils/iso-date";
+import { addDays, shortDate } from "@/lib/utils/iso-date";
+import { weekdayOf } from "@/lib/utils/weekly-schedule";
 
 /** Today and the six days before it. */
 export const REPORT_WINDOW_DAYS = 7;
@@ -40,11 +41,10 @@ const WEEKDAY_LETTERS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"]
  * "יום ב׳, 30.11") and `dayName` in "מהיומן של ...".
  */
 export function reportDayNames(date: string, today: string): { label: string; dayName: string } {
-  const [, month, day] = date.split("-");
-  const short = `${Number(day)}.${Number(month)}`;
+  const short = shortDate(date);
   if (date === today) return { label: "היום", dayName: "היום" };
   if (date === addDays(today, -1)) return { label: `אתמול, ${short}`, dayName: "אתמול" };
-  const weekday = WEEKDAY_LETTERS[new Date(`${date}T00:00:00Z`).getUTCDay()];
+  const weekday = WEEKDAY_LETTERS[weekdayOf(date)];
   return { label: `יום ${weekday}, ${short}`, dayName: `יום ${weekday}, ${short}` };
 }
 
@@ -52,7 +52,7 @@ export function reportDayNames(date: string, today: string): { label: string; da
 const CLEANING_WEEKDAYS: readonly number[] = [1, 3, 5];
 
 export function isCleaningDay(date: string): boolean {
-  return CLEANING_WEEKDAYS.includes(new Date(`${date}T00:00:00Z`).getUTCDay());
+  return CLEANING_WEEKDAYS.includes(weekdayOf(date));
 }
 
 /**

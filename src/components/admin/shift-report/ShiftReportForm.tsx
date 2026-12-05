@@ -97,7 +97,10 @@ export function ShiftReportForm({
   const [checkedStep, setCheckedStep] = useState<number | null>(null);
   const [problems, setProblems] = useState<ReportProblem[]>([]);
   const [failure, setFailure] = useState<SaveFailure | null>(null);
-  const nameMap = useMemo(() => new Map(names), [names]);
+  const nameMap = useMemo(
+    () => new Map<string, string>([...trainees.map((t): [string, string] => [t.id, t.full_name || "ללא שם"]), ...names]),
+    [trainees, names],
+  );
 
   const defaultValues = useMemo(
     () => (existingReport ? columnsToForm(existingReport) : emptyShiftReport(day.date)),
@@ -161,7 +164,13 @@ export function ShiftReportForm({
   const handleFinish = async () => {
     if (saving || sent) return;
     setFailure(null);
-    const values = { ...form.getValues(), report_date: day.date };
+    const current = form.getValues();
+    // Only the picked trainees' cards are sent; an unpicked one stays in the form.
+    const values = {
+      ...current,
+      report_date: day.date,
+      cards: Object.fromEntries(current.trainee_ids.flatMap((id) => (current.cards[id] ? [[id, current.cards[id]]] : []))),
+    };
     if (!checkStep(0, values) || !checkStep(1, values)) return;
 
     setSaving(true);

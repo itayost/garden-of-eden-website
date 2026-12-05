@@ -2,9 +2,8 @@
 
 import { useState, useMemo } from "react";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Search, X } from "lucide-react";
+import { Search } from "lucide-react";
 
 export interface TraineeOption {
   id: string;
@@ -15,15 +14,13 @@ interface TraineeMultiSelectProps {
   trainees: TraineeOption[];
   selected: string[];
   onChange: (ids: string[]) => void;
-  /** Leave out the badges of the picked trainees when the caller already shows them. */
-  hideSelected?: boolean;
 }
 
+/** The searchable list behind "מתאמן אחר"; the caller shows who is picked. */
 export function TraineeMultiSelect({
   trainees,
   selected,
   onChange,
-  hideSelected = false,
 }: TraineeMultiSelectProps) {
   const [search, setSearch] = useState("");
 
@@ -35,11 +32,6 @@ export function TraineeMultiSelect({
     );
   }, [trainees, search]);
 
-  const selectedTrainees = useMemo(
-    () => trainees.filter((t) => selected.includes(t.id)),
-    [trainees, selected]
-  );
-
   const toggle = (id: string) => {
     if (selected.includes(id)) {
       onChange(selected.filter((s) => s !== id));
@@ -48,31 +40,8 @@ export function TraineeMultiSelect({
     }
   };
 
-  const remove = (id: string) => {
-    onChange(selected.filter((s) => s !== id));
-  };
-
   return (
     <div className="space-y-2">
-      {/* Selected badges */}
-      {!hideSelected && selectedTrainees.length > 0 && (
-        <div className="flex flex-wrap gap-1">
-          {selectedTrainees.map((t) => (
-            <Badge key={t.id} variant="secondary" className="gap-1">
-              {t.full_name || "ללא שם"}
-              <button
-                type="button"
-                onClick={() => remove(t.id)}
-                aria-label={`הסרת ${t.full_name || "ללא שם"}`}
-                className="rounded-full cursor-pointer hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <X className="h-3 w-3" aria-hidden="true" />
-              </button>
-            </Badge>
-          ))}
-        </div>
-      )}
-
       {/* Search */}
       <div className="relative">
         <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />

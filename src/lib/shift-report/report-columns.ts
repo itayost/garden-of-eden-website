@@ -10,6 +10,7 @@
  */
 
 import { parsePerTrainee, type PerTraineeEntries } from "@/lib/utils/trainee-notes";
+import { unique } from "@/lib/utils/collections";
 import {
   emptyCard,
   emptyShiftReport,
@@ -201,10 +202,6 @@ function namedIn(row: ShiftReportColumns, category: Category): string[] {
   const raw: unknown = row[ID_COLUMN[category]];
   const listed = Array.isArray(raw) ? raw.filter((id): id is string => typeof id === "string") : [];
   return unique([...Object.keys(entriesOf(row, category)), ...listed]);
-}
-
-function unique(ids: readonly string[]): string[] {
-  return ids.filter((id, i) => ids.indexOf(id) === i);
 }
 
 function isWorkTopic(value: string): value is WorkTopic {
