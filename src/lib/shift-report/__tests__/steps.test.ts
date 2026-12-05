@@ -9,6 +9,7 @@ const C = "33333333-3333-4333-8333-333333333333";
 function withTrainees(ids: string[], patch: Partial<ShiftReportFormData> = {}): ShiftReportFormData {
   return {
     ...emptyShiftReport("2026-12-03"),
+    facility_ok: true,
     trainee_ids: ids,
     cards: Object.fromEntries(ids.map((id) => [id, emptyCard()])),
     ...patch,
@@ -93,9 +94,12 @@ describe("stepTwoProblems", () => {
     ]);
   });
 
-  it("asks what the facility problem is", () => {
+  it("asks the coach to tick the facility box, or say what is wrong", () => {
+    expect(stepTwoProblems(withTrainees([A], { ...quiet, facility_ok: false }))).toEqual([
+      { field: "facility_problem", message: "צריך לסמן שהמתקן נשאר נקי, או לכתוב מה הבעיה" },
+    ]);
     expect(stepTwoProblems(withTrainees([A], { ...quiet, facility_ok: false, facility_problem: "  " }))).toEqual([
-      { field: "facility_problem", message: "צריך לכתוב מה הבעיה במתקן" },
+      { field: "facility_problem", message: "צריך לסמן שהמתקן נשאר נקי, או לכתוב מה הבעיה" },
     ]);
     expect(stepTwoProblems(withTrainees([A], { ...quiet, facility_ok: false, facility_problem: "x" }))).toEqual([]);
   });

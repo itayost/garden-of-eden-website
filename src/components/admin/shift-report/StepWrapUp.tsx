@@ -239,7 +239,7 @@ export function StepWrapUp({ form, names, problems }: StepWrapUpProps) {
         {!facilityOk && (
           <>
             <label htmlFor={fieldId("facility_problem")} className="text-sm text-muted-foreground">
-              מה הבעיה במתקן?
+              לא נשאר נקי? מה הבעיה במתקן?
             </label>
             <LimitedTextarea
               id={fieldId("facility_problem")}

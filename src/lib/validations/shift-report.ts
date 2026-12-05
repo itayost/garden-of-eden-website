@@ -136,7 +136,8 @@ export function emptyShiftReport(reportDate: string): ShiftReportFormData {
       mood: emptyException(),
       parents: emptyException(),
     },
-    facility_ok: true,
+    // The coach ticks it: a box already ticked would be confirmed without being read.
+    facility_ok: false,
     facility_problem: "",
     trainer_notes: "",
   };

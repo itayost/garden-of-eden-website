@@ -30,6 +30,10 @@ describe("WORK_TOPICS", () => {
 });
 
 describe("shiftReportSchema", () => {
+  it("starts with the facility box unticked, for the coach to tick", () => {
+    expect(emptyShiftReport("2026-12-03").facility_ok).toBe(false);
+  });
+
   it("accepts an empty report", () => {
     expect(shiftReportSchema.safeParse(emptyShiftReport("2026-12-03")).success).toBe(true);
   });

@@ -120,7 +120,7 @@ describe("formToColumns: step 2", () => {
   });
 
   it("writes one facility answer to both facility questions", () => {
-    expect(formToColumns(form())).toMatchObject({
+    expect(formToColumns(form({ facility_ok: true }))).toMatchObject({
       facility_left_clean: true,
       facility_cleaned_scheduled: true,
       facility_not_clean_reason: null,

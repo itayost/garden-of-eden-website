@@ -70,7 +70,7 @@ function exceptionProblems(form: ShiftReportFormData): ReportProblem[] {
 export function stepTwoProblems(form: ShiftReportFormData): ReportProblem[] {
   const facility: ReportProblem[] =
     !form.facility_ok && form.facility_problem.trim() === ""
-      ? [{ field: "facility_problem", message: "צריך לכתוב מה הבעיה במתקן" }]
+      ? [{ field: "facility_problem", message: "צריך לסמן שהמתקן נשאר נקי, או לכתוב מה הבעיה" }]
       : [];
   return [...exceptionProblems(form), ...facility];
 }
