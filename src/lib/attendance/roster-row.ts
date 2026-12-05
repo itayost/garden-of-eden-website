@@ -3,6 +3,7 @@
  * attendance reader shares is pinned by tests.
  */
 import { rowCounts } from "@/lib/schedule/booking-rules";
+import { firstWord } from "@/lib/utils/profile";
 import type { RosterAttendance } from "./types";
 
 /** A Roster row as roster.ts reads it, with its Slot and the Slot's trainers. */
@@ -19,10 +20,6 @@ export interface RosterRead {
     called_off_at: string | null;
     trainers: { trainer_name: string; order_index: number }[];
   };
-}
-
-function firstWord(name: string): string {
-  return name.trim().split(/\s+/)[0] ?? "";
 }
 
 /**
