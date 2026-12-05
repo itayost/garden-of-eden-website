@@ -10,8 +10,8 @@ import { planTokenSecret } from "@/lib/plans/token-secret";
 import type { PickerRow } from "../../types";
 import { checkViewAsTarget } from "../session";
 import { signViewAsToken, verifyViewAsToken } from "../token";
-import { VIEW_AS_COOKIE, VIEW_AS_TTL_SECONDS, pickerSearch, searchBranchIds } from "../rules";
-import { PICKER_COLUMNS, VIEW_AS_ENDED, VIEW_AS_STARTED, pickerRows, type PickerProfile } from "../queries";
+import { VIEW_AS_COOKIE, VIEW_AS_SEARCH_LIMIT, VIEW_AS_TTL_SECONDS, pickerSearch, searchBranchIds } from "../rules";
+import { PICKER_COLUMNS, VIEW_AS_ENDED, VIEW_AS_STARTED, logViewAs, pickerRows, type PickerProfile } from "../queries";
 
 /**
  * Opens a view of the trainee area as this Trainee and sends the staff member
@@ -42,13 +42,11 @@ export async function startViewAsAction(traineeId: string): Promise<{ error: str
   // log has its end.
   const previous = verifyViewAsToken(cookieStore.get(VIEW_AS_COOKIE)?.value, now, secret);
   if (previous && previous.staffId === user!.id) {
-    const { error: endError } = await db.from("activity_logs").insert({
-      user_id: previous.traineeId,
-      action: VIEW_AS_ENDED,
-      actor_id: user!.id,
-      actor_name: checked.staff.full_name || "צוות",
+    await logViewAs(db, VIEW_AS_ENDED, {
+      traineeId: previous.traineeId,
+      staffId: user!.id,
+      staffName: checked.staff.full_name,
     });
-    if (endError) console.error("[view-as] end log failed:", endError.message);
   }
   cookieStore.set(VIEW_AS_COOKIE, signViewAsToken(user!.id, traineeId, expiresAt, secret), {
     httpOnly: true,
@@ -58,16 +56,14 @@ export async function startViewAsAction(traineeId: string): Promise<{ error: str
     maxAge: VIEW_AS_TTL_SECONDS,
   });
 
-  const { error: logError } = await db.from("activity_logs").insert({
-    user_id: traineeId,
-    action: VIEW_AS_STARTED,
-    actor_id: user!.id,
-    actor_name: checked.staff.full_name || "צוות",
+  const logged = await logViewAs(db, VIEW_AS_STARTED, {
+    traineeId,
+    staffId: user!.id,
+    staffName: checked.staff.full_name,
     metadata: { expires_at: new Date(expiresAt * 1000).toISOString() },
   });
-  if (logError) {
+  if (!logged.ok) {
     // The audit row is the point of letting staff in: no row, no view.
-    console.error("[view-as] start log failed:", logError.message);
     cookieStore.delete(VIEW_AS_COOKIE);
     return { error: "לא ניתן לפתוח צפייה כרגע, נסו שוב" };
   }
@@ -75,7 +71,6 @@ export async function startViewAsAction(traineeId: string): Promise<{ error: str
   redirect("/dashboard");
 }
 
-const SEARCH_LIMIT = 20;
 
 /** Trainees matching a name or phone, in the caller's branches. */
 export async function searchViewAsTraineesAction(input: {
@@ -103,12 +98,12 @@ export async function searchViewAsTraineesAction(input: {
   let query = db.from("profiles").select(columns).eq("role", "trainee").is("deleted_at", null);
   if (branchIds !== null) query = query.in("profile_branches.branch_id", branchIds);
   query = term.kind === "phone" ? query.ilike("phone", `%${term.digits}%`) : query.ilike("full_name", `%${term.text}%`);
-  const { data, error: readError } = await query.order("full_name").limit(SEARCH_LIMIT * 2);
+  const { data, error: readError } = await query.order("full_name").limit(VIEW_AS_SEARCH_LIMIT * 2);
   if (readError) {
     console.error("[view-as] search failed:", readError.message);
     return { error: "החיפוש נכשל" };
   }
 
-  const rows = await pickerRows(db, (data ?? []) as unknown as PickerProfile[], scope.data.scope, branchId, SEARCH_LIMIT);
+  const rows = await pickerRows(db, (data ?? []) as unknown as PickerProfile[], scope.data.scope, branchId, VIEW_AS_SEARCH_LIMIT);
   return { rows };
 }

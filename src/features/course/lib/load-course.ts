@@ -3,7 +3,8 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { canAskParentToBuy } from "@/features/plans/lib/can-ask-parent";
 import { loadPlanQueues } from "@/features/plans/lib/queries";
-import { getCourseSubjectId, getCourseViewer, getMyLessonProgress, getPublishedCourse } from "./actions/course-read";
+import { getSubject } from "@/features/view-as/lib/subject";
+import { getCourseViewer, getMyLessonProgress, getPublishedCourse } from "./actions/course-read";
 import { canOpenCourse } from "./course-access-rule";
 import { getCourseAccessContext } from "./course-access-context";
 import type { CourseWithChapters, LessonProgressMap } from "./types";
@@ -41,7 +42,7 @@ export type AskParent = "buy" | "renew";
  */
 async function askParentOrNull(today: string): Promise<AskParent | null> {
   try {
-    const userId = await getCourseSubjectId();
+    const userId = (await getSubject())?.userId ?? null;
     if (!userId) return null;
     const db = createAdminClient();
     const [canAsk, queues] = await Promise.all([

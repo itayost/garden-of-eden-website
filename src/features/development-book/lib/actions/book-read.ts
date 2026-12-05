@@ -223,8 +223,8 @@ export async function getBookTree(
   position: string | null;
   doneMap: DrillProgressMap;
 }> {
-  const supabase = await readClient();
   const subject = await getSubject();
+  const supabase = subject?.db ?? (await readClient());
   const user = subject ? { id: subject.userId } : null;
 
   const { data: profile } = user

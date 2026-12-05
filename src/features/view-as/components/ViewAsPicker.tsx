@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import type { BranchOption } from "@/types/branches";
 import type { PickerRow, PickerTone } from "../types";
 import { searchViewAsTraineesAction, startViewAsAction } from "../lib/actions/view-as";
-import { PICKER_HINT_TEXT, PICKER_INPUT_MAX, connectionFailureText, pickerHint, pickerSearch } from "../lib/rules";
+import { PICKER_HINT_TEXT, PICKER_INPUT_MAX, VIEW_AS_SEARCH_LIMIT, connectionFailureText, pickerHint, pickerSearch } from "../lib/rules";
 
 const TONE_CLASS: Record<PickerTone, string> = {
   ok: "bg-success/10 text-success",
@@ -17,7 +17,6 @@ const TONE_CLASS: Record<PickerTone, string> = {
 
 const SEARCH_DELAY_MS = 300;
 /** The most rows a search returns (searchViewAsTraineesAction). */
-const SEARCH_LIMIT = 20;
 const STATUS_ID = "view-as-status";
 
 type SearchState =
@@ -106,8 +105,8 @@ export function ViewAsPicker({ branches, recent }: ViewAsPickerProps) {
             ? branchName
               ? `לא נמצאו שחקנים ב${branchName}. נסו את כל הסניפים או בדקו את האיות`
               : "לא נמצאו שחקנים. בדקו את האיות, או חפשו לפי מספר טלפון"
-            : search.rows.length >= SEARCH_LIMIT
-              ? `${SEARCH_LIMIT} הראשונים. הוסיפו עוד אותיות כדי לדייק`
+            : search.rows.length >= VIEW_AS_SEARCH_LIMIT
+              ? `${VIEW_AS_SEARCH_LIMIT} הראשונים. הוסיפו עוד אותיות כדי לדייק`
               : `${search.rows.length} שחקנים`
           : "";
   } else if (hint) {

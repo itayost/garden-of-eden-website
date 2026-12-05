@@ -10,11 +10,10 @@ import type {
   LessonProgressMap,
 } from "../types";
 import type { CourseViewer } from "../course-access-rule";
-import { COURSE_VIEWER_COLUMNS, courseViewerFromProfile } from "../course-viewer";
+import { courseViewerFromProfile } from "../course-viewer";
 import { coverUrlOrNull } from "../course-cover-rules";
 import { getCurrentUser } from "@/lib/supabase/current-user";
-import { getSubject } from "@/features/view-as/lib/subject";
-import { readClient } from "@/features/view-as/lib/subject";
+import { getSubject, readClient } from "@/features/view-as/lib/subject";
 
 // --- Raw DB row shapes (snake_case) ---
 
@@ -209,20 +208,13 @@ export async function getMyLessonProgress(): Promise<LessonProgressMap> {
 /**
  * The signed-in user's id, or null. Memoized per request so it is read once.
  * The id progress is WRITTEN for: null in a view as player, so nothing is
- * written. Reads use getCourseSubjectId().
+ * written. Reads use getSubject().
  */
 export const getCourseUserId = cache(async (): Promise<string | null> => {
   const user = await getCurrentUser();
   return user?.id ?? null;
 });
 
-/**
- * Whose course pages these are: the signed-in Trainee, or the one a staff
- * member views as (src/features/view-as). For reads only.
- */
-export const getCourseSubjectId = cache(async (): Promise<string | null> => {
-  return (await getSubject())?.userId ?? null;
-});
 
 /**
  * The signed-in viewer as canOpenCourse sees him: role, `is_active` (for the
@@ -235,15 +227,7 @@ export const getCourseSubjectId = cache(async (): Promise<string | null> => {
  * auth.getUser() plus a profiles read.
  */
 export const getCourseViewer = cache(async (): Promise<CourseViewer> => {
-  const subject = await getSubject();
-  if (!subject) return courseViewerFromProfile(null);
-  const { db: supabase, userId } = subject;
-  const { data, error } = await supabase
-    .from("profiles")
-    .select(COURSE_VIEWER_COLUMNS)
-    .eq("id", userId)
-    .is("deleted_at", null)
-    .maybeSingle();
-  if (error) console.error("getCourseViewer failed:", error);
-  return courseViewerFromProfile(data ?? null);
+  // The subject already holds the whole profile row, read once per request.
+  const profile = (await getSubject())?.profile ?? null;
+  return courseViewerFromProfile(profile && profile.deleted_at === null ? profile : null);
 });

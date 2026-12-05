@@ -54,9 +54,8 @@ export default async function DashboardPage() {
 
   // Every read below depends only on the signed-in user, so they all run at
   // once: one round trip of latency instead of five stages in a row.
-  const { userId, db: supabase } = subject;
+  const { userId, db: supabase, profile } = subject;
   const [
-    profile,
     { data: nutritionForm },
     { data: assessmentRows },
     { count: preWorkoutCount },
@@ -73,7 +72,6 @@ export default async function DashboardPage() {
     notices,
     canAskParent,
   ] = await Promise.all([
-    Promise.resolve(subject.profile),
     supabase.from("nutrition_forms").select("id").eq("user_id", userId).limit(1).maybeSingle() as unknown as { data: { id: string } | null },
     // Only whether any assessment exists is used here.
     supabase.from("player_assessments").select("id").eq("user_id", userId).is("deleted_at", null).limit(1) as unknown as { data: { id: string }[] | null },

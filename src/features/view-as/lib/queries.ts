@@ -8,7 +8,7 @@ import { isInBranchScope, type BranchScope } from "@/lib/branches/branch-scope";
 import { resolveAgeGroup } from "@/lib/age-group-override";
 import { formatPhoneToLocal } from "@/lib/validations/common";
 import { PLAN_STATUS_LABELS_HE } from "@/types/plans";
-import type { Profile } from "@/types/database";
+import type { Database, Profile } from "@/types/database";
 import type { PickerRow, PickerTone } from "../types";
 
 export const PICKER_COLUMNS =
@@ -114,3 +114,20 @@ export async function recentlyViewed(
 
 export const VIEW_AS_STARTED = "view_as_started";
 export const VIEW_AS_ENDED = "view_as_ended";
+
+/** Writes a view's start or end row on the viewed Trainee's activity log. */
+export async function logViewAs(
+  db: SupabaseClient<Database>,
+  action: typeof VIEW_AS_STARTED | typeof VIEW_AS_ENDED,
+  entry: { traineeId: string; staffId: string; staffName: string | null; metadata?: Record<string, string> }
+): Promise<{ ok: boolean }> {
+  const { error } = await db.from("activity_logs").insert({
+    user_id: entry.traineeId,
+    action,
+    actor_id: entry.staffId,
+    actor_name: entry.staffName || "צוות",
+    ...(entry.metadata ? { metadata: entry.metadata } : {}),
+  });
+  if (error) console.error(`[view-as] ${action} log failed:`, error.message);
+  return { ok: !error };
+}

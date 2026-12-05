@@ -16,6 +16,9 @@ export const VIEW_AS_BLOCKED_HEADER = "x-goe-view-as-blocked";
 export const VIEW_AS_TTL_SECONDS = 30 * 60;
 /** The one write a viewer may send from the trainee area: leaving. */
 export const VIEW_AS_EXIT_PATH = "/api/view-as/exit";
+
+/** Most search results the picker shows; its hint names the number. */
+export const VIEW_AS_SEARCH_LIMIT = 20;
 export const VIEW_AS_TOKEN_PREFIX = "viewas";
 
 const EXPIRY_PATTERN = /^[1-9]\d*$/;

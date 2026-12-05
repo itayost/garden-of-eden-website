@@ -4,7 +4,7 @@ import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
 import { planTokenSecret } from "@/lib/plans/token-secret";
 import { VIEW_AS_COOKIE } from "@/features/view-as/lib/rules";
 import { verifyViewAsToken } from "@/features/view-as/lib/token";
-import { VIEW_AS_ENDED } from "@/features/view-as/lib/queries";
+import { VIEW_AS_ENDED, logViewAs } from "@/features/view-as/lib/queries";
 
 /**
  * Leaves a view as player: the one write the middleware lets through from the
@@ -25,13 +25,11 @@ export async function POST(request: NextRequest) {
     if (claim && user && claim.staffId === user.id) {
       traineeId = claim.traineeId;
       const profile = await getCurrentProfile();
-      const { error } = await createAdminClient().from("activity_logs").insert({
-        user_id: claim.traineeId,
-        action: VIEW_AS_ENDED,
-        actor_id: user.id,
-        actor_name: profile?.full_name || "צוות",
+      await logViewAs(createAdminClient(), VIEW_AS_ENDED, {
+        traineeId: claim.traineeId,
+        staffId: user.id,
+        staffName: profile?.full_name ?? null,
       });
-      if (error) console.error("[view-as] end log failed:", error.message);
     }
   } catch (error) {
     console.error("[view-as] exit failed:", error);

@@ -62,8 +62,8 @@ export async function getRankingsData(
 ): Promise<RankingsData> {
   // The rankings read shared rows; in a view as player the caller's client
   // has no session (src/features/view-as), so both come from the subject.
-  const supabase = await readClient();
   const subject = await getSubject();
+  const supabase = subject?.db ?? (await readClient());
   const user = subject ? { id: subject.userId } : null;
 
   // Nothing below the login gate should touch the service role: an
