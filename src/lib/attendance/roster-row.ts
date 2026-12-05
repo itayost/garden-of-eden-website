@@ -44,6 +44,7 @@ export function toAttendance(raw: RosterRead): RosterAttendance {
     slotId: raw.slot_id,
     counts,
     lateCancel: raw.late_cancel,
+    calledOff: raw.slot.called_off_at !== null && raw.cancelled_at === null && raw.removed_at === null,
     trainerFirstNames: trainers.map((t) => firstWord(t.trainer_name)).filter((name) => name !== ""),
   };
 }

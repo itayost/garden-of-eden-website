@@ -37,14 +37,18 @@ export function goalDifficulty(
   return "easy";
 }
 
-/** Share of the way from baseline to target, 0 when it got worse. */
+/**
+ * Share of the way from baseline to target, 0 when it got worse. A target at
+ * the baseline has no way to measure: 0, and checkGoal() calls a result that
+ * reaches it achieved.
+ */
 export function goalProgress(input: {
   baseline: number;
   target: number;
   result: number;
 }): number {
   const distance = input.target - input.baseline;
-  if (distance === 0) return 1;
+  if (distance === 0) return 0;
   return Math.max(0, (input.result - input.baseline) / distance);
 }
 

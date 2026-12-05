@@ -16,6 +16,7 @@ import { readAllPages, readInChunks } from "@/lib/supabase/in-chunks";
 import { unique } from "@/lib/utils/collections";
 import { addDays } from "@/lib/utils/iso-date";
 import { loadChargeableQueueRows, loadStoredPlans } from "@/features/plans/lib/queries";
+import { loadBranchIdsByProfile } from "@/features/branches/lib/memberships";
 import { weekEndOf, type PlanSpan, type TraineeWeeks } from "../week-tally";
 import { statusTable, weeksTable, type LevelStatusRow } from "./tables";
 
@@ -122,7 +123,7 @@ export interface JobInput {
 export async function loadJobInput(db: Db, from: string, today: string): Promise<JobInput> {
   const { trainees, statuses } = await loadTraineeIds(db);
   const ids = unique(trainees.map((t) => t.id));
-  const [roster, arbox, freezes, plans] = await Promise.all([
+  const [roster, arbox, freezes, plans, branches] = await Promise.all([
     loadRosterAttendance(db, ids, from, today),
     loadArboxByWeek(
       trainees.map((t) => ({ id: t.id, arboxUserId: t.arbox_user_id })),
@@ -131,6 +132,7 @@ export async function loadJobInput(db: Db, from: string, today: string): Promise
     ),
     loadFreezeSpans(db, ids, today),
     loadPlanSpans(db, ids, today),
+    loadBranchIdsByProfile(db, ids),
   ]);
   if (arbox.failed) throw new Error("Player levels: the Arbox entrance read failed");
   const arboxLinked = new Set(trainees.flatMap((t) => (t.arbox_user_id === null ? [] : [t.id])));
@@ -140,6 +142,7 @@ export async function loadJobInput(db: Db, from: string, today: string): Promise
     statuses,
     weeksOf: (id) => ({
       roster: roster.get(id) ?? none.roster,
+      branchIds: branches.get(id) ?? [],
       arboxDates: (arbox.byProfile.get(id) ?? none.arbox).map((e) => e.date),
       arboxLinked: arboxLinked.has(id),
       freezes: freezes.get(id) ?? none.freezes,

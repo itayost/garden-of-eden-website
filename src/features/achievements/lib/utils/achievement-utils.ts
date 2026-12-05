@@ -4,7 +4,7 @@
 
 import type { UserAchievementRow, AchievementBadgeType } from "@/types/database";
 import type { AchievementWithDisplay, BadgeCelebration } from "../../types";
-import { BADGE_CONFIGS, getBadgeConfig } from "../config/badge-config";
+import { GRANTABLE_BADGE_TYPES, getBadgeConfig } from "../config/badge-config";
 
 const CELEBRATED_STORAGE_KEY = "celebrated_badges";
 
@@ -104,8 +104,7 @@ export function groupAchievementsByCategory(
 export function getLockedBadges(
   earnedBadgeTypes: string[]
 ): AchievementBadgeType[] {
-  const allTypes = Object.keys(BADGE_CONFIGS) as AchievementBadgeType[];
-  return allTypes.filter((type) => !earnedBadgeTypes.includes(type));
+  return GRANTABLE_BADGE_TYPES.filter((type) => !earnedBadgeTypes.includes(type));
 }
 
 /**

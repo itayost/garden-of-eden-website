@@ -87,6 +87,8 @@ export function targetForWeek(plans: readonly PlanSpan[], weekStart: string): nu
 
 export interface TraineeWeeks {
   roster: readonly RosterAttendance[];
+  /** The Trainee's branches, for telling a branch's closed week from a missed one. */
+  branchIds: readonly string[];
   arboxDates: readonly string[];
   /** The profile has an Arbox user id, so its trainings may be Arbox entrances. */
   arboxLinked: boolean;
@@ -100,14 +102,23 @@ export interface WeekTally {
   outcome: WeekOutcome;
 }
 
+/** Bookings of the week on Slots staff Called off. */
+export function calledOffInWeek(roster: readonly RosterAttendance[], weekStart: string): number {
+  return roster.filter((r) => r.calledOff && inWeek(r.date, weekStart)).length;
+}
+
 /**
- * The Trainee's week. `academyOpen` is false for a week nobody trained in (a
- * holiday, a closure): such a week is excused for everyone, as is a week a
- * Freeze touches.
+ * The Trainee's week. `academyOpen` is false for a week nobody at the
+ * Trainee's branches trained in (a holiday, a closure): such a week is
+ * excused, as is a week a Freeze touches, and a week the target was missed
+ * only because staff Called off a booked Slot.
  */
 export function tallyWeek(input: TraineeWeeks, weekStart: string, academyOpen: boolean): WeekTally {
   const trained = trainingsInWeek(input.roster, input.arboxDates, weekStart);
   const target = targetForWeek(input.plans, weekStart);
-  const excused = !academyOpen || frozenInWeek(input.freezes, weekStart);
+  const excused =
+    !academyOpen ||
+    frozenInWeek(input.freezes, weekStart) ||
+    trained + calledOffInWeek(input.roster, weekStart) >= target;
   return { trained, target, outcome: weekOutcome({ trained, target, excused }) };
 }

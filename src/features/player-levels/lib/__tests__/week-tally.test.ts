@@ -96,11 +96,19 @@ describe("targetForWeek", () => {
 
 describe("tallyWeek", () => {
   it("meets, excuses or misses the week", () => {
-    const base = { roster: [row("2026-12-07")], arboxDates: [], arboxLinked: false, freezes: [], plans: [] };
+    const base = { roster: [row("2026-12-07")], arboxDates: [], arboxLinked: false, branchIds: [], freezes: [], plans: [] };
     expect(tallyWeek(base, WEEK, true)).toEqual({ trained: 1, target: 1, outcome: "met" });
     expect(tallyWeek({ ...base, roster: [] }, WEEK, true).outcome).toBe("missed");
     expect(tallyWeek({ ...base, roster: [] }, WEEK, false).outcome).toBe("excused");
     const frozen = { ...base, roster: [], freezes: [{ startsOn: "2026-12-01", endsOn: null, endedOn: null }] };
     expect(tallyWeek(frozen, WEEK, true).outcome).toBe("excused");
+  });
+
+  it("excuses a week missed only because staff Called off a booked Slot", () => {
+    const subscription = [{ kind: "subscription" as const, startsOn: "2026-11-01", endsOn: "2027-01-31" }];
+    const calledOff = { ...row("2026-12-09"), counts: false, calledOff: true };
+    const week = { roster: [row("2026-12-07"), calledOff], arboxDates: [], arboxLinked: false, branchIds: [], freezes: [], plans: subscription };
+    expect(tallyWeek(week, WEEK, true)).toEqual({ trained: 1, target: 2, outcome: "excused" });
+    expect(tallyWeek({ ...week, roster: [row("2026-12-07")] }, WEEK, true).outcome).toBe("missed");
   });
 });

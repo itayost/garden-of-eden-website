@@ -14,7 +14,7 @@ const row = (date: string): RosterAttendance => ({
   trainerFirstNames: [],
 });
 
-const empty: TraineeWeeks = { roster: [], arboxDates: [], arboxLinked: false, freezes: [], plans: [] };
+const empty: TraineeWeeks = { roster: [], arboxDates: [], arboxLinked: false, branchIds: [], freezes: [], plans: [] };
 const W1 = "2026-12-06";
 const W2 = "2026-12-13";
 const NOW = "2026-12-20";
@@ -104,5 +104,37 @@ describe("planLevelRun", () => {
     const plan = run({ a: { ...empty, roster: [row("2026-12-14")] } }, [status]);
     expect(plan.points[0].detail).toMatchObject({ outcome: "excused", streak_after: 5 });
     expect(plan.statuses[0].streak_weeks).toBe(6);
+  });
+});
+
+describe("a branch's closed week", () => {
+  it("is excused at a closed branch while another branch trains", () => {
+    const haifa: TraineeWeeks = { ...empty, branchIds: ["haifa"], roster: [row("2026-12-07"), row("2026-12-14")] };
+    const kiryat: TraineeWeeks = { ...empty, branchIds: ["kiryat"] };
+    const standing: LevelStatusRow = {
+      trainee_id: "kiryat",
+      streak_weeks: 9,
+      through_week: null,
+      week_start: null,
+      week_target: 1,
+      week_arbox_dates: [],
+    };
+    const plan = run({ haifa, kiryat }, [standing]);
+    expect(plan.statuses.find((s) => s.trainee_id === "kiryat")).toMatchObject({ streak_weeks: 9, through_week: W2 });
+  });
+
+  it("is missed at a branch where others trained", () => {
+    const mate: TraineeWeeks = { ...empty, branchIds: ["kiryat"], roster: [row("2026-12-07"), row("2026-12-14")] };
+    const kiryat: TraineeWeeks = { ...empty, branchIds: ["kiryat"] };
+    const standing: LevelStatusRow = {
+      trainee_id: "kiryat",
+      streak_weeks: 9,
+      through_week: null,
+      week_start: null,
+      week_target: 1,
+      week_arbox_dates: [],
+    };
+    const plan = run({ mate, kiryat }, [standing]);
+    expect(plan.statuses.find((s) => s.trainee_id === "kiryat")?.streak_weeks).toBeLessThan(9);
   });
 });

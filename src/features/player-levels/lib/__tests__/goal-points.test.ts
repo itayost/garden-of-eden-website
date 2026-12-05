@@ -27,6 +27,7 @@ describe("goalProgress", () => {
     expect(goalProgress({ baseline: 8, target: 11, result: 9.8 })).toBeCloseTo(0.6);
     expect(goalProgress({ baseline: 2.12, target: 2.05, result: 2.08 })).toBeCloseTo(4 / 7);
     expect(goalProgress({ baseline: 8, target: 11, result: 7 })).toBe(0);
+    expect(goalProgress({ baseline: 5, target: 5, result: 5.5 })).toBe(0);
   });
 });
 

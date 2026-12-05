@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Trophy } from "lucide-react";
 import type { AchievementsListProps } from "../types";
 import { AchievementBadge, LockedBadge } from "./AchievementBadge";
-import { BADGE_CONFIGS, CATEGORY_LABELS } from "../lib/config/badge-config";
+import { BADGE_CONFIGS, CATEGORY_LABELS, GRANTABLE_BADGE_TYPES } from "../lib/config/badge-config";
 import {
   groupAchievementsByCategory,
   getLockedBadges,
@@ -19,9 +19,10 @@ export function AchievementsList({
   variant = "grid",
   showLocked = false,
 }: AchievementsListProps) {
-  const totalBadges = Object.keys(BADGE_CONFIGS).length;
-  const shareEarned = Math.min(100, (achievements.length / totalBadges) * 100);
   const earnedBadgeTypes = achievements.map((a) => a.badge_type);
+  // Badges nothing grants any more count only once earned.
+  const totalBadges = GRANTABLE_BADGE_TYPES.length + achievements.filter((a) => !GRANTABLE_BADGE_TYPES.includes(a.badge_type)).length;
+  const shareEarned = Math.min(100, (achievements.length / totalBadges) * 100);
   const lockedBadges = showLocked ? getLockedBadges(earnedBadgeTypes) : [];
 
   if (variant === "compact") {

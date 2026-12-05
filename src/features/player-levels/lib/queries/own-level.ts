@@ -56,7 +56,8 @@ export async function loadOwnLevel(traineeId: string, now: IsraelNow): Promise<O
         current?.week_arbox_dates ?? [],
         week,
       ),
-      weekTarget: current?.week_target ?? 1,
+      // Before the night counts a new week, last week's target is the best guess.
+      weekTarget: current?.week_target ?? status.data?.week_target ?? 1,
     });
     return { kind: "ready", view };
   } catch (error) {

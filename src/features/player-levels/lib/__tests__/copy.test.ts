@@ -12,7 +12,8 @@ describe("level card lines", () => {
 
   it("names the streak, and opens a new player with what a training is worth", () => {
     expect(streakLine(view({ totalPoints: 0, streakWeeks: 0 }))).toBe("האימון הראשון שווה 10 נקודות");
-    expect(streakLine(view({ streakWeeks: 0 }))).toBe("הרצף מתחיל באימון הבא");
+    expect(streakLine(view({ streakWeeks: 0 }))).toBe("הרצף מתחיל בשבוע מלא");
+    expect(streakLine(view({ streakWeeks: 0, weekTarget: 1 }))).toBe("הרצף מתחיל באימון הבא");
     expect(streakLine(view({ streakWeeks: 1 }))).toBe("שבוע מלא אחד ברצף");
     expect(streakLine(view())).toBe("9 שבועות מלאים ברצף");
   });

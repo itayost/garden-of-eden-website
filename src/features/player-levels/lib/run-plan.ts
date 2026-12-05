@@ -34,29 +34,35 @@ export interface RunPlan {
 }
 
 interface WeekOpen {
-  /** Somebody came to a calendar training. */
-  roster: boolean;
+  /** Somebody came to a calendar training or Arbox shows their entrance. */
+  anyone: boolean;
   /** Arbox shows somebody's entrance. */
   arbox: boolean;
+  /** The branches somebody of theirs trained at. */
+  branches: ReadonlySet<string>;
 }
 
 function weekOpen(input: RunInput, week: string): WeekOpen {
   const all = input.traineeIds.map((id) => input.weeksOf(id));
+  const trained = all.filter((own) => trainingsInWeek(own.roster, own.arboxDates, week) > 0);
   return {
-    roster: all.some((own) => trainingsInWeek(own.roster, [], week) > 0),
+    anyone: trained.length > 0,
     arbox: all.some((own) => trainingsInWeek([], own.arboxDates, week) > 0),
+    branches: new Set(trained.flatMap((own) => own.branchIds)),
   };
 }
 
 /**
- * A week nobody trained in is a closure, excused for everyone. A week with no
- * Arbox entrance at all is excused for an Arbox member too: it is a closure
- * there, or an Arbox answer that came back empty, and neither should cost a
- * streak. A week the Trainee met stays met either way.
+ * A week nobody at the Trainee's branches trained in is a closure there (a
+ * Trainee with no branch goes by the whole academy). A week with no Arbox
+ * entrance at all is excused for an Arbox member too: it is a closure there,
+ * or an Arbox answer that came back empty, and neither should cost a streak.
+ * A week the Trainee met stays met either way.
  */
 function openFor(open: WeekOpen, own: TraineeWeeks): boolean {
   if (own.arboxLinked && !open.arbox) return false;
-  return open.roster || open.arbox;
+  if (own.branchIds.length > 0) return own.branchIds.some((id) => open.branches.has(id));
+  return open.anyone;
 }
 
 export function planLevelRun(input: RunInput): RunPlan {
@@ -69,8 +75,9 @@ export function planLevelRun(input: RunInput): RunPlan {
     const rows: PointsRow[] = [];
     for (const week of input.weeks) {
       if (through !== null && through >= week) continue;
-      const weekState = open.get(week) ?? { roster: true, arbox: true };
-      const scored = scoreWeek(streak, tallyWeek(own, week, openFor(weekState, own)));
+      const weekState = open.get(week);
+      const isOpen = weekState ? openFor(weekState, own) : true;
+      const scored = scoreWeek(streak, tallyWeek(own, week, isOpen));
       if (worthRecording(scored)) {
         rows.push({
           trainee_id: id,
