@@ -30,7 +30,6 @@ export type PlayerAssessmentRow = Tables<'player_assessments'>;
 export type PlayerAssessmentInsert = TablesInsert<'player_assessments'>;
 export type PlayerAssessmentUpdate = TablesUpdate<'player_assessments'>;
 export type ActivityLogRow = Tables<'activity_logs'>;
-export type UserStreakRow = Tables<'user_streaks'>;
 export type PlayerGoalRow = Tables<'player_goals'>;
 export type PlayerGoalInsert = TablesInsert<'player_goals'>;
 export type PlayerGoalUpdate = TablesUpdate<'player_goals'>;

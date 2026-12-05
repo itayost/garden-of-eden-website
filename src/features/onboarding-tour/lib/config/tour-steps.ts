@@ -28,14 +28,14 @@ export const TOUR_STEPS: DriveStep[] = [
     },
   },
   {
-    element: "[data-tour='streak-card']",
+    element: "[data-tour='level-card']",
     popover: {
-      title: "רצף אימונים",
+      title: "הרמה שלכם",
       description:
-        "כאן תראו את רצף האימונים שלכם.<br/><strong>שמרו על הרצף ושברו את השיא!</strong>",
-      side: "top",
-      align: "start",
-      popoverClass: "tour-step-streak",
+        "כל אימון שווה נקודות, ונקודות מעלות רמה.<br/><strong>שבוע מלא אחרי שבוע מלא מעלה את המכפיל.</strong>",
+      side: "bottom",
+      align: "center",
+      popoverClass: "tour-step-level",
     },
   },
   {
