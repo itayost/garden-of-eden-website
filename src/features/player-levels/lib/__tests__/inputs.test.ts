@@ -1,18 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cleanCardInput, isIsoDay, isIsraelNow } from "../inputs";
+import { cleanCardInput, isIsraelNow } from "../inputs";
 import { levelCardView } from "../level-card";
-
-describe("isIsoDay", () => {
-  it("takes a real calendar day only", () => {
-    expect(isIsoDay("2026-12-06")).toBe(true);
-    expect(isIsoDay("2028-02-29")).toBe(true);
-    expect(isIsoDay("2026-02-30")).toBe(false);
-    expect(isIsoDay("2026-13-01")).toBe(false);
-    expect(isIsoDay("2026-12-6")).toBe(false);
-    expect(isIsoDay("2026-12-06T00:00:00Z")).toBe(false);
-    expect(isIsoDay("")).toBe(false);
-  });
-});
 
 describe("isIsraelNow", () => {
   it("needs a day and a minute of that day", () => {

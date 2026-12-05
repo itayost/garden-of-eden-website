@@ -13,7 +13,7 @@ import "server-only";
 import type { Db } from "@/lib/attendance/read";
 import { chunk } from "@/lib/supabase/in-chunks";
 import { addDays } from "@/lib/utils/iso-date";
-import { isIsoDay } from "../inputs";
+import { isValidDateString } from "@/lib/validations/common";
 import { loadJobInput, lastFinishedWeek } from "../queries/job-input";
 import { pointsTable, statusTable, weeksTable } from "../queries/tables";
 import { planLevelRun } from "../run-plan";
@@ -38,7 +38,7 @@ async function writeAll(label: string, rows: readonly object[], write: (slice: o
 }
 
 export async function runLevels(db: Db, today: string): Promise<LevelRunResult> {
-  if (!isIsoDay(today)) throw new Error(`Player levels: not a day: ${today}`);
+  if (!isValidDateString(today)) throw new Error(`Player levels: not a day: ${today}`);
   const currentWeek = weekStartOf(today);
   if (currentWeek < POINTS_FROM_WEEK) return { weeks: [], trainees: 0, pointsRows: 0 };
 

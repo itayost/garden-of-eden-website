@@ -5,7 +5,6 @@
 export {
   AssessmentProgressCharts,
   DateRangeFilter,
-  MiniRatingChart,
   PhysicalMetricChart,
   RatingTrendChart,
 } from "./components";

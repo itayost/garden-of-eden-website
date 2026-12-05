@@ -72,7 +72,10 @@ export function walkStreak(
   }, []);
 }
 
+/** What one training is worth before the multiplier. */
+export const POINTS_PER_TRAINING = 10;
+
 /** Points for `trainings` trainings at a multiplier, rounded to whole points. */
-export function trainingPoints(trainings: number, multiplier: number, perTraining = 10): number {
-  return Math.round(Math.max(0, trainings) * perTraining * multiplier);
+export function trainingPoints(trainings: number, multiplier: number): number {
+  return Math.round(Math.max(0, trainings) * POINTS_PER_TRAINING * multiplier);
 }

@@ -26,13 +26,6 @@ export function enrichAchievement(achievement: UserAchievementRow): AchievementW
 }
 
 /**
- * Calculate total earned points
- */
-export function calculateTotalPoints(achievements: AchievementWithDisplay[]): number {
-  return achievements.reduce((sum, achievement) => sum + achievement.points, 0);
-}
-
-/**
  * Get celebration message for a badge
  */
 export function getBadgeCelebration(badgeType: AchievementBadgeType): BadgeCelebration {

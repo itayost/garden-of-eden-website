@@ -9,7 +9,7 @@
  */
 import type { LevelStatusRow, PointsRow } from "./types";
 import { scoreWeek, weekSource, worthRecording } from "./week-points";
-import { tallyWeek, targetForWeek, trainingsInWeek, weekEndOf, type TraineeWeeks } from "./week-tally";
+import { inWeek, tallyWeek, targetForWeek, trainingsInWeek, weekEndOf, type TraineeWeeks } from "./week-tally";
 
 export interface RunInput {
   /** Finished weeks still to count, oldest first. */
@@ -42,12 +42,11 @@ interface WeekOpen {
   branches: ReadonlySet<string>;
 }
 
-function weekOpen(input: RunInput, week: string): WeekOpen {
-  const all = input.traineeIds.map((id) => input.weeksOf(id));
+function weekOpen(all: readonly TraineeWeeks[], week: string): WeekOpen {
   const trained = all.filter((own) => trainingsInWeek(own.roster, own.arboxDates, week) > 0);
   return {
     anyone: trained.length > 0,
-    arbox: all.some((own) => trainingsInWeek([], own.arboxDates, week) > 0),
+    arbox: all.some((own) => own.arboxDates.some((date) => inWeek(date, week))),
     branches: new Set(trained.flatMap((own) => own.branchIds)),
   };
 }
@@ -65,18 +64,29 @@ function openFor(open: WeekOpen, own: TraineeWeeks): boolean {
   return open.anyone;
 }
 
+function statusChanged(stored: LevelStatusRow | undefined, next: LevelStatusRow): boolean {
+  return (
+    !stored ||
+    stored.streak_weeks !== next.streak_weeks ||
+    stored.through_week !== next.through_week ||
+    stored.week_start !== next.week_start ||
+    stored.week_target !== next.week_target ||
+    stored.week_arbox_dates.join() !== next.week_arbox_dates.join()
+  );
+}
+
 export function planLevelRun(input: RunInput): RunPlan {
-  const open = new Map(input.weeks.map((week) => [week, weekOpen(input, week)]));
-  const perTrainee = input.traineeIds.map((id) => {
-    const own = input.weeksOf(id);
+  const owns = input.traineeIds.map((id) => [id, input.weeksOf(id)] as const);
+  const all = owns.map(([, own]) => own);
+  const open = new Map(input.weeks.map((week) => [week, weekOpen(all, week)]));
+  const perTrainee = owns.map(([id, own]) => {
     const stored = input.statuses.get(id);
     let streak = stored?.streak_weeks ?? 0;
     let through = stored?.through_week ?? null;
     const rows: PointsRow[] = [];
     for (const week of input.weeks) {
       if (through !== null && through >= week) continue;
-      const weekState = open.get(week);
-      const isOpen = weekState ? openFor(weekState, own) : true;
+      const isOpen = openFor(open.get(week)!, own);
       const scored = scoreWeek(streak, tallyWeek(own, week, isOpen));
       if (worthRecording(scored)) {
         rows.push({
@@ -111,7 +121,8 @@ export function planLevelRun(input: RunInput): RunPlan {
   const points = perTrainee.flatMap((t) => t.rows);
   return {
     points,
-    statuses: perTrainee.map((t) => t.status),
+    // Most nights count no week: only a status that moved is written again.
+    statuses: perTrainee.map((t) => t.status).filter((status) => statusChanged(input.statuses.get(status.trainee_id), status)),
     weeks: input.weeks.map((week) => ({
       week_start: week,
       trainees: input.traineeIds.length,

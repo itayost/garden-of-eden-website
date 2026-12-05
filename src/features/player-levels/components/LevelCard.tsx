@@ -26,10 +26,8 @@ export function LevelCard({ view, traineeId }: { view: LevelCardView; traineeId:
   const pending = pendingLine(view);
   const nextStep = nextStepLine(view);
   const boosted = view.multiplier > 1;
-  const weekDots = Array.from({ length: Math.max(view.weekTarget, view.weekTrained) }, (_, i) => ({
-    done: i < view.weekTrained,
-    extra: i >= view.weekTarget,
-  }));
+  // Shown only while the week is short of its target, so one dot per training it asks for.
+  const weekDots = Array.from({ length: view.weekTarget }, (_, i) => ({ done: i < view.weekTrained }));
 
   return (
     <LevelCardFrame>

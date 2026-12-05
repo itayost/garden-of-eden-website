@@ -14,7 +14,7 @@ import type { ArboxEntrance, FreezeSpan, RosterAttendance } from "@/lib/attendan
 import { resolvePlanQueue } from "@/lib/plans/plan-queue";
 import { readAllPages, readInChunks } from "@/lib/supabase/in-chunks";
 import { unique } from "@/lib/utils/collections";
-import { addDays } from "@/lib/utils/iso-date";
+import { addDays, daysBetween } from "@/lib/utils/iso-date";
 import { loadChargeableQueueRows, loadStoredPlans } from "@/features/plans/lib/queries";
 import { loadBranchIdsByProfile } from "@/features/branches/lib/memberships";
 import { weekEndOf, type PlanSpan, type TraineeWeeks } from "../week-tally";
@@ -100,13 +100,11 @@ async function loadArboxByWeek(
   from: string,
   today: string,
 ): Promise<ArboxEntrances> {
-  const reads: ArboxEntrances[] = [];
-  for (let start = from; start <= today; start = addDays(weekEndOf(start), 1)) {
-    const end = weekEndOf(start) < today ? weekEndOf(start) : today;
-    const read = await loadArboxEntrances(profiles, start, end);
-    if (read.failed) return { byProfile: new Map(), failed: true };
-    reads.push(read);
-  }
+  const starts = Array.from({ length: Math.floor(daysBetween(from, today) / 7) + 1 }, (_, i) => addDays(from, i * 7));
+  const reads = await Promise.all(
+    starts.map((start) => loadArboxEntrances(profiles, start, weekEndOf(start) < today ? weekEndOf(start) : today)),
+  );
+  if (reads.some((read) => read.failed)) return { byProfile: new Map(), failed: true };
   const byProfile = new Map<string, ArboxEntrance[]>();
   for (const read of reads) {
     for (const [id, entrances] of read.byProfile) byProfile.set(id, [...(byProfile.get(id) ?? []), ...entrances]);

@@ -4,6 +4,7 @@
  */
 import type { LevelCardView } from "./level-card";
 import { multiplierLabel } from "./level-card";
+import { MULTIPLIER_STEPS, POINTS_PER_TRAINING } from "./streak";
 
 const n = (value: number) => value.toLocaleString("he-IL");
 
@@ -47,17 +48,19 @@ export function pendingLine(view: LevelCardView): string | null {
   return `${n(view.weekPending)} נקודות מהשבוע הזה ייכנסו ביום ראשון`;
 }
 
-/** "How do I earn points", for the card's fold. */
+/** "How do I earn points", for the card's fold, built from the scoring constants. */
 export function howItWorks(weekTarget: number): string[] {
+  const steps = MULTIPLIER_STEPS.slice(1)
+    .map((step, i) => (i === 0 ? `${step.fromWeeks} שבועות מלאים ברצף מעלים את המכפיל: פי ${step.multiplier}` : `אחרי ${step.fromWeeks} פי ${step.multiplier}`))
+    .join(", ");
+  const short = weekTarget > 1 ? "שבוע עם פחות אימונים מזה" : "שבוע בלי אימונים";
   return [
-    "כל אימון שווה 10 נקודות, כפול המכפיל.",
+    `כל אימון שווה ${POINTS_PER_TRAINING} נקודות, כפול המכפיל.`,
     weekTarget > 1
       ? `שבוע מלא: ${weekTarget} אימונים בשבוע (ראשון עד שבת).`
       : "שבוע מלא: לפחות אימון אחד בשבוע (ראשון עד שבת).",
-    "4 שבועות מלאים ברצף מעלים את המכפיל: פי 1.2, אחרי 8 פי 1.5, אחרי 12 פי 2.",
-    weekTarget > 1
-      ? "שבוע עם פחות אימונים מזה מוריד את המכפיל שלב אחד, ורצף של פחות מ-4 שבועות מתאפס. שבוע בהקפאה, שהמועדון סגור או שאימון בוטל על ידי הצוות לא שובר את הרצף."
-      : "שבוע בלי אימונים מוריד את המכפיל שלב אחד, ורצף של פחות מ-4 שבועות מתאפס. שבוע בהקפאה, שהמועדון סגור או שאימון בוטל על ידי הצוות לא שובר את הרצף.",
+    `${steps}.`,
+    `${short} מוריד את המכפיל שלב אחד, ורצף של פחות מ-${MULTIPLIER_STEPS[1].fromWeeks} שבועות מתאפס. שבוע בהקפאה, שהמועדון סגור או שאימון בוטל על ידי הצוות לא שובר את הרצף.`,
     "הנקודות של השבוע נכנסות ביום ראשון בבוקר, והן מעלות רמה.",
   ];
 }

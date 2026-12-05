@@ -327,13 +327,6 @@ export function getBadgesByCategory(category: BadgeCategory): BadgeConfig[] {
 }
 
 /**
- * Calculate total possible points
- */
-export function getTotalPossiblePoints(): number {
-  return Object.values(BADGE_CONFIGS).reduce((sum, badge) => sum + badge.points, 0);
-}
-
-/**
  * Categories nothing grants any more: Assessments stopped granting badges
  * when player levels came in. Earned ones stay on show; none is offered as
  * locked or counted toward the collection.

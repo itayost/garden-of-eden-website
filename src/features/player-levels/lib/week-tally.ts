@@ -32,10 +32,9 @@ export function completedWeeks(firstWeek: string, today: string, limit: number):
   return weeks;
 }
 
-const inWeek = (date: string, weekStart: string) => date >= weekStart && date <= weekEndOf(weekStart);
+export const inWeek = (date: string, weekStart: string) => date >= weekStart && date <= weekEndOf(weekStart);
 
-/** Whether a Roster row is a training the Trainee came to. */
-export const attended = (row: RosterAttendance) => row.counts && !row.lateCancel;
+import { attended } from "@/lib/attendance/roster-row";
 
 /** Whether the row's training has started by `now`: a later booking today is not a training yet. */
 export function startedBy(row: RosterAttendance, now: IsraelNow): boolean {

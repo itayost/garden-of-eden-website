@@ -7,6 +7,7 @@
  */
 import { WEEKLY_CAP, WEEKLY_CAP_KINDS } from "@/lib/schedule/booking-rules";
 import type { PlanKind } from "@/types/plans";
+import type { WeekOutcome } from "./streak";
 
 export function weeklyTarget(runningKind: PlanKind | null): number {
   if (runningKind && WEEKLY_CAP_KINDS.includes(runningKind)) return WEEKLY_CAP;
@@ -18,7 +19,7 @@ export function weekOutcome(input: {
   trained: number;
   target: number;
   excused: boolean;
-}): "met" | "missed" | "excused" {
+}): WeekOutcome {
   if (input.trained >= input.target) return "met";
   return input.excused ? "excused" : "missed";
 }
