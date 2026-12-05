@@ -23,7 +23,7 @@ export const MAX_PER_RUN = 40;
 /** A sensitive entry of this many days up to the run marks the proposals. */
 export const SENSITIVE_LOOKBACK_DAYS = 14;
 
-/** An Assessment as the job reads it; `changedAt` is the snapshot's `computed_at`, else `created_at`. */
+/** An Assessment as the job reads it; `changedAt` is its `updated_at`, stamped by the database on every write. */
 export interface DueRow {
   id: string;
   traineeId: string;
