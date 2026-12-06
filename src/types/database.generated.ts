@@ -3085,6 +3085,106 @@ export type Database = {
           },
         ]
       }
+      player_level_status: {
+        Row: {
+          streak_weeks: number
+          through_week: string | null
+          trainee_id: string
+          updated_at: string
+          week_arbox_dates: string[]
+          week_start: string | null
+          week_target: number
+        }
+        Insert: {
+          streak_weeks?: number
+          through_week?: string | null
+          trainee_id: string
+          updated_at?: string
+          week_arbox_dates?: string[]
+          week_start?: string | null
+          week_target?: number
+        }
+        Update: {
+          streak_weeks?: number
+          through_week?: string | null
+          trainee_id?: string
+          updated_at?: string
+          week_arbox_dates?: string[]
+          week_start?: string | null
+          week_target?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_level_status_trainee_id_fkey"
+            columns: ["trainee_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      player_level_weeks: {
+        Row: {
+          finished_at: string
+          rows_written: number
+          trainees: number
+          week_start: string
+        }
+        Insert: {
+          finished_at?: string
+          rows_written?: number
+          trainees?: number
+          week_start: string
+        }
+        Update: {
+          finished_at?: string
+          rows_written?: number
+          trainees?: number
+          week_start?: string
+        }
+        Relationships: []
+      }
+      player_points: {
+        Row: {
+          created_at: string
+          detail: Json
+          earned_on: string
+          id: string
+          kind: string
+          points: number
+          source: string
+          trainee_id: string
+        }
+        Insert: {
+          created_at?: string
+          detail?: Json
+          earned_on: string
+          id?: string
+          kind: string
+          points: number
+          source: string
+          trainee_id: string
+        }
+        Update: {
+          created_at?: string
+          detail?: Json
+          earned_on?: string
+          id?: string
+          kind?: string
+          points?: number
+          source?: string
+          trainee_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_points_trainee_id_fkey"
+            columns: ["trainee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       player_rating_snapshots: {
         Row: {
           age_group: string | null

@@ -58,9 +58,6 @@ export function AchievementBadge({
           <p className="text-xs text-muted-foreground mt-1">
             הושג ב-{formatUnlockedDate(achievement.unlocked_at)}
           </p>
-          <p className={cn("text-xs font-medium mt-1", colors.text)}>
-            +{achievement.points} נקודות
-          </p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>

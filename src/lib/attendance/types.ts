@@ -13,6 +13,11 @@ export interface RosterAttendance {
   /** rowCounts() of the row, worked out by the loader; a recorded removal never counts. */
   counts: boolean;
   lateCancel: boolean;
+  /**
+   * Booked (not cancelled or removed) on a Slot staff Called off: charged
+   * nobody, attended by nobody. The loader always sets it; absent reads false.
+   */
+  calledOff?: boolean;
   /** The Slot's trainers by their first word, in the Slot's order. */
   trainerFirstNames: string[];
 }

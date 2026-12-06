@@ -6,7 +6,6 @@ import {
   writeRatingSnapshot,
 } from "@/features/player-assessments/lib/snapshot";
 import type { AgeGroupProfile } from "@/lib/age-group-override";
-import { grantAssessmentBadges } from "@/features/achievements/lib/actions/grant-assessment-badges";
 import type { PlayerAssessment } from "@/types/assessment";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +15,6 @@ export const maxDuration = 60;
 /**
  * Daily orphan-snapshot catcher.
  * Finds assessments without a corresponding snapshot row and computes one.
- * Also grants any retroactive badges (preCelebrated=true).
  */
 export async function GET(request: Request) {
   const authHeader = request.headers.get("authorization");
@@ -60,10 +58,7 @@ export async function GET(request: Request) {
   let processed = 0;
   for (const a of missing) {
     const result = await writeRatingSnapshot(supabase, a, profileByUser.get(a.user_id) ?? null);
-    if (result.ok) {
-      await grantAssessmentBadges(supabase, a, { preCelebrated: true });
-      processed++;
-    }
+    if (result.ok) processed++;
   }
   return NextResponse.json({ ok: true, processed, found: missing.length });
 }
