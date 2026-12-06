@@ -25,7 +25,11 @@ import {
   Pencil,
   Target,
   MessageSquare,
+  StickyNote,
+  Star,
 } from "lucide-react";
+import { israelToday } from "@/lib/utils/tasks";
+import { isEditableReportDate } from "@/lib/shift-report/report-date";
 import type { TrainerShiftReport } from "@/types/database";
 import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
 
@@ -235,6 +239,7 @@ export default async function ShiftReportDetailPage({ params }: ShiftReportDetai
       for (const tid of Object.keys(perTrainee)) allTraineeIds.add(tid);
     }
   }
+  for (const tid of report.training_star_ids ?? []) allTraineeIds.add(tid);
 
   // Resolve trainee names with the service-role client. The page is reachable by both
   // admins and trainers, but RLS lets trainers read only their own profile — so a
@@ -258,8 +263,8 @@ export default async function ShiftReportDetailPage({ params }: ShiftReportDetai
   }
 
   const isOwner = currentUser.id === report.trainer_id;
-  const today = new Date().toISOString().split("T")[0];
-  const canEdit = isOwner && report.report_date === today;
+  // The form takes the last REPORT_WINDOW_DAYS Israel days only.
+  const canEdit = isOwner && isEditableReportDate(report.report_date, israelToday());
 
   return (
     <div className="space-y-6">
@@ -284,7 +289,7 @@ export default async function ShiftReportDetailPage({ params }: ShiftReportDetai
         <div className="flex gap-2">
           {canEdit && (
             <Button variant="outline" asChild>
-              <Link href="/admin/end-of-shift">
+              <Link href={`/admin/end-of-shift?date=${report.report_date}`}>
                 <Pencil className="ml-2 h-4 w-4" />
                 עריכה
               </Link>
@@ -438,44 +443,23 @@ export default async function ShiftReportDetailPage({ params }: ShiftReportDetai
               legacyDetails={report.mental_state_details}
               traineeMap={traineeMap}
             />
-            <Separator />
-            <PerTraineeCategoriesSection
-              label="תלונות על אימון"
-              isYes={report.has_complaints}
-              perTrainee={report.complaints_per_trainee}
-              legacyTraineeIds={report.complaints_trainee_ids}
-              legacyDetails={report.complaints_details}
-              traineeMap={traineeMap}
-            />
-            <Separator />
-            <PerTraineeCategoriesSection
-              label="תשומת לב לא מספקת"
-              isYes={report.has_insufficient_attention}
-              perTrainee={report.insufficient_attention_per_trainee}
-              legacyTraineeIds={report.insufficient_attention_trainee_ids}
-              legacyDetails={report.insufficient_attention_details}
-              traineeMap={traineeMap}
-            />
-            <Separator />
-            <PerTraineeCategoriesSection
-              label="מועמד לתוכנית PRO"
-              isYes={report.has_pro_candidates}
-              perTrainee={report.pro_candidates_per_trainee}
-              legacyTraineeIds={report.pro_candidates_trainee_ids}
-              legacyDetails={report.pro_candidates_details}
-              traineeMap={traineeMap}
-            />
-            <Separator />
-            <PerTraineeCategoriesSection
-              label="כישורים חברתיים"
-              isYes={report.has_social_skills}
-              perTrainee={report.social_skills_per_trainee}
-              legacyTraineeIds={report.social_skills_trainee_ids}
-              legacyDetails={report.social_skills_details}
-              traineeMap={traineeMap}
-            />
           </CardContent>
         </Card>
+
+        {/* Training stars: 1 to 2 per report since the two-step form */}
+        {(report.training_star_ids ?? []).length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Star className="h-5 w-5" />
+                כוכבי האימון
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <TraineeNames ids={report.training_star_ids} traineeMap={traineeMap} />
+            </CardContent>
+          </Card>
+        )}
 
         {/* Step 4: Parents */}
         <Card>
@@ -487,7 +471,7 @@ export default async function ShiftReportDetailPage({ params }: ShiftReportDetai
           </CardHeader>
           <CardContent className="space-y-1">
             <ReportSection
-              label="הורה חיפש איש צוות"
+              label="הורים או מבקרים"
               isYes={report.has_parent_seeking_staff}
               details={report.parent_seeking_details}
               traineeMap={traineeMap}
@@ -564,15 +548,6 @@ export default async function ShiftReportDetailPage({ params }: ShiftReportDetai
           </CardHeader>
           <CardContent className="space-y-1">
             <PerTraineeCategoriesSection
-              label="הודעת שיעורי בית"
-              isYes={report.has_homework}
-              perTrainee={report.homework_per_trainee}
-              legacyTraineeIds={report.homework_trainee_ids}
-              legacyDetails={report.homework_details}
-              traineeMap={traineeMap}
-            />
-            <Separator />
-            <PerTraineeCategoriesSection
               label="פידבק וידאו להורים"
               isYes={report.has_video_feedback}
               perTrainee={report.video_feedback_per_trainee}
@@ -591,6 +566,21 @@ export default async function ShiftReportDetailPage({ params }: ShiftReportDetai
             />
           </CardContent>
         </Card>
+
+        {/* Last: the coach's own notes */}
+        {report.trainer_notes && (
+          <Card className="md:col-span-2">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <StickyNote className="h-5 w-5" />
+                הערות המאמן
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm whitespace-pre-wrap">{report.trainer_notes}</p>
+            </CardContent>
+          </Card>
+        )}
       </div>
     </div>
   );

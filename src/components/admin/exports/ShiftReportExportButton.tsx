@@ -77,11 +77,6 @@ export function ShiftReportExportButton({
         const workedOnPerTraineeText = formatPerTrainee(s.worked_on_per_trainee as PerTraineeJsonb);
         const achievementsPerTraineeText = formatPerTrainee(s.achievements_per_trainee as PerTraineeJsonb);
         const mentalStatePerTraineeText = formatPerTrainee(s.mental_state_per_trainee as PerTraineeJsonb);
-        const complaintsPerTraineeText = formatPerTrainee(s.complaints_per_trainee as PerTraineeJsonb);
-        const insufficientAttentionPerTraineeText = formatPerTrainee(s.insufficient_attention_per_trainee as PerTraineeJsonb);
-        const proCandidatesPerTraineeText = formatPerTrainee(s.pro_candidates_per_trainee as PerTraineeJsonb);
-        const socialSkillsPerTraineeText = formatPerTrainee(s.social_skills_per_trainee as PerTraineeJsonb);
-        const homeworkPerTraineeText = formatPerTrainee(s.homework_per_trainee as PerTraineeJsonb);
         const videoFeedbackPerTraineeText = formatPerTrainee(s.video_feedback_per_trainee as PerTraineeJsonb);
         const praisePerTraineeText = formatPerTrainee(s.praise_per_trainee as PerTraineeJsonb);
 
@@ -116,33 +111,15 @@ export function ShiftReportExportButton({
           "שמות - מצב נפשי": resolveNames(s.mental_state_trainee_ids),
           "פרטי מצב נפשי": s.mental_state_details ?? "",
           "מצב נפשי לפי מתאמן": mentalStatePerTraineeText,
-          "תלונות": yesNo(s.has_complaints),
-          "שמות - תלונות": resolveNames(s.complaints_trainee_ids),
-          "פרטי תלונות": s.complaints_details ?? "",
-          "תלונות לפי מתאמן": complaintsPerTraineeText,
-          "תשומת לב לא מספקת": yesNo(s.has_insufficient_attention),
-          "שמות - תשומת לב": resolveNames(s.insufficient_attention_trainee_ids),
-          "פרטי תשומת לב": s.insufficient_attention_details ?? "",
-          "תשומת לב לפי מתאמן": insufficientAttentionPerTraineeText,
-          "מועמד PRO": yesNo(s.has_pro_candidates),
-          "שמות - PRO": resolveNames(s.pro_candidates_trainee_ids),
-          "פרטי PRO": s.pro_candidates_details ?? "",
-          "PRO לפי מתאמן": proCandidatesPerTraineeText,
-          "כישורים חברתיים": yesNo(s.has_social_skills),
-          "שמות - כישורים חברתיים": resolveNames(s.social_skills_trainee_ids),
-          "פרטי כישורים חברתיים": s.social_skills_details ?? "",
-          "כישורים חברתיים לפי מתאמן": socialSkillsPerTraineeText,
-          "שיעורי בית": yesNo(s.has_homework),
-          "שמות - שיעורי בית": resolveNames(s.homework_trainee_ids),
-          "שיעורי בית לפי מתאמן": homeworkPerTraineeText,
           "פידבק וידאו להורים": yesNo(s.has_video_feedback),
           "שמות - פידבק וידאו": resolveNames(s.video_feedback_trainee_ids),
           "פידבק וידאו לפי מתאמן": videoFeedbackPerTraineeText,
           "פרגון": yesNo(s.has_praise),
           "שמות - פרגון": resolveNames(s.praise_trainee_ids),
           "פרגון לפי מתאמן": praisePerTraineeText,
-          "הורה חיפש צוות": yesNo(s.has_parent_seeking_staff),
-          "פרטי הורה": s.parent_seeking_details ?? "",
+          "כוכבי אימון": resolveNames(s.training_star_ids),
+          "הורים או מבקרים": yesNo(s.has_parent_seeking_staff),
+          "פרטי הורים או מבקרים": s.parent_seeking_details ?? "",
           "מבקרים חיצוניים": yesNo(s.has_external_visitors),
           "פרטי מבקרים": s.external_visitors_details ?? "",
           "תלונות הורים": yesNo(s.has_parent_complaints),
@@ -151,6 +128,7 @@ export function ShiftReportExportButton({
           "סיבת אי-ניקיון": s.facility_not_clean_reason ?? "",
           "ניקיון נעשה": yesNo(s.facility_cleaned_scheduled),
           "סיבת אי-ניקיון מתוזמן": s.facility_not_cleaned_reason ?? "",
+          "הערות המאמן": s.trainer_notes ?? "",
           "תאריך הגשה": formatDateHebrew(s.submitted_at),
         };
       });

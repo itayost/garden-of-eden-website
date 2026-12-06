@@ -100,7 +100,7 @@ export function readingSeconds(text: string): number {
   return Math.round(Math.min(MAX_SECONDS, Math.max(MIN_SECONDS, seconds)) * 10) / 10;
 }
 
-/** The week's marks: the coaches' categories and Quick tags, then the known topics worked on. */
+/** The week's marks: the coaches' categories, then the known topics worked on. */
 function weekMarks(sheet: FactSheet): string[] {
   const topics: readonly string[] = WORK_TOPICS;
   return distinct([

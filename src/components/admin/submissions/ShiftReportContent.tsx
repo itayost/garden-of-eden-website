@@ -161,8 +161,6 @@ export function ShiftReportContent({
                     <FlagBadge active={report.has_injuries} label="פציעה" />
                     <FlagBadge active={report.has_discipline_issues} label="משמעת" />
                     <FlagBadge active={report.has_poor_mental_state} label="מצב נפשי" />
-                    <FlagBadge active={report.has_complaints} label="תלונות" />
-                    <FlagBadge active={report.has_pro_candidates} label="PRO" />
                     <FlagBadge active={!report.facility_left_clean} label="ניקיון" />
                     <FlagBadge
                       active={report.has_worked_on_focus}
@@ -172,8 +170,6 @@ export function ShiftReportContent({
                     {!report.has_injuries &&
                       !report.has_discipline_issues &&
                       !report.has_poor_mental_state &&
-                      !report.has_complaints &&
-                      !report.has_pro_candidates &&
                       report.facility_left_clean && (
                         <Badge variant="secondary" className="text-xs">תקין</Badge>
                       )}
@@ -210,8 +206,6 @@ export function ShiftReportContent({
                           <FlagBadge active={report.has_injuries} label="פציעה" />
                           <FlagBadge active={report.has_discipline_issues} label="משמעת" />
                           <FlagBadge active={report.has_poor_mental_state} label="מצב נפשי" />
-                          <FlagBadge active={report.has_complaints} label="תלונות" />
-                          <FlagBadge active={report.has_pro_candidates} label="PRO" />
                           <FlagBadge active={!report.facility_left_clean} label="ניקיון" />
                           <FlagBadge
                             active={report.has_worked_on_focus}
@@ -221,8 +215,6 @@ export function ShiftReportContent({
                           {!report.has_injuries &&
                             !report.has_discipline_issues &&
                             !report.has_poor_mental_state &&
-                            !report.has_complaints &&
-                            !report.has_pro_candidates &&
                             report.facility_left_clean && (
                               <Badge variant="secondary" className="text-xs">תקין</Badge>
                             )}

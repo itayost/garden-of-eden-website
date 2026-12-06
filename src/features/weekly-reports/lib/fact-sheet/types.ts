@@ -10,7 +10,6 @@
 
 import type { Checkin } from "@/features/checkins/lib/checkin";
 import type { NutritionMeasurementRow, SleepRange } from "@/features/nutrition/types";
-import type { QuickTagKey } from "@/features/quick-tags/lib/tags";
 import type { ArboxEntrance, RosterAttendance } from "@/lib/attendance/types";
 import type { GroupStats } from "@/lib/assessment-to-rating";
 import type { Gender } from "@/lib/profile/gender";
@@ -53,18 +52,6 @@ export const MISSING_GENDER_HOLD: HoldReason = { code: "missing_gender", text: "
 // ---------------------------------------------------------------------------
 // The input: one Trainee, one Report week
 // ---------------------------------------------------------------------------
-
-export interface WeekTag {
-  slotId: string;
-  date: string;
-  tag: QuickTagKey;
-}
-
-export interface WeekNote {
-  slotId: string;
-  date: string;
-  note: string;
-}
 
 export interface WeekExercise {
   name: string;
@@ -116,8 +103,6 @@ export interface TraineeWeekInput {
   /** The week's Shift reports that name the Trainee. */
   shiftReports: ShiftReportForNotes[];
   sessions: WeekSession[];
-  tags: WeekTag[];
-  notes: WeekNote[];
   checkins: Checkin[];
   preForms: { date: string; sleepRange: SleepRange | null }[];
   postForms: { date: string; difficulty: number | null; satisfaction: number | null }[];

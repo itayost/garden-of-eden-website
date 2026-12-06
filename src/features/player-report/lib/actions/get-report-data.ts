@@ -83,11 +83,6 @@ export async function getReportData(
       "worked_on_trainee_ids, worked_on_details, worked_on_per_trainee, " +
       "achievements_trainee_ids, achievements_details, achievements_per_trainee, " +
       "mental_state_trainee_ids, mental_state_details, mental_state_per_trainee, " +
-      "complaints_trainee_ids, complaints_details, complaints_per_trainee, " +
-      "insufficient_attention_trainee_ids, insufficient_attention_details, insufficient_attention_per_trainee, " +
-      "pro_candidates_trainee_ids, pro_candidates_details, pro_candidates_per_trainee, " +
-      "has_social_skills, social_skills_trainee_ids, social_skills_details, social_skills_per_trainee, " +
-      "homework_trainee_ids, homework_details, homework_per_trainee, " +
       "video_feedback_trainee_ids, video_feedback_details, video_feedback_per_trainee, " +
       "praise_trainee_ids, praise_details, praise_per_trainee"
     )
@@ -100,7 +95,7 @@ export async function getReportData(
     (shiftReports ?? []) as unknown as ShiftReportForNotes[],
     userId,
   );
-  const { strengths, weaknesses, socialSkills } = categorizeNotes(notes);
+  const { strengths, weaknesses } = categorizeNotes(notes);
 
   // Fetch attendance from Arbox (graceful fallback)
   let attendance: TraineeAttendance | null = null;
@@ -152,7 +147,9 @@ export async function getReportData(
       attendance,
       strengths,
       weaknesses,
-      socialSkills,
+      // No coach report question feeds this section any more; staff fill it
+      // in by hand in the report editor.
+      socialSkills: [],
       latestSummary: latestSummary ?? null,
     },
   };

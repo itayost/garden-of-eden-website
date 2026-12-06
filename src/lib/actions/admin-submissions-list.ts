@@ -295,6 +295,7 @@ export async function resolveTraineeNamesForExport(
         for (const id of Object.keys(perTrainee)) allIds.add(id);
       }
     }
+    for (const id of report.training_star_ids ?? []) allIds.add(id);
   }
 
   if (allIds.size === 0) return {};
