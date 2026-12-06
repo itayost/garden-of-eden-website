@@ -51,7 +51,7 @@ export interface QueueRow {
   parentOpened: boolean;
   playerOpened: boolean;
   editRatio: number | null;
-  /** A Shift report, Quick tag or note of the week arrived after the text was written. */
+  /** A Shift report of the week arrived after the text was written. */
   newData: boolean;
   /** The absent list only: the last day the Trainee trained (Roster), else null. */
   lastTrainedOn: string | null;

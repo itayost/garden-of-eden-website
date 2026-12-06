@@ -1,17 +1,14 @@
 // scripts/backfill-rating-snapshots.ts
 //
 // One-time backfill: for every non-deleted player_assessments row, write a
-// player_rating_snapshots row and grant any retroactive badges (silently —
-// preCelebrated = true).
+// player_rating_snapshots row. Assessments no longer grant badges.
 //
-// Idempotent: UPSERTs the snapshot keyed on assessment_id; UNIQUE constraint
-// on user_achievements absorbs duplicate grants.
+// Idempotent: UPSERTs the snapshot keyed on assessment_id.
 //
 // Usage: npx tsx scripts/backfill-rating-snapshots.ts [--dry-run]
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "fs";
 import { AGE_GROUP_PROFILE_COLUMNS, writeRatingSnapshot } from "../src/features/player-assessments/lib/snapshot";
-import { grantAssessmentBadges } from "../src/features/achievements/lib/actions/grant-assessment-badges";
 import type { PlayerAssessment } from "../src/types/assessment";
 
 const dryRun = process.argv.includes("--dry-run");
@@ -43,7 +40,6 @@ async function main() {
   if (pErr) throw pErr;
 
   let snapshotCount = 0;
-  let badgeUserCount = 0;
   let userCount = 0;
 
   for (const p of profiles ?? []) {
@@ -71,14 +67,11 @@ async function main() {
       else if (result.reason !== "no_age_group" && result.reason !== "no_benchmarks") {
         console.error(`snapshot failed for assessment ${a.id}:`, result.reason);
       }
-      // Grant badges using the snapshots we just wrote.
-      await grantAssessmentBadges(supabase, a, { preCelebrated: true });
     }
-    badgeUserCount++;
     if (userCount % 25 === 0) console.log(`processed ${userCount} users`);
   }
 
-  console.log(`Done. ${snapshotCount} snapshots ${dryRun ? "would be written" : "written"}, ${badgeUserCount} users processed for badges.`);
+  console.log(`Done. ${snapshotCount} snapshots ${dryRun ? "would be written" : "written"}, ${userCount} users processed.`);
 }
 
 main().catch((e) => {

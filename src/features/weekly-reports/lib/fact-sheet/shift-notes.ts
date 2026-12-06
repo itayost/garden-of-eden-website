@@ -22,7 +22,7 @@ import type { HoldReason, ProgressFact, WorkedOnFact } from "./types";
 
 export type CategoryColumn = (typeof CATEGORY_COLUMNS)[number];
 
-const PROGRESS_TYPES: readonly NoteCategoryType[] = ["achievements", "homework", "video_feedback", "praise"];
+const PROGRESS_TYPES: readonly NoteCategoryType[] = ["achievements", "video_feedback", "praise"];
 
 function idsOf(report: ShiftReportForNotes, column: CategoryColumn): string[] {
   const ids: unknown = report[column.traineeIdsKey];

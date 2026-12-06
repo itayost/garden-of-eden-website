@@ -10,20 +10,16 @@ export interface ReportBulletItem {
 interface CategorizedNotes {
   readonly strengths: readonly ReportBulletItem[];
   readonly weaknesses: readonly ReportBulletItem[];
-  readonly socialSkills: readonly ReportBulletItem[];
 }
 
-const STRENGTH_CATEGORIES = new Set(["achievements", "pro_candidates"]);
+const STRENGTH_CATEGORIES = new Set(["achievements"]);
 const WEAKNESS_CATEGORIES = new Set([
   "limitations",
   "injuries",
   "discipline",
   "mental_state",
-  "complaints",
-  "insufficient_attention",
   "worked_on",
 ]);
-const SOCIAL_CATEGORIES = new Set(["social_skills"]);
 
 export function categorizeNotes(
   reportNotes: readonly TraineeReportNotes[],
@@ -44,6 +40,5 @@ export function categorizeNotes(
   return {
     strengths: allItems.filter((i) => STRENGTH_CATEGORIES.has(i.category)),
     weaknesses: allItems.filter((i) => WEAKNESS_CATEGORIES.has(i.category)),
-    socialSkills: allItems.filter((i) => SOCIAL_CATEGORIES.has(i.category)),
   };
 }

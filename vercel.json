@@ -64,6 +64,10 @@
     {
       "path": "/api/cron/goal-proposals",
       "schedule": "15 4 * * *"
+    },
+    {
+      "path": "/api/cron/player-levels",
+      "schedule": "45 4 * * *"
     }
   ]
 }

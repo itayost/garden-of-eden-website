@@ -36,9 +36,17 @@ export function useFormDraft<TFormData extends FieldValues>(
     formId,
     expiryDays = DEFAULT_EXPIRY_DAYS,
     autoSaveInterval = DEFAULT_AUTO_SAVE_INTERVAL,
+    staleBefore,
   } = options;
 
-  const [initialDraft] = useState(() => loadDraft<TFormData>(formId));
+  const [initialDraft] = useState(() => {
+    const stored = loadDraft<TFormData>(formId);
+    if (stored && staleBefore !== undefined && stored.metadata.savedAt < staleBefore) {
+      removeDraft(formId);
+      return null;
+    }
+    return stored;
+  });
   const hasInitialDraft = !!initialDraft;
 
   const [isDraftAvailable, setIsDraftAvailable] = useState(hasInitialDraft);
@@ -114,6 +122,7 @@ export function useFormDraft<TFormData extends FieldValues>(
       // Clear existing timer
       if (autoSaveTimerRef.current) {
         clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
       }
 
       // Check if there's meaningful data to save
@@ -134,6 +143,7 @@ export function useFormDraft<TFormData extends FieldValues>(
 
       // Set new timer for debounced save
       autoSaveTimerRef.current = setTimeout(() => {
+        autoSaveTimerRef.current = null;
         const currentValues = form.getValues();
         saveDraft(formId, currentValues, expiryDays);
         setLastSaved(new Date());
@@ -144,8 +154,13 @@ export function useFormDraft<TFormData extends FieldValues>(
 
     return () => {
       subscription.unsubscribe();
+      // Leaving the page (or switching to another draft) writes a pending
+      // save at once instead of dropping up to autoSaveInterval of typing.
+      // clearDraft() cancels the timer first, so a submitted form stays cleared.
       if (autoSaveTimerRef.current) {
         clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+        saveDraft(formId, form.getValues(), expiryDays);
       }
     };
   }, [form, formId, expiryDays, autoSaveInterval]);

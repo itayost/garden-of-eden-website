@@ -10,7 +10,7 @@ import type { createClient } from "@/lib/supabase/server";
 import { SLOT_SELECT_WITH_TRAINEES, type ScheduleSlot } from "@/types/schedule";
 
 /**
- * The Slot checks every roster edit and Quick tag shares: load a Slot the
+ * The Slot checks every roster edit shares: load a Slot the
  * caller may write in its branch, and decide who may correct one that already
  * happened. Server only, and kept out of the "use server" files on purpose:
  * an export there would be callable from the browser.

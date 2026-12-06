@@ -1,33 +1,18 @@
 /**
- * Attendance, Training sessions and Quick tags of one Report week, as Fact
- * sheet items and Holds. Pure.
- *
- * A caution Quick tag holds the report and removes that Slot's note from the
- * sheet, since the note may describe the pain. A note on a Slot with no
- * positive tag is not used either: nothing says it is good news.
+ * Attendance and Training sessions of one Report week, as Fact sheet items.
+ * Pure.
  */
 
-import { QUICK_TAGS, isCautionTag } from "@/features/quick-tags/lib/tags";
 import type { ArboxEntrance, RosterAttendance } from "@/lib/attendance/types";
 import { hebrewWeekday } from "@/lib/utils/date";
-import { byDate, distinct, firstWord, holdDate, textOrNull } from "./format";
+import { byDate, distinct, firstWord, textOrNull } from "./format";
 import type {
   AttendanceDay,
   FactSheet,
-  HoldReason,
-  ProgressFact,
   WeekExercise,
-  WeekNote,
   WeekSession,
-  WeekTag,
   WorkedOnFact,
 } from "./types";
-
-const TAG_ORDER: readonly string[] = QUICK_TAGS.map((tag) => tag.key);
-
-function tagLabel(key: string): string | null {
-  return QUICK_TAGS.find((tag) => tag.key === key)?.label ?? null;
-}
 
 /** Distinct, non-blank values joined by commas, or null. */
 function joined(values: readonly (string | null)[]): string | null {
@@ -94,45 +79,4 @@ export function sessionFacts(sessions: readonly WeekSession[]): WorkedOnFact[] {
     const items = session.exercises.map(exerciseLine).filter((line): line is string => line !== null);
     return items.length === 0 ? [] : [{ date: session.date, source: "אימון אישי", items }];
   });
-}
-
-function slotFacts(slotTags: readonly WeekTag[], note: WeekNote | undefined): {
-  progress: ProgressFact[];
-  holds: HoldReason[];
-} {
-  const date = slotTags[0]?.date ?? "";
-  const caution = slotTags.filter((t) => isCautionTag(t.tag));
-  const positive = distinct(
-    slotTags
-      .filter((t) => !isCautionTag(t.tag) && TAG_ORDER.includes(t.tag))
-      .map((t) => t.tag)
-      .sort((a, b) => TAG_ORDER.indexOf(a) - TAG_ORDER.indexOf(b)),
-  );
-  const holds = caution.map(
-    (t): HoldReason => ({ code: "sensitive", text: `תגית ${tagLabel(t.tag) ?? t.tag} מ-${holdDate(t.date)}` }),
-  );
-  const details = caution.length > 0 ? null : textOrNull(note?.note);
-  const categories = positive.map(tagLabel).filter((label): label is string => label !== null);
-  const progress: ProgressFact[] =
-    categories.length === 0
-      ? []
-      : [{ date, source: "תגיות מהאימון", label: "תגיות המאמן", details, categories }];
-  return { progress, holds };
-}
-
-/** Positive Quick tags per Slot with its note; caution tags hold. */
-export function tagFacts(
-  tags: readonly WeekTag[],
-  notes: readonly WeekNote[],
-): { progress: ProgressFact[]; holds: HoldReason[] } {
-  const slots = distinct(tags.map((t) => t.slotId)).map((slotId) =>
-    slotFacts(
-      tags.filter((t) => t.slotId === slotId),
-      notes.find((n) => n.slotId === slotId),
-    ),
-  );
-  return {
-    progress: byDate(slots.flatMap((s) => s.progress)),
-    holds: slots.flatMap((s) => s.holds),
-  };
 }

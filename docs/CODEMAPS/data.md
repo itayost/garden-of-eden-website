@@ -38,7 +38,7 @@ Snapshot keyed 1:1 on assessment_id; never recomputed on read.
 | Table | Key Columns |
 |-------|-------------|
 | `trainer_shifts` | id, trainer_id → auth.users, trainer_name, start_time, end_time, auto_ended, flagged_for_review, other_purpose_minutes INTEGER DEFAULT 0, other_purpose_category TEXT (enum: תזונה\|שימור לקוחות\|ישיבות…\|אדמיניסטרציה\|שיווק ותוכן\|תחזוקת מתקן; paired CHECK: both set or both null), updated_at (auto-trigger) |
-| `trainer_shift_reports` | id, trainer_id, report_date DATE; JSONB *_per_trainee columns for: new_trainees, discipline, injuries, limitations, mental_state, complaints, insufficient_attention, pro_candidates, social_skills, homework, video_feedback, praise; each section: has_<k> BOOL + <k>_trainee_ids UUID[] + <k>_details TEXT + <k>_per_trainee JSONB |
+| `trainer_shift_reports` | id, trainer_id, report_date DATE; JSONB *_per_trainee columns for: new_trainees, discipline, injuries, limitations, worked_on, achievements, mental_state, video_feedback, praise; each section: has_<k> BOOL + <k>_trainee_ids UUID[] + <k>_details TEXT + <k>_per_trainee JSONB; trainer_notes TEXT (free text, last field) |
 | `shift_change_requests` | id, trainer_id, trainer_name, request_type ENUM(edit\|retro_add), target_shift_id → trainer_shifts, original/requested start/end times, reason, status ENUM(pending\|approved\|rejected\|cancelled), decided_by, decided_at, decision_note, applied_shift_id → trainer_shifts, updated_at (auto-trigger) |
 | `failed_shift_syncs` | id, trainer_id, error details, created_at |
 
