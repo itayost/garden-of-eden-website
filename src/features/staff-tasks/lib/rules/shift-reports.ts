@@ -1,4 +1,5 @@
 import { addDays } from "@/lib/utils/iso-date";
+import { REPORT_WINDOW_DAYS } from "@/lib/shift-report/report-date";
 import { israelDateStr } from "@/lib/utils/israel-time";
 
 /**
@@ -8,11 +9,10 @@ import { israelDateStr } from "@/lib/utils/israel-time";
 
 /**
  * How far back a missing report is still asked for, in days before today:
- * today and the six days before, the window in which the end-of-shift page
- * lets a trainer file a past day's report (?date=, the two-step shift
- * report's REPORT_WINDOW_DAYS = 7).
+ * the window in which the end-of-shift page lets a trainer file a past
+ * day's report (?date=, REPORT_WINDOW_DAYS days, today included).
  */
-export const SHIFT_REPORT_LOOKBACK_DAYS = 6;
+export const SHIFT_REPORT_LOOKBACK_DAYS = REPORT_WINDOW_DAYS - 1;
 
 export interface ShiftRow {
   readonly id: string;
