@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useId, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -43,7 +43,13 @@ interface ShiftStatusCardProps {
   } | null;
   /** Active branches the trainer belongs to. More than one means they must pick. */
   branchOptions: BranchOption[];
+  /** The branch list failed to load: no picker, so the server picks (as for an offline replay). */
+  branchesUnknown?: boolean;
+  /** The open shift could not be read, so "not on shift" may not be true. */
+  statusUnknown?: boolean;
 }
+
+const CHOOSE_BRANCH = "בחרו באיזה סניף המשמרת";
 
 function formatElapsed(startTime: string): string {
   const start = new Date(startTime);
@@ -60,7 +66,12 @@ function getHoursElapsed(startTime: string): number {
   return (Date.now() - start.getTime()) / (1000 * 60 * 60);
 }
 
-export function ShiftStatusCard({ initialShift, branchOptions }: ShiftStatusCardProps) {
+export function ShiftStatusCard({
+  initialShift,
+  branchOptions,
+  branchesUnknown = false,
+  statusUnknown = false,
+}: ShiftStatusCardProps) {
   const [activeShift, setActiveShift] = useState(initialShift);
   const [loading, setLoading] = useState(false);
   const [elapsed, setElapsed] = useState(
@@ -73,6 +84,12 @@ export function ShiftStatusCard({ initialShift, branchOptions }: ShiftStatusCard
     branchOptions.length === 1 ? branchOptions[0].id : null,
   );
   const needsBranchChoice = branchOptions.length > 1;
+  // Errors stay on the card next to the button, not only in a toast that fades.
+  const [branchError, setBranchError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const branchTriggerRef = useRef<HTMLButtonElement>(null);
+  const branchErrorId = useId();
+  const actionErrorId = useId();
   const router = useRouter();
 
   // Connection & queue sync
@@ -183,10 +200,13 @@ export function ShiftStatusCard({ initialShift, branchOptions }: ShiftStatusCard
   }, [activeShift, isConnected, router]);
 
   const handleClockIn = useCallback(async () => {
+    setActionError(null);
     if (needsBranchChoice && !branchId) {
-      toast.error("יש לבחור סניף לפני תחילת המשמרת");
+      setBranchError(CHOOSE_BRANCH);
+      branchTriggerRef.current?.focus();
       return;
     }
+    setBranchError(null);
     setLoading(true);
     const clientTimestamp = new Date().toISOString();
 
@@ -201,9 +221,11 @@ export function ShiftStatusCard({ initialShift, branchOptions }: ShiftStatusCard
     }
 
     try {
-      const result = await clockInAction(clientTimestamp, branchId);
+      const result = await clockInAction(clientTimestamp, branchId, branchesUnknown);
       if (result.error) {
-        toast.error(result.error);
+        // A branch problem belongs under the branch picker when there is one.
+        if (needsBranchChoice && result.error === CHOOSE_BRANCH) setBranchError(result.error);
+        else setActionError(result.error);
       } else {
         toast.success("משמרת התחילה!");
         router.refresh();
@@ -216,9 +238,10 @@ export function ShiftStatusCard({ initialShift, branchOptions }: ShiftStatusCard
     }
 
     setLoading(false);
-  }, [isConnected, router, branchId, needsBranchChoice]);
+  }, [isConnected, router, branchId, needsBranchChoice, branchesUnknown]);
 
   const handleClockOut = useCallback(async () => {
+    setActionError(null);
     setLoading(true);
     const clientTimestamp = new Date().toISOString();
 
@@ -233,7 +256,7 @@ export function ShiftStatusCard({ initialShift, branchOptions }: ShiftStatusCard
     try {
       const result = await clockOutAction(clientTimestamp);
       if (result.error) {
-        toast.error(result.error);
+        setActionError(result.error);
       } else {
         toast.success("משמרת הסתיימה!");
         setActiveShift(null);
@@ -294,6 +317,10 @@ export function ShiftStatusCard({ initialShift, branchOptions }: ShiftStatusCard
                       </Badge>
                     )}
                   </div>
+                ) : statusUnknown ? (
+                  <p className="text-sm text-amber-800 dark:text-amber-300">
+                    לא הצלחנו לבדוק אם יש לך משמרת פתוחה
+                  </p>
                 ) : (
                   <p className="text-sm text-muted-foreground">לא במשמרת</p>
                 )}
@@ -324,18 +351,19 @@ export function ShiftStatusCard({ initialShift, branchOptions }: ShiftStatusCard
                   variant="destructive"
                   size="lg"
                   className="min-w-[140px]"
+                  aria-describedby={actionError ? actionErrorId : undefined}
                 >
                   {loading ? (
-                    <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                    <Loader2 className="h-4 w-4 me-2 animate-spin" />
                   ) : (
-                    <StopCircle className="h-4 w-4 ml-2" />
+                    <StopCircle className="h-4 w-4 me-2" />
                   )}
                   סיים משמרת
                 </Button>
               ) : isSaturday ? (
                 <div className="text-center">
                   <Button disabled size="lg" className="min-w-[140px]" variant="secondary">
-                    <PlayCircle className="h-4 w-4 ml-2" />
+                    <PlayCircle className="h-4 w-4 me-2" />
                     התחל משמרת
                   </Button>
                   <p className="text-sm text-muted-foreground mt-2">
@@ -345,9 +373,21 @@ export function ShiftStatusCard({ initialShift, branchOptions }: ShiftStatusCard
               ) : (
                 <div className="flex flex-col items-stretch gap-2">
                   {needsBranchChoice && (
-                    <Select value={branchId ?? ""} onValueChange={setBranchId}>
-                      <SelectTrigger className="min-w-[140px]" aria-label="סניף">
-                        <SelectValue placeholder="בחר סניף" />
+                    <Select
+                      value={branchId ?? ""}
+                      onValueChange={(value) => {
+                        setBranchId(value);
+                        setBranchError(null);
+                      }}
+                    >
+                      <SelectTrigger
+                        ref={branchTriggerRef}
+                        className="min-w-[140px]"
+                        aria-label="סניף המשמרת"
+                        aria-invalid={branchError ? true : undefined}
+                        aria-describedby={branchError ? branchErrorId : undefined}
+                      >
+                        <SelectValue placeholder="באיזה סניף?" />
                       </SelectTrigger>
                       <SelectContent>
                         {branchOptions.map((b) => (
@@ -358,11 +398,17 @@ export function ShiftStatusCard({ initialShift, branchOptions }: ShiftStatusCard
                       </SelectContent>
                     </Select>
                   )}
+                  {branchError && (
+                    <p id={branchErrorId} role="alert" className="text-sm font-medium text-destructive">
+                      {branchError}
+                    </p>
+                  )}
                   <Button
                     onClick={handleClockIn}
-                    disabled={loading || isSyncing || (needsBranchChoice && !branchId)}
+                    disabled={loading || isSyncing}
                     size="lg"
                     className="min-w-[140px]"
+                    aria-describedby={actionError ? actionErrorId : undefined}
                   >
                     {loading ? (
                       <Loader2 className="h-4 w-4 me-2 animate-spin" />
@@ -375,6 +421,15 @@ export function ShiftStatusCard({ initialShift, branchOptions }: ShiftStatusCard
               )}
             </div>
           </div>
+          {actionError && (
+            <p
+              id={actionErrorId}
+              role="alert"
+              className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm font-medium text-destructive"
+            >
+              {actionError}
+            </p>
+          )}
         </CardContent>
       </Card>
     </div>

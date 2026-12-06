@@ -146,6 +146,11 @@ export async function loadEndingRetentionForCaller(): Promise<EndingRetentionRes
   }
 }
 
+/** Every ending row with its report link, not scoped to a caller. No auth check: the caller gates and scopes. */
+export async function loadAllEndingRetention(): Promise<EndingRetention> {
+  return loadEndingRetention(null);
+}
+
 /** The admin menu badge: how many queues the tab lists as ending, across קריית אתא. No auth check: the caller gates. */
 export async function countEndingRetention(): Promise<number> {
   const { kiryatId } = await retentionBranchIds();
