@@ -2,6 +2,7 @@ import { addDays, daysBetween, shortDate } from "@/lib/utils/iso-date";
 import { hebrewWeekday } from "@/lib/utils/date";
 import { israelClock, israelDateStr } from "@/lib/utils/israel-time";
 import type { StaffTask, TaskItem, TaskTone } from "../types";
+import { queueHref } from "@/features/weekly-reports/lib/queue-view";
 import type { MissingReportDay, ShiftRow } from "./shift-reports";
 
 /**
@@ -133,14 +134,32 @@ export function assignedTasks(rows: readonly OpenTaskRow[], today: string): Staf
   });
 }
 
+export interface WaitingReport {
+  readonly id: string;
+  readonly traineeName: string;
+  /** Held for a reason a person must look at, else written and waiting for approval. */
+  readonly held: boolean;
+  /** "missed_you" opens under its own tab in the queue. */
+  readonly kind: "report" | "missed_you";
+}
+
 export interface PendingReports {
-  readonly pending: number;
+  /** The Report week (its Friday) the reports belong to. */
+  readonly week: string;
+  /** Held first, then by name: the order the queue shows them under לטיפול. */
+  readonly reports: readonly WaitingReport[];
   /** When an approval reaches the family, from approvalSendLabel(). */
   readonly sendLabel: string;
 }
 
-export function weeklyReportsTask(reports: PendingReports): StaffTask[] {
-  if (reports.pending === 0) return [];
+/** The queue with this player's report open beside the list. */
+export const weeklyReportHref = (week: string, report: WaitingReport) =>
+  queueHref({ week, tab: report.kind === "missed_you" ? "missed_you" : "todo", report: report.id });
+
+export function weeklyReportsTask({ week, reports, sendLabel }: PendingReports): StaffTask[] {
+  if (reports.length === 0) return [];
+  const first = reports[0];
+  const one = reports.length === 1;
   return [
     {
       id: "branch:weekly_reports",
@@ -149,12 +168,19 @@ export function weeklyReportsTask(reports: PendingReports): StaffTask[] {
       tone: "today",
       dueLabel: null,
       icon: "news",
-      title:
-        reports.pending === 1 ? "דוח שבועי אחד מחכה לאישור" : `${reports.pending} דוחות שבועיים מחכים לאישור`,
-      detail: `${reports.sendLabel}.`,
-      href: "/admin/weekly-reports",
-      actionLabel: "לתור הדוחות",
-      items: [],
+      title: one ? `הדוח השבועי של ${first.traineeName} מחכה לאישור` : `${reports.length} דוחות שבועיים מחכים לאישור`,
+      detail: `${sendLabel}.`,
+      href: weeklyReportHref(week, first),
+      actionLabel: one ? "לדוח" : "לדוח הראשון",
+      items: one
+        ? []
+        : reports.map((r) => ({
+            id: r.id,
+            label: r.traineeName,
+            detail: r.held ? "מעוכב, צריך עין" : null,
+            href: weeklyReportHref(week, r),
+            actionLabel: "לדוח",
+          })),
       rank: 0,
     },
   ];

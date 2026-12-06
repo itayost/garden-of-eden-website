@@ -67,6 +67,8 @@ export async function loadStaffBoard(): Promise<StaffBoard | { error: string }> 
   const role = profile!.role as "admin" | "trainer";
   const userId = user!.id;
   const managed = scopeResult.data.managedBranchIds;
+  const { scope } = scopeResult.data;
+  const reportScope = scope.kind === "all" ? null : [...scope.ids];
   const kind: BoardKind = role === "admin" ? "admin" : isBranchManager(role, managed) ? "manager" : "trainer";
   const today = israelToday();
   const now = new Date();
@@ -82,7 +84,7 @@ export async function loadStaffBoard(): Promise<StaffBoard | { error: string }> 
     settle("משימות", () => myAssignedTasks(db, userId, today)),
     settle("שיחות שימור", () => myRetentionCalls(db, userId, today)),
     settle("שיחות לתיעוד", () => myUndocumentedCalls(db, userId, now, today)),
-    settle("דוחות שבועיים", () => pendingWeeklyReports(now)),
+    settle("דוחות שבועיים", () => pendingWeeklyReports(db, reportScope, now)),
     kind === "admin"
       ? settle("לידים", () => waitingLeadTasks(db, null, today, "review"))
       : settle("לידים", () => waitingLeadTasks(db, userId, today, "mine")),

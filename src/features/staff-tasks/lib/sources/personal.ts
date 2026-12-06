@@ -2,8 +2,9 @@ import "server-only";
 
 import { loadCallerAttempts } from "@/features/call-reminders/lib/queries";
 import { reminderState } from "@/features/call-reminders/lib/rules";
-import { weeklyReportsCount } from "@/features/weekly-reports/lib/badge";
-import { approvalSendLabel } from "@/features/weekly-reports/lib/report-week";
+import { inTraineeScope } from "@/features/weekly-reports/lib/queries/scope";
+import { approvalSendLabel, lastCompletedWeekStart } from "@/features/weekly-reports/lib/report-week";
+import { israelToday } from "@/lib/utils/tasks";
 import { reportMonthOf } from "@/lib/retention/note-key";
 import { addDays } from "@/lib/utils/iso-date";
 import { getIsraelTime } from "@/lib/utils/israel-time";
@@ -81,12 +82,36 @@ export async function myUndocumentedCalls(db: Db, userId: string, now: Date, tod
 }
 
 /** The current week's reports waiting for a person (held or pending) in the viewer's branches. */
-export async function pendingWeeklyReports(now: Date): Promise<StaffTask[]> {
-  // Held reports wait for a person too: the queue lists them first under לטיפול.
-  const pending = await weeklyReportsCount(["held", "pending"]);
-  const israelNow = getIsraelTime(now);
-  return weeklyReportsTask({
-    pending,
-    sendLabel: approvalSendLabel(israelNow),
-  });
+/**
+ * The current Report week's reports waiting for a person (held, then pending),
+ * in the viewer's scope by the queue's own rule: the row's branches and the
+ * Trainee's current branches. One read, no cache, so an approval drops the row
+ * from the board at once.
+ */
+export async function pendingWeeklyReports(db: Db, scopeBranchIds: readonly string[] | null, now: Date): Promise<StaffTask[]> {
+  if (scopeBranchIds !== null && scopeBranchIds.length === 0) return [];
+  const week = lastCompletedWeekStart(israelToday(now));
+  const base = db
+    .from("weekly_reports")
+    .select("id, trainee_id, kind, status, trainee:profiles!weekly_reports_trainee_id_fkey(full_name)")
+    .eq("week_start", week)
+    .in("status", ["held", "pending"])
+    .in("kind", ["report", "missed_you"]);
+  const rows = rowsOrThrow<{
+    id: string;
+    trainee_id: string;
+    kind: string;
+    status: string;
+    trainee: { full_name: string | null } | null;
+  }>(await (scopeBranchIds === null ? base : base.overlaps("branch_ids", [...scopeBranchIds])), "weekly reports");
+  const inScope = await inTraineeScope(db, rows, scopeBranchIds);
+  const reports = inScope
+    .map((r) => ({
+      id: r.id,
+      traineeName: r.trainee?.full_name?.trim() || "שחקן",
+      held: r.status === "held",
+      kind: r.kind === "missed_you" ? ("missed_you" as const) : ("report" as const),
+    }))
+    .sort((a, b) => Number(b.held) - Number(a.held) || a.traineeName.localeCompare(b.traineeName, "he"));
+  return weeklyReportsTask({ week, reports, sendLabel: approvalSendLabel(getIsraelTime(now)) });
 }
