@@ -94,15 +94,40 @@ describe("assignedTasks", () => {
 });
 
 describe("weeklyReportsTask", () => {
-  it("counts the pending reports and says when they go out", () => {
-    const [task] = weeklyReportsTask({ pending: 7, sendLabel: "דוח שמאשרים נשלח מיד" });
-    expect(task.title).toBe("7 דוחות שבועיים מחכים לאישור");
+  const WEEK = "2026-11-27";
+  const report = (id: string, traineeName: string, held = false, kind: "report" | "missed_you" = "report") => ({
+    id,
+    traineeName,
+    held,
+    kind,
+  });
+
+  it("opens the one waiting report straight away", () => {
+    const [task] = weeklyReportsTask({ week: WEEK, reports: [report("r1", "נועם")], sendLabel: "דוח שמאשרים נשלח מיד" });
+    expect(task.title).toBe("הדוח השבועי של נועם מחכה לאישור");
+    expect(task.href).toBe("/admin/weekly-reports?week=2026-11-27&tab=todo&report=r1");
+    expect(task.actionLabel).toBe("לדוח");
     expect(task.detail).toBe("דוח שמאשרים נשלח מיד.");
-    expect(task.section).toBe("branch");
+    expect(task.items).toEqual([]);
+  });
+
+  it("lists each player's report, the first one on the button", () => {
+    const [task] = weeklyReportsTask({
+      week: WEEK,
+      reports: [report("r1", "נועם", true), report("r2", "שירה"), report("m1", "רון", true, "missed_you")],
+      sendLabel: "",
+    });
+    expect(task.title).toBe("3 דוחות שבועיים מחכים לאישור");
+    expect(task.href).toBe("/admin/weekly-reports?week=2026-11-27&tab=todo&report=r1");
+    expect(task.items.map((i) => [i.label, i.detail, i.href])).toEqual([
+      ["נועם", "מעוכב, צריך עין", "/admin/weekly-reports?week=2026-11-27&tab=todo&report=r1"],
+      ["שירה", null, "/admin/weekly-reports?week=2026-11-27&tab=todo&report=r2"],
+      ["רון", "מעוכב, צריך עין", "/admin/weekly-reports?week=2026-11-27&tab=missed_you&report=m1"],
+    ]);
   });
 
   it("gives nothing when nothing waits", () => {
-    expect(weeklyReportsTask({ pending: 0, sendLabel: "" })).toEqual([]);
+    expect(weeklyReportsTask({ week: WEEK, reports: [], sendLabel: "" })).toEqual([]);
   });
 });
 
