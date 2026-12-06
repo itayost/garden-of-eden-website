@@ -1,55 +1,37 @@
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
+/** The staff home's shape while it loads: header, shift card, two sections of tasks. */
 export default function AdminLoading() {
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div>
-        <Skeleton className="h-8 w-40 mb-2" />
-        <Skeleton className="h-5 w-64" />
+    <div className="mx-auto flex max-w-3xl flex-col gap-6" aria-busy="true">
+      <span className="sr-only" role="status">
+        טוען את המשימות שלך
+      </span>
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-4 w-44" />
+        <Skeleton className="h-8 w-56" />
+        <Skeleton className="h-5 w-72 max-w-full" />
       </div>
 
-      {/* Shift status card */}
-      <Card>
-        <CardContent className="p-6">
-          <Skeleton className="h-[80px] w-full" />
-        </CardContent>
-      </Card>
+      <Skeleton className="h-[104px] w-full rounded-xl" />
 
-      {/* Stats grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <Card key={i}>
-            <CardContent className="pt-6">
-              <div className="flex items-center gap-4">
-                <Skeleton className="h-12 w-12 rounded-xl shrink-0" />
-                <div className="space-y-2">
-                  <Skeleton className="h-4 w-20" />
-                  <Skeleton className="h-8 w-10" />
+      {[3, 2].map((rows, section) => (
+        <div key={section} className="flex flex-col gap-2.5">
+          <Skeleton className="h-5 w-28" />
+          <div className="flex flex-col gap-px overflow-hidden rounded-xl border bg-border">
+            {Array.from({ length: rows }).map((_, i) => (
+              <div key={i} className="flex items-start gap-3 bg-card px-4 py-4">
+                <Skeleton className="size-9 flex-none rounded-lg sm:size-10" />
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <Skeleton className="h-5 w-3/4" />
+                  <Skeleton className="h-4 w-1/2" />
                 </div>
+                <Skeleton className="hidden h-10 w-24 flex-none rounded-md sm:block" />
               </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      {/* Recent activity */}
-      <div className="grid lg:grid-cols-2 gap-6">
-        {Array.from({ length: 2 }).map((_, i) => (
-          <Card key={i}>
-            <CardHeader>
-              <Skeleton className="h-6 w-48" />
-              <Skeleton className="h-4 w-40" />
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {Array.from({ length: 5 }).map((_, j) => (
-                <Skeleton key={j} className="h-14 w-full rounded-lg" />
-              ))}
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+            ))}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

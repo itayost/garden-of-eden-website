@@ -2,31 +2,28 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Trophy } from "lucide-react";
+import { progressPercent } from "@/lib/utils/math";
 import type { AchievementsListProps } from "../types";
 import { AchievementBadge, LockedBadge } from "./AchievementBadge";
+import { BADGE_CONFIGS, CATEGORY_LABELS, GRANTABLE_BADGE_TYPES } from "../lib/config/badge-config";
 import {
-  BADGE_CONFIGS,
-  CATEGORY_LABELS,
-  getTotalPossiblePoints,
-} from "../lib/config/badge-config";
-import {
-  calculateTotalPoints,
   groupAchievementsByCategory,
   getLockedBadges,
 } from "../lib/utils/achievement-utils";
-import type { AchievementBadgeType } from "@/types/database";
 
 /**
- * List of achievement badges
+ * List of achievement badges. Badges no longer give points: points come only
+ * from the player levels, so the list counts badges.
  */
 export function AchievementsList({
   achievements,
   variant = "grid",
   showLocked = false,
 }: AchievementsListProps) {
-  const totalPoints = calculateTotalPoints(achievements);
-  const maxPoints = getTotalPossiblePoints();
   const earnedBadgeTypes = achievements.map((a) => a.badge_type);
+  // Badges nothing grants any more count only once earned.
+  const totalBadges = GRANTABLE_BADGE_TYPES.length + achievements.filter((a) => !GRANTABLE_BADGE_TYPES.includes(a.badge_type)).length;
+  const shareEarned = progressPercent(achievements.length, totalBadges);
   const lockedBadges = showLocked ? getLockedBadges(earnedBadgeTypes) : [];
 
   if (variant === "compact") {
@@ -76,16 +73,16 @@ export function AchievementsList({
                 </p>
               )}
             </div>
-            <div className="text-left">
-              <p className="text-2xl font-bold">{totalPoints}</p>
-              <p className="text-xs text-muted-foreground">נקודות</p>
+            <div className="text-end">
+              <p className="text-2xl font-bold">{achievements.length}</p>
+              <p className="text-xs text-muted-foreground">מתוך {totalBadges}</p>
             </div>
           </div>
           {achievements.length > 0 && (
             <div className="w-full bg-gray-200 rounded-full h-2">
               <div
                 className="bg-gradient-to-r from-yellow-400 to-yellow-600 h-2 rounded-full transition-all duration-500"
-                style={{ width: `${Math.min(100, (totalPoints / maxPoints) * 100)}%` }}
+                style={{ width: `${shareEarned}%` }}
               />
             </div>
           )}
@@ -99,28 +96,24 @@ export function AchievementsList({
 
   return (
     <div className="space-y-6">
-      {/* Points summary */}
+      {/* Badges summary */}
       <Card>
         <CardContent className="py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <Trophy className="h-8 w-8 text-yellow-500" />
-              <div>
-                <p className="text-sm text-muted-foreground">סה״כ נקודות</p>
-                <p className="text-2xl font-bold">{totalPoints}</p>
-              </div>
-            </div>
-            <div className="text-left">
               <p className="text-sm text-muted-foreground">הישגים שהושגו</p>
+            </div>
+            <div className="text-end">
               <p className="text-2xl font-bold">
-                {achievements.length} / {Object.keys(BADGE_CONFIGS).length}
+                {achievements.length} / {totalBadges}
               </p>
             </div>
           </div>
           <div className="mt-4 w-full bg-gray-200 rounded-full h-2">
             <div
               className="bg-gradient-to-r from-yellow-400 to-yellow-600 h-2 rounded-full transition-all duration-500"
-              style={{ width: `${Math.min(100, (totalPoints / maxPoints) * 100)}%` }}
+              style={{ width: `${shareEarned}%` }}
             />
           </div>
         </CardContent>
@@ -169,14 +162,9 @@ export function AchievementsCard({
 }: {
   achievements: { id: string; badge_type: string; unlocked_at: string; celebrated: boolean }[];
 }) {
-  const totalPoints = achievements.reduce((sum, a) => {
-    const config = BADGE_CONFIGS[a.badge_type as AchievementBadgeType];
-    return sum + (config?.points || 0);
-  }, 0);
-
   const hasAchievements = achievements.length > 0;
 
-  // A pride card, matching StreakCard's fire: gold gradient with a glow once
+  // A pride card: gold gradient with a glow once
   // the first badge lands; quiet dashed invitation before that.
   return (
     <Card
@@ -202,7 +190,7 @@ export function AchievementsCard({
             <p className="font-display text-4xl leading-none">
               {achievements.length} <span className="text-2xl">🏆</span>
             </p>
-            <p className="text-xs text-amber-100/90">{totalPoints} נקודות</p>
+            <p className="text-xs text-amber-100/90">תגים שהשגת</p>
           </>
         ) : (
           <>

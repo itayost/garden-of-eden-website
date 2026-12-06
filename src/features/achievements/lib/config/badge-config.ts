@@ -327,8 +327,16 @@ export function getBadgesByCategory(category: BadgeCategory): BadgeConfig[] {
 }
 
 /**
- * Calculate total possible points
+ * Categories nothing grants any more: Assessments stopped granting badges
+ * when player levels came in. Earned ones stay on show; none is offered as
+ * locked or counted toward the collection.
  */
-export function getTotalPossiblePoints(): number {
-  return Object.values(BADGE_CONFIGS).reduce((sum, badge) => sum + badge.points, 0);
-}
+export const RETIRED_BADGE_CATEGORIES: ReadonlySet<BadgeCategory> = new Set<BadgeCategory>([
+  "assessments",
+  "improvements",
+]);
+
+/** The badge types a Trainee can still earn. */
+export const GRANTABLE_BADGE_TYPES = (Object.keys(BADGE_CONFIGS) as AchievementBadgeType[]).filter(
+  (type) => !RETIRED_BADGE_CATEGORIES.has(BADGE_CONFIGS[type].category),
+);

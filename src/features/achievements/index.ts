@@ -14,13 +14,11 @@ export {
   getBadgeConfig,
   getAllBadgeTypes,
   getBadgesByCategory,
-  getTotalPossiblePoints,
 } from "./lib/config/badge-config";
 
 // Utils
 export {
   enrichAchievement,
-  calculateTotalPoints,
   getBadgeCelebration,
   wasBadgeCelebrated,
   markBadgeCelebrated,

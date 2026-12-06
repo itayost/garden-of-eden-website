@@ -45,9 +45,6 @@ export function useAchievementCelebration(
               <p className="text-sm text-muted-foreground">
                 {achievement.descriptionHe}
               </p>
-              <p className={`text-xs font-medium ${colors.text}`}>
-                +{achievement.points} נקודות
-              </p>
             </div>
           </div>,
           {

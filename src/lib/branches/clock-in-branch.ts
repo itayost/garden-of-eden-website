@@ -22,3 +22,17 @@ export function pickClockInBranch(
   if (memberBranchIds.length === 1) return { ok: true, branchId: memberBranchIds[0] };
   return { ok: true, branchId: null };
 }
+
+/**
+ * Why a clock-in made in person, by tapping the button, cannot go ahead, or
+ * null. Unlike an offline replay (pickClockInBranch above), the trainer is
+ * there to answer, so a dual-branch trainer must name the branch.
+ */
+export function clockInBranchProblem(
+  memberBranchIds: readonly string[],
+  requested: string | null | undefined,
+): string | null {
+  if (!pickClockInBranch(memberBranchIds, requested).ok) return "הסניף שנבחר אינו מהסניפים שלך";
+  if (!requested && memberBranchIds.length > 1) return "בחרו באיזה סניף המשמרת";
+  return null;
+}

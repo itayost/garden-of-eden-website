@@ -30,6 +30,7 @@ describe("toAttendance", () => {
       slotId: "slot-1",
       counts: true,
       lateCancel: false,
+      calledOff: false,
       trainerFirstNames: [],
     });
   });
@@ -44,8 +45,12 @@ describe("toAttendance", () => {
     expect(row.lateCancel).toBe(true);
   });
 
-  it("never counts a row on a called-off slot", () => {
-    expect(toAttendance(raw({}, { called_off_at: "2026-11-17T18:00:00Z" })).counts).toBe(false);
+  it("never counts a row on a called-off slot, and marks a live booking there", () => {
+    const row = toAttendance(raw({}, { called_off_at: "2026-11-17T18:00:00Z" }));
+    expect(row.counts).toBe(false);
+    expect(row.calledOff).toBe(true);
+    const cancelled = raw({ cancelled_at: "2026-11-16T10:00:00Z" }, { called_off_at: "2026-11-17T18:00:00Z" });
+    expect(toAttendance(cancelled).calledOff).toBe(false);
   });
 
   it("never counts a recorded removal, even one marked late", () => {

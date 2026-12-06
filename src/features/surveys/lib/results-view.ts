@@ -4,7 +4,7 @@
  * so the server page and the client components import the same functions.
  */
 import { daysBetween, shortDate } from "@/lib/utils/iso-date";
-import { israelDateStr, getIsraelTime } from "@/lib/utils/israel-time";
+import { israelClock, israelDateStr } from "@/lib/utils/israel-time";
 import { joinDot } from "./format";
 import type { QuestionSummary, SurveyReport } from "./report";
 import { SURVEY_PAGE_SIZE, type SurveyRecord, type SurveyState } from "./types";
@@ -25,10 +25,7 @@ export function displayName(fullName: string): string {
 }
 
 /** "17:42": the moment as a clock in Israel time. */
-export function israelClock(iso: string): string {
-  const { hour, minute } = getIsraelTime(new Date(iso));
-  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
-}
+export { israelClock };
 
 /** "28.10": the Israel day of a moment, day then month, neither padded. */
 export function israelDayMonth(iso: string): string {

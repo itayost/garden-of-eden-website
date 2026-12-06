@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { pickClockInBranch } from "../clock-in-branch";
+import { clockInBranchProblem, pickClockInBranch } from "../clock-in-branch";
 
 describe("pickClockInBranch", () => {
   it("uses the only branch when the trainer has one", () => {
@@ -22,5 +22,21 @@ describe("pickClockInBranch", () => {
   it("records no branch for an unassigned trainer", () => {
     expect(pickClockInBranch([], null)).toEqual({ ok: true, branchId: null });
     expect(pickClockInBranch([], "h")).toEqual({ ok: false });
+  });
+});
+
+describe("clockInBranchProblem", () => {
+  it("lets a one-branch or unassigned trainer clock in without choosing", () => {
+    expect(clockInBranchProblem(["h"], null)).toBeNull();
+    expect(clockInBranchProblem([], null)).toBeNull();
+  });
+
+  it("asks a dual-branch trainer to choose", () => {
+    expect(clockInBranchProblem(["h", "k"], null)).toBe("בחרו באיזה סניף המשמרת");
+    expect(clockInBranchProblem(["h", "k"], "k")).toBeNull();
+  });
+
+  it("refuses a branch the trainer is not in", () => {
+    expect(clockInBranchProblem(["h"], "k")).toBe("הסניף שנבחר אינו מהסניפים שלך");
   });
 });
