@@ -225,7 +225,7 @@ export function EnrollmentForm({ product, branch, prefill, locks, renewalToken, 
                 <FormItem>
                   <FormLabel required>תאריך לידה</FormLabel>
                   <FormControl>
-                    <Input {...field} autoComplete="section-child bday" className="h-12 rounded-xl text-base read-only:bg-muted" type="date" max={today} disabled={loading} readOnly={locks?.childBirthdate} />
+                    <Input {...field} autoComplete="section-child bday" className="h-12 rounded-xl text-base has-[input:read-only]:bg-muted" type="date" max={today} disabled={loading} readOnly={locks?.childBirthdate} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

@@ -31,3 +31,18 @@ export function shortDate(date: string): string {
   const [, month, day] = date.split("-");
   return `${Number(day)}.${Number(month)}`;
 }
+
+/**
+ * "2026-12-07" becomes "07/12/2026", how a date field reads in Israel; null for
+ * an empty, partial or impossible value. The browser's own date control draws
+ * its text in the browser's language (MM/DD/YYYY in an English browser), so
+ * date fields show this instead.
+ */
+export function fieldDate(date: string): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) return null;
+  const [, year, month, day] = match;
+  const d = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== date) return null;
+  return `${day}/${month}/${year}`;
+}
