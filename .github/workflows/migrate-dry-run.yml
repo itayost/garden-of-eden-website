@@ -2,7 +2,7 @@ name: Migrate dry run
 
 # Run by hand (Actions > Migrate dry run > Run workflow). Shows the production
 # migration history and what `supabase db push` would apply, and applies nothing.
-# It uses the same `production` environment, so it needs the same approval.
+# It uses the same `supabase-production` environment, so it needs the same approval.
 
 on:
   workflow_dispatch:
@@ -17,7 +17,7 @@ permissions:
 jobs:
   dry-run:
     runs-on: ubuntu-latest
-    environment: production
+    environment: supabase-production
     env:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
@@ -30,7 +30,7 @@ jobs:
       - name: Check the database secret
         run: |
           if [ -z "$SUPABASE_DB_URL" ]; then
-            echo "::error::SUPABASE_DB_URL is not set in the production environment"
+            echo "::error::SUPABASE_DB_URL is not set in the supabase-production environment"
             exit 1
           fi
           password="$(node -e 'process.stdout.write(decodeURIComponent(new URL(process.env.SUPABASE_DB_URL).password))')"

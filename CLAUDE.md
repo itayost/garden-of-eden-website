@@ -213,7 +213,7 @@ Two formats coexist in `supabase/migrations/`:
 
 Both work: don't renumber old ones. New files use the timestamp format, newer than every file on `main` (`scripts/ci/check-migrations.sh`, run in CI).
 
-Migrations reach production only through a PR (`/migration` skill). On a push to `main` that touches `supabase/migrations/`, `.github/workflows/migrate.yml` runs `supabase db push` in the `production` GitHub environment, which waits for Itay's approval and holds the `SUPABASE_DB_URL` secret (session pooler); its `migrations-gate` job is the Vercel Deployment Check, so the new build goes live only after its migrations. A migration must therefore work with the build before it. `Migrate dry run` (run by hand) prints the history and what would apply. Never apply SQL to production from a session: no `apply_migration`, no writes through `execute_sql`.
+Migrations reach production only through a PR (`/migration` skill). On a push to `main` that touches `supabase/migrations/`, `.github/workflows/migrate.yml` runs `supabase db push` in the `supabase-production` GitHub environment, which waits for Itay's approval and holds the `SUPABASE_DB_URL` secret (session pooler); its `migrations-gate` job is the Vercel Deployment Check, so the new build goes live only after its migrations. A migration must therefore work with the build before it. `Migrate dry run` (run by hand) prints the history and what would apply. Never apply SQL to production from a session: no `apply_migration`, no writes through `execute_sql`.
 
 ### Cloud threads
 

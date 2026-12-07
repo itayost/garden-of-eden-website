@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 A migration reaches production only through a pull request: after the merge, the Migrate
 workflow (`.github/workflows/migrate.yml`) runs `supabase db push` once Itay approves it in
-the `production` GitHub environment, and Vercel promotes the build only after that.
+the `supabase-production` GitHub environment, and Vercel promotes the build only after that.
 Never apply it directly (no Supabase MCP `apply_migration`, no write through `execute_sql`,
 no SQL for Itay to paste in the SQL editor).
 

@@ -1,7 +1,7 @@
 name: Migrate
 
 # Applies new files in supabase/migrations to production after they reach main.
-# The migrate job runs in the `production` GitHub environment, so it waits for a
+# The migrate job runs in the `supabase-production` GitHub environment, so it waits for a
 # required reviewer and only then gets SUPABASE_DB_URL (the session pooler URL).
 # `migrations-gate` always runs and is the check Vercel's Deployment Checks wait on,
 # so a production build is promoted only after its migrations are in.
@@ -44,7 +44,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.migrations == 'true'
     runs-on: ubuntu-latest
-    environment: production
+    environment: supabase-production
     env:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
@@ -57,7 +57,7 @@ jobs:
       - name: Check the database secret
         run: |
           if [ -z "$SUPABASE_DB_URL" ]; then
-            echo "::error::SUPABASE_DB_URL is not set in the production environment"
+            echo "::error::SUPABASE_DB_URL is not set in the supabase-production environment"
             exit 1
           fi
           password="$(node -e 'process.stdout.write(decodeURIComponent(new URL(process.env.SUPABASE_DB_URL).password))')"
