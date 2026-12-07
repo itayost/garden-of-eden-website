@@ -68,7 +68,7 @@ npx tsc --noEmit         # Type check
 ```bash
 vercel                  # Preview deployment
 vercel --prod           # Production deployment
-supabase db push        # Push migrations to Supabase
+scripts/ci/check-migrations.sh origin/main  # Migration names and order (CI runs it)
 npm run db:schema       # Refresh supabase/schema.sql from the live DB (read-only)
 npm run db:types        # Regenerate src/types/database.generated.ts from the live DB
 ```
@@ -211,7 +211,13 @@ Two formats coexist in `supabase/migrations/`:
 - Legacy: `002_player_stats.sql`
 - Current: `20260201131812_description.sql` (Supabase timestamp format)
 
-Both work — don't renumber old ones.
+Both work: don't renumber old ones. New files use the timestamp format, newer than every file on `main` (`scripts/ci/check-migrations.sh`, run in CI).
+
+Migrations reach production only through a PR (`/migration` skill). On a push to `main` that touches `supabase/migrations/`, `.github/workflows/migrate.yml` runs `supabase db push` in the `production` GitHub environment, which waits for Itay's approval and holds the `SUPABASE_DB_URL` secret (session pooler); its `migrations-gate` job is the Vercel Deployment Check, so the new build goes live only after its migrations. A migration must therefore work with the build before it. `Migrate dry run` (run by hand) prints the history and what would apply. Never apply SQL to production from a session: no `apply_migration`, no writes through `execute_sql`.
+
+### Cloud threads
+
+Project threads on claude.ai do not run `.claude/settings.json` (its hooks, including the SessionStart hook and the `.env` guard, never fire there). Dependencies come from the environment's setup script, `.claude/cloud-setup.sh`; if `node_modules` is missing or `package-lock.json` changed, run `ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci` first, and use `HUSKY=0` for git commands.
 
 ### Database schema snapshot
 
@@ -260,7 +266,7 @@ Startup validation in `src/lib/env.ts` (called via `src/instrumentation.ts`) fai
 ### Skills
 
 - `/deploy` — Type-check, build, and deploy to Vercel production
-- `/migration` — Create and apply a Supabase migration with RLS validation
+- `/migration`: create a Supabase migration as a file in a PR, with RLS validation
 
 ### Agents
 

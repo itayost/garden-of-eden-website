@@ -1,0 +1,83 @@
+name: Migrate
+
+# Applies new files in supabase/migrations to production after they reach main.
+# The migrate job runs in the `production` GitHub environment, so it waits for a
+# required reviewer and only then gets SUPABASE_DB_URL (the session pooler URL).
+# `migrations-gate` always runs and is the check Vercel's Deployment Checks wait on,
+# so a production build is promoted only after its migrations are in.
+# To see what would run without applying anything, use the "Migrate dry run" workflow.
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: migrate-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      migrations: ${{ steps.diff.outputs.migrations }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: diff
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            echo "migrations=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only "$BEFORE" "$GITHUB_SHA" -- supabase/migrations | grep -q .; then
+            echo "migrations=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "migrations=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  migrate:
+    needs: changes
+    if: needs.changes.outputs.migrations == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+
+      - name: Check the database secret
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::SUPABASE_DB_URL is not set in the production environment"
+            exit 1
+          fi
+          password="$(node -e 'process.stdout.write(decodeURIComponent(new URL(process.env.SUPABASE_DB_URL).password))')"
+          echo "::add-mask::$password"
+
+      - name: Migration history
+        run: supabase migration list --remote="$SUPABASE_DB_URL"
+
+      - name: Push migrations
+        run: supabase db push --remote="$SUPABASE_DB_URL" --yes
+
+  migrations-gate:
+    needs: [changes, migrate]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          CHANGES: ${{ needs.changes.result }}
+          MIGRATE: ${{ needs.migrate.result }}
+        run: |
+          echo "changes: $CHANGES, migrate: $MIGRATE"
+          test "$CHANGES" = "success"
+          test "$MIGRATE" = "success" || test "$MIGRATE" = "skipped"
