@@ -2929,6 +2929,7 @@ export type Database = {
           sprint_10m_h_ball: number | null
           sprint_20m: number | null
           sprint_5m: number | null
+          updated_at: string
           user_id: string
           work_ethic_notes: string | null
         }
@@ -2967,6 +2968,7 @@ export type Database = {
           sprint_10m_h_ball?: number | null
           sprint_20m?: number | null
           sprint_5m?: number | null
+          updated_at?: string
           user_id: string
           work_ethic_notes?: string | null
         }
@@ -3005,6 +3007,7 @@ export type Database = {
           sprint_10m_h_ball?: number | null
           sprint_20m?: number | null
           sprint_5m?: number | null
+          updated_at?: string
           user_id?: string
           work_ethic_notes?: string | null
         }
