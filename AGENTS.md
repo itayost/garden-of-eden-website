@@ -196,6 +196,10 @@ Single-context: `CONTEXT.md` and `docs/adr/` at the repo root, both created lazi
 
 Conventional commits with feature scope: `feat(auth):`, `fix(admin):`, `refactor(nutrition):`. Keep scope to the feature area (auth, admin, mobile, nutrition, shifts, etc.).
 
+## ui-sdk
+
+Before using ui-sdk (`@ui-sdk/react`, `@ui-sdk/core`), follow the ui-sdk skill if it is installed, and read `node_modules/@ui-sdk/react/docs/llms.txt`. To build a new component, also search `node_modules/@ui-sdk/react/docs/core.md` by heading, and read `rendering.md` next to it. `src/app/globals.css` imports `@ui-sdk/core/layer.css` before Tailwind. It does not import `@ui-sdk/core/web.css`: its default look targets the same `data-slot` names the shadcn components use (button, dialog, input, select and more) and underlines every link, so it would restyle the whole site. Style ui-sdk parts with Tailwind in the site's own look instead.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

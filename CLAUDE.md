@@ -217,6 +217,10 @@ Both work — don't renumber old ones.
 
 `supabase/schema.sql` is a local, gitignored snapshot of the production database: every `public` table with its columns, constraints, indexes, RLS policies, triggers, and grants, plus views, functions (and who may execute them), enums, storage buckets and policies, and triggers on `auth` tables. It stays out of git because the repo is public. If it is missing or stale, run `npm run db:schema` (a read-only catalog query through `supabase db query --linked`; no Docker, no DB password), then read it instead of querying the cloud. Never edit it by hand. Schema changes still go through `supabase/migrations`, which stay the change history. Where a migration and the snapshot disagree, the snapshot is what production runs.
 
+## ui-sdk
+
+Before using ui-sdk (`@ui-sdk/react`, `@ui-sdk/core`), follow the ui-sdk skill if it is installed, and read `node_modules/@ui-sdk/react/docs/llms.txt`. To build a new component, also search `node_modules/@ui-sdk/react/docs/core.md` by heading, and read `rendering.md` next to it. `src/app/globals.css` imports `@ui-sdk/core/layer.css` before Tailwind. It does not import `@ui-sdk/core/web.css`: its default look targets the same `data-slot` names the shadcn components use (button, dialog, input, select and more) and underlines every link, so it would restyle the whole site. Style ui-sdk parts with Tailwind in the site's own look instead.
+
 ## Gotchas
 
 - **Supabase client import ambiguity**: Both `client.ts` and `server.ts` export `createClient()`. Wrong import = cryptic cookie errors. Double-check when moving code between client/server.
