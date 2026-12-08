@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { CalendarCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/date-input";
 import {
   Card,
   CardContent,
@@ -89,14 +90,13 @@ function MarkControls({ userId, hasMark, today }: { userId: string; hasMark: boo
     <div className="flex flex-wrap items-end gap-2">
       <label className="space-y-1 text-xs text-muted-foreground">
         <span>עד תאריך</span>
-        <input
-          type="date"
+        <DateInput
           value={until}
           min={today}
           max={addDays(today, MAX_MARK_DAYS)}
           onChange={(e) => setUntil(e.target.value)}
           disabled={pending}
-          className="block rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground"
+          className="flex h-auto w-40 border-border bg-background px-2 py-1.5 text-sm text-foreground shadow-none md:text-sm"
         />
       </label>
       <Button type="button" variant="outline" size="sm" onClick={() => apply(until)} disabled={pending || !until}>

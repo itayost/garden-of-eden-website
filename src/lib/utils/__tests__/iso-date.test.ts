@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { addDays, daysBetween, shortDate } from "../iso-date";
+import { addDays, daysBetween, fieldDate, shortDate } from "../iso-date";
 
 describe("addDays", () => {
   test("moves one day forward", () => {
@@ -76,5 +76,23 @@ describe("shortDate", () => {
     expect(shortDate("2026-11-05")).toBe("5.11");
     expect(shortDate("2026-01-05")).toBe("5.1");
     expect(shortDate("2026-10-29")).toBe("29.10");
+  });
+});
+
+describe("fieldDate", () => {
+  test("day, month and year, Israeli order, zero padded", () => {
+    expect(fieldDate("2026-12-07")).toBe("07/12/2026");
+    expect(fieldDate("2027-01-31")).toBe("31/01/2027");
+  });
+
+  test("an empty or partial value has no display", () => {
+    expect(fieldDate("")).toBeNull();
+    expect(fieldDate("2026-12")).toBeNull();
+    expect(fieldDate("07/12/2026")).toBeNull();
+  });
+
+  test("a day that does not exist has no display", () => {
+    expect(fieldDate("2026-02-30")).toBeNull();
+    expect(fieldDate("2026-13-01")).toBeNull();
   });
 });

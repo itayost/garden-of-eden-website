@@ -12,7 +12,7 @@ interface DateFieldProps {
   onChange: (next: string) => void;
 }
 
-/** A labelled day. The browser's own date control picks it, in the viewer's locale. */
+/** A labelled day, picked with the browser's own date control and shown as DD/MM/YYYY. */
 export function DateField({ id, label, optional = false, value, min, hint, onChange }: DateFieldProps) {
   const hintId = `${id}-hint`;
   return (
