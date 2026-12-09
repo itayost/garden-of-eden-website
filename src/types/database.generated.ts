@@ -2378,6 +2378,7 @@ export type Database = {
           reference: string | null
           renewal_of_plan_id: string | null
           sold_duration_days: number | null
+          sold_sessions_total: number | null
           status: string
           terms_duration_days: number | null
           terms_sessions_total: number | null
@@ -2427,6 +2428,7 @@ export type Database = {
           reference?: string | null
           renewal_of_plan_id?: string | null
           sold_duration_days?: number | null
+          sold_sessions_total?: number | null
           status?: string
           terms_duration_days?: number | null
           terms_sessions_total?: number | null
@@ -2476,6 +2478,7 @@ export type Database = {
           reference?: string | null
           renewal_of_plan_id?: string | null
           sold_duration_days?: number | null
+          sold_sessions_total?: number | null
           status?: string
           terms_duration_days?: number | null
           terms_sessions_total?: number | null

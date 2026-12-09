@@ -4,8 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { typedFrom } from "@/lib/supabase/helpers";
 import { placeNewPlan, resolvePlanQueue, type NewPlanTerms } from "@/lib/plans/plan-queue";
 import { appliedStart } from "@/lib/plans/start-date";
-import { orderManualTerms } from "@/lib/plans/manual-card";
-import { saleDurationDays } from "@/lib/plans/sold-validity";
+import { saleTerms } from "@/lib/plans/sold-validity";
 import { loadQueueRows, loadStoredPlans } from "@/features/plans/lib/queries";
 import { israelToday } from "@/lib/utils/tasks";
 import type { EnrollmentAgreement, Order, PlanProduct } from "@/types/plans";
@@ -40,9 +39,7 @@ export async function fulfillFromInput(
   db: SupabaseClient,
   { order, product, agreement, createdBy, source, terms, chosenStartsOn = null }: FulfillInput,
 ): Promise<FulfillResult> {
-  // A manual Card was sold on the terms staff typed, kept on the order.
-  const manual = orderManualTerms(order);
-  const termsOverride = terms ?? (manual ? { sessionsTotal: manual.sessions, durationDays: manual.days } : undefined);
+  const sale = saleTerms(order, product);
   try {
     const profileId = order.profile_id ?? (await findOrCreateAccount(db, order.login_phone, order.child_name));
 
@@ -109,16 +106,16 @@ export async function fulfillFromInput(
       const own = plans.get(profileId) ?? [];
       const ownRows = rows.get(profileId) ?? [];
       const queueHasPlans = resolvePlanQueue(own, ownRows, today).ahead.length > 0;
-      const terms: NewPlanTerms = {
+      const planTerms: NewPlanTerms = {
         kind: product.kind,
         branchId: order.branch_id,
         sessionsTotal:
-          termsOverride?.sessionsTotal !== undefined ? termsOverride.sessionsTotal : product.sessions_total,
-        durationDays: termsOverride?.durationDays ?? saleDurationDays(order, product),
-        notBefore: termsOverride?.notBefore ?? appliedStart(chosenStartsOn, today, queueHasPlans, product.kind),
-        fixedEndsOn: termsOverride?.fixedEndsOn ?? null,
+          terms?.sessionsTotal !== undefined ? terms.sessionsTotal : sale.sessionsTotal,
+        durationDays: terms?.durationDays ?? sale.durationDays,
+        notBefore: terms?.notBefore ?? appliedStart(chosenStartsOn, today, queueHasPlans, product.kind),
+        fixedEndsOn: terms?.fixedEndsOn ?? null,
       };
-      const placed = placeNewPlan(own, ownRows, terms, today);
+      const placed = placeNewPlan(own, ownRows, planTerms, today);
       const { data: plan, error: planError } = (await typedFrom(db, "trainee_plans")
         .insert({
           profile_id: profileId,
@@ -128,10 +125,10 @@ export async function fulfillFromInput(
           starts_on: placed.startsOn,
           // An Arbox Plan queued past its own end never runs; the row still needs a window.
           ends_on: placed.endsOn < placed.startsOn ? placed.startsOn : placed.endsOn,
-          sessions_total: terms.sessionsTotal,
-          not_before: terms.notBefore,
-          duration_days: terms.durationDays,
-          fixed_ends_on: terms.fixedEndsOn,
+          sessions_total: planTerms.sessionsTotal,
+          not_before: planTerms.notBefore,
+          duration_days: planTerms.durationDays,
+          fixed_ends_on: planTerms.fixedEndsOn,
           source: source ?? (createdBy ? "manual" : "online"),
           created_by: createdBy,
         })
