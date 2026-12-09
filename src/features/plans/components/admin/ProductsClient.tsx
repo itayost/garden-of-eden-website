@@ -19,7 +19,7 @@ import { Switch } from "@/components/ui/switch";
 import { reorderProductsAction, updateProductAction, type CatalogProduct } from "../../lib/actions/admin-products";
 import type { ProductInput } from "@/lib/validations/plans-admin";
 import type { PlanProduct } from "@/types/plans";
-import { validityLabel } from "@/lib/plans/validity";
+import { validFor } from "@/lib/plans/validity";
 import { ValidityField } from "./ValidityField";
 
 function ProductDialog({ product, onClose }: { product: PlanProduct; onClose: () => void }) {
@@ -173,7 +173,7 @@ export function ProductsClient({ initialProducts }: { initialProducts: CatalogPr
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {product.sessions_total !== null ? `${product.sessions_total} אימונים · ` : ""}
-                    בתוקף {validityLabel(product.duration_days)}
+                    {validFor(product.duration_days)}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">

@@ -1,5 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { MONTH_DAYS, validityDays, validityLabel, validityParts, validityProblem } from "../validity";
+import {
+  MONTH_DAYS,
+  forValidity,
+  readValidity,
+  validFor,
+  validityDays,
+  validityLabel,
+  validityParts,
+  validityProblem,
+} from "../validity";
 
 describe("validityLabel", () => {
   it("names whole months first, a month being 30 days", () => {
@@ -59,5 +68,22 @@ describe("validityProblem", () => {
     expect(validityProblem({ amount: 1.5, unit: "months" })).not.toBeNull();
     expect(validityProblem({ amount: 0, unit: "weeks" })).not.toBeNull();
     expect(validityProblem({ amount: 25, unit: "months" })).not.toBeNull();
+  });
+});
+
+describe("the phrases built on validityLabel", () => {
+  it("says how long a plan is valid, and for how long a time plan runs", () => {
+    expect(validFor(180)).toBe("בתוקף חצי שנה");
+    expect(forValidity(30)).toBe("לחודש");
+    expect(forValidity(180)).toBe("לחצי שנה");
+    expect(forValidity(120)).toBe("ל-4 חודשים");
+  });
+});
+
+describe("readValidity", () => {
+  it("reads what the admin typed into days, or the problem", () => {
+    expect(readValidity("6", "months")).toEqual({ days: 180, problem: null });
+    expect(readValidity(" ", "weeks").days).toBeNull();
+    expect(readValidity("0", "days").problem).not.toBeNull();
   });
 });

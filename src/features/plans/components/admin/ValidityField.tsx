@@ -6,10 +6,9 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   VALIDITY_UNIT_LABELS,
-  validityDays,
-  validityLabel,
+  readValidity,
+  validFor,
   validityParts,
-  validityProblem,
   type ValidityUnit,
 } from "@/lib/plans/validity";
 
@@ -32,15 +31,12 @@ export function ValidityField({
   const [amount, setAmount] = useState(String(initial.amount));
   const [unit, setUnit] = useState<ValidityUnit>(initial.unit);
 
-  const validity = { amount: amount.trim() === "" ? Number.NaN : Number(amount), unit };
-  const problem = validityProblem(validity);
-  const days = problem ? null : validityDays(validity);
+  const { days, problem } = readValidity(amount, unit);
 
   const update = (nextAmount: string, nextUnit: ValidityUnit) => {
     setAmount(nextAmount);
     setUnit(nextUnit);
-    const next = { amount: nextAmount.trim() === "" ? Number.NaN : Number(nextAmount), unit: nextUnit };
-    onChange(validityProblem(next) ? null : validityDays(next));
+    onChange(readValidity(nextAmount, nextUnit).days);
   };
 
   return (
@@ -75,7 +71,7 @@ export function ValidityField({
         <p className="text-xs text-destructive">{problem}</p>
       ) : (
         <p className="text-xs text-muted-foreground">
-          ההורים יראו &quot;בתוקף {validityLabel(days)}&quot;
+          ההורים יראו &quot;{validFor(days)}&quot;
           {validityParts(days).unit === "days" ? "" : ` (${days} ימים)`} באתר, בהרשמה ובתקנון.
         </p>
       )}

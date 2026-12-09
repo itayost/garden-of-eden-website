@@ -1,0 +1,20 @@
+/** An order as the signing page reads it: its product, typed terms and Plan. */
+export interface SoldOrder {
+  terms_duration_days: number | null;
+  product: { name_he: string; duration_days: number } | null;
+  /** The Plan fulfillment made from it, once it has; at most one. */
+  plans: { duration_days: number }[] | null;
+}
+
+/**
+ * The validity a sale was made on, for the terms its parent signs: the Plan's
+ * own days once fulfilled (ADR-0008, so a later catalog change does not show),
+ * else the order's typed terms (a manual Card), else the product's days now.
+ * Null without a product, so the terms keep their general line rather than
+ * state another plan's length.
+ */
+export function soldValidity(order: SoldOrder | null): { name_he: string; duration_days: number } | null {
+  if (!order?.product) return null;
+  const days = order.plans?.[0]?.duration_days ?? order.terms_duration_days ?? order.product.duration_days;
+  return { name_he: order.product.name_he, duration_days: days };
+}

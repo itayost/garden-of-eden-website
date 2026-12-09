@@ -1,5 +1,5 @@
 import type { PlanProduct } from "@/types/plans";
-import { validityLabel } from "@/lib/plans/validity";
+import { validFor } from "@/lib/plans/validity";
 
 /**
  * The words on a landing page's price cards, for every branch. Slugs are
@@ -27,10 +27,6 @@ const FEATURES_BY_SLUG: Record<string, readonly string[]> = {
   haifa_unlimited: ["אימונים ללא הגבלה", "כדורגל", "כוח ואתלטיקה", "מעטפת תזונתית ומנטלית"],
 };
 
-function weeksLabel(days: number): string {
-  return `בתוקף ${validityLabel(days)}`;
-}
-
 function sessionsLabel(sessions: number): string {
   return sessions === 1 ? "אימון אחד" : `${sessions} אימונים`;
 }
@@ -45,7 +41,7 @@ export function featuresFor(product: PlanProduct): readonly string[] {
     );
     return [...lines, ...gift];
   }
-  return [...(sessions ? [sessions] : []), weeksLabel(product.duration_days), ...gift];
+  return [...(sessions ? [sessions] : []), validFor(product.duration_days), ...gift];
 }
 
 export function periodFor(product: PlanProduct): string {
@@ -53,9 +49,9 @@ export function periodFor(product: PlanProduct): string {
     return product.sessions_total === 1 ? "מפגש אחד" : `${product.sessions_total} מפגשים`;
   }
   if (product.kind === "subscription" || product.kind === "addon") {
-    return product.duration_days === 30 ? "לחודש" : weeksLabel(product.duration_days);
+    return product.duration_days === 30 ? "לחודש" : validFor(product.duration_days);
   }
   return product.sessions_total !== null
-    ? `${sessionsLabel(product.sessions_total)}, ${weeksLabel(product.duration_days)}`
-    : weeksLabel(product.duration_days);
+    ? `${sessionsLabel(product.sessions_total)}, ${validFor(product.duration_days)}`
+    : validFor(product.duration_days);
 }

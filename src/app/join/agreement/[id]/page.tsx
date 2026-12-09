@@ -12,7 +12,7 @@ import { awaitsCard, payPath } from "@/lib/plans/payment-link";
 import type { EnrollmentAgreement, Order } from "@/types/plans";
 import { paidNothing } from "@/lib/plans/paid";
 import { landingBranchOf } from "@/features/enrollment/lib/catalog";
-import { loadSoldValidity } from "@/features/enrollment/lib/sold-validity";
+import { soldValidity, type SoldOrder } from "@/lib/plans/sold-validity";
 import { branchTermsWithCatalog } from "../../../../../content/terms";
 import { JoinFrame } from "@/features/enrollment/components/JoinFrame";
 
@@ -36,12 +36,17 @@ export default async function AgreementPage({ params, searchParams }: PageProps)
 
   const db = createAdminClient();
   const { data: row } = (await typedFrom(db, "enrollment_agreements")
-    .select("*, order:orders(id, morning_document_url, status, payment_link_by, amount_ils, branch_id)")
+    .select(
+      "*, order:orders(id, morning_document_url, status, payment_link_by, amount_ils, branch_id, terms_duration_days, product:plan_products(name_he, duration_days), plans:trainee_plans!trainee_plans_order_id_fkey(duration_days))",
+    )
     .eq("id", id)
     .maybeSingle()) as {
     data:
       | (EnrollmentAgreement & {
-          order: Pick<Order, "id" | "morning_document_url" | "status" | "payment_link_by" | "amount_ils" | "branch_id"> | null;
+          order:
+            | (Pick<Order, "id" | "morning_document_url" | "status" | "payment_link_by" | "amount_ils" | "branch_id"> &
+                SoldOrder)
+            | null;
         })
       | null;
   };
@@ -64,7 +69,7 @@ export default async function AgreementPage({ params, searchParams }: PageProps)
   if (!data.signed_at) {
     const payment = order && awaitsCard(order) ? "card" : order && paidNothing(order) ? "free" : "paid";
     // The parent signs for this sale only, on the validity it was sold on.
-    const sold = order ? await loadSoldValidity(db, order.id) : null;
+    const sold = soldValidity(order);
     const terms = branchTermsWithCatalog(branch?.key, sold ? [sold] : []);
     return (
       <JoinFrame branch={branch}>
