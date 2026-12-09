@@ -3,6 +3,7 @@
 import { Check } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { shownBlurb } from "@/lib/plans/blurb";
 import type { PlanProduct } from "@/types/plans";
 
 type PickerProduct = PlanProduct & { branchName?: string };
@@ -44,6 +45,7 @@ export function ProductPicker({
             {named && group.name && <p className="text-xs font-medium text-muted-foreground">סניף {group.name}</p>}
             {group.products.map((product) => {
               const selected = product.id === selectedId;
+              const blurb = shownBlurb(product.blurb_he);
               return (
                 <button
                   key={product.id}
@@ -60,9 +62,7 @@ export function ProductPicker({
                 >
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{product.name_he}</span>
-                    {product.blurb_he && (
-                      <span className="block truncate text-xs text-muted-foreground">{product.blurb_he}</span>
-                    )}
+                    {blurb && <span className="block truncate text-xs text-muted-foreground">{blurb}</span>}
                   </span>
                   <span className="flex shrink-0 items-center gap-2 font-bold tabular-nums">
                     ₪{product.price_ils.toLocaleString("he-IL")}
