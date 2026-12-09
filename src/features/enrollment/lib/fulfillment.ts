@@ -5,6 +5,7 @@ import { typedFrom } from "@/lib/supabase/helpers";
 import { placeNewPlan, resolvePlanQueue, type NewPlanTerms } from "@/lib/plans/plan-queue";
 import { appliedStart } from "@/lib/plans/start-date";
 import { orderManualTerms } from "@/lib/plans/manual-card";
+import { saleDurationDays } from "@/lib/plans/sold-validity";
 import { loadQueueRows, loadStoredPlans } from "@/features/plans/lib/queries";
 import { israelToday } from "@/lib/utils/tasks";
 import type { EnrollmentAgreement, Order, PlanProduct } from "@/types/plans";
@@ -113,7 +114,8 @@ export async function fulfillFromInput(
         branchId: order.branch_id,
         sessionsTotal:
           termsOverride?.sessionsTotal !== undefined ? termsOverride.sessionsTotal : product.sessions_total,
-        durationDays: termsOverride?.durationDays ?? product.duration_days,
+        // The validity the order was created on, not the catalog's now.
+        durationDays: termsOverride?.durationDays ?? saleDurationDays(order, product),
         notBefore: termsOverride?.notBefore ?? appliedStart(chosenStartsOn, today, queueHasPlans, product.kind),
         fixedEndsOn: termsOverride?.fixedEndsOn ?? null,
       };
