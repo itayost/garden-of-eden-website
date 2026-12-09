@@ -81,7 +81,8 @@ export function ValidityField({
       )}
       {days !== null && days !== initialDays && (
         <p className="text-xs text-muted-foreground">
-          חל על רכישות מעכשיו. מסלולים שכבר נמכרו שומרים את התוקף שנמכרו בו.
+          חל על כל מה שישולם מעכשיו, גם על קישורי תשלום שנשלחו ועוד לא שולמו. מסלולים שכבר נמכרו שומרים את
+          התוקף שנמכרו בו.
         </p>
       )}
     </div>

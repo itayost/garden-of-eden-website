@@ -11,7 +11,8 @@ import { AgreementSignForm } from "@/features/enrollment/components/AgreementSig
 import { awaitsCard, payPath } from "@/lib/plans/payment-link";
 import type { EnrollmentAgreement, Order } from "@/types/plans";
 import { paidNothing } from "@/lib/plans/paid";
-import { landingBranchOf, loadLandingCatalog } from "@/features/enrollment/lib/catalog";
+import { landingBranchOf } from "@/features/enrollment/lib/catalog";
+import { loadSoldValidity } from "@/features/enrollment/lib/sold-validity";
 import { branchTermsWithCatalog } from "../../../../../content/terms";
 import { JoinFrame } from "@/features/enrollment/components/JoinFrame";
 
@@ -62,8 +63,9 @@ export default async function AgreementPage({ params, searchParams }: PageProps)
 
   if (!data.signed_at) {
     const payment = order && awaitsCard(order) ? "card" : order && paidNothing(order) ? "free" : "paid";
-    const catalog = branch ? await loadLandingCatalog(branch.key) : [];
-    const terms = branchTermsWithCatalog(branch?.key, catalog);
+    // The parent signs for this sale only, on the validity it was sold on.
+    const sold = order ? await loadSoldValidity(db, order.id) : null;
+    const terms = branchTermsWithCatalog(branch?.key, sold ? [sold] : []);
     return (
       <JoinFrame branch={branch}>
         <AgreementSignForm agreement={data} token={t} payment={payment} branch={branch} terms={terms} />

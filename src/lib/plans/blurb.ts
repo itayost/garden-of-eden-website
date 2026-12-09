@@ -14,10 +14,11 @@ export function hasSessionPrice(text: string): boolean {
  * validity is its own field (validityLabel()), shown beside the price, so a
  * typed one could only repeat it or, once the field changes, contradict it.
  */
+const VALIDITY_PHRASE =
+  /(^|[^\p{L}])ב?תוקף[\s:\-]*(ל-?)?(\d|חודש|חודשיים|שבוע|שבועיים|יום|יומיים|ימים|חצי שנה|שנה)/u;
+
 export function namesValidity(text: string): boolean {
-  return text
-    .split(".")
-    .some((part) => part.trim().startsWith("תוקף") || /(^|\s)בתוקף/.test(part));
+  return VALIDITY_PHRASE.test(text);
 }
 
 /**
@@ -31,7 +32,7 @@ export function shownBlurb(blurb: string | null): string | null {
   if (!typed) return null;
   if (!hasSessionPrice(typed) && !namesValidity(typed)) return typed;
   const kept = typed
-    .replace(/\(([^)]*)\)/g, (bracket, inner: string) => (hasSessionPrice(inner) ? "" : bracket))
+    .replace(/\(([^)]*)\)/g, (bracket, inner: string) => (hasSessionPrice(inner) || namesValidity(inner) ? "" : bracket))
     .split(".")
     .map((part) => part.replace(/\s+/g, " ").trim().replace(/^[,\s]+|[,\s]+$/g, ""))
     .filter((part) => part && !hasSessionPrice(part) && !namesValidity(part));

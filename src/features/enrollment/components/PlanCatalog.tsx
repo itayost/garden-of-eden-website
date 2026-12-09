@@ -18,7 +18,8 @@ function periodLabel(product: PlanProduct): string {
     const sessions = product.sessions_total === 1 ? "אימון אחד" : `${product.sessions_total} אימונים`;
     return `${sessions}, בתוקף ${validityLabel(product.duration_days)}`;
   }
-  return `ל${validityLabel(product.duration_days)}`;
+  const label = validityLabel(product.duration_days);
+  return /^\d/.test(label) ? `ל-${label}` : `ל${label}`;
 }
 
 export function PlanCatalog({ products, selectedId, onSelect }: PlanCatalogProps) {

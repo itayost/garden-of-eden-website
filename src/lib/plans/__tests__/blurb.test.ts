@@ -47,6 +47,14 @@ describe("namesValidity", () => {
     expect(namesValidity("תוקף: 14 שבועות")).toBe(true);
     expect(namesValidity("מנצלים בקצב שלכם. בתוקף חצי שנה")).toBe(true);
   });
+  it("finds one in brackets or after a colon", () => {
+    expect(namesValidity("מנצלים בקצב שלכם (בתוקף 14 שבועות)")).toBe(true);
+    expect(namesValidity("תוקף: חצי שנה")).toBe(true);
+    expect(shownBlurb("מנצלים בקצב שלכם (בתוקף 14 שבועות)")).toBe("מנצלים בקצב שלכם");
+  });
+  it("leaves the word alone when it names no length", () => {
+    expect(namesValidity("ההנחה לאחים בתוקף כל השנה")).toBe(false);
+  });
   it("leaves other words alone", () => {
     expect(namesValidity("מנוי חודשי")).toBe(false);
     expect(namesValidity("2 אימונים בשבוע, . הבחירה המשתלמת ביותר")).toBe(false);
