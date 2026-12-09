@@ -74,12 +74,6 @@ export function validFor(days: number): string {
   return `בתוקף ${validityLabel(days)}`;
 }
 
-/** A time plan's period beside its price: "לחודש", "לחצי שנה", "ל-4 חודשים". */
-export function forValidity(days: number): string {
-  const label = validityLabel(days);
-  return /^\d/.test(label) ? `ל-${label}` : `ל${label}`;
-}
-
 /** What an admin typed, as days, or why it cannot be saved. */
 export function readValidity(amountText: string, unit: ValidityUnit): { days: number | null; problem: string | null } {
   const validity = { amount: amountText.trim() === "" ? Number.NaN : Number(amountText), unit };

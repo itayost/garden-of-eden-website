@@ -3,7 +3,8 @@ import { Brain, CalendarDays, Ticket, Trophy, Users, type LucideIcon } from "luc
 import { joinHref, type LandingBranchKey } from "@/lib/branches/landing-branches";
 import type { PlanKind, PlanProduct } from "@/types/plans";
 import { shownBlurb } from "@/lib/plans/blurb";
-import { featuresFor, periodFor } from "../../../content/landing-plans";
+import { periodFor } from "@/lib/plans/plan-period";
+import { featuresFor } from "../../../content/landing-plans";
 import { PosterPlanCard, type PosterPlan } from "./poster/PosterPlanCard";
 import { PosterSection } from "./poster/PosterSection";
 

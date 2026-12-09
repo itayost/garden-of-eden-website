@@ -8,11 +8,19 @@ describe("hasSessionPrice", () => {
     expect(hasSessionPrice("(90 ₪ למפגש)")).toBe(true);
     expect(hasSessionPrice('100 ש"ח לאימון')).toBe(true);
     expect(hasSessionPrice("150 שקל לאימון")).toBe(true);
+    expect(hasSessionPrice("100 ש״ח לאימון")).toBe(true);
+    expect(hasSessionPrice("100 שח לאימון")).toBe(true);
+    expect(hasSessionPrice("125 ₪ לכל אימון")).toBe(true);
+    expect(hasSessionPrice("לאימון: 150 ₪")).toBe(true);
   });
   it("leaves session counts and plain words alone", () => {
     expect(hasSessionPrice("3 מפגשים. חד-פעמי לשחקן חדש")).toBe(false);
     expect(hasSessionPrice("2 אימונים בשבוע")).toBe(false);
     expect(hasSessionPrice("מנצלים בקצב שלכם")).toBe(false);
+  });
+  it("leaves a plan price beside a plural or an unrelated session word alone", () => {
+    expect(hasSessionPrice("4 מפגשים ב-360 ₪, הרשמה למפגשים באפליקציה")).toBe(false);
+    expect(hasSessionPrice("360 ₪ לחבילה, נרשמים לאימון באפליקציה")).toBe(false);
   });
 });
 

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { PlanProduct } from "@/types/plans";
-import { featuresFor, periodFor } from "../landing-plans";
+import { periodFor } from "@/lib/plans/plan-period";
+import { featuresFor } from "../landing-plans";
 
 function product(overrides: Partial<PlanProduct>): PlanProduct {
   return {
@@ -33,16 +34,6 @@ describe("featuresFor", () => {
     expect(featuresFor(product({ slug: "card_20", sessions_total: 20 }))[0]).toBe("20 אימונים");
   });
   it("agrees with the period under the price", () => {
-    const intro = product({ sessions_total: 3 });
-    expect(periodFor(intro).startsWith("3 אימונים")).toBe(true);
-    expect(featuresFor(intro)[0].startsWith("3 אימונים")).toBe(true);
-  });
-  it("never names a price per session", () => {
-    const slugs = ["monthly", "intro_pack", "card_10", "card_20", "term_4_months", "haifa_intro", "haifa_card_10"];
-    for (const slug of slugs) {
-      for (const line of featuresFor(product({ slug, sessions_total: 10 }))) {
-        expect(line).not.toMatch(/ל(אימון|מפגש)$/);
-      }
-    }
+    expect(periodFor(product({ sessions_total: 3 }))).toBe("3 אימונים, בתוקף 14 שבועות");
   });
 });

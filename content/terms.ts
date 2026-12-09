@@ -1,6 +1,6 @@
 import type { LandingBranchKey } from "@/lib/branches/landing-branches";
 import { HAIFA_TERMS_SECTIONS, HAIFA_TERMS_VERSION } from "./terms-haifa";
-import { validityLabel } from "@/lib/plans/validity";
+import { validFor } from "@/lib/plans/validity";
 import type { PlanProduct } from "@/types/plans";
 import { TERMS_SECTIONS, TERMS_VERSION, VALIDITY_LINE, type TermsSection } from "./terms-kiryat-ata";
 
@@ -33,7 +33,7 @@ export type ValidityProduct = Pick<PlanProduct, "name_he" | "duration_days">;
 
 /** One catalog product's validity, as the terms state it. */
 export function validityTermsLine(product: ValidityProduct): string {
-  return `${product.name_he.trim()}: בתוקף ${validityLabel(product.duration_days)} מיום תחילת המסלול.`;
+  return `${product.name_he.trim()}: ${validFor(product.duration_days)} מיום תחילת המסלול.`;
 }
 
 /**

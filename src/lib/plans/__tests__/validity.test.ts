@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
   MONTH_DAYS,
-  forValidity,
   readValidity,
   validFor,
   validityDays,
@@ -72,11 +71,9 @@ describe("validityProblem", () => {
 });
 
 describe("the phrases built on validityLabel", () => {
-  it("says how long a plan is valid, and for how long a time plan runs", () => {
+  it("says how long a plan is valid", () => {
     expect(validFor(180)).toBe("בתוקף חצי שנה");
-    expect(forValidity(30)).toBe("לחודש");
-    expect(forValidity(180)).toBe("לחצי שנה");
-    expect(forValidity(120)).toBe("ל-4 חודשים");
+    expect(validFor(30)).toBe("בתוקף חודש");
   });
 });
 
