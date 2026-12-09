@@ -1,3 +1,4 @@
+import { groupBy } from "@/lib/utils/collections";
 import { daysBetween } from "@/lib/utils/iso-date";
 import { israelDateStr } from "@/lib/utils/israel-time";
 
@@ -11,6 +12,9 @@ import { israelDateStr } from "@/lib/utils/israel-time";
 
 /** Days since the last training at which a player is listed (owner, 2026-12-09: two weeks). */
 export const ABSENT_AFTER_DAYS = 14;
+
+/** The "לא מגיעים" tab's search parameter, its own so the other retention tabs stay unfiltered. */
+export const ABSENT_SEARCH_PARAM = "absentQ";
 
 /** One live Trainee who trained in the window read, as the loader found them. */
 export interface TraineeRecent {
@@ -28,6 +32,8 @@ export interface TraineeRecent {
   readonly frozen: boolean;
   /** Linked to Arbox, so their Arbox entrances count as trainings. */
   readonly arboxLinked: boolean;
+  /** profiles.is_active: only an active trainee is listed; every one gets a last training. */
+  readonly active: boolean;
 }
 
 /** A documented retention call: its phone (E.164) and when it was logged. */
@@ -50,7 +56,7 @@ export interface AbsentPlayer {
 
 /** Whether a Trainee is away long enough to be listed, before calls are looked at. */
 export function isAway(trainee: TraineeRecent, today: string, arboxFailed: boolean): boolean {
-  if (trainee.frozen || trainee.bookedAhead) return false;
+  if (!trainee.active || trainee.frozen || trainee.bookedAhead) return false;
   // Without Arbox, an Arbox member may have trained there: never accuse them on the calendar alone.
   if (arboxFailed && trainee.arboxLinked) return false;
   return daysBetween(trainee.lastTrainedOn, today) >= ABSENT_AFTER_DAYS;
@@ -67,12 +73,12 @@ export function absentPlayers(
   today: string,
   arboxFailed: boolean,
 ): AbsentPlayer[] {
-  const callDays = new Map<string, string[]>();
-  for (const call of calls) {
-    callDays.set(call.trainee_phone, [...(callDays.get(call.trainee_phone) ?? []), israelDateStr(call.created_at)]);
-  }
+  const callsByPhone = groupBy(calls, (call) => call.trainee_phone);
   const lastCallAfter = (phones: readonly (string | null)[], day: string): string | null => {
-    const after = phones.flatMap((phone) => (phone === null ? [] : (callDays.get(phone) ?? []))).filter((d) => d > day);
+    const after = phones
+      .flatMap((phone) => (phone === null ? [] : (callsByPhone.get(phone) ?? [])))
+      .map((call) => israelDateStr(call.created_at))
+      .filter((d) => d > day);
     return after.length === 0 ? null : after.reduce((a, b) => (b > a ? b : a));
   };
   return trainees

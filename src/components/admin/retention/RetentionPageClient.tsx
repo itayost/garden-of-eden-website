@@ -120,7 +120,8 @@ export function RetentionPageClient({
   absence,
 }: RetentionPageClientProps) {
   const absenceData = absence.success ? absence.data : null;
-  const lastTrained = absenceData ? { lastTrained: absenceData.lastTrained, today: absenceData.today } : null;
+  // Without Arbox, an Arbox member's last training would read as weeks ago: the column is left out.
+  const lastTrained = absenceData && !absenceData.arboxFailed ? absenceData : null;
   const absentWaiting = absenceData ? absenceData.players.filter((p) => p.calledOn === null).length : null;
   const [allMonths, setAllMonths] =
     useState<readonly RetentionReportMonth[]>(initialMonths);

@@ -3,6 +3,7 @@ import "server-only";
 import { getBranchScopeAction, verifyAdminOrTrainer } from "@/lib/actions/shared";
 import { isBranchManager } from "@/lib/branches/branch-scope";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { unique } from "@/lib/utils/collections";
 import { firstWord } from "@/lib/utils/profile";
 import { israelToday } from "@/lib/utils/tasks";
 import { arrangeBoard, boardSummary, type BoardKind, type BoardSection } from "./arrange";
@@ -125,22 +126,22 @@ export async function loadStaffBoard(): Promise<StaffBoard | { error: string }> 
   const failed = [branches, ...tasksSettled, training, ...signalsSettled, absence, ...(team ? [team] : [])].flatMap(
     (s) => (s.ok ? [] : [s.label]),
   );
-  const absenceSignals = absence.ok ? absence.value : [];
   const signals = [
     ...(training.ok ? training.value.signals : []),
     ...signalsSettled.flatMap((s) => (s.ok ? s.value : [])),
-    // An admin reads it as a row of the branch table, like every branch signal.
-    ...(kind === "admin" ? absenceSignals : []),
+    ...(absence.ok ? absence.value : []),
   ];
   const branchList = branches.ok ? branches.value : [];
   const nameOf = (id: string) => branchList.find((b) => b.id === id)?.name ?? "";
-  const ownBranches = reportScope ?? branchList.map((b) => b.id);
+  // The other signals are read only for a manager's own branches (none for a
+  // trainer), so every signal read here is the viewer's; an admin gets them
+  // as the branch table instead.
+  const ownBranches = unique([...(reportScope ?? branchList.map((b) => b.id)), ...managed]);
 
   const tasks: StaffTask[] = [
     ...tasksSettled.flatMap((s) => (s.ok ? s.value : [])),
     ...(training.ok ? training.value.personal : []),
-    ...(kind === "manager" ? branchSignalTasks(signals, managed, today) : []),
-    ...(kind === "admin" ? [] : branchSignalTasks(absenceSignals, ownBranches, today)),
+    ...(kind === "admin" ? [] : branchSignalTasks(signals, ownBranches, today)),
   ];
 
   const managedNames = managed.map(nameOf).filter((n) => n !== "");

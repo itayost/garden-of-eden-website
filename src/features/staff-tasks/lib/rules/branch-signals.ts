@@ -1,3 +1,5 @@
+import { ABSENT_AFTER_DAYS } from "@/features/absence/lib/rules";
+import { RECENT_WINDOW_DAYS } from "@/lib/attendance/recent";
 import { daysBetween } from "@/lib/utils/iso-date";
 import type { StaffTask, TaskIcon, TaskItem, TaskSection, TaskTone } from "../types";
 
@@ -61,14 +63,15 @@ export const SIGNAL_SPECS: Record<BranchSignalKey, SignalSpec> = {
   absent_players: {
     icon: "phone",
     section: "branch",
-    title: (n) => plural(n, "שחקן אחד לא מגיע כבר שבועיים", (c) => `${c} שחקנים לא מגיעים כבר שבועיים`),
-    detail: () => "לא התאמנו 14 יום ואף אחד עוד לא תיעד איתם שיחה. מתקשרים, מבינים למה, ומתעדים את השיחה.",
+    title: (n) =>
+      plural(n, `שחקן אחד לא התאמן ${ABSENT_AFTER_DAYS} יום`, (c) => `${c} שחקנים לא התאמנו ${ABSENT_AFTER_DAYS} יום`),
+    detail: () => "אף אחד עוד לא תיעד איתם שיחה. מתקשרים, מבינים למה, ומתעדים את השיחה.",
     tone: () => "soon",
     dueLabel: () => null,
     itemAction: "לשיחה",
     listHref: "/admin/retention?tab=absent",
-    matrixLabel: "לא מגיעים שבועיים, בלי שיחה",
-    matrixNote: "התאמנו בחודשיים האחרונים",
+    matrixLabel: `לא התאמנו ${ABSENT_AFTER_DAYS} יום, בלי שיחה`,
+    matrixNote: `התאמנו ב-${RECENT_WINDOW_DAYS} הימים האחרונים`,
   },
   ending_without_call: {
     icon: "refresh",

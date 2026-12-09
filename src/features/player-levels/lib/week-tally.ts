@@ -8,8 +8,9 @@
  * charged but the Trainee did not come) or an Arbox entrance on a day with no
  * attended Roster row, so one training seen in both is counted once.
  */
+import { freezeEnd } from "@/lib/attendance/recent";
 import type { FreezeSpan, RosterAttendance } from "@/lib/attendance/types";
-import { timeToMinutes, weekBounds, type IsraelNow } from "@/lib/schedule/booking-rules";
+import { weekBounds } from "@/lib/schedule/booking-rules";
 import { addDays } from "@/lib/utils/iso-date";
 import type { PlanKind } from "@/types/plans";
 import type { WeekOutcome } from "./streak";
@@ -36,10 +37,7 @@ export const inWeek = (date: string, weekStart: string) => date >= weekStart && 
 
 import { attended } from "@/lib/attendance/roster-row";
 
-/** Whether the row's training has started by `now`: a later booking today is not a training yet. */
-export function startedBy(row: RosterAttendance, now: IsraelNow): boolean {
-  return row.date < now.date || (row.date === now.date && timeToMinutes(row.startTime) <= now.minutes);
-}
+export { startedBy } from "@/lib/attendance/recent";
 
 export function trainingsInWeek(
   roster: readonly RosterAttendance[],
@@ -50,12 +48,6 @@ export function trainingsInWeek(
   const rosterDays = new Set(rows.map((r) => r.date));
   const arboxDays = new Set(arboxDates.filter((d) => inWeek(d, weekStart) && !rosterDays.has(d)));
   return rows.length + arboxDays.size;
-}
-
-/** The last day a Freeze holds, or null while it is open. */
-function freezeEnd(span: FreezeSpan): string | null {
-  if (span.endedOn !== null && (span.endsOn === null || span.endedOn < span.endsOn)) return span.endedOn;
-  return span.endsOn;
 }
 
 export function frozenInWeek(freezes: readonly FreezeSpan[], weekStart: string): boolean {

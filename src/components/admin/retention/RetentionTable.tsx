@@ -157,7 +157,7 @@ export function RetentionTable({
                 <TableHead rowSpan={2} className="text-right">שיחה</TableHead>
                 <TableHead rowSpan={2} className="text-right">תאריך סיום</TableHead>
                 {lastTrained && (
-                  <TableHead rowSpan={2} className="text-right" title="ביומן או ב-Arbox, בלי ביטולים מאוחרים">
+                  <TableHead rowSpan={2} className="text-start" title="ביומן או ב-Arbox, בלי ביטולים מאוחרים">
                     אימון אחרון
                   </TableHead>
                 )}

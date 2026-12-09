@@ -8,9 +8,9 @@ import { loadRosterAttendanceBetween } from "@/lib/attendance/roster";
 import { BOOKED_AHEAD_DAYS, frozenOn, RECENT_WINDOW_DAYS, recentAttendance } from "@/lib/attendance/recent";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readAllPages, readInChunks } from "@/lib/supabase/in-chunks";
-import { groupBy } from "@/lib/utils/collections";
+import { groupBy, unique } from "@/lib/utils/collections";
 import { addDays } from "@/lib/utils/iso-date";
-import { israelClock } from "@/lib/utils/israel-time";
+import { israelMinutesOfDay } from "@/lib/utils/israel-time";
 import { israelToday } from "@/lib/utils/tasks";
 import { normalizePhoneIL } from "@/lib/validations/common";
 import { absentPlayers, inBranches, isAway, type AbsentPlayer, type LoggedCall, type TraineeRecent } from "./rules";
@@ -39,24 +39,33 @@ interface ProfileRead {
   phone: string | null;
   guardian_phone: string | null;
   arbox_user_id: number | null;
+  is_active: boolean;
+}
+
+/** Thrown inside the cache so an index without Arbox is never kept; it carries that index. */
+class ArboxUnavailable extends Error {
+  constructor(readonly index: RecentIndex) {
+    super("Arbox entrances could not be read");
+  }
 }
 
 async function buildIndex(db: Db, today: string, now: Date): Promise<RecentIndex> {
   const from = addDays(today, -(RECENT_WINDOW_DAYS - 1));
+  // The Roster does not wait for the profiles; only the Arbox read needs them.
+  const rosterRead = loadRosterAttendanceBetween(db, from, addDays(today, BOOKED_AHEAD_DAYS - 1));
   const profiles = must(
     "profiles",
     await readAllPages<ProfileRead>(() =>
       db
         .from("profiles")
-        .select("id, full_name, phone, guardian_phone, arbox_user_id")
+        .select("id, full_name, phone, guardian_phone, arbox_user_id, is_active")
         .eq("role", "trainee")
-        .eq("is_active", true)
         .is("deleted_at", null)
         .order("id"),
     ),
   );
   const [roster, arbox] = await Promise.all([
-    loadRosterAttendanceBetween(db, from, addDays(today, BOOKED_AHEAD_DAYS - 1)),
+    rosterRead,
     loadArboxEntrancesInSpans(
       profiles.map((p) => ({ id: p.id, arboxUserId: p.arbox_user_id })),
       from,
@@ -64,7 +73,7 @@ async function buildIndex(db: Db, today: string, now: Date): Promise<RecentIndex
     ),
   ]);
 
-  const israelNow = { date: today, time: israelClock(now) };
+  const israelNow = { date: today, minutes: israelMinutesOfDay(now) };
   const trained = profiles.flatMap((p) => {
     const recent = recentAttendance(roster.get(p.id) ?? [], arbox.byProfile.get(p.id) ?? [], israelNow);
     return recent.lastTrainedOn === null ? [] : [{ profile: p, lastTrainedOn: recent.lastTrainedOn, bookedAhead: recent.bookedAhead }];
@@ -89,6 +98,7 @@ async function buildIndex(db: Db, today: string, now: Date): Promise<RecentIndex
       bookedAhead,
       frozen: frozenOn(freezes.get(profile.id) ?? [], today),
       arboxLinked: profile.arbox_user_id !== null,
+      active: profile.is_active,
     })),
     arboxFailed: arbox.failed,
   };
@@ -98,19 +108,29 @@ async function buildIndex(db: Db, today: string, now: Date): Promise<RecentIndex
  * The index is the costly read here (every Roster row of two months, Arbox's
  * entrances of two months, every trainee profile), so it is kept for fifteen
  * minutes per Israel day: a training today shows by the next quarter hour.
+ * Only a full read is kept: when Arbox fails, the next load tries again.
  * Calls are read fresh on every load, so a documented call clears the alert
  * at once.
  */
 const cachedIndex = unstable_cache(
   // The day is the cache key: a new Israel day never reads yesterday's index.
-  async (today: string): Promise<RecentIndex> => buildIndex(createAdminClient(), today, new Date()),
+  async (today: string): Promise<RecentIndex> => {
+    const index = await buildIndex(createAdminClient(), today, new Date());
+    if (index.arboxFailed) throw new ArboxUnavailable(index);
+    return index;
+  },
   [ABSENCE_INDEX_TAG],
   { revalidate: 900, tags: [ABSENCE_INDEX_TAG] },
 );
 
-/** The last-training index as of now. */
-export function loadRecentIndex(): Promise<RecentIndex> {
-  return cachedIndex(israelToday());
+/** The last-training index as of now; the calendar alone, marked arboxFailed, while Arbox cannot be read. */
+export async function loadRecentIndex(): Promise<RecentIndex> {
+  try {
+    return await cachedIndex(israelToday());
+  } catch (err) {
+    if (err instanceof ArboxUnavailable) return err.index;
+    throw err;
+  }
 }
 
 /** Calls documented under these phones since a day. */
@@ -129,20 +149,17 @@ async function loadCallsSince(db: Db, phones: readonly string[], since: string):
   );
 }
 
-export interface AbsenceRead {
-  /** Every absent player in the branches asked for, called or not. */
-  readonly players: readonly AbsentPlayer[];
-  readonly arboxFailed: boolean;
-}
-
 /** The absent players of these branches (null: every branch), with the calls documented since they left. */
-export async function loadAbsentPlayers(db: Db, branchIds: readonly string[] | null): Promise<AbsenceRead> {
+export async function loadAbsentPlayers(
+  db: Db,
+  index: RecentIndex,
+  branchIds: readonly string[] | null,
+): Promise<AbsentPlayer[]> {
   const today = israelToday();
-  const index = await loadRecentIndex();
   const away = index.trainees.filter((t) => inBranches(t, branchIds) && isAway(t, today, index.arboxFailed));
-  if (away.length === 0) return { players: [], arboxFailed: index.arboxFailed };
-  const phones = [...new Set(away.flatMap((t) => [t.phone, t.guardianPhone].filter((p): p is string => p !== null)))];
+  if (away.length === 0) return [];
+  const phones = unique(away.flatMap((t) => [t.phone, t.guardianPhone].filter((p): p is string => p !== null)));
   const earliest = away.reduce((min, t) => (t.lastTrainedOn < min ? t.lastTrainedOn : min), today);
   const calls = await loadCallsSince(db, phones, earliest);
-  return { players: absentPlayers(away, calls, today, index.arboxFailed), arboxFailed: index.arboxFailed };
+  return absentPlayers(away, calls, today, index.arboxFailed);
 }

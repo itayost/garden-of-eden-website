@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { frozenOn, recentAttendance } from "../recent";
 import type { RosterAttendance } from "../types";
 
-const NOW = { date: "2026-12-09", time: "17:30" };
+const NOW = { date: "2026-12-09", minutes: 17 * 60 + 30 };
 
 function row(date: string, over: Partial<RosterAttendance> = {}): RosterAttendance {
   return {

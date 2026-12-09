@@ -1,11 +1,10 @@
 import "server-only";
 
-import { verifyAdminOrTrainer } from "@/lib/actions/shared";
-import { callerRetentionScope } from "@/lib/retention/scope";
+import { getBranchScopeAction, verifyAdminOrTrainer } from "@/lib/actions/shared";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { israelToday } from "@/lib/utils/tasks";
 import { loadAbsentPlayers, loadRecentIndex } from "./load";
-import type { AbsentPlayer } from "./rules";
+import { inBranches, type AbsentPlayer } from "./rules";
 
 /** What the retention page shows from the last-training index, inside the caller's branches. */
 export interface CallerAbsence {
@@ -21,22 +20,24 @@ export type CallerAbsenceResult = { success: true; data: CallerAbsence } | { suc
 
 /**
  * The absent players and every last training the caller may see: an admin
- * all, a trainer the trainees of their branches (the retention page's scope).
+ * all, a trainer the trainees of their branches, by the branch scope the
+ * staff board uses.
  */
 export async function loadAbsenceForCaller(): Promise<CallerAbsenceResult> {
   const { error } = await verifyAdminOrTrainer();
   if (error) return { success: false, error };
   try {
-    const scope = await callerRetentionScope();
-    if (scope !== null && "error" in scope) return { success: false, error: "לא הצלחנו לטעון את הסניפים שלך" };
-    const visible = (profileId: string) => scope === null || scope.profileIds.has(profileId);
-    const [index, absence] = await Promise.all([loadRecentIndex(), loadAbsentPlayers(createAdminClient(), null)]);
+    const [scopeResult, index] = await Promise.all([getBranchScopeAction(), loadRecentIndex()]);
+    if ("error" in scopeResult) return { success: false, error: "לא הצלחנו לטעון את הסניפים שלך" };
+    const { scope } = scopeResult.data;
+    const branchIds = scope.kind === "all" ? null : [...scope.ids];
+    const players = await loadAbsentPlayers(createAdminClient(), index, branchIds);
     return {
       success: true,
       data: {
-        players: absence.players.filter((p) => visible(p.profileId)),
+        players,
         lastTrained: Object.fromEntries(
-          index.trainees.filter((t) => visible(t.profileId)).map((t) => [t.profileId, t.lastTrainedOn]),
+          index.trainees.filter((t) => inBranches(t, branchIds)).map((t) => [t.profileId, t.lastTrainedOn]),
         ),
         arboxFailed: index.arboxFailed,
         today: israelToday(),

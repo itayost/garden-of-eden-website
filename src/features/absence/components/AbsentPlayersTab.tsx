@@ -9,9 +9,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { TableToolbar, ToolbarSelect } from "@/components/admin/TableToolbar";
 import { RetentionCallCell } from "@/features/call-reminders/components/RetentionCallCell";
 import { RECENT_WINDOW_DAYS } from "@/lib/attendance/recent";
+import { reportMonthOf } from "@/lib/retention/note-key";
 import { shortDate } from "@/lib/utils/iso-date";
 import type { CallerAbsence } from "../lib/caller";
-import { ABSENT_AFTER_DAYS, type AbsentPlayer } from "../lib/rules";
+import { ABSENT_AFTER_DAYS, ABSENT_SEARCH_PARAM, type AbsentPlayer } from "../lib/rules";
 
 const FILTERS = [
   { value: "waiting", label: "ממתינים לשיחה" },
@@ -30,7 +31,7 @@ interface AbsentPlayersTabProps {
 /** "לא מגיעים": players away two weeks, to call and document. */
 export function AbsentPlayersTab({ data, error }: AbsentPlayersTabProps) {
   const router = useRouter();
-  const [search, setSearch] = useQueryState("q", parseAsString.withDefault(""));
+  const [search, setSearch] = useQueryState(ABSENT_SEARCH_PARAM, parseAsString.withDefault(""));
   const [filter, setFilter] = useState<Filter>("waiting");
 
   const rows = useMemo(() => {
@@ -49,7 +50,7 @@ export function AbsentPlayersTab({ data, error }: AbsentPlayersTabProps) {
   }
 
   const waiting = data.players.filter((p) => p.calledOn === null).length;
-  const reportMonth = `${data.today.slice(0, 7)}-01`;
+  const reportMonth = reportMonthOf(data.today);
 
   return (
     <div className="space-y-4">

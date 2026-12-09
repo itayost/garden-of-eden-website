@@ -15,6 +15,7 @@ function trainee(id: string, lastTrainedOn: string, over: Partial<TraineeRecent>
     bookedAhead: false,
     frozen: false,
     arboxLinked: false,
+    active: true,
     ...over,
   };
 }
@@ -23,6 +24,10 @@ describe("isAway", () => {
   it("lists a player from the 14th day after the last training", () => {
     expect(isAway(trainee("a", "2026-11-26"), TODAY, false)).toBe(false);
     expect(isAway(trainee("a", "2026-11-25"), TODAY, false)).toBe(true);
+  });
+
+  it("leaves out an inactive trainee", () => {
+    expect(isAway(trainee("a", "2026-11-01", { active: false }), TODAY, false)).toBe(false);
   });
 
   it("leaves out a player booked ahead or frozen", () => {

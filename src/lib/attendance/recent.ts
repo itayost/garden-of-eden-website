@@ -4,6 +4,7 @@
  * Pure, so the absence alert and the retention "אימון אחרון" column share
  * one rule.
  */
+import { timeToMinutes, type IsraelNow } from "@/lib/schedule/booking-rules";
 import { attended } from "./roster-row";
 import type { ArboxEntrance, FreezeSpan, RosterAttendance } from "./types";
 
@@ -12,13 +13,6 @@ export const RECENT_WINDOW_DAYS = 60;
 /** How far ahead a booking counts as "coming back", counting today. */
 export const BOOKED_AHEAD_DAYS = 14;
 
-export interface IsraelNow {
-  /** YYYY-MM-DD */
-  readonly date: string;
-  /** "HH:MM" */
-  readonly time: string;
-}
-
 export interface RecentAttendance {
   /** The last Israel day the Trainee trained on, up to now; null when none in the window read. */
   readonly lastTrainedOn: string | null;
@@ -26,9 +20,10 @@ export interface RecentAttendance {
   readonly bookedAhead: boolean;
 }
 
-/** A Roster row's Slot has started: an earlier day, or today at or after its start. */
-const started = (row: RosterAttendance, now: IsraelNow) =>
-  row.date < now.date || (row.date === now.date && row.startTime.slice(0, 5) <= now.time);
+/** Whether the row's training has started by `now`: a later booking today is not a training yet. */
+export function startedBy(row: RosterAttendance, now: IsraelNow): boolean {
+  return row.date < now.date || (row.date === now.date && timeToMinutes(row.startTime) <= now.minutes);
+}
 
 /**
  * A training is an attended Roster row (charged and not a late cancel) on a
@@ -41,16 +36,16 @@ export function recentAttendance(
   now: IsraelNow,
 ): RecentAttendance {
   const trainedDays = [
-    ...roster.filter((row) => attended(row) && started(row, now)).map((row) => row.date),
+    ...roster.filter((row) => attended(row) && startedBy(row, now)).map((row) => row.date),
     ...entrances.filter((entrance) => entrance.date <= now.date).map((entrance) => entrance.date),
   ];
   const lastTrainedOn = trainedDays.reduce<string | null>((last, day) => (last === null || day > last ? day : last), null);
-  const bookedAhead = roster.some((row) => attended(row) && !started(row, now));
+  const bookedAhead = roster.some((row) => attended(row) && !startedBy(row, now));
   return { lastTrainedOn, bookedAhead };
 }
 
 /** The last day a Freeze holds, or null while it is open: the earlier of its end and an early end. */
-function freezeEnd(span: FreezeSpan): string | null {
+export function freezeEnd(span: FreezeSpan): string | null {
   if (span.endedOn !== null && (span.endsOn === null || span.endedOn < span.endsOn)) return span.endedOn;
   return span.endsOn;
 }

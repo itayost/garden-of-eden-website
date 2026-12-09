@@ -27,39 +27,35 @@ describe("absentPlayerSignals", () => {
   ];
 
   it("lists only players nobody called, under each of their branches", () => {
-    const signals = absentPlayerSignals(players, null);
+    const signals = absentPlayerSignals(players);
     expect(signals.map((s) => [s.branchId, s.entries.map((e) => e.id)])).toEqual([
       ["ka", ["a", "b"]],
       ["haifa", ["b"]],
     ]);
   });
 
-  it("keeps to the branches asked for", () => {
-    expect(absentPlayerSignals(players, ["haifa"]).map((s) => s.branchId)).toEqual(["haifa"]);
-  });
-
   it("links each player to the retention tab, searched by name", () => {
-    const [signal] = absentPlayerSignals([player("a", ["ka"])], null);
+    const [signal] = absentPlayerSignals([player("a", ["ka"])]);
     expect(signal.entries[0]).toMatchObject({
-      href: `/admin/retention?tab=absent&q=${encodeURIComponent("שחקן a")}`,
+      href: `/admin/retention?tab=absent&absentQ=${encodeURIComponent("שחקן a")}`,
       detail: "לא הגיע 19 ימים, אימון אחרון ב-20.11",
       date: "2026-11-20",
     });
   });
 
   it("becomes one task for a coach of the branch, a player in two branches once", () => {
-    const tasks = branchSignalTasks(absentPlayerSignals(players, ["ka", "haifa"]), ["ka", "haifa"], TODAY);
+    const tasks = branchSignalTasks(absentPlayerSignals(players), ["ka", "haifa"], TODAY);
     expect(tasks).toHaveLength(1);
     expect(tasks[0]).toMatchObject({
       id: "branch:absent_players",
-      title: "2 שחקנים לא מגיעים כבר שבועיים",
+      title: "2 שחקנים לא התאמנו 14 יום",
       href: "/admin/retention?tab=absent",
     });
     expect(tasks[0].items.map((i) => i.id)).toEqual(["b", "a"]);
   });
 
   it("is a row of the admin's table, counted per branch", () => {
-    const [row] = signalMatrix(absentPlayerSignals(players, null), ["ka", "haifa"]);
+    const [row] = signalMatrix(absentPlayerSignals(players), ["ka", "haifa"]);
     expect(row).toMatchObject({ key: "absent_players", counts: [2, 1] });
   });
 });
