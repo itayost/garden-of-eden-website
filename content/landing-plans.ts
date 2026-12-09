@@ -1,4 +1,5 @@
 import type { PlanProduct } from "@/types/plans";
+import { validityLabel } from "@/lib/plans/validity";
 
 /**
  * The words on a landing page's price cards, for every branch. Slugs are
@@ -27,10 +28,7 @@ const FEATURES_BY_SLUG: Record<string, readonly string[]> = {
 };
 
 function weeksLabel(days: number): string {
-  const weeks = Math.round(days / 7);
-  if (days === 30) return "בתוקף לחודש";
-  if (days % 30 === 0) return `בתוקף ${days / 30} חודשים`;
-  return `בתוקף ${weeks} שבועות`;
+  return `בתוקף ${validityLabel(days)}`;
 }
 
 function sessionsLabel(sessions: number): string {

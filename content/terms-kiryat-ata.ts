@@ -5,9 +5,19 @@
  * text means bumping it. Approved by the owner on 2026-09-10; the section on
  * the Weekly report approved by the academy's lawyer on 2026-11-24; the
  * 20 session card valid for half a year from 2026-12; the intro pack is 3
- * sessions, as the catalog sells it, from 2026-12-intro.
+ * sessions, as the catalog sells it, from 2026-12-intro; from 2026-12-validity
+ * each plan's validity is the one the catalog sets (VALIDITY_LINE, filled in
+ * by withCatalogValidity() in ./terms), so an Admin changing it in
+ * /admin/plans/products changes these terms too. The Plan a parent buys keeps
+ * the validity it was sold on (trainee_plans.duration_days, ADR-0008).
  */
-export const TERMS_VERSION = "2026-12-intro";
+export const TERMS_VERSION = "2026-12-validity";
+
+/**
+ * Where the plans section names each plan's validity. Shown as written when
+ * the catalog cannot be read; replaced by one line per product otherwise.
+ */
+export const VALIDITY_LINE = "תוקף כל מסלול מופיע ליד מחירו בעמוד ההרשמה, ותאריך הסיום נשלח באישור הרכישה.";
 
 export interface TermsSection {
   title: string;
@@ -18,10 +28,11 @@ export const TERMS_SECTIONS: readonly TermsSection[] = [
   {
     title: "המסלולים",
     items: [
-      "מנוי חודשי: 2 אימונים בשבוע, בתוקף 30 יום מיום הרכישה.",
+      "מנוי חודשי: 2 אימונים בשבוע.",
       "חבילת היכרות: 3 מפגשים, לשחקן חדש בלבד, פעם אחת.",
-      "כרטיסיית 10 אימונים בתוקף 14 שבועות; כרטיסיית 20 אימונים בתוקף חצי שנה.",
-      "מסלול מתקדמים: 4 חודשים, 2 אימונים בשבוע, בתוקף 120 יום.",
+      "כרטיסיית 10 אימונים וכרטיסיית 20 אימונים.",
+      "מסלול מתקדמים: 4 חודשים, 2 אימונים בשבוע.",
+      VALIDITY_LINE,
       "אימון נספר כאשר החניך משובץ ללוח האימונים של אותו יום.",
     ],
   },

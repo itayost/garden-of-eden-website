@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { shownBlurb } from "@/lib/plans/blurb";
+import { validityLabel } from "@/lib/plans/validity";
 import type { PlanProduct } from "@/types/plans";
 
 interface PlanCatalogProps {
@@ -14,12 +15,10 @@ interface PlanCatalogProps {
 
 function periodLabel(product: PlanProduct): string {
   if (product.sessions_total !== null) {
-    const weeks = Math.round(product.duration_days / 7);
     const sessions = product.sessions_total === 1 ? "אימון אחד" : `${product.sessions_total} אימונים`;
-    return `${sessions}, בתוקף ${weeks} שבועות`;
+    return `${sessions}, בתוקף ${validityLabel(product.duration_days)}`;
   }
-  if (product.duration_days === 30) return "לחודש";
-  return `ל-${Math.round(product.duration_days / 30)} חודשים`;
+  return `ל${validityLabel(product.duration_days)}`;
 }
 
 export function PlanCatalog({ products, selectedId, onSelect }: PlanCatalogProps) {

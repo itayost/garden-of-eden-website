@@ -11,7 +11,8 @@ import { AgreementSignForm } from "@/features/enrollment/components/AgreementSig
 import { awaitsCard, payPath } from "@/lib/plans/payment-link";
 import type { EnrollmentAgreement, Order } from "@/types/plans";
 import { paidNothing } from "@/lib/plans/paid";
-import { landingBranchOf } from "@/features/enrollment/lib/catalog";
+import { landingBranchOf, loadLandingCatalog } from "@/features/enrollment/lib/catalog";
+import { branchTermsWithCatalog } from "../../../../../content/terms";
 import { JoinFrame } from "@/features/enrollment/components/JoinFrame";
 
 export const metadata: Metadata = { title: "הסכם הרשמה", robots: { index: false, follow: false } };
@@ -61,9 +62,11 @@ export default async function AgreementPage({ params, searchParams }: PageProps)
 
   if (!data.signed_at) {
     const payment = order && awaitsCard(order) ? "card" : order && paidNothing(order) ? "free" : "paid";
+    const catalog = branch ? await loadLandingCatalog(branch.key) : [];
+    const terms = branchTermsWithCatalog(branch?.key, catalog);
     return (
       <JoinFrame branch={branch}>
-        <AgreementSignForm agreement={data} token={t} payment={payment} branch={branch} />
+        <AgreementSignForm agreement={data} token={t} payment={payment} branch={branch} terms={terms} />
       </JoinFrame>
     );
   }

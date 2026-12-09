@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { hasSessionPrice, shownBlurb } from "../blurb";
+import { hasSessionPrice, namesValidity, shownBlurb } from "../blurb";
 
 describe("hasSessionPrice", () => {
   it("finds a price per session in any of the ways staff type it", () => {
@@ -27,12 +27,28 @@ describe("shownBlurb", () => {
     expect(shownBlurb("125 ₪ לאימון. תוקף: 14 שבועות")).toBeNull();
     expect(shownBlurb('100 ש"ח לאימון. תוקף: 28 שבועות')).toBeNull();
   });
-  it("leaves a blurb with no per-session price as typed", () => {
+  it("drops a typed validity even with no price, since the product's own field is shown", () => {
+    expect(shownBlurb("תוקף: 6 חודשים")).toBeNull();
+    expect(shownBlurb("מנצלים בקצב שלכם. תוקף: 6 חודשים")).toBe("מנצלים בקצב שלכם");
+    expect(shownBlurb("מנצלים בקצב שלכם. בתוקף חצי שנה")).toBe("מנצלים בקצב שלכם");
+  });
+  it("leaves a blurb with no per-session price or validity as typed", () => {
     expect(shownBlurb("מנוי חודשי")).toBe("מנוי חודשי");
     expect(shownBlurb("2 אימונים בשבוע, . הבחירה המשתלמת ביותר")).toBe("2 אימונים בשבוע, . הבחירה המשתלמת ביותר");
   });
   it("treats an empty blurb as none", () => {
     expect(shownBlurb(null)).toBeNull();
     expect(shownBlurb("  ")).toBeNull();
+  });
+});
+
+describe("namesValidity", () => {
+  it("finds a typed validity sentence", () => {
+    expect(namesValidity("תוקף: 14 שבועות")).toBe(true);
+    expect(namesValidity("מנצלים בקצב שלכם. בתוקף חצי שנה")).toBe(true);
+  });
+  it("leaves other words alone", () => {
+    expect(namesValidity("מנוי חודשי")).toBe(false);
+    expect(namesValidity("2 אימונים בשבוע, . הבחירה המשתלמת ביותר")).toBe(false);
   });
 });

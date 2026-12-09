@@ -23,6 +23,7 @@ import { formatPhoneToLocal } from "@/lib/validations/common";
 import { signAgreementSchema, type SignAgreementInput } from "@/lib/validations/agreement-sign";
 import type { EnrollmentAgreement } from "@/types/plans";
 import type { LandingBranch } from "@/lib/branches/landing-branches";
+import type { BranchTerms } from "../../../../content/terms";
 import { signAgreementAction } from "../lib/actions/sign-agreement";
 import { AgreementDeclarations } from "./AgreementDeclarations";
 import { GenderChoice } from "@/components/forms/GenderChoice";
@@ -56,11 +57,14 @@ export function AgreementSignForm({
   token,
   payment,
   branch,
+  terms,
 }: {
   agreement: EnrollmentAgreement;
   token: string;
   /** The branch the Plan is sold at, or null when its branch has no landing page. */
   branch: LandingBranch | null;
+  /** That branch's תקנון, with its catalog's validity (branchTermsWithCatalog). */
+  terms: BranchTerms;
   /**
    * paid: taken by staff. card: a Payment link, the card comes after signing.
    * free: given without charging, nothing is paid or authorized.
@@ -183,7 +187,7 @@ export function AgreementSignForm({
               control={form.control}
               disabled={loading}
               showPayment={payment !== "free"}
-              termsBranch={branch?.key ?? null}
+              terms={terms}
             />
           </Section>
 
