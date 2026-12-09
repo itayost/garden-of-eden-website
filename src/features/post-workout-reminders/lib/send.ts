@@ -1,0 +1,188 @@
+import "server-only";
+
+import type { createAdminClient } from "@/lib/supabase/admin";
+import { typedFrom } from "@/lib/supabase/helpers";
+import { readInChunks } from "@/lib/supabase/in-chunks";
+import type { RosterSlot } from "@/lib/shift-report/roster";
+import { israelClock, israelDateStr } from "@/lib/utils/israel-time";
+import { firstNameOf } from "@/lib/utils/profile";
+import { formatPhoneToInternational } from "@/lib/validations/common";
+import { postWorkoutTemplateConfigured, sendPostWorkoutReminder } from "@/lib/whatsapp/post-workout-reminder";
+import { dueReminders, reminderCandidates, type DueReminder, type EndedShift, type FiledReport } from "./due";
+
+const ROSTER_SELECT =
+  "start_time, called_off_at, trainers:daily_schedule_slot_trainers(trainer_id), trainees:daily_schedule_slot_trainees(trainee_id, trainee_name, order_index, cancelled_at, removed_at)";
+
+/** At most this many reminders a run; the rest go on the next run, ten minutes later. */
+const MAX_PER_RUN = 100;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+type Db = ReturnType<typeof createAdminClient>;
+
+export type ReminderRunResult =
+  | { skipped: "template_not_configured" | "read_failed" }
+  | { due: number; sent: number; failed: number; noPhone: number };
+
+/** Today's shifts that have ended by `now`, as the Israel time each ended. */
+async function endedShifts(db: Db, today: string, now: Date): Promise<EndedShift[] | null> {
+  const { data, error } = await db
+    .from("trainer_shifts")
+    .select("trainer_id, start_time, end_time")
+    .gte("start_time", new Date(now.getTime() - DAY_MS).toISOString())
+    .not("end_time", "is", null)
+    .lte("end_time", now.toISOString());
+  if (error) {
+    console.error("[post-workout-reminders] shifts read failed:", error);
+    return null;
+  }
+  return (data ?? []).flatMap((s) =>
+    s.end_time !== null && israelDateStr(s.start_time) === today && israelDateStr(s.end_time) === today
+      ? [{ trainerId: s.trainer_id, endedAt: israelClock(s.end_time) }]
+      : [],
+  );
+}
+
+/**
+ * Who of `ids` is an active trainee, filled the form today, or was already
+ * reminded today. Null when a read failed: nothing is sent on a guess.
+ */
+async function reminderChecks(db: Db, ids: string[], today: string, now: Date) {
+  const since = new Date(now.getTime() - DAY_MS).toISOString();
+  const [profiles, forms, reminders] = await Promise.all([
+    readInChunks(ids, "id", () =>
+      db
+        .from("profiles")
+        .select("id, full_name")
+        .eq("role", "trainee")
+        .eq("is_active", true)
+        .is("deleted_at", null)
+        .order("id"),
+    ),
+    readInChunks(ids, "user_id", () =>
+      db
+        .from("post_workout_forms")
+        .select("user_id, training_date, submitted_at")
+        .or(`training_date.eq.${today},submitted_at.gte.${since}`)
+        .order("id"),
+    ),
+    readInChunks<{ trainee_id: string }>(ids, "trainee_id", () =>
+      // The table is not in the generated types until `npm run db:types` runs after its migration.
+      typedFrom(db, "post_workout_reminders").select("trainee_id").eq("reminder_date", today).order("id"),
+    ),
+  ]);
+  const failed = [profiles, forms, reminders].find((r) => r.error !== null);
+  if (failed) {
+    console.error("[post-workout-reminders] checks read failed:", failed.error);
+    return null;
+  }
+  return {
+    names: new Map(profiles.data.map((p) => [p.id, p.full_name])),
+    filled: new Set(
+      forms.data
+        .filter((f) => f.training_date === today || (f.submitted_at !== null && israelDateStr(f.submitted_at) === today))
+        .map((f) => f.user_id),
+    ),
+    reminded: new Set(reminders.data.map((r) => r.trainee_id)),
+  };
+}
+
+/**
+ * Claims today's reminder row for the trainee. False when another run (or an
+ * earlier one) already holds it, or the claim failed: either way, no send.
+ */
+async function claim(db: Db, due: DueReminder, today: string): Promise<boolean> {
+  const { data, error } = await typedFrom(db, "post_workout_reminders")
+    .upsert(
+      { trainee_id: due.traineeId, reminder_date: today, trainer_id: due.trainerId },
+      { onConflict: "trainee_id,reminder_date", ignoreDuplicates: true },
+    )
+    .select("id");
+  if (error) {
+    console.error("[post-workout-reminders] claim failed:", error);
+    return false;
+  }
+  return (data ?? []).length > 0;
+}
+
+async function record(db: Db, traineeId: string, today: string, outcome: { message_id?: string; skip_reason?: string }) {
+  const { error } = await typedFrom(db, "post_workout_reminders")
+    .update(outcome)
+    .eq("trainee_id", traineeId)
+    .eq("reminder_date", today);
+  if (error) console.error("[post-workout-reminders] record failed:", error);
+}
+
+/**
+ * Sends today's due post-workout form reminders (see `dueReminders()`): one
+ * WhatsApp per trainee per Israel day, to the login phone, claimed before it
+ * goes out so a rerun never sends twice. A failed send is recorded and not
+ * retried. Nothing is claimed while the template is unnamed.
+ */
+export async function sendPostWorkoutReminders(db: Db, today: string, now: Date): Promise<ReminderRunResult> {
+  if (!postWorkoutTemplateConfigured()) return { skipped: "template_not_configured" };
+
+  const [shifts, slots, reports] = await Promise.all([
+    endedShifts(db, today, now),
+    db.from("daily_schedule_slots").select(ROSTER_SELECT).eq("schedule_date", today),
+    db.from("trainer_shift_reports").select("trainer_id, worked_on_trainee_ids").eq("report_date", today),
+  ]);
+  if (shifts === null || slots.error || reports.error) {
+    if (slots.error) console.error("[post-workout-reminders] slots read failed:", slots.error);
+    if (reports.error) console.error("[post-workout-reminders] reports read failed:", reports.error);
+    return { skipped: "read_failed" };
+  }
+  const filedReports: FiledReport[] = (reports.data ?? []).map((r) => ({
+    trainerId: r.trainer_id,
+    traineeIds: r.worked_on_trainee_ids ?? [],
+  }));
+  const rosterSlots = (slots.data ?? []) satisfies RosterSlot[];
+
+  const candidates = reminderCandidates(shifts, rosterSlots, filedReports);
+  if (candidates.length === 0) return { due: 0, sent: 0, failed: 0, noPhone: 0 };
+
+  const checks = await reminderChecks(
+    db,
+    candidates.map((c) => c.traineeId),
+    today,
+    now,
+  );
+  if (!checks) return { skipped: "read_failed" };
+
+  const due = dueReminders({
+    shifts,
+    slots: rosterSlots,
+    reports: filedReports,
+    eligible: new Set(checks.names.keys()),
+    filled: checks.filled,
+    reminded: checks.reminded,
+  }).slice(0, MAX_PER_RUN);
+
+  let sent = 0;
+  let failed = 0;
+  let noPhone = 0;
+  for (const reminder of due) {
+    if (!(await claim(db, reminder, today))) continue;
+
+    // The login phone lives on auth.users; profiles.phone is editable by the
+    // trainee and must not redirect messages.
+    const { data: auth } = await db.auth.admin.getUserById(reminder.traineeId);
+    const phone = auth.user?.phone;
+    if (!phone) {
+      noPhone += 1;
+      await record(db, reminder.traineeId, today, { skip_reason: "no_phone" });
+      continue;
+    }
+
+    const result = await sendPostWorkoutReminder(formatPhoneToInternational(phone), {
+      firstName: firstNameOf(checks.names.get(reminder.traineeId) ?? null),
+    }).catch((error: unknown) => ({ success: false as const, error: error instanceof Error ? error.message : String(error) }));
+    if (result.success) {
+      sent += 1;
+      await record(db, reminder.traineeId, today, { message_id: result.messageId ?? "sent" });
+    } else {
+      failed += 1;
+      await record(db, reminder.traineeId, today, { skip_reason: `whatsapp_failed: ${result.error ?? "unknown"}`.slice(0, 500) });
+    }
+  }
+  return { due: due.length, sent, failed, noPhone };
+}

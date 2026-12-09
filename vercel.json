@@ -6,6 +6,10 @@
       "schedule": "*/10 * * * *"
     },
     {
+      "path": "/api/cron/post-workout-reminders",
+      "schedule": "5-59/10 * * * *"
+    },
+    {
       "path": "/api/cron/arbox-sync",
       "schedule": "0 2 * * *"
     },
