@@ -104,6 +104,8 @@ export interface Order {
    * catalog change. Null on orders created before 2026-12-09.
    */
   sold_duration_days: number | null;
+  /** The product's sessions_total, taken with sold_duration_days (null for a Subscription or Term). */
+  sold_sessions_total: number | null;
   /** What a manual Card sale is for (מחנה פסח), leading its Morning receipt line; null for none. */
   invoice_subject: string | null;
   /** The list price of a discounted sale; null when sold at list price (amount_ils is what was paid). */

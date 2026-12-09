@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { saleDurationDays, soldValidity } from "../sold-validity";
+import { saleDurationDays, saleSessionsTotal, soldValidity } from "../sold-validity";
 
 const product = { name_he: "כרטיסיית 10 אימונים", duration_days: 120 };
 
@@ -32,5 +32,17 @@ describe("saleDurationDays", () => {
   });
   it("uses the product's days for an order from before the snapshot", () => {
     expect(saleDurationDays({ sold_duration_days: null }, { duration_days: 30 })).toBe(30);
+  });
+});
+
+describe("saleSessionsTotal", () => {
+  it("keeps the session count the order was created on, whatever the catalog says now", () => {
+    expect(saleSessionsTotal({ sold_duration_days: 120, sold_sessions_total: 10 }, { sessions_total: 8 })).toBe(10);
+  });
+  it("keeps a stamped Subscription without a session count", () => {
+    expect(saleSessionsTotal({ sold_duration_days: 30, sold_sessions_total: null }, { sessions_total: 8 })).toBeNull();
+  });
+  it("uses the product's count for an order from before the stamp", () => {
+    expect(saleSessionsTotal({ sold_duration_days: null, sold_sessions_total: null }, { sessions_total: 8 })).toBe(8);
   });
 });

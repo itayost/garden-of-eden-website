@@ -13,6 +13,18 @@ export function saleDurationDays(
   return order.sold_duration_days ?? product.duration_days;
 }
 
+/**
+ * The session count an order was sold on, stamped by the same trigger with
+ * its validity. A Subscription or Term has none, so a stamped null is kept;
+ * an order from before the stamp (no sold_duration_days) takes the product's.
+ */
+export function saleSessionsTotal(
+  order: { sold_duration_days: number | null; sold_sessions_total: number | null },
+  product: { sessions_total: number | null },
+): number | null {
+  return order.sold_duration_days != null ? order.sold_sessions_total : product.sessions_total;
+}
+
 /** An order as the signing page reads it: its product, typed terms and Plan. */
 export interface SoldOrder {
   terms_sessions_total: number | null;
