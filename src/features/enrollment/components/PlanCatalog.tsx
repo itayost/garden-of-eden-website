@@ -4,22 +4,13 @@ import { Check } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { shownBlurb } from "@/lib/plans/blurb";
+import { periodFor } from "@/lib/plans/plan-period";
 import type { PlanProduct } from "@/types/plans";
 
 interface PlanCatalogProps {
   products: PlanProduct[];
   selectedId: string | null;
   onSelect: (product: PlanProduct) => void;
-}
-
-function periodLabel(product: PlanProduct): string {
-  if (product.sessions_total !== null) {
-    const weeks = Math.round(product.duration_days / 7);
-    const sessions = product.sessions_total === 1 ? "אימון אחד" : `${product.sessions_total} אימונים`;
-    return `${sessions}, בתוקף ${weeks} שבועות`;
-  }
-  if (product.duration_days === 30) return "לחודש";
-  return `ל-${Math.round(product.duration_days / 30)} חודשים`;
 }
 
 export function PlanCatalog({ products, selectedId, onSelect }: PlanCatalogProps) {
@@ -49,7 +40,7 @@ export function PlanCatalog({ products, selectedId, onSelect }: PlanCatalogProps
               <span className="text-2xl font-bold text-black sm:text-3xl">
                 ₪{product.price_ils.toLocaleString("he-IL")}
               </span>
-              <span className="text-sm text-black/60">{periodLabel(product)}</span>
+              <span className="text-sm text-black/60">{periodFor(product)}</span>
             </div>
             {product.gift_he && (
               <p className="mt-3 rounded-xl bg-brand-lime/30 px-3 py-2 text-xs text-black/70">
