@@ -9,6 +9,7 @@ import type { StaffTask, TaskIcon, TaskItem, TaskSection, TaskTone } from "../ty
  */
 
 export const BRANCH_SIGNAL_KEYS = [
+  "absent_players",
   "ending_without_call",
   "unsigned_agreements",
   "open_payment_links",
@@ -57,6 +58,18 @@ export const waiting = (days: number) => (days <= 0 ? "מהיום" : days === 1 
 export const ago = (days: number) => (days <= 0 ? "מהיום" : days === 1 ? "מאתמול" : `לפני ${days} ימים`);
 
 export const SIGNAL_SPECS: Record<BranchSignalKey, SignalSpec> = {
+  absent_players: {
+    icon: "phone",
+    section: "branch",
+    title: (n) => plural(n, "שחקן אחד לא מגיע כבר שבועיים", (c) => `${c} שחקנים לא מגיעים כבר שבועיים`),
+    detail: () => "לא התאמנו 14 יום ואף אחד עוד לא תיעד איתם שיחה. מתקשרים, מבינים למה, ומתעדים את השיחה.",
+    tone: () => "soon",
+    dueLabel: () => null,
+    itemAction: "לשיחה",
+    listHref: "/admin/retention?tab=absent",
+    matrixLabel: "לא מגיעים שבועיים, בלי שיחה",
+    matrixNote: "התאמנו בחודשיים האחרונים",
+  },
   ending_without_call: {
     icon: "refresh",
     section: "branch",

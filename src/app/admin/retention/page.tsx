@@ -8,6 +8,7 @@ import { listChurnedCustomers } from "@/lib/actions/admin-churned-customers";
 import { listTrainersForAssignmentAction } from "@/lib/actions/admin-trainers-list";
 import { RetentionPageClient } from "@/components/admin/retention/RetentionPageClient";
 import { loadEndingRetentionForCaller } from "@/lib/retention/ending-soon-load";
+import { loadAbsenceForCaller } from "@/features/absence/lib/caller";
 import { callerRetentionScope } from "@/lib/retention/scope";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readAllPages } from "@/lib/supabase/in-chunks";
@@ -21,7 +22,7 @@ export const metadata: Metadata = {
   title: "שימור לקוחות | Garden of Eden",
 };
 
-const TABS = ["monthly", "pro", "training_card", "ending", "churned"] as const;
+const TABS = ["monthly", "pro", "training_card", "ending", "absent", "churned"] as const;
 
 interface PageProps {
   searchParams: Promise<{ tab?: string }>;
@@ -31,11 +32,12 @@ export default async function RetentionPage({ searchParams }: PageProps) {
   const { tab } = await searchParams;
   const initialTab = TABS.find((t) => t === tab) ?? "monthly";
 
-  const [storedMonths, initialChurned, trainersRes, initialEnding] = await Promise.all([
+  const [storedMonths, initialChurned, trainersRes, initialEnding, absence] = await Promise.all([
     getRetentionReportMonths(),
     listChurnedCustomers(),
     listTrainersForAssignmentAction(),
     loadEndingRetentionForCaller(),
+    loadAbsenceForCaller(),
   ]);
 
   const trainers =
@@ -101,6 +103,7 @@ export default async function RetentionPage({ searchParams }: PageProps) {
         traineePositions={traineePositions}
         trainers={trainers}
         initialEnding={initialEnding}
+        absence={absence}
         initialTab={initialTab}
       />
     </div>

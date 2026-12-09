@@ -6,6 +6,7 @@ import "server-only";
 
 import { fetchEntranceReport, type EntranceReportEntry } from "@/lib/arbox/reports";
 import { groupBy } from "@/lib/utils/collections";
+import { addDays } from "@/lib/utils/iso-date";
 import type { ArboxEntrance } from "./types";
 
 export interface ArboxEntrances {
@@ -60,4 +61,31 @@ export async function loadArboxEntrances(
     ),
     failed: false,
   };
+}
+
+/**
+ * loadArboxEntrances() over a long range, read in spans of `spanDays` at once,
+ * so no single read nears the report's silent page cap (ARBOX_MAX_PAGES). Any
+ * failed span fails the whole read.
+ */
+export async function loadArboxEntrancesInSpans(
+  profiles: readonly { id: string; arboxUserId: number | null }[],
+  from: string,
+  to: string,
+  spanDays = 7,
+): Promise<ArboxEntrances> {
+  const starts: string[] = [];
+  for (let start = from; start <= to; start = addDays(start, spanDays)) starts.push(start);
+  const reads = await Promise.all(
+    starts.map((start) => {
+      const end = addDays(start, spanDays - 1);
+      return loadArboxEntrances(profiles, start, end < to ? end : to);
+    }),
+  );
+  if (reads.some((read) => read.failed)) return { byProfile: new Map(), failed: true };
+  const byProfile = new Map<string, ArboxEntrance[]>();
+  for (const read of reads) {
+    for (const [id, entrances] of read.byProfile) byProfile.set(id, [...(byProfile.get(id) ?? []), ...entrances]);
+  }
+  return { byProfile, failed: false };
 }

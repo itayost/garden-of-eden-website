@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { TableToolbar, ToolbarSelect } from "@/components/admin/TableToolbar";
 import { TrainerAssignmentSelect } from "@/components/admin/leads/TrainerAssignmentSelect";
 import { RetentionCallCell } from "@/features/call-reminders/components/RetentionCallCell";
+import { LastTrainedCell, type LastTrainedData } from "@/features/absence/components/LastTrainedCell";
 import { endingCounts, filterEnding, ENDING_FILTERS, type EndingFilter } from "@/features/finance/lib/ending-soon";
 import type { EndingRetention, EndingRetentionRow } from "@/lib/retention/ending-soon-load";
 import type { TrainerOption } from "@/lib/actions/admin-trainers-list";
@@ -27,7 +28,7 @@ import {
   type EndingTabRow,
 } from "./EndingSoonCells";
 
-const COLUMNS = 10;
+const COLUMNS = 11;
 
 interface EndingSoonTabProps {
   readonly data: EndingRetention | null;
@@ -43,6 +44,8 @@ interface EndingSoonTabProps {
     noteColor: NoteColor,
     assignedTrainerId: string | null,
   ) => Promise<void>;
+  /** The "אימון אחרון" column; null hides it (the read failed). */
+  readonly lastTrained: LastTrainedData | null;
 }
 
 export function EndingSoonTab({ data, error, ...rowProps }: EndingSoonTabProps) {
@@ -112,6 +115,7 @@ export function EndingSoonTab({ data, error, ...rowProps }: EndingSoonTabProps) 
                 <TableHead className="text-start">שיחה</TableHead>
                 <TableHead className="text-start">איש קשר</TableHead>
                 <TableHead className="text-start">תאריך סיום</TableHead>
+                {rowProps.lastTrained && <TableHead className="text-start">אימון אחרון</TableHead>}
                 <TableHead className="text-start">נותר</TableHead>
                 <TableHead className="text-start">סימונים</TableHead>
                 <TableHead className="text-start">הערות</TableHead>
@@ -127,7 +131,7 @@ export function EndingSoonTab({ data, error, ...rowProps }: EndingSoonTabProps) 
               {expiredBelow.length > 0 && (
                 <Fragment>
                   <TableRow className="bg-muted/40 hover:bg-muted/40">
-                    <TableCell colSpan={COLUMNS} className="py-2 text-sm font-semibold">
+                    <TableCell colSpan={rowProps.lastTrained ? COLUMNS : COLUMNS - 1} className="py-2 text-sm font-semibold">
                       {ENDING_FILTER_LABELS.expired} ({expiredBelow.length})
                     </TableCell>
                   </TableRow>
@@ -146,7 +150,15 @@ export function EndingSoonTab({ data, error, ...rowProps }: EndingSoonTabProps) 
 
 type RowProps = Omit<EndingSoonTabProps, "data" | "error"> & { readonly row: EndingTabRow };
 
-function EndingSoonRow({ row, trainers, movedKeys, onSaveNote, onAssignTrainer, onMoveToChurned }: RowProps) {
+function EndingSoonRow({
+  row,
+  trainers,
+  movedKeys,
+  onSaveNote,
+  onAssignTrainer,
+  onMoveToChurned,
+  lastTrained,
+}: RowProps) {
   const note = row.note?.note ?? "";
   const color: NoteColor = row.note?.note_color ?? "none";
   const trainerId = row.note?.assigned_trainer_id ?? null;
@@ -166,6 +178,11 @@ function EndingSoonRow({ row, trainers, movedKeys, onSaveNote, onAssignTrainer, 
         <ContactCell row={row} />
       </TableCell>
       <TableCell className="whitespace-nowrap tabular-nums">{shortDate(row.endsOn)}</TableCell>
+      {lastTrained && (
+        <TableCell>
+          <LastTrainedCell profileId={row.profileId} data={lastTrained} />
+        </TableCell>
+      )}
       <TableCell>
         <LeftCell row={row} />
       </TableCell>
