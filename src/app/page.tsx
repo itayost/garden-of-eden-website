@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { LocalBusinessJsonLd } from "@/components/seo/LocalBusinessJsonLd";
 import { FaqJsonLd } from "@/components/seo/FaqJsonLd";
 import { BRANCH_SEO, branchMetadata } from "../../content/seo";
-import { landingBlurb } from "../../content/landing-plans";
+import { shownBlurb } from "@/lib/plans/blurb";
 import { faqFor } from "../../content/landing-faq";
 import { HAIFA_LANDING } from "../../content/landing-haifa";
 import {
@@ -46,7 +46,7 @@ export default async function HomePage() {
       <main id="main-content" tabIndex={-1} className="outline-none bg-paper">
         <LocalBusinessJsonLd
           seo={BRANCH_SEO.haifa}
-          offers={products.map((p) => ({ name: p.name_he, price: p.price_ils, description: landingBlurb(p.blurb_he) }))}
+          offers={products.map((p) => ({ name: p.name_he, price: p.price_ils, description: shownBlurb(p.blurb_he) }))}
         />
         <FaqJsonLd items={faqFor()} />
         <Navbar

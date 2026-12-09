@@ -1,23 +1,39 @@
 import { describe, it, expect } from "vitest";
-import { landingBlurb } from "../landing-plans";
+import type { PlanProduct } from "@/types/plans";
+import { periodFor } from "@/lib/plans/plan-period";
+import { featuresFor } from "../landing-plans";
 
-describe("landingBlurb", () => {
-  it("drops a per-session price and keeps the rest", () => {
-    expect(landingBlurb("מנצלים בקצב שלכם. ₪210 לאימון")).toBe("מנצלים בקצב שלכם");
+function product(overrides: Partial<PlanProduct>): PlanProduct {
+  return {
+    id: "00000000-0000-4000-8000-000000000001",
+    branch_id: "00000000-0000-4000-8000-000000000002",
+    slug: "intro_pack",
+    name_he: "חבילת היכרות",
+    blurb_he: null,
+    kind: "session_card",
+    price_ils: 360,
+    sessions_total: 3,
+    duration_days: 98,
+    once_per_trainee: true,
+    gift_he: null,
+    is_active: true,
+    order_index: 1,
+    created_at: "2026-09-10T00:00:00Z",
+    updated_at: "2026-09-10T00:00:00Z",
+    staff_terms: false,
+    max_installments: 1,
+    ...overrides,
+  };
+}
+
+describe("featuresFor", () => {
+  it("names the session count the catalog sells, never a fixed one", () => {
+    expect(featuresFor(product({ sessions_total: 3 }))[0]).toBe("3 אימונים להיכרות");
+    expect(featuresFor(product({ sessions_total: 4 }))[0]).toBe("4 אימונים להיכרות");
+    expect(featuresFor(product({ slug: "card_10", sessions_total: 10 }))[0]).toBe("10 אימונים");
+    expect(featuresFor(product({ slug: "card_20", sessions_total: 20 }))[0]).toBe("20 אימונים");
   });
-  it("drops a per-session price in parentheses", () => {
-    expect(landingBlurb("4 מפגשים (90 ₪ למפגש). חד-פעמי לשחקן חדש")).toBe("4 מפגשים. חד-פעמי לשחקן חדש");
-  });
-  it("drops the validity sentence the card already shows under the price", () => {
-    expect(landingBlurb("125 ₪ לאימון. תוקף: 14 שבועות")).toBeNull();
-    expect(landingBlurb('100 ש"ח לאימון. תוקף: 28 שבועות')).toBeNull();
-  });
-  it("leaves a blurb with no per-session price as typed", () => {
-    expect(landingBlurb("מנוי חודשי")).toBe("מנוי חודשי");
-    expect(landingBlurb("2 אימונים בשבוע, . הבחירה המשתלמת ביותר")).toBe("2 אימונים בשבוע, . הבחירה המשתלמת ביותר");
-  });
-  it("treats an empty blurb as none", () => {
-    expect(landingBlurb(null)).toBeNull();
-    expect(landingBlurb("  ")).toBeNull();
+  it("agrees with the period under the price", () => {
+    expect(periodFor(product({ sessions_total: 3 }))).toBe("3 אימונים, בתוקף 14 שבועות");
   });
 });

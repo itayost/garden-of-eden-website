@@ -14,7 +14,7 @@ import { MotionProvider } from "@/components/MotionProvider";
 import { loadLandingCatalog } from "@/features/enrollment/lib/catalog";
 import { KIRYAT_ATA_LANDING } from "../../../content/landing-kiryat-ata";
 import { BRANCH_SEO, branchMetadata } from "../../../content/seo";
-import { landingBlurb } from "../../../content/landing-plans";
+import { shownBlurb } from "@/lib/plans/blurb";
 import { faqFor } from "../../../content/landing-faq";
 import { LocalBusinessJsonLd } from "@/components/seo/LocalBusinessJsonLd";
 import { FaqJsonLd } from "@/components/seo/FaqJsonLd";
@@ -42,7 +42,7 @@ export default async function KiryatAtaPage() {
       <main id="main-content" tabIndex={-1} className="outline-none bg-paper">
         <LocalBusinessJsonLd
           seo={BRANCH_SEO.kiryat_ata}
-          offers={products.map((p) => ({ name: p.name_he, price: p.price_ils, description: landingBlurb(p.blurb_he) }))}
+          offers={products.map((p) => ({ name: p.name_he, price: p.price_ils, description: shownBlurb(p.blurb_he) }))}
         />
         <FaqJsonLd items={faqFor({ overrides: faqOverrides, omit: faqOmit })} />
         <Navbar
