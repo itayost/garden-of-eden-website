@@ -8,7 +8,7 @@ export type PosterPlan = {
   /** Already formatted, e.g. "1,450". The shekel sign is added after it. */
   price: string;
   period: string;
-  /** A small pill under the period: an exact per-session price or a condition. */
+  /** A small pill under the period: a condition. Never a price per session. */
   note?: string;
   features: readonly string[];
   /** The gold card on the poster. */

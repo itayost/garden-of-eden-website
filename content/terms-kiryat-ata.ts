@@ -4,9 +4,10 @@
  * The version string is stored on every signed agreement, so changing the
  * text means bumping it. Approved by the owner on 2026-09-10; the section on
  * the Weekly report approved by the academy's lawyer on 2026-11-24; the
- * 20 session card valid for half a year from 2026-12.
+ * 20 session card valid for half a year from 2026-12; the intro pack is 3
+ * sessions, as the catalog sells it, from 2026-12-intro.
  */
-export const TERMS_VERSION = "2026-12";
+export const TERMS_VERSION = "2026-12-intro";
 
 export interface TermsSection {
   title: string;
@@ -18,7 +19,7 @@ export const TERMS_SECTIONS: readonly TermsSection[] = [
     title: "המסלולים",
     items: [
       "מנוי חודשי: 2 אימונים בשבוע, בתוקף 30 יום מיום הרכישה.",
-      "חבילת היכרות: 4 מפגשים, לשחקן חדש בלבד, פעם אחת.",
+      "חבילת היכרות: 3 מפגשים, לשחקן חדש בלבד, פעם אחת.",
       "כרטיסיית 10 אימונים בתוקף 14 שבועות; כרטיסיית 20 אימונים בתוקף חצי שנה.",
       "מסלול מתקדמים: 4 חודשים, 2 אימונים בשבוע, בתוקף 120 יום.",
       "אימון נספר כאשר החניך משובץ ללוח האימונים של אותו יום.",

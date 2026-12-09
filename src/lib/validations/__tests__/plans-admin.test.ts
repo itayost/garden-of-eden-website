@@ -5,6 +5,7 @@ import {
   newTraineeLinkSchema,
   newTraineeSchema,
   paymentLinkSchema,
+  productSchema,
   staffPaymentSchema,
 } from "../plans-admin";
 
@@ -254,5 +255,27 @@ describe("newTraineeLinkSchema", () => {
   it("lets staff type the card only once the parent agreed on the phone", () => {
     expect(newTraineeLinkSchema.safeParse({ ...link, cardEntry: true }).success).toBe(false);
     expect(newTraineeLinkSchema.safeParse({ ...link, cardEntry: true, phoneConsent: true }).success).toBe(true);
+  });
+});
+
+describe("productSchema blurb", () => {
+  const base = {
+    name_he: "כרטיסיית 10 אימונים",
+    price_ils: 1600,
+    sessions_total: 10,
+    duration_days: 98,
+    once_per_trainee: false,
+    gift_he: "",
+    is_active: true,
+  };
+
+  it("refuses a blurb that names a price per session", () => {
+    expect(productSchema.safeParse({ ...base, blurb_he: "125 ₪ לאימון. תוקף: 14 שבועות" }).success).toBe(false);
+    expect(productSchema.safeParse({ ...base, blurb_he: "3 מפגשים (120 ₪ למפגש)" }).success).toBe(false);
+  });
+
+  it("accepts a blurb without one, and an empty blurb", () => {
+    expect(productSchema.safeParse({ ...base, blurb_he: "מנצלים בקצב שלכם" }).success).toBe(true);
+    expect(productSchema.safeParse({ ...base, blurb_he: "" }).success).toBe(true);
   });
 });
