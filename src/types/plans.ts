@@ -98,6 +98,12 @@ export interface Order {
   /** A manual Card's terms, as staff typed them; null for a catalog sale. */
   terms_sessions_total: number | null;
   terms_duration_days: number | null;
+  /**
+   * The product's validity when the order was created (trigger
+   * orders_snapshot_validity), so an order paid later is not moved by a
+   * catalog change. Null on orders created before 2026-12-09.
+   */
+  sold_duration_days: number | null;
   /** What a manual Card sale is for (מחנה פסח), leading its Morning receipt line; null for none. */
   invoice_subject: string | null;
   /** The list price of a discounted sale; null when sold at list price (amount_ils is what was paid). */
