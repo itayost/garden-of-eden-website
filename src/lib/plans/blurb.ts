@@ -4,9 +4,15 @@
  * 2026-12-09 for every screen): the catalog sells a plan at its price.
  */
 
-/** A price per session, such as "125 ₪ לאימון" or "(90 ₪ למפגש)". */
+/** An amount in shekels: "125 ₪", "₪210", "100 ש"ח", "100 ש״ח", "100 שח", "150 שקל". */
+const PRICE = String.raw`(?:₪\s*\d[\d,.]*|\d[\d,.]*\s*(?:₪|ש["״]?ח(?![א-ת])|שקל(?:ים)?(?![א-ת])))`;
+/** "לאימון", "למפגש", "לכל אימון", but not the plural "למפגשים". */
+const PER_SESSION = String.raw`ל(?:כל\s+)?(?:אימון|מפגש)(?![א-ת])`;
+const SESSION_PRICE = new RegExp(`${PRICE}\\s*${PER_SESSION}|${PER_SESSION}\\s*:?\\s*${PRICE}`);
+
+/** A price per session, such as "125 ₪ לאימון", "(90 ₪ למפגש)" or "לאימון: 150 ₪". */
 export function hasSessionPrice(text: string): boolean {
-  return /\d/.test(text) && /(₪|ש"ח|שקל)/.test(text) && /ל(אימון|מפגש)/.test(text);
+  return SESSION_PRICE.test(text);
 }
 
 /**

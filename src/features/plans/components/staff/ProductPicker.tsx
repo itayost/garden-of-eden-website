@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { shownBlurb } from "@/lib/plans/blurb";
+import { periodFor } from "../../../../../content/landing-plans";
 import type { PlanProduct } from "@/types/plans";
 
 type PickerProduct = PlanProduct & { branchName?: string };
@@ -45,7 +46,8 @@ export function ProductPicker({
             {named && group.name && <p className="text-xs font-medium text-muted-foreground">סניף {group.name}</p>}
             {group.products.map((product) => {
               const selected = product.id === selectedId;
-              const blurb = shownBlurb(product.blurb_he);
+              // The blurb loses its "תוקף:" sentence, so the period says how long the plan runs.
+              const detail = [shownBlurb(product.blurb_he), periodFor(product)].filter(Boolean).join(" · ");
               return (
                 <button
                   key={product.id}
@@ -62,7 +64,7 @@ export function ProductPicker({
                 >
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{product.name_he}</span>
-                    {blurb && <span className="block truncate text-xs text-muted-foreground">{blurb}</span>}
+                    <span className="block truncate text-xs text-muted-foreground">{detail}</span>
                   </span>
                   <span className="flex shrink-0 items-center gap-2 font-bold tabular-nums">
                     ₪{product.price_ils.toLocaleString("he-IL")}
