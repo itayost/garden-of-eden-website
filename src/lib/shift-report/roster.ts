@@ -7,6 +7,10 @@
  * child did not come) nor removed.
  */
 
+/** The `daily_schedule_slots` select that yields `RosterSlot` rows. */
+export const ROSTER_SLOT_SELECT =
+  "start_time, called_off_at, trainers:daily_schedule_slot_trainers(trainer_id), trainees:daily_schedule_slot_trainees(trainee_id, trainee_name, order_index, cancelled_at, removed_at)";
+
 export interface RosterSlot {
   start_time: string;
   called_off_at: string | null;

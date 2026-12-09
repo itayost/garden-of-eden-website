@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const result = await sendPostWorkoutReminders(createAdminClient(), israelTime.dateStr, now);
-    if ("sent" in result && result.due > 0) console.log("[post-workout-reminders]", result);
+    if ("due" in result && result.due > 0) console.log("[post-workout-reminders]", result);
     return NextResponse.json({ success: true, ...result });
   } catch (error) {
     console.error("[post-workout-reminders] fatal:", error);

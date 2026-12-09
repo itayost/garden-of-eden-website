@@ -4,16 +4,17 @@
  * A trainee is due once a coach they trained with is done for the day: the
  * coach's shift ended (clocked out by hand or by the auto clock-out) at least
  * `MIN_SESSION_MINUTES` after the trainee's Slot started, or the coach filed
- * the Shift report that names the trainee. Each trainee gets one reminder an Israel day, and none after
- * filling the form that day.
+ * the Shift report that names the trainee. Each trainee gets one reminder an
+ * Israel day, and none after filling the form that day.
  */
 import type { IsraelTime } from "@/lib/utils/israel-time";
+import { timeToMinutes } from "@/lib/schedule/booking-rules";
 import { trainerRoster, type RosterSlot } from "@/lib/shift-report/roster";
 
 export interface EndedShift {
   trainerId: string;
-  /** "19:05": the Israel time the shift ended. */
-  endedAt: string;
+  /** Israel minutes since midnight when the shift ended. */
+  endedMinutes: number;
 }
 
 export interface FiledReport {
@@ -22,31 +23,21 @@ export interface FiledReport {
   traineeIds: readonly string[];
 }
 
-export interface DueInput {
-  /** Today's shifts that have ended. */
-  shifts: readonly EndedShift[];
-  /** Today's Slots with their trainers and Roster. */
-  slots: readonly RosterSlot[];
-  /** Today's filed Shift reports. */
-  reports: readonly FiledReport[];
-  /** Active, not deleted trainees. */
-  eligible: ReadonlySet<string>;
-  /** Filled the post-workout form today. */
-  filled: ReadonlySet<string>;
-  /** Already have today's reminder row. */
-  reminded: ReadonlySet<string>;
-}
-
 export interface DueReminder {
   traineeId: string;
   /** The coach whose shift end or report made it due. */
   trainerId: string;
 }
 
-/**
- * Every trainee a coach is done with today, once each, before the checks of
- * who may be reminded: the first coach that made them due is kept.
- */
+export interface ReminderChecks {
+  /** Active, not deleted trainees. */
+  eligible: Pick<ReadonlySet<string>, "has">;
+  /** Filled the post-workout form today. */
+  filled: ReadonlySet<string>;
+  /** Already have today's reminder row. */
+  reminded: ReadonlySet<string>;
+}
+
 /**
  * A Slot counts toward a shift only when it started at least this long before
  * the shift ended, so a shift that ends as a Slot starts (a morning shift
@@ -55,31 +46,33 @@ export interface DueReminder {
  */
 export const MIN_SESSION_MINUTES = 30;
 
-function minutesOf(clock: string): number {
-  const [hours, minutes] = clock.split(":").map(Number);
-  return hours * 60 + minutes;
-}
-
+/**
+ * Every trainee a coach is done with today, once each, before the checks of
+ * who may be reminded: the first coach that made them due is kept.
+ */
 export function reminderCandidates(
   shifts: readonly EndedShift[],
   slots: readonly RosterSlot[],
   reports: readonly FiledReport[],
 ): DueReminder[] {
   const fromShifts = shifts.flatMap((shift) => {
-    const endedAt = minutesOf(shift.endedAt);
-    const started = slots.filter((s) => minutesOf(s.start_time) + MIN_SESSION_MINUTES <= endedAt);
+    const started = slots.filter((s) => timeToMinutes(s.start_time) + MIN_SESSION_MINUTES <= shift.endedMinutes);
     return trainerRoster(started, shift.trainerId).trainees.map((t) => ({ traineeId: t.id, trainerId: shift.trainerId }));
   });
   const fromReports = reports.flatMap((report) =>
     report.traineeIds.map((traineeId) => ({ traineeId, trainerId: report.trainerId })),
   );
-  const all = [...fromShifts, ...fromReports];
-  return all.filter((c, i) => all.findIndex((other) => other.traineeId === c.traineeId) === i);
+  const firstByTrainee = new Map<string, DueReminder>();
+  for (const candidate of [...fromShifts, ...fromReports]) {
+    if (!firstByTrainee.has(candidate.traineeId)) firstByTrainee.set(candidate.traineeId, candidate);
+  }
+  return [...firstByTrainee.values()];
 }
 
-export function dueReminders(input: DueInput): DueReminder[] {
-  return reminderCandidates(input.shifts, input.slots, input.reports).filter(
-    (c) => input.eligible.has(c.traineeId) && !input.filled.has(c.traineeId) && !input.reminded.has(c.traineeId),
+/** The candidates who may be reminded now. */
+export function dueReminders(candidates: readonly DueReminder[], checks: ReminderChecks): DueReminder[] {
+  return candidates.filter(
+    (c) => checks.eligible.has(c.traineeId) && !checks.filled.has(c.traineeId) && !checks.reminded.has(c.traineeId),
   );
 }
 
