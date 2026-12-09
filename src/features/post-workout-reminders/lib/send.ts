@@ -14,14 +14,16 @@ const ROSTER_SELECT =
   "start_time, called_off_at, trainers:daily_schedule_slot_trainers(trainer_id), trainees:daily_schedule_slot_trainees(trainee_id, trainee_name, order_index, cancelled_at, removed_at)";
 
 /** At most this many reminders a run; the rest go on the next run, ten minutes later. */
-const MAX_PER_RUN = 100;
+const MAX_PER_RUN = 60;
+/** No reminder is started after this long, well inside the route's 120 seconds. */
+const BUDGET_MS = 75_000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 type Db = ReturnType<typeof createAdminClient>;
 
 export type ReminderRunResult =
   | { skipped: "template_not_configured" | "read_failed" }
-  | { due: number; sent: number; failed: number; noPhone: number };
+  | { due: number; sent: number; failed: number; noPhone: number; deferred: number; unrecorded: number };
 
 /** Today's shifts that have ended by `now`, as the Israel time each ended. */
 async function endedShifts(db: Db, today: string, now: Date): Promise<EndedShift[] | null> {
@@ -104,19 +106,41 @@ async function claim(db: Db, due: DueReminder, today: string): Promise<boolean> 
   return (data ?? []).length > 0;
 }
 
-async function record(db: Db, traineeId: string, today: string, outcome: { message_id?: string; skip_reason?: string }) {
+/** Writes the outcome on the claimed row; false when the write failed (logged). */
+async function record(
+  db: Db,
+  traineeId: string,
+  today: string,
+  outcome: { message_id?: string; skip_reason?: string },
+): Promise<boolean> {
   const { error } = await typedFrom(db, "post_workout_reminders")
     .update(outcome)
     .eq("trainee_id", traineeId)
     .eq("reminder_date", today);
   if (error) console.error("[post-workout-reminders] record failed:", error);
+  return !error;
+}
+
+/**
+ * The trainee's login phone: auth.users, not profiles.phone, which the
+ * trainee can edit and must not redirect messages. Undefined when the read
+ * failed, null when the account has none.
+ */
+async function loginPhone(db: Db, traineeId: string): Promise<string | null | undefined> {
+  const { data, error } = await db.auth.admin.getUserById(traineeId);
+  if (error) {
+    console.error("[post-workout-reminders] auth read failed:", error);
+    return undefined;
+  }
+  return data.user?.phone || null;
 }
 
 /**
  * Sends today's due post-workout form reminders (see `dueReminders()`): one
  * WhatsApp per trainee per Israel day, to the login phone, claimed before it
  * goes out so a rerun never sends twice. A failed send is recorded and not
- * retried. Nothing is claimed while the template is unnamed.
+ * retried; a failed phone read or a run out of time claims nothing, so the
+ * next run tries again. Nothing is claimed while the template is unnamed.
  */
 export async function sendPostWorkoutReminders(db: Db, today: string, now: Date): Promise<ReminderRunResult> {
   if (!postWorkoutTemplateConfigured()) return { skipped: "template_not_configured" };
@@ -138,7 +162,7 @@ export async function sendPostWorkoutReminders(db: Db, today: string, now: Date)
   const rosterSlots = (slots.data ?? []) satisfies RosterSlot[];
 
   const candidates = reminderCandidates(shifts, rosterSlots, filedReports);
-  if (candidates.length === 0) return { due: 0, sent: 0, failed: 0, noPhone: 0 };
+  if (candidates.length === 0) return { due: 0, sent: 0, failed: 0, noPhone: 0, deferred: 0, unrecorded: 0 };
 
   const checks = await reminderChecks(
     db,
@@ -157,32 +181,42 @@ export async function sendPostWorkoutReminders(db: Db, today: string, now: Date)
     reminded: checks.reminded,
   }).slice(0, MAX_PER_RUN);
 
+  const started = Date.now();
   let sent = 0;
   let failed = 0;
   let noPhone = 0;
+  let deferred = 0;
+  let unrecorded = 0;
   for (const reminder of due) {
+    // Out of time: the rest stay unclaimed and go on the next run.
+    if (Date.now() - started > BUDGET_MS) {
+      deferred += 1;
+      continue;
+    }
+    // Read before the claim, so a failed read leaves nothing claimed and the
+    // next run tries again.
+    const phone = await loginPhone(db, reminder.traineeId);
+    if (phone === undefined) {
+      deferred += 1;
+      continue;
+    }
     if (!(await claim(db, reminder, today))) continue;
 
-    // The login phone lives on auth.users; profiles.phone is editable by the
-    // trainee and must not redirect messages.
-    const { data: auth } = await db.auth.admin.getUserById(reminder.traineeId);
-    const phone = auth.user?.phone;
-    if (!phone) {
+    if (phone === null) {
       noPhone += 1;
-      await record(db, reminder.traineeId, today, { skip_reason: "no_phone" });
+      if (!(await record(db, reminder.traineeId, today, { skip_reason: "no_phone" }))) unrecorded += 1;
       continue;
     }
 
     const result = await sendPostWorkoutReminder(formatPhoneToInternational(phone), {
       firstName: firstNameOf(checks.names.get(reminder.traineeId) ?? null),
     }).catch((error: unknown) => ({ success: false as const, error: error instanceof Error ? error.message : String(error) }));
-    if (result.success) {
-      sent += 1;
-      await record(db, reminder.traineeId, today, { message_id: result.messageId ?? "sent" });
-    } else {
-      failed += 1;
-      await record(db, reminder.traineeId, today, { skip_reason: `whatsapp_failed: ${result.error ?? "unknown"}`.slice(0, 500) });
-    }
+    const outcome = result.success
+      ? { message_id: result.messageId ?? "sent" }
+      : { skip_reason: `whatsapp_failed: ${result.error ?? "unknown"}`.slice(0, 500) };
+    if (result.success) sent += 1;
+    else failed += 1;
+    if (!(await record(db, reminder.traineeId, today, outcome))) unrecorded += 1;
   }
-  return { due: due.length, sent, failed, noPhone };
+  return { due: due.length, sent, failed, noPhone, deferred, unrecorded };
 }

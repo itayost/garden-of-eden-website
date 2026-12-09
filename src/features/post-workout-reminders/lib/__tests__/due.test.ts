@@ -46,9 +46,16 @@ describe("dueReminders", () => {
     ]);
   });
 
-  it("counts a Slot that started at the very minute the shift ended", () => {
-    const slots = [slot("19:00:00", [COACH], [row("t1")])];
-    expect(dueReminders(input({ shifts: [{ trainerId: COACH, endedAt: "19:00" }], slots }))).toHaveLength(1);
+  it("counts a Slot only once it started at least half an hour before the shift ended", () => {
+    const slots = [slot("18:30:00", [COACH], [row("t1")]), slot("18:45:00", [COACH], [row("t2")]), slot("19:00:00", [COACH], [row("t3")])];
+    const due = dueReminders(input({ shifts: [{ trainerId: COACH, endedAt: "19:00" }], slots }));
+    expect(due.map((d) => d.traineeId)).toEqual(["t1"]);
+  });
+
+  it("does not remind an 11:00 Slot when the morning shift is auto-ended at 11:00", () => {
+    const slots = [slot("09:00:00", [COACH], [row("t1")]), slot("11:00:00", [COACH], [row("t2")])];
+    const due = dueReminders(input({ shifts: [{ trainerId: COACH, endedAt: "11:00" }], slots }));
+    expect(due.map((d) => d.traineeId)).toEqual(["t1"]);
   });
 
   it("leaves out Called off Slots, cancelled and removed rows and names with no account", () => {

@@ -2,9 +2,9 @@
  * Who gets the post-workout form reminder, and when it may go out. Pure.
  *
  * A trainee is due once a coach they trained with is done for the day: the
- * coach's shift ended (clocked out by hand or by the auto clock-out) after
- * the trainee's Slot started, or the coach filed the Shift report that names
- * the trainee. Each trainee gets one reminder an Israel day, and none after
+ * coach's shift ended (clocked out by hand or by the auto clock-out) at least
+ * `MIN_SESSION_MINUTES` after the trainee's Slot started, or the coach filed
+ * the Shift report that names the trainee. Each trainee gets one reminder an Israel day, and none after
  * filling the form that day.
  */
 import type { IsraelTime } from "@/lib/utils/israel-time";
@@ -47,13 +47,27 @@ export interface DueReminder {
  * Every trainee a coach is done with today, once each, before the checks of
  * who may be reminded: the first coach that made them due is kept.
  */
+/**
+ * A Slot counts toward a shift only when it started at least this long before
+ * the shift ended, so a shift that ends as a Slot starts (a morning shift
+ * auto-ended at 11:00 before an 11:00 Slot) or just after it does not remind
+ * trainees who are still training. Slots have no stored end.
+ */
+export const MIN_SESSION_MINUTES = 30;
+
+function minutesOf(clock: string): number {
+  const [hours, minutes] = clock.split(":").map(Number);
+  return hours * 60 + minutes;
+}
+
 export function reminderCandidates(
   shifts: readonly EndedShift[],
   slots: readonly RosterSlot[],
   reports: readonly FiledReport[],
 ): DueReminder[] {
   const fromShifts = shifts.flatMap((shift) => {
-    const started = slots.filter((s) => s.start_time.slice(0, 5) <= shift.endedAt);
+    const endedAt = minutesOf(shift.endedAt);
+    const started = slots.filter((s) => minutesOf(s.start_time) + MIN_SESSION_MINUTES <= endedAt);
     return trainerRoster(started, shift.trainerId).trainees.map((t) => ({ traineeId: t.id, trainerId: shift.trainerId }));
   });
   const fromReports = reports.flatMap((report) =>
