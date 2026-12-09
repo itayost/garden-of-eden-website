@@ -114,7 +114,6 @@ export async function fulfillFromInput(
         branchId: order.branch_id,
         sessionsTotal:
           termsOverride?.sessionsTotal !== undefined ? termsOverride.sessionsTotal : product.sessions_total,
-        // The validity the order was created on, not the catalog's now.
         durationDays: termsOverride?.durationDays ?? saleDurationDays(order, product),
         notBefore: termsOverride?.notBefore ?? appliedStart(chosenStartsOn, today, queueHasPlans, product.kind),
         fixedEndsOn: termsOverride?.fixedEndsOn ?? null,

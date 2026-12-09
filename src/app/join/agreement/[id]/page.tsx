@@ -37,7 +37,7 @@ export default async function AgreementPage({ params, searchParams }: PageProps)
   const db = createAdminClient();
   const { data: row } = (await typedFrom(db, "enrollment_agreements")
     .select(
-      "*, order:orders(id, morning_document_url, status, payment_link_by, amount_ils, branch_id, terms_duration_days, sold_duration_days, product:plan_products(name_he, duration_days), plans:trainee_plans!trainee_plans_order_id_fkey(duration_days))",
+      "*, order:orders(id, morning_document_url, status, payment_link_by, amount_ils, branch_id, terms_sessions_total, terms_duration_days, sold_duration_days, product:plan_products(name_he, duration_days), plans:trainee_plans!trainee_plans_order_id_fkey(duration_days))",
     )
     .eq("id", id)
     .maybeSingle()) as {

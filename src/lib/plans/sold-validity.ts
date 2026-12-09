@@ -1,3 +1,5 @@
+import { orderManualTerms } from "./manual-card";
+
 /**
  * The validity an order was sold on. The database stamps the product's days
  * on every new order (orders.sold_duration_days, trigger
@@ -13,6 +15,7 @@ export function saleDurationDays(
 
 /** An order as the signing page reads it: its product, typed terms and Plan. */
 export interface SoldOrder {
+  terms_sessions_total: number | null;
   terms_duration_days: number | null;
   sold_duration_days: number | null;
   product: { name_he: string; duration_days: number } | null;
@@ -29,6 +32,6 @@ export interface SoldOrder {
 export function soldValidity(order: SoldOrder | null): { name_he: string; duration_days: number } | null {
   if (!order?.product) return null;
   const days =
-    order.plans?.[0]?.duration_days ?? order.terms_duration_days ?? saleDurationDays(order, order.product);
+    order.plans?.[0]?.duration_days ?? orderManualTerms(order)?.days ?? saleDurationDays(order, order.product);
   return { name_he: order.product.name_he, duration_days: days };
 }
