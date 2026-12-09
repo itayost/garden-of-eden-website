@@ -9,15 +9,12 @@ import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
 import { israelToday } from "@/lib/utils/tasks";
 import { israelMinutesOfDay } from "@/lib/utils/israel-time";
 import { editableReportDates, reportDateFromParam, reportDayNames } from "@/lib/shift-report/report-date";
-import { trainerRoster, type RosterSlot } from "@/lib/shift-report/roster";
+import { ROSTER_SLOT_SELECT, trainerRoster, type RosterSlot } from "@/lib/shift-report/roster";
 import { columnsToForm } from "@/lib/shift-report/report-columns";
 
 interface EndOfShiftPageProps {
   searchParams: Promise<{ date?: string }>;
 }
-
-const ROSTER_SELECT =
-  "start_time, called_off_at, trainers:daily_schedule_slot_trainers(trainer_id), trainees:daily_schedule_slot_trainees(trainee_id, trainee_name, order_index, cancelled_at, removed_at)";
 
 export default async function EndOfShiftPage({ searchParams }: EndOfShiftPageProps) {
   const user = await getCurrentUser();
@@ -45,7 +42,7 @@ export default async function EndOfShiftPage({ searchParams }: EndOfShiftPagePro
       .eq("trainer_id", user.id)
       .eq("report_date", reportDate)
       .maybeSingle(),
-    supabase.from("daily_schedule_slots").select(ROSTER_SELECT).eq("schedule_date", reportDate),
+    supabase.from("daily_schedule_slots").select(ROSTER_SLOT_SELECT).eq("schedule_date", reportDate),
     // Every active trainee an admin may pick: past PostgREST's 1000-row page.
     readAllPages(() =>
       supabase
