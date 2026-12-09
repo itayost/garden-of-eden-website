@@ -5,6 +5,7 @@ import type { PlanProduct } from "@/types/plans";
 import type { EnrollmentInput } from "@/lib/validations/enrollment";
 import type { RenewalLocks } from "@/lib/plans/bound-renewal";
 import type { LandingBranchKey } from "@/lib/branches/landing-branches";
+import { branchTermsWithCatalog } from "../../../../content/terms";
 import { startCheckoutAction } from "../lib/actions/start-checkout";
 import { AlreadyRenewedNotice } from "./AlreadyRenewedNotice";
 import { EnrollmentForm } from "./EnrollmentForm";
@@ -116,7 +117,7 @@ export function JoinPageClient({
           <EnrollmentForm
             key={selected.id}
             product={selected}
-            branch={branch}
+            terms={branchTermsWithCatalog(branch, products)}
             prefill={prefill}
             locks={locks}
             renewalToken={renewalToken ?? undefined}

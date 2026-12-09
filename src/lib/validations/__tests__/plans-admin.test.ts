@@ -274,6 +274,11 @@ describe("productSchema blurb", () => {
     expect(productSchema.safeParse({ ...base, blurb_he: "3 מפגשים (120 ₪ למפגש)" }).success).toBe(false);
   });
 
+  it("refuses a blurb that names a validity, which is its own field", () => {
+    expect(productSchema.safeParse({ ...base, blurb_he: "תוקף: 6 חודשים" }).success).toBe(false);
+    expect(productSchema.safeParse({ ...base, blurb_he: "מנצלים בקצב שלכם. בתוקף חצי שנה" }).success).toBe(false);
+  });
+
   it("accepts a blurb without one, and an empty blurb", () => {
     expect(productSchema.safeParse({ ...base, blurb_he: "מנצלים בקצב שלכם" }).success).toBe(true);
     expect(productSchema.safeParse({ ...base, blurb_he: "" }).success).toBe(true);

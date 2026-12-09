@@ -1,4 +1,5 @@
-import { sessionsLabel, validityLabel } from "@/lib/plans/plan-period";
+import { sessionsLabel } from "@/lib/plans/plan-period";
+import { validFor } from "@/lib/plans/validity";
 import type { PlanProduct } from "@/types/plans";
 
 /**
@@ -33,5 +34,5 @@ export function featuresFor(product: PlanProduct): readonly string[] {
   const sessions = product.sessions_total === null ? null : sessionsLabel(product.sessions_total);
   if (typeof listed === "function") return [...(sessions ? listed(sessions) : []), ...gift];
   if (listed) return [...listed, ...gift];
-  return [...(sessions ? [sessions] : []), validityLabel(product.duration_days), ...gift];
+  return [...(sessions ? [sessions] : []), validFor(product.duration_days), ...gift];
 }

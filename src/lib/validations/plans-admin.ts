@@ -7,7 +7,7 @@ import {
 } from "@/lib/validations/common";
 import { MAX_CARD_BALANCE, MAX_CARD_DAYS } from "@/lib/plans/adjustment";
 import { MAX_INVOICE_SUBJECT } from "@/lib/plans/invoice-subject";
-import { hasSessionPrice } from "@/lib/plans/blurb";
+import { hasSessionPrice, namesValidity } from "@/lib/plans/blurb";
 
 const uuid = z.string().regex(UUID_REGEX, "מזהה לא תקין");
 const isoDate = z.string().refine(isValidDateString, "תאריך לא תקין");
@@ -234,10 +234,15 @@ export type AdjustSessionsInput = z.input<typeof adjustSessionsSchema>;
 
 export const productSchema = z.object({
   name_he: z.string().trim().min(1, "נדרש שם").max(80, "שם ארוך מדי"),
-  blurb_he: optionalText(200).refine(
-    (blurb) => blurb === null || !hasSessionPrice(blurb),
-    "בלי מחיר לאימון בתיאור: האתר לא מציג מחיר לאימון",
-  ),
+  blurb_he: optionalText(200)
+    .refine(
+      (blurb) => blurb === null || !hasSessionPrice(blurb),
+      "בלי מחיר לאימון בתיאור: האתר לא מציג מחיר לאימון",
+    )
+    .refine(
+      (blurb) => blurb === null || !namesValidity(blurb),
+      "בלי תוקף בתיאור: התוקף נקבע בשדה התוקף ומוצג ליד המחיר",
+    ),
   price_ils: z.number().positive("מחיר חייב להיות חיובי").max(100000, "מחיר גבוה מדי"),
   sessions_total: z.number().int().positive("מספר אימונים לא תקין").nullable(),
   duration_days: z.number().int().positive("נדרש משך בימים").max(MAX_CARD_DAYS, "משך ארוך מדי"),

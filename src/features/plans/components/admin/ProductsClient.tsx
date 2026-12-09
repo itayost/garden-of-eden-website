@@ -19,6 +19,8 @@ import { Switch } from "@/components/ui/switch";
 import { reorderProductsAction, updateProductAction, type CatalogProduct } from "../../lib/actions/admin-products";
 import type { ProductInput } from "@/lib/validations/plans-admin";
 import type { PlanProduct } from "@/types/plans";
+import { validFor } from "@/lib/plans/validity";
+import { ValidityField } from "./ValidityField";
 
 function ProductDialog({ product, onClose }: { product: PlanProduct; onClose: () => void }) {
   const router = useRouter();
@@ -33,12 +35,15 @@ function ProductDialog({ product, onClose }: { product: PlanProduct; onClose: ()
     gift_he: product.gift_he ?? "",
     is_active: product.is_active,
   });
+  // Null while the validity typed cannot be saved; the field shows why.
+  const [validDays, setValidDays] = useState<number | null>(product.duration_days);
   const set = <K extends keyof ProductInput>(key: K, value: ProductInput[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }));
 
   const save = () =>
     startTransition(async () => {
-      const result = await updateProductAction(product.id, form);
+      if (validDays === null) return;
+      const result = await updateProductAction(product.id, { ...form, duration_days: validDays });
       if ("error" in result) {
         const firstField = result.fieldErrors
           ? Object.values(result.fieldErrors)[0]?.[0]
@@ -71,10 +76,6 @@ function ProductDialog({ product, onClose }: { product: PlanProduct; onClose: ()
             <Input id="p-price" type="number" value={form.price_ils} onChange={(e) => set("price_ils", Number(e.target.value))} disabled={pending} />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="p-days">משך (ימים)</Label>
-            <Input id="p-days" type="number" value={form.duration_days} onChange={(e) => set("duration_days", Number(e.target.value))} disabled={pending} />
-          </div>
-          <div className="space-y-1">
             <Label htmlFor="p-sessions">אימונים (ריק = לפי זמן)</Label>
             <Input
               id="p-sessions"
@@ -84,6 +85,7 @@ function ProductDialog({ product, onClose }: { product: PlanProduct; onClose: ()
               disabled={pending}
             />
           </div>
+          <ValidityField initialDays={product.duration_days} disabled={pending} onChange={setValidDays} />
           <div className="space-y-1 sm:col-span-2">
             <Label htmlFor="p-gift">מתנה</Label>
             <Input id="p-gift" value={form.gift_he ?? ""} onChange={(e) => set("gift_he", e.target.value)} disabled={pending} />
@@ -98,7 +100,7 @@ function ProductDialog({ product, onClose }: { product: PlanProduct; onClose: ()
           </div>
         </div>
         <DialogFooter className="flex-row-reverse gap-2">
-          <Button onClick={save} disabled={pending}>
+          <Button onClick={save} disabled={pending || validDays === null}>
             {pending ? <Loader2 className="h-4 w-4 animate-spin ms-2" /> : null}
             שמור
           </Button>
@@ -171,7 +173,7 @@ export function ProductsClient({ initialProducts }: { initialProducts: CatalogPr
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {product.sessions_total !== null ? `${product.sessions_total} אימונים · ` : ""}
-                    {product.duration_days} ימים
+                    {validFor(product.duration_days)}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">

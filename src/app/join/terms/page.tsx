@@ -3,7 +3,8 @@ import Link from "next/link";
 import { TermsBody } from "@/features/enrollment/components/TermsSheet";
 import { JoinFrame, termsHref } from "@/features/enrollment/components/JoinFrame";
 import { LANDING_BRANCHES, landingBranchByKey } from "@/lib/branches/landing-branches";
-import { termsFor } from "../../../../content/terms";
+import { loadLandingCatalog } from "@/features/enrollment/lib/catalog";
+import { branchTermsWithCatalog, termsFor } from "../../../../content/terms";
 
 interface PageProps {
   searchParams: Promise<{ branch?: string }>;
@@ -17,13 +18,14 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 /** One branch's תקנון (?branch=), or the list of them. */
 export default async function TermsPage({ searchParams }: PageProps) {
   const branch = landingBranchByKey((await searchParams).branch);
+  const terms = branch ? branchTermsWithCatalog(branch.key, await loadLandingCatalog(branch.key)) : null;
   return (
     <JoinFrame branch={branch}>
       <article className="mx-auto max-w-3xl rounded-3xl border bg-white p-6 sm:p-10">
-        {branch ? (
+        {terms ? (
           <>
-            <h1 className="mb-6 text-3xl font-bold">{termsFor(branch.key).title}</h1>
-            <TermsBody branch={branch.key} />
+            <h1 className="mb-6 text-3xl font-bold">{terms.title}</h1>
+            <TermsBody terms={terms} />
           </>
         ) : (
           <>

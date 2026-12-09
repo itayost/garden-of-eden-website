@@ -7,12 +7,14 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import type { LandingBranchKey } from "@/lib/branches/landing-branches";
-import { termsFor } from "../../../../content/terms";
+import type { BranchTerms } from "../../../../content/terms";
 
-/** A branch's תקנון; with no branch, the קריית אתא one (termsFor). */
-export function TermsBody({ branch }: { branch: LandingBranchKey | null }) {
-  const { sections, version } = termsFor(branch);
+/**
+ * A branch's תקנון, as branchTermsWithCatalog() builds it: the branch's own
+ * text with each plan's validity from its catalog.
+ */
+export function TermsBody({ terms }: { terms: BranchTerms }) {
+  const { sections, version } = terms;
   return (
     <div className="space-y-6 text-sm leading-6">
       {sections.map((section) => (
@@ -31,7 +33,7 @@ export function TermsBody({ branch }: { branch: LandingBranchKey | null }) {
 }
 
 /** The branch's תקנון, opened from the declaration checkbox without leaving the form. */
-export function TermsSheet({ branch }: { branch: LandingBranchKey | null }) {
+export function TermsSheet({ terms }: { terms: BranchTerms }) {
   return (
     <Sheet>
       <SheetTrigger asChild>
@@ -41,10 +43,10 @@ export function TermsSheet({ branch }: { branch: LandingBranchKey | null }) {
       </SheetTrigger>
       <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto" dir="rtl" aria-describedby={undefined}>
         <SheetHeader>
-          <SheetTitle>{termsFor(branch).title}</SheetTitle>
+          <SheetTitle>{terms.title}</SheetTitle>
         </SheetHeader>
         <div className="py-4">
-          <TermsBody branch={branch} />
+          <TermsBody terms={terms} />
         </div>
       </SheetContent>
     </Sheet>
