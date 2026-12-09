@@ -26,6 +26,8 @@ import { RefreshCw, CalendarPlus, Loader2 } from "lucide-react";
 import { RetentionTable } from "./RetentionTable";
 import { ChurnedCustomersTab } from "./ChurnedCustomersTab";
 import { EndingSoonTab } from "./EndingSoonTab";
+import { AbsentPlayersTab } from "@/features/absence/components/AbsentPlayersTab";
+import type { CallerAbsenceResult } from "@/features/absence/lib/caller";
 import type {
   EndingRetention,
   EndingRetentionResult,
@@ -100,6 +102,8 @@ interface RetentionPageClientProps {
   initialEnding: EndingRetentionResult;
   /** The tab to open on: ?tab= on the page, "monthly" by default. */
   initialTab: string;
+  /** Players away two weeks and every last training, already scoped to the caller's branches. */
+  absence: CallerAbsenceResult;
 }
 
 export function RetentionPageClient({
@@ -113,7 +117,12 @@ export function RetentionPageClient({
   trainers,
   initialEnding,
   initialTab,
+  absence,
 }: RetentionPageClientProps) {
+  const absenceData = absence.success ? absence.data : null;
+  // Without Arbox, an Arbox member's last training would read as weeks ago: the column is left out.
+  const lastTrained = absenceData && !absenceData.arboxFailed ? absenceData : null;
+  const absentWaiting = absenceData ? absenceData.players.filter((p) => p.calledOn === null).length : null;
   const [allMonths, setAllMonths] =
     useState<readonly RetentionReportMonth[]>(initialMonths);
   const [selectedMonth, setSelectedMonth] = useState(initialMonth);
@@ -445,7 +454,7 @@ export function RetentionPageClient({
       </div>
 
       <Tabs defaultValue={initialTab} dir="rtl">
-        <TabsList className="flex w-full justify-start overflow-x-auto md:grid md:grid-cols-5">
+        <TabsList className="flex w-full justify-start overflow-x-auto md:grid md:grid-cols-6">
           <TabsTrigger value="monthly">
             מנוי חודשי{data ? ` (${data.monthly.length})` : ""}
           </TabsTrigger>
@@ -458,8 +467,15 @@ export function RetentionPageClient({
           <TabsTrigger value="ending">
             מסתיימים בקרוב{ending ? ` (${ending.ending.length})` : ""}
           </TabsTrigger>
+          <TabsTrigger value="absent">
+            לא מגיעים{absentWaiting !== null ? ` (${absentWaiting})` : ""}
+          </TabsTrigger>
           <TabsTrigger value="churned">לקוחות שעזבו</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="absent" className="mt-4">
+          <AbsentPlayersTab data={absenceData} error={absence.success ? null : absence.error} />
+        </TabsContent>
 
         {/* Not tied to the month picker, so a month load leaves it in place. */}
         <TabsContent value="ending" className="mt-4">
@@ -472,6 +488,7 @@ export function RetentionPageClient({
             onSaveNote={handleEndingNote}
             onAssignTrainer={handleEndingTrainer}
             onMoveToChurned={handleEndingMove}
+            lastTrained={lastTrained}
           />
         </TabsContent>
 
@@ -491,6 +508,7 @@ export function RetentionPageClient({
                 onAssignTrainer={handleAssignTrainer}
                 movedKeys={movedKeys}
                 onMoveToChurned={handleMoveToChurned}
+                lastTrained={lastTrained}
               />
             ) : (
               generateCta

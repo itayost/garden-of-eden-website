@@ -11,10 +11,12 @@ interface RetentionCallCellProps {
   readonly reportMonth: string;
   readonly phone: string | null;
   readonly traineeName: string;
+  /** Called after a call is documented. */
+  readonly onSaved?: () => void;
 }
 
 /** The retention "שיחה" cell: call the customer, then document the call. */
-export function RetentionCallCell({ reportMonth, phone, traineeName }: RetentionCallCellProps) {
+export function RetentionCallCell({ reportMonth, phone, traineeName, onSaved }: RetentionCallCellProps) {
   const [open, setOpen] = useState(false);
   const e164 = normalizePhoneIL(phone);
 
@@ -44,6 +46,7 @@ export function RetentionCallCell({ reportMonth, phone, traineeName }: Retention
         reportMonth={reportMonth}
         phone={e164}
         traineeName={traineeName}
+        onSaved={onSaved}
       />
     </div>
   );

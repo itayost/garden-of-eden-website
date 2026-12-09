@@ -1,3 +1,5 @@
+import { ABSENT_AFTER_DAYS } from "@/features/absence/lib/rules";
+import { RECENT_WINDOW_DAYS } from "@/lib/attendance/recent";
 import { daysBetween } from "@/lib/utils/iso-date";
 import type { StaffTask, TaskIcon, TaskItem, TaskSection, TaskTone } from "../types";
 
@@ -9,6 +11,7 @@ import type { StaffTask, TaskIcon, TaskItem, TaskSection, TaskTone } from "../ty
  */
 
 export const BRANCH_SIGNAL_KEYS = [
+  "absent_players",
   "ending_without_call",
   "unsigned_agreements",
   "open_payment_links",
@@ -57,6 +60,19 @@ export const waiting = (days: number) => (days <= 0 ? "מהיום" : days === 1 
 export const ago = (days: number) => (days <= 0 ? "מהיום" : days === 1 ? "מאתמול" : `לפני ${days} ימים`);
 
 export const SIGNAL_SPECS: Record<BranchSignalKey, SignalSpec> = {
+  absent_players: {
+    icon: "phone",
+    section: "branch",
+    title: (n) =>
+      plural(n, `שחקן אחד לא התאמן ${ABSENT_AFTER_DAYS} יום`, (c) => `${c} שחקנים לא התאמנו ${ABSENT_AFTER_DAYS} יום`),
+    detail: () => "אף אחד עוד לא תיעד איתם שיחה. מתקשרים, מבינים למה, ומתעדים את השיחה.",
+    tone: () => "soon",
+    dueLabel: () => null,
+    itemAction: "לשיחה",
+    listHref: "/admin/retention?tab=absent",
+    matrixLabel: `לא התאמנו ${ABSENT_AFTER_DAYS} יום, בלי שיחה`,
+    matrixNote: `התאמנו ב-${RECENT_WINDOW_DAYS} הימים האחרונים`,
+  },
   ending_without_call: {
     icon: "refresh",
     section: "branch",

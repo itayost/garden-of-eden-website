@@ -17,6 +17,7 @@ import {
 import { RetentionNoteCell } from "./RetentionNoteCell";
 import { MoveToChurnedButton } from "./MoveToChurnedButton";
 import { RetentionCallCell } from "@/features/call-reminders/components/RetentionCallCell";
+import { LastTrainedCell, type LastTrainedData } from "@/features/absence/components/LastTrainedCell";
 import { TrainerAssignmentSelect } from "@/components/admin/leads/TrainerAssignmentSelect";
 import { formatRelativeTime } from "@/lib/utils/date";
 import type { TrainerOption } from "@/lib/actions/admin-trainers-list";
@@ -87,6 +88,8 @@ interface RetentionTableProps {
     noteColor: NoteColor,
     assignedTrainerId: string | null,
   ) => Promise<void>;
+  /** The "אימון אחרון" column; null hides it (the read failed). */
+  lastTrained: LastTrainedData | null;
 }
 
 export function RetentionTable({
@@ -100,6 +103,7 @@ export function RetentionTable({
   onAssignTrainer,
   movedKeys,
   onMoveToChurned,
+  lastTrained,
 }: RetentionTableProps) {
   const [search, setSearch] = useQueryState("q", parseAsString.withDefault(""));
   const [position, setPosition] = useQueryState(
@@ -152,6 +156,11 @@ export function RetentionTable({
                 <TableHead rowSpan={2} className="text-right">שם לקוח</TableHead>
                 <TableHead rowSpan={2} className="text-right">שיחה</TableHead>
                 <TableHead rowSpan={2} className="text-right">תאריך סיום</TableHead>
+                {lastTrained && (
+                  <TableHead rowSpan={2} className="text-start" title="ביומן או ב-Arbox, בלי ביטולים מאוחרים">
+                    אימון אחרון
+                  </TableHead>
+                )}
                 {monthKeys.map((mk, i) => (
                   <TableHead key={mk} colSpan={BRANCH_COLUMNS.length} className="text-center border-s">
                     <span className="inline-flex items-center gap-1">
@@ -210,6 +219,11 @@ export function RetentionTable({
                       />
                     </TableCell>
                     <TableCell>{formatDate(entry.end_date)}</TableCell>
+                    {lastTrained && (
+                      <TableCell>
+                        <LastTrainedCell profileId={entry.profile_id} data={lastTrained} />
+                      </TableCell>
+                    )}
                     {monthKeys.flatMap((mk, mi) =>
                       BRANCH_COLUMNS.map((branch, bi) => (
                         <TableCell

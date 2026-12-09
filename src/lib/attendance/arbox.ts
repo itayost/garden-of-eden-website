@@ -6,6 +6,7 @@ import "server-only";
 
 import { fetchEntranceReport, type EntranceReportEntry } from "@/lib/arbox/reports";
 import { groupBy } from "@/lib/utils/collections";
+import { addDays } from "@/lib/utils/iso-date";
 import type { ArboxEntrance } from "./types";
 
 export interface ArboxEntrances {
@@ -58,6 +59,40 @@ export async function loadArboxEntrances(
         items.map((item) => item.entrance).sort((a, b) => a.date.localeCompare(b.date)),
       ]),
     ),
+    failed: false,
+  };
+}
+
+/** Spans read from Arbox at the same time, so a long range never bursts the API. */
+const SPANS_AT_ONCE = 3;
+
+/**
+ * loadArboxEntrances() over a long range, read in spans of `spanDays` at once,
+ * so no single read nears the report's silent page cap (ARBOX_MAX_PAGES), and
+ * SPANS_AT_ONCE spans at a time. Any failed span fails the whole read.
+ */
+export async function loadArboxEntrancesInSpans(
+  profiles: readonly { id: string; arboxUserId: number | null }[],
+  from: string,
+  to: string,
+  spanDays = 7,
+): Promise<ArboxEntrances> {
+  const starts: string[] = [];
+  for (let start = from; start <= to; start = addDays(start, spanDays)) starts.push(start);
+  const readSpan = (start: string) => {
+    const end = addDays(start, spanDays - 1);
+    return loadArboxEntrances(profiles, start, end < to ? end : to);
+  };
+  let reads: readonly ArboxEntrances[] = [];
+  for (let i = 0; i < starts.length; i += SPANS_AT_ONCE) {
+    const batch = await Promise.all(starts.slice(i, i + SPANS_AT_ONCE).map(readSpan));
+    if (batch.some((read) => read.failed)) return { byProfile: new Map(), failed: true };
+    reads = reads.concat(batch);
+  }
+  // Spans are in date order, so each profile's entrances stay in date order.
+  const matched = reads.flatMap((read) => [...read.byProfile].flatMap(([id, list]) => list.map((e) => ({ id, e }))));
+  return {
+    byProfile: new Map([...groupBy(matched, (m) => m.id)].map(([id, items]) => [id, items.map((item) => item.e)])),
     failed: false,
   };
 }

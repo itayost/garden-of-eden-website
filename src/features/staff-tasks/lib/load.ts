@@ -3,12 +3,14 @@ import "server-only";
 import { getBranchScopeAction, verifyAdminOrTrainer } from "@/lib/actions/shared";
 import { isBranchManager } from "@/lib/branches/branch-scope";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { unique } from "@/lib/utils/collections";
 import { firstWord } from "@/lib/utils/profile";
 import { israelToday } from "@/lib/utils/tasks";
 import { arrangeBoard, boardSummary, type BoardKind, type BoardSection } from "./arrange";
 import { branchSignalTasks, signalMatrix, type BranchSignal, type MatrixRow } from "./rules/branch-signals";
 import type { TeamReportRow } from "./rules/shift-reports";
 import type { BranchColumn, StaffTask } from "./types";
+import { absentPlayers } from "./sources/absence";
 import { endingWithoutCall, longFreezes, openPaymentLinks, unsignedAgreements } from "./sources/branch";
 import type { Db } from "./sources/db";
 import { waitingLeadTasks } from "./sources/leads";
@@ -106,30 +108,40 @@ export async function loadStaffBoard(): Promise<StaffBoard | { error: string }> 
           settle("הקפאות", () => longFreezes(db, signalBranches, today)),
           settle("מסתיימים בקרוב", () => endingWithoutCall(db, signalBranches)),
         ];
+  // Every staff member sees the players of their own branches who stopped
+  // coming (owner, 2026-12-09), not only managers: it is read on the caller's
+  // scope, not on signalBranches.
+  const absenceRead = settle("שחקנים שלא מגיעים", () => absentPlayers(db, reportScope));
   const teamRead = signalBranches === undefined ? null : settle("דוחות הצוות", () => teamReports(db, signalBranches, today));
 
-  const [branches, tasksSettled, training, signalsSettled, team] = await Promise.all([
+  const [branches, tasksSettled, training, signalsSettled, absence, team] = await Promise.all([
     branchesRead,
     Promise.all(taskReads),
     trainingRead,
     Promise.all(signalReads),
+    absenceRead,
     teamRead,
   ]);
 
-  const failed = [branches, ...tasksSettled, training, ...signalsSettled, ...(team ? [team] : [])].flatMap((s) =>
-    s.ok ? [] : [s.label],
+  const failed = [branches, ...tasksSettled, training, ...signalsSettled, absence, ...(team ? [team] : [])].flatMap(
+    (s) => (s.ok ? [] : [s.label]),
   );
   const signals = [
     ...(training.ok ? training.value.signals : []),
     ...signalsSettled.flatMap((s) => (s.ok ? s.value : [])),
+    ...(absence.ok ? absence.value : []),
   ];
   const branchList = branches.ok ? branches.value : [];
   const nameOf = (id: string) => branchList.find((b) => b.id === id)?.name ?? "";
+  // The other signals are read only for a manager's own branches (none for a
+  // trainer), so every signal read here is the viewer's; an admin gets them
+  // as the branch table instead.
+  const ownBranches = unique([...(reportScope ?? branchList.map((b) => b.id)), ...managed]);
 
   const tasks: StaffTask[] = [
     ...tasksSettled.flatMap((s) => (s.ok ? s.value : [])),
     ...(training.ok ? training.value.personal : []),
-    ...(kind === "manager" ? branchSignalTasks(signals, managed, today) : []),
+    ...(kind === "admin" ? [] : branchSignalTasks(signals, ownBranches, today)),
   ];
 
   const managedNames = managed.map(nameOf).filter((n) => n !== "");
