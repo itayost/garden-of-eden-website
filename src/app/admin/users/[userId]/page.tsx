@@ -38,6 +38,8 @@ import { getTraineeHealthAction } from "@/features/plans/lib/actions/trainee-hea
 import { UserPlanCard } from "@/features/plans/components/UserPlanCard";
 import { canManageBranches, isInBranchScope } from "@/lib/branches/branch-scope";
 import { HealthCard } from "@/features/plans/components/HealthCard";
+import { OnlineIntakeCard } from "@/features/online-intake/components/OnlineIntakeCard";
+import { getIntakeForStaffAction } from "@/features/online-intake/lib/actions/staff-intake";
 import { TraineeCheckinsCard } from "@/features/checkins/components/TraineeCheckinsCard";
 import { TrainingHistoryCard } from "@/features/training-history/components/TrainingHistoryCard";
 import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
@@ -118,7 +120,7 @@ export default async function UserEditPage({ params }: UserEditPageProps) {
 
   // Everything the cards need, at once. The plan and health loaders are
   // branch scoped, so a trainer sees them for their own trainees only.
-  const [courseCtx, initialManagedBranchIds, ratingsResult, planRow, health] = await Promise.all([
+  const [courseCtx, initialManagedBranchIds, ratingsResult, planRow, health, intake] = await Promise.all([
     // Course access, for the card staff see on a trainee. The rule is on once
     // a good sweep is a week old; until then the card says the old rule holds.
     isTrainee ? getCourseAccessContext() : null,
@@ -130,6 +132,8 @@ export default async function UserEditPage({ params }: UserEditPageProps) {
     isTrainee ? getPlayerRatings(supabase, userToEdit.id) : null,
     isTrainee ? getPlanForProfileAction(userId) : null,
     isTrainee ? getTraineeHealthAction(userId) : null,
+    // The online intake, when one was sent; scoped like the health card.
+    isTrainee ? getIntakeForStaffAction(userId) : null,
   ]);
 
   const stats = ratingsResult
@@ -251,6 +255,8 @@ export default async function UserEditPage({ params }: UserEditPageProps) {
           {userToEdit.role === "trainee" && <TraineeCheckinsCard traineeId={userId} />}
 
           {health && <HealthCard traineeId={userId} health={health} />}
+
+          {intake && <OnlineIntakeCard traineeId={userId} view={intake} />}
 
           {/* Which content this trainee can reach, and why (admin only) */}
           {isAdmin && userToEdit.role === "trainee" && (

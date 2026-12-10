@@ -6,33 +6,47 @@ import { typedFrom } from "@/lib/supabase/helpers";
 import { isInPerson, trackOf, type Track } from "@/lib/branches/track";
 
 interface MembershipWithBranch {
+  branch_id: string;
   branches: { is_online: boolean | null; is_active: boolean } | null;
 }
 
+export interface ActiveBranch {
+  readonly id: string;
+  readonly isOnline: boolean;
+}
+
 /**
- * One trainee's track, once per request. Reads with the service role:
- * profile_branches is readable only by its owner, and a staff member viewing
- * as the trainee needs the trainee's branches. Only active branches count, so
- * switching the online branch off returns its trainees to the app as before.
- *
- * A failed read is logged and answers "none", which hides nothing: a broken
- * read must never take screens away from a paying in-person trainee.
+ * One user's active branches with their online flag, once per request, or
+ * null on a failed read (logged). Reads with the service role:
+ * profile_branches is readable only by its owner, and staff (or a staff
+ * member viewing as the trainee) need the trainee's branches. Only active
+ * branches count, so switching the online branch off returns its trainees to
+ * the app as before.
  */
-export const trackForUser = cache(async (userId: string): Promise<Track> => {
+export const activeBranchesOf = cache(async (userId: string): Promise<ActiveBranch[] | null> => {
   const { data, error } = (await typedFrom(createAdminClient(), "profile_branches")
-    .select("branches(is_online, is_active)")
+    .select("branch_id, branches(is_online, is_active)")
     .eq("profile_id", userId)) as {
     data: MembershipWithBranch[] | null;
     error: { message: string } | null;
   };
   if (error) {
-    console.error("trackForUser read failed:", error.message);
-    return "none";
+    console.error("activeBranchesOf read failed:", error.message);
+    return null;
   }
-  const active = (data ?? []).flatMap((row) =>
-    row.branches?.is_active ? [{ isOnline: row.branches.is_online === true }] : [],
+  return (data ?? []).flatMap((row) =>
+    row.branches?.is_active ? [{ id: row.branch_id, isOnline: row.branches.is_online === true }] : [],
   );
-  return trackOf(active);
+});
+
+/**
+ * One trainee's track, once per request. A failed read answers "none", which
+ * hides nothing: a broken read must never take screens away from a paying
+ * in-person trainee.
+ */
+export const trackForUser = cache(async (userId: string): Promise<Track> => {
+  const branches = await activeBranchesOf(userId);
+  return branches === null ? "none" : trackOf(branches);
 });
 
 /**

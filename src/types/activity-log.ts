@@ -45,6 +45,7 @@ export const ACTIVITY_ACTION_LABELS_HE = {
   course_access_mark_changed: "סימון גישה לקורסים",
   view_as_started: "צפייה כשחקן נפתחה",
   view_as_ended: "צפייה כשחקן נסגרה",
+  online_intake_doctor_cleared: "אישור רופא לשאלון קליטה סומן",
 } as const satisfies Record<string, string>;
 
 export type ActivityAction = keyof typeof ACTIVITY_ACTION_LABELS_HE;
