@@ -4,15 +4,17 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidateTag } from "next/cache";
 import { COURSE_SWEEP_TAG } from "@/features/course/lib/course-access-context";
 import { loadAllBranches, loadBranchIdsByProfile } from "@/features/branches/lib/memberships";
-import { loadPlanQueues } from "@/features/plans/lib/queries";
+import { loadStoredPlans, planQueuesOf } from "@/features/plans/lib/queries";
 import { fetchTrainingNowUserIds, type TrainingNow } from "@/lib/arbox/training-now";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { typedFrom } from "@/lib/supabase/helpers";
 import { chunk, readAllPages } from "@/lib/supabase/in-chunks";
 import { addDays } from "@/lib/utils/iso-date";
 import { israelDateStr } from "@/lib/utils/israel-time";
 import { isValidDateString, isValidUUID } from "@/lib/validations/common";
 import {
   arboxReadProblem,
+  holdsOnlinePlanOn,
   planActivityStamps,
   queueIsTraining,
   shouldClearSeenTraining,
@@ -73,18 +75,38 @@ const messageOf = (error: unknown): string => (error instanceof Error ? error.me
 const earlierStampFilter = (day: string): string =>
   `course_seen_training_on.is.null,course_seen_training_on.lt.${day}`;
 
+/** Ids of the online branches (branches.is_online), whose Add-ons count as training. Throws on a failed read. */
+async function readOnlineBranchIds(db: SupabaseClient): Promise<Set<string>> {
+  // typedFrom until db:types runs after the is_online migration.
+  const { data, error } = (await typedFrom(db, "branches").select("id").eq("is_online", true)) as {
+    data: { id: string }[] | null;
+    error: { message: string } | null;
+  };
+  if (error) throw new Error(`branches: ${error.message}`);
+  return new Set((data ?? []).map((branch) => branch.id));
+}
+
 /**
- * Trainees whose Plan queue is running, waiting or frozen today. The queue
- * loaders throw here: a failed slice of Plans would leave its holders
- * unstamped, and a failed slice of rosters would make used-up Cards look live.
+ * Trainees whose Plan queue is running, waiting or frozen today, and those
+ * whose online Add-on runs today (holdsOnlinePlanOn). The queue loaders throw
+ * here: a failed slice of Plans would leave its holders unstamped, and a
+ * failed slice of rosters would make used-up Cards look live.
  */
 async function readPlanTrainingIds(db: Db, today: string): Promise<Set<string>> {
   const { data, error } = await readAllPages(() => db.from("trainee_plans").select("profile_id").order("id"));
   if (error) throw new Error(`trainee_plans: ${error.message}`);
   const holders = [...new Set(data.map((row) => row.profile_id))];
   // The loaders slice the ids themselves (readInChunks), so one call reads them all.
-  const queues = await loadPlanQueues(db, holders, today, { onError: "throw" });
-  return new Set([...queues].filter(([, view]) => queueIsTraining(view)).map(([profileId]) => profileId));
+  const [plans, onlineBranchIds] = await Promise.all([
+    loadStoredPlans(db, holders, { onError: "throw" }),
+    readOnlineBranchIds(db),
+  ]);
+  const queues = await planQueuesOf(db, plans, today, { onError: "throw" });
+  return new Set(
+    holders.filter(
+      (id) => queueIsTraining(queues.get(id)) || holdsOnlinePlanOn(plans.get(id), onlineBranchIds, today),
+    ),
+  );
 }
 
 async function readLiveTrainees(db: Db): Promise<LiveTrainee[]> {
@@ -270,12 +292,18 @@ export async function clearSeenTrainingAfterUndo(db: SupabaseClient, profileId: 
     if (readError) throw new Error(readError.message);
     if (!profile) return;
 
-    const queues = await loadPlanQueues(db, [profileId], addDays(today, 1), { onError: "throw" });
+    const tomorrow = addDays(today, 1);
+    const [plans, onlineBranchIds] = await Promise.all([
+      loadStoredPlans(db, [profileId], { onError: "throw" }),
+      readOnlineBranchIds(db),
+    ]);
+    const queues = await planQueuesOf(db, plans, tomorrow, { onError: "throw" });
     const seenOn: string | null = profile.course_seen_training_on;
     const clear = shouldClearSeenTraining({
       seenOn,
       linkedToArbox: profile.arbox_user_id !== null,
-      trainingAfterToday: queueIsTraining(queues.get(profileId)),
+      trainingAfterToday:
+        queueIsTraining(queues.get(profileId)) || holdsOnlinePlanOn(plans.get(profileId), onlineBranchIds, tomorrow),
     });
     if (!clear || seenOn === null) return;
 

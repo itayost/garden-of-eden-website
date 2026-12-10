@@ -13,8 +13,11 @@ export type NavItem = {
   // Order within the mobile bottom-nav bar / "עוד" sheet (independent of the
   // sidebar's list order, so both surfaces read one config yet keep their own order).
   mobileOrder?: number;
-  /** Shown only when the viewer has this capability (e.g. a bookable branch). */
-  requires?: "booking" | "courses";
+  /**
+   * Shown only when the viewer has this capability: a bookable branch, a
+   * published course, or a track that trains in person (isInPerson()).
+   */
+  requires?: "booking" | "courses" | "inPerson";
 };
 
 export type NavSection = {

@@ -31,10 +31,14 @@ const AssessmentChartsWrapper = dynamic(
 import { ComparisonSelector } from "@/features/assessment-comparison";
 import { resolveAgeGroup } from "@/lib/age-group-override";
 import { requireSubject } from "@/features/view-as/lib/subject";
+import { isOnlineOnly } from "@/features/branches/lib/track";
+import { redirect } from "next/navigation";
 
 export default async function DashboardAssessmentsPage() {
   const subject = await requireSubject("/dashboard/assessments");
   const { db: supabase, userId, profile } = subject;
+  // An online-only trainee has no assessments or rankings: the menu hides them too.
+  if (await isOnlineOnly(userId, profile?.role)) redirect("/dashboard");
 
   const { data: assessments } = (await supabase
       .from("player_assessments")

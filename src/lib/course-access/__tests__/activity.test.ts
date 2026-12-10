@@ -6,10 +6,12 @@ import {
   isBelievableSweep,
   planActivityStamps,
   queueIsTraining,
+  holdsOnlinePlanOn,
   wouldLockAfterSweep,
   type ActivityProfile,
   type SweptTrainee,
 } from "../activity";
+import type { QueuePlan } from "@/lib/plans/plan-queue";
 
 function view(queue: {
   current: unknown;
@@ -169,5 +171,31 @@ describe("shouldClearSeenTraining", () => {
 
   test("has nothing to clear without a stamp", () => {
     expect(shouldClearSeenTraining({ ...base, seenOn: null })).toBe(false);
+  });
+});
+
+describe("holdsOnlinePlanOn", () => {
+  const addon = (branchId: string): QueuePlan => ({
+    id: `addon-${branchId}`,
+    kind: "addon",
+    status: "active",
+    branchId,
+    sessionsTotal: null,
+    durationDays: 30,
+    notBefore: "2026-12-01",
+    fixedEndsOn: null,
+    createdAt: "2026-12-01T10:00:00Z",
+  });
+  const online = new Set(["online"]);
+
+  test("an Add-on of an online branch that runs that day", () => {
+    expect(holdsOnlinePlanOn([addon("online")], online, "2026-12-10")).toBe(true);
+    expect(holdsOnlinePlanOn([addon("online")], online, "2027-01-10")).toBe(false);
+  });
+  test("an Add-on of another branch is not training", () => {
+    expect(holdsOnlinePlanOn([addon("ka")], online, "2026-12-10")).toBe(false);
+  });
+  test("no Plans", () => {
+    expect(holdsOnlinePlanOn(undefined, online, "2026-12-10")).toBe(false);
   });
 });

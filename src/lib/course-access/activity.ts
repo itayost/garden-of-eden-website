@@ -1,6 +1,7 @@
 import type { PlanQueueView } from "@/features/plans/lib/queries";
 import { isTrainingNow } from "@/features/course/lib/course-access-rule";
 import type { TrainingNow } from "@/lib/arbox/training-now";
+import { addonRunsOn, type QueuePlan } from "@/lib/plans/plan-queue";
 
 /** A sweep with fewer Arbox ids than this share of the last good one is treated as a failed read. */
 export const MIN_SWEEP_SHARE = 0.5;
@@ -14,6 +15,21 @@ export interface ActivityProfile {
 /** A live trainee as the sweep reads him, with the admin mark that also keeps a course open. */
 export interface SweptTrainee extends ActivityProfile {
   readonly accessUntil: string | null;
+}
+
+/**
+ * The online track is sold as an Add-on of an online branch, and an Add-on
+ * runs outside the queue, so no Plan queue says its holder trains. This
+ * does: one of these Plans is an Add-on of an online branch running on `day`
+ * (addonRunsOn, the queue's own Add-on rule). Other Add-ons (mental,
+ * nutrition) are not training.
+ */
+export function holdsOnlinePlanOn(
+  plans: readonly QueuePlan[] | undefined,
+  onlineBranchIds: ReadonlySet<string>,
+  day: string,
+): boolean {
+  return (plans ?? []).some((plan) => onlineBranchIds.has(plan.branchId) && addonRunsOn(plan, day));
 }
 
 /** A Plan queue that is running, waiting, or held by a Freeze counts as training. */

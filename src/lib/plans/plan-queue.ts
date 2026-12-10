@@ -128,6 +128,26 @@ export const byDateAndTime = (a: QueueRow, b: QueueRow) =>
 
 const isTraining = (plan: QueuePlan) => plan.kind !== "addon";
 
+/** An Add-on's days: outside the queue, from its own day for its own length. */
+const addonSpan = (plan: QueuePlan): { startsOn: string; endsOn: string } => ({
+  startsOn: plan.notBefore,
+  endsOn: plan.fixedEndsOn ?? addDays(plan.notBefore, plan.durationDays - 1),
+});
+
+/**
+ * An Add-on runs on `day`: inside its own span, cut by an Early end or a
+ * Cancellation as a queued Plan is (cutOf), never once voided or cancelled
+ * without an end day. A training Plan answers false: the queue decides those.
+ */
+export function addonRunsOn(plan: QueuePlan, day: string): boolean {
+  if (isTraining(plan)) return false;
+  if (plan.status === "voided" || (plan.status === "cancelled" && !plan.endedOn)) return false;
+  const span = addonSpan(plan);
+  const cut = cutOf(plan);
+  const last = cut !== null && cut < span.endsOn ? cut : span.endsOn;
+  return span.startsOn <= day && day <= last;
+}
+
 /** A voided Plan was never sold: nothing in the queue sees it. */
 const sold = <P extends QueuePlan>(plans: readonly P[]): P[] => plans.filter((p) => p.status !== "voided");
 
@@ -273,9 +293,7 @@ export function placeNewPlan<P extends QueuePlan>(
   today: string,
 ): { startsOn: string; endsOn: string } {
   const sold: QueuePlan = { ...terms, id: "new", status: "active", createdAt: "\uffff" };
-  if (!isTraining(sold)) {
-    return { startsOn: sold.notBefore, endsOn: sold.fixedEndsOn ?? addDays(sold.notBefore, sold.durationDays - 1) };
-  }
+  if (!isTraining(sold)) return addonSpan(sold);
   const placed = resolvePlanQueue([...plans, sold], rows, today).plans.at(-1)!;
   return { startsOn: placed.startsOn, endsOn: placed.expiresOn };
 }

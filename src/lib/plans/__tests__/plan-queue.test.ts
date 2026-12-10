@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  addonRunsOn,
   alreadyRenewedUntil,
   bookingVerdict,
   dueReminder,
@@ -772,5 +773,36 @@ describe("dueReminder during a Freeze", () => {
     expect(dueReminder(resolvePlanQueue([closed], rows, TODAY))).toBeNull();
     expect(dueReminder(resolvePlanQueue([open], rows, TODAY))).toBeNull();
     expect(dueReminder(resolvePlanQueue([thawed], rows, TODAY))?.milestone).toBe("last_session");
+  });
+});
+
+describe("addonRunsOn", () => {
+  // 31 days from 2026-12-01: the last day is 2026-12-31.
+  const addon = (overrides: Partial<QueuePlan> = {}) =>
+    plan({ kind: "addon", sessionsTotal: null, durationDays: 31, notBefore: "2026-12-01", ...overrides });
+
+  it("runs from its own day for its own length", () => {
+    expect(addonRunsOn(addon(), "2026-12-01")).toBe(true);
+    expect(addonRunsOn(addon(), "2026-12-31")).toBe(true);
+    expect(addonRunsOn(addon(), "2026-11-30")).toBe(false);
+    expect(addonRunsOn(addon(), "2027-01-01")).toBe(false);
+  });
+  it("keeps an Arbox end date", () => {
+    expect(addonRunsOn(addon({ fixedEndsOn: "2026-12-10" }), "2026-12-11")).toBe(false);
+  });
+  it("an Early end hands over that morning, as in the queue", () => {
+    const ended = addon({ endedOn: "2026-12-10" });
+    expect(addonRunsOn(ended, "2026-12-09")).toBe(true);
+    expect(addonRunsOn(ended, "2026-12-10")).toBe(false);
+  });
+  it("a Cancellation runs through its end day; without one it never ran", () => {
+    const cancelled = addon({ status: "cancelled", endedOn: "2026-12-10" });
+    expect(addonRunsOn(cancelled, "2026-12-10")).toBe(true);
+    expect(addonRunsOn(cancelled, "2026-12-11")).toBe(false);
+    expect(addonRunsOn(addon({ status: "cancelled" }), "2026-12-05")).toBe(false);
+  });
+  it("a voided Add-on or a training Plan answers false", () => {
+    expect(addonRunsOn(addon({ status: "voided" }), "2026-12-05")).toBe(false);
+    expect(addonRunsOn(subscription({ notBefore: "2026-12-01" }), "2026-12-05")).toBe(false);
   });
 });

@@ -37,6 +37,8 @@ import { loadNextBooking } from "@/features/booking/lib/next-booking";
 import type { UserAchievementRow } from "@/types/database";
 import { firstNameOf } from "@/lib/utils/profile";
 import { requireSubject } from "@/features/view-as/lib/subject";
+import { trackForRole } from "@/features/branches/lib/track";
+import { isInPerson } from "@/lib/branches/track";
 
 export default async function DashboardPage() {
   // The signed-in Trainee, or the Trainee a staff member views as. Every read
@@ -59,6 +61,7 @@ export default async function DashboardPage() {
     booking,
     notices,
     canAskParent,
+    track,
   ] = await Promise.all([
     supabase.from("nutrition_forms").select("id").eq("user_id", userId).limit(1).maybeSingle() as unknown as { data: { id: string } | null },
     supabase.from("pre_workout_forms").select("id", { count: "exact", head: true }).eq("user_id", userId) as unknown as { count: number | null },
@@ -72,7 +75,10 @@ export default async function DashboardPage() {
     loadNextBooking(userId),
     getMyNoticesAction(),
     canAskParentToBuy(createAdminClient(), userId),
+    trackForRole(userId, profile?.role),
   ]);
+  // An online-only trainee has no levels, weekly report, check-in or clip upload.
+  const inPerson = isInPerson(track);
   const canBook = booking.canBook;
   const nextBooking = booking.next;
 
@@ -133,23 +139,29 @@ export default async function DashboardPage() {
       </div>
 
       <TraineeNotices notices={notices} />
-      <LevelCardBoundary>
-        <Suspense fallback={<LevelCardSkeleton />}>
-          <LevelCardSection traineeId={userId} now={{ date: israelToday(), minutes: israelMinutesOfDay(new Date()) }} />
-        </Suspense>
-      </LevelCardBoundary>
+      {inPerson && (
+        <LevelCardBoundary>
+          <Suspense fallback={<LevelCardSkeleton />}>
+            <LevelCardSection traineeId={userId} now={{ date: israelToday(), minutes: israelMinutesOfDay(new Date()) }} />
+          </Suspense>
+        </LevelCardBoundary>
+      )}
       <Suspense fallback={null}>
         <ParentPhoneSection userId={userId} />
       </Suspense>
-      <Suspense fallback={null}>
-        <WeeklyReportSection userId={userId} canBook={canBook} />
-      </Suspense>
+      {inPerson && (
+        <Suspense fallback={null}>
+          <WeeklyReportSection userId={userId} canBook={canBook} />
+        </Suspense>
+      )}
       <Suspense fallback={null}>
         <OpenSurveysSection userId={userId} firstName={firstName} />
       </Suspense>
-      <Suspense fallback={null}>
-        <CheckinSection userId={userId} />
-      </Suspense>
+      {inPerson && (
+        <Suspense fallback={null}>
+          <CheckinSection userId={userId} />
+        </Suspense>
+      )}
       {canBook && <NextTrainingCard next={nextBooking} />}
       {ownPlan ? <MyPlanCard planQueue={ownPlan} canAskParent={canAskParent} /> : canAskParent && <BuyPlanCard />}
 
@@ -194,17 +206,19 @@ export default async function DashboardPage() {
       />
 
       {/* Trainee Clip */}
-      <ClipUploadCard
-        clip={
-          ownClipWithUrl
-            ? {
-                uploaded_at: ownClipWithUrl.clip.uploaded_at,
-                mime_type: ownClipWithUrl.clip.mime_type,
-                signedUrl: ownClipWithUrl.signedUrl,
-              }
-            : null
-        }
-      />
+      {inPerson && (
+        <ClipUploadCard
+          clip={
+            ownClipWithUrl
+              ? {
+                  uploaded_at: ownClipWithUrl.clip.uploaded_at,
+                  mime_type: ownClipWithUrl.clip.mime_type,
+                  signedUrl: ownClipWithUrl.signedUrl,
+                }
+              : null
+          }
+        />
+      )}
 
       {/* Mental Session Recordings */}
       <MentalRecordingsCard />

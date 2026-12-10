@@ -216,8 +216,17 @@ export async function loadPlanQueues(
   today: string,
   options: LoadOptions = {},
 ): Promise<Map<string, PlanQueueView>> {
+  return planQueuesOf(db, await loadStoredPlans(db, profileIds, options), today, options);
+}
+
+/** The queues of Plans already loaded by loadStoredPlans(), for a caller that also reads the Plans. */
+export async function planQueuesOf(
+  db: SupabaseClient,
+  plans: ReadonlyMap<string, StoredPlan[]>,
+  today: string,
+  options: LoadOptions = {},
+): Promise<Map<string, PlanQueueView>> {
   const result = new Map<string, PlanQueueView>();
-  const plans = await loadStoredPlans(db, profileIds, options);
   const rows = await loadChargeableQueueRows(db, plans, options);
   for (const [profileId, own] of plans) {
     const view = toPlanQueueView(resolvePlanQueue(own, rows.get(profileId) ?? [], today));
