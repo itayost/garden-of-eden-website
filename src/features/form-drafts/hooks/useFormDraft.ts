@@ -37,6 +37,7 @@ export function useFormDraft<TFormData extends FieldValues>(
     expiryDays = DEFAULT_EXPIRY_DAYS,
     autoSaveInterval = DEFAULT_AUTO_SAVE_INTERVAL,
     staleBefore,
+    pinned,
   } = options;
 
   const [initialDraft] = useState(() => {
@@ -99,7 +100,7 @@ export function useFormDraft<TFormData extends FieldValues>(
 
     if (!initialDraft) return;
 
-    form.reset(initialDraft.data);
+    form.reset(pinned ? ({ ...initialDraft.data, ...pinned } as TFormData) : initialDraft.data);
 
     const formattedDate = new Date(initialDraft.metadata.savedAt).toLocaleDateString(
       "he-IL",
@@ -114,7 +115,7 @@ export function useFormDraft<TFormData extends FieldValues>(
       },
       duration: 10000,
     });
-  }, [initialDraft, form, discardDraft]);
+  }, [initialDraft, form, discardDraft, pinned]);
 
   // Auto-save functionality with debouncing
   useEffect(() => {

@@ -10,7 +10,7 @@ import {
   exerciseLogSchema,
   type ExerciseLogInput,
 } from "@/lib/validations/exercise-log";
-import { isValidUUID } from "@/lib/validations/common";
+import { isValidDateString, isValidUUID } from "@/lib/validations/common";
 import {
   EQUIPMENT_PROFILE_COLUMNS,
   type EquipmentProfile,
@@ -23,7 +23,9 @@ import {
   type TrainingSession,
 } from "@/types/training-session";
 import { getCurrentUser } from "@/lib/supabase/current-user";
-import { getSubject } from "@/features/view-as/lib/subject";
+import { getSubject, type Subject } from "@/features/view-as/lib/subject";
+import { waitingForDoctor } from "@/features/online-intake/lib/queries";
+import { DOCTOR_HOLD_MESSAGE, WEEK_CLOSED_MESSAGE, mayLogSession } from "@/lib/schedule/training-week";
 
 /**
  * Trainee-facing actions. Every query runs on the user-scoped client, so RLS
@@ -49,12 +51,27 @@ type CompleteResult = { success: true } | { error: string };
 export async function getMyTodaySessionsAction(): Promise<MySessionsResult> {
   const subject = await getSubject();
   if (!subject) return { error: "לא מחובר" };
+  return readMySessions(subject, israelToday());
+}
+
+/**
+ * The caller's sessions on one day, for the workout page's week strip
+ * (online track, stage 3: ?date= opens another day), in hour order.
+ */
+export async function getMyDaySessionsAction(day: string): Promise<MySessionsResult> {
+  const subject = await getSubject();
+  if (!subject) return { error: "לא מחובר" };
+  if (!isValidDateString(day)) return { error: "תאריך לא תקין" };
+  return readMySessions(subject, day);
+}
+
+async function readMySessions(subject: Subject, day: string): Promise<MySessionsResult> {
   const { db: supabase, userId } = subject;
 
   const { data, error } = await typedFrom(supabase, "training_sessions")
     .select(`${SESSION_SELECT_WITH_EXERCISES}, slot:daily_schedule_slots(start_time)`)
     .eq("trainee_id", userId)
-    .eq("session_date", israelToday());
+    .eq("session_date", day);
 
   if (error) {
     console.error("Get my sessions error:", error);
@@ -108,19 +125,31 @@ export async function logExerciseAction(input: ExerciseLogInput): Promise<LogRes
 
   // Ownership check mirroring the RLS policy: the session exercise, when
   // given, must belong to the caller's own session AND prescribe this
-  // exercise. RLS enforces the same at the DB layer; checking here turns a
-  // forged or stale reference into a clear Hebrew error instead of a
-  // constraint violation.
-  if (sessionExerciseId) {
-    const { data: owned } = await typedFrom(supabase, "training_session_exercises")
-      .select("id, exercise_id, session:training_sessions!inner(trainee_id)")
-      .eq("id", sessionExerciseId)
-      .eq("session.trainee_id", user.id)
-      .maybeSingle();
+  // exercise, in this week. RLS enforces the same at the DB layer, with the
+  // doctor hold (trainee_may_log()); checking here turns a forged or stale
+  // reference into a clear Hebrew error instead of a policy violation. The
+  // hold is read beside it, so a log waits one round trip, not two.
+  const [held, ownedResult] = await Promise.all([
+    waitingForDoctor(user.id),
+    sessionExerciseId
+      ? typedFrom(supabase, "training_session_exercises")
+          .select("id, exercise_id, session:training_sessions!inner(trainee_id, session_date)")
+          .eq("id", sessionExerciseId)
+          .eq("session.trainee_id", user.id)
+          .maybeSingle()
+      : null,
+  ]);
+  if (held) return { error: DOCTOR_HOLD_MESSAGE };
 
+  if (sessionExerciseId) {
+    const owned = ownedResult?.data;
     if (!owned || owned.exercise_id !== exerciseId) {
       return { error: "התרגיל לא נמצא באימון שלך" };
     }
+    // A session is logged in its own week only (mayLogSession()); the page
+    // shows other weeks read only, and this is the check behind it.
+    const sessionDate = (owned.session as { session_date: string } | null)?.session_date;
+    if (!sessionDate || !mayLogSession(sessionDate, israelToday())) return { error: WEEK_CLOSED_MESSAGE };
   }
 
   const updateExisting = async (): Promise<LogResult> => {
@@ -216,16 +245,21 @@ export async function completeMySessionAction(
 
   if (!isValidUUID(sessionId)) return { error: "מזהה אימון לא תקין" };
 
-  const { data: session } = await typedFrom(supabase, "training_sessions")
-    .select(
-      "id, trainee_id, completed_at, exercises:training_session_exercises(id, logs:exercise_logs(id))",
-    )
-    .eq("id", sessionId)
-    .eq("trainee_id", user.id)
-    .maybeSingle();
+  const [{ data: session }, held] = await Promise.all([
+    typedFrom(supabase, "training_sessions")
+      .select(
+        "id, trainee_id, session_date, completed_at, exercises:training_session_exercises(id, logs:exercise_logs(id))",
+      )
+      .eq("id", sessionId)
+      .eq("trainee_id", user.id)
+      .maybeSingle(),
+    waitingForDoctor(user.id),
+  ]);
 
   if (!session) return { error: "האימון לא נמצא" };
   if (session.completed_at) return { success: true };
+  if (held) return { error: DOCTOR_HOLD_MESSAGE };
+  if (!mayLogSession(session.session_date, israelToday())) return { error: WEEK_CLOSED_MESSAGE };
 
   // Completion means every exercise has a log — enforced here, not just by
   // the disabled button, or a direct call could show staff a completed

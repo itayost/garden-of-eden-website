@@ -1,22 +1,30 @@
 import { redirectWithoutSubject } from "@/features/view-as/lib/subject";
 import type { Metadata } from "next";
 
-import { TodayWorkout } from "@/components/dashboard/workout/TodayWorkout";
+import { TodayWorkout, type WorkoutLock } from "@/components/dashboard/workout/TodayWorkout";
+import { trackForRole } from "@/features/branches/lib/track";
+import { waitingForDoctor } from "@/features/online-intake/lib/queries";
+import { WeekStrip } from "@/features/training-week/components/WeekStrip";
+import { loadWeekContext, loadWeekSessions } from "@/features/training-week/lib/context";
+import { getSubject } from "@/features/view-as/lib/subject";
 import {
   getEquipmentExercisesAction,
-  getMyTodaySessionsAction,
+  getMyDaySessionsAction,
   getPreviousLogsAction,
 } from "@/lib/actions/trainee-workout";
+import { trainsOnline } from "@/lib/branches/track";
 import { pickOpenSession } from "@/lib/schedule/open-session";
+import { mayLogSession } from "@/lib/schedule/training-week";
 import { israelMinutesOfDay } from "@/lib/utils/israel-time";
-import { isValidUUID } from "@/lib/validations/common";
+import { israelToday } from "@/lib/utils/tasks";
+import { isValidDateString, isValidUUID } from "@/lib/validations/common";
 
 export const metadata: Metadata = {
   title: "האימון שלי | Garden of Eden",
 };
 
 interface PageProps {
-  searchParams: Promise<{ focus?: string; equipment?: string; open?: string }>;
+  searchParams: Promise<{ focus?: string; equipment?: string; open?: string; date?: string }>;
 }
 
 export default async function WorkoutPage({ searchParams }: PageProps) {
@@ -25,22 +33,44 @@ export default async function WorkoutPage({ searchParams }: PageProps) {
     params.focus && isValidUUID(params.focus) ? params.focus : null;
   const equipmentId =
     params.equipment && isValidUUID(params.equipment) ? params.equipment : null;
+  const today = israelToday();
+  // ?date= opens another day of the week strip; without it, today.
+  const day = params.date && isValidDateString(params.date) ? params.date : today;
 
-  // The session and the scanned machine are independent lookups, and this is
-  // the page a trainee opens standing at the equipment — run them together.
-  // The free-log path covers a scan that matched no exercise in today's
-  // session: it returns that machine's exercises and its profile.
-  const [sessionsResult, equipmentResult] = await Promise.all([
-    getMyTodaySessionsAction(),
+  const subject = await getSubject();
+  if (!subject) return redirectWithoutSubject("/dashboard/workout");
+
+  // The day's sessions, the scanned machine, the doctor hold and, for the
+  // online track (stage 3), the week strip's days and context are
+  // independent lookups, and this is the page a trainee opens standing at
+  // the equipment: run them together. The free-log path covers a scan that
+  // matched no exercise in today's session: it returns that machine's
+  // exercises and its profile. An in-person trainee's page stays the day's
+  // sessions, as it was.
+  const loadWeek = async () =>
+    trainsOnline(await trackForRole(subject.userId, subject.profile?.role))
+      ? Promise.all([loadWeekContext(subject.userId), loadWeekSessions(subject.userId, day)])
+      : null;
+  const [sessionsResult, equipmentResult, held, week] = await Promise.all([
+    getMyDaySessionsAction(day),
     equipmentId ? getEquipmentExercisesAction(equipmentId) : null,
+    waitingForDoctor(subject.userId),
+    loadWeek(),
   ]);
-
-  if ("error" in sessionsResult && sessionsResult.error === "לא מחובר") {
-    return redirectWithoutSubject("/dashboard/workout");
-  }
 
   const sessions = "success" in sessionsResult ? sessionsResult.data : [];
   const loadError = "error" in sessionsResult ? sessionsResult.error : null;
+  const lock: WorkoutLock | null = held ? "doctor" : mayLogSession(day, today) ? null : "other_week";
+
+  const weekStrip = week ? (
+    <WeekStrip
+      selected={day}
+      today={today}
+      sessions={week[1]}
+      context={week[0]}
+      hrefFor={(date) => (date === today ? "/dashboard/workout" : `/dashboard/workout?date=${date}`)}
+    />
+  ) : null;
 
   const requestedId =
     params.open && isValidUUID(params.open) ? params.open : null;
@@ -59,7 +89,8 @@ export default async function WorkoutPage({ searchParams }: PageProps) {
         slotStartTime: session.slotStartTime,
         exerciseIds: session.exercises.map((exercise) => exercise.id),
       })),
-      israelMinutesOfDay(new Date()),
+      // Another day has no "now": its earliest hour opens.
+      day === today ? israelMinutesOfDay(new Date()) : 0,
       focusId,
     );
 
@@ -86,6 +117,9 @@ export default async function WorkoutPage({ searchParams }: PageProps) {
 
   return (
     <TodayWorkout
+      day={day}
+      lock={lock}
+      weekStrip={weekStrip}
       sessions={sessions}
       openId={openId}
       loadError={loadError}

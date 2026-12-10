@@ -20,7 +20,7 @@ import {
  * RLS scopes which log rows each caller sees.
  */
 export const SESSION_SELECT_WITH_EXERCISES =
-  `*, exercises:training_session_exercises(id, session_id, exercise_id, order_index, target_sets, target_reps_he, target_load_he, target_reps, target_weight_kg, target_duration_seconds, target_distance_m, notes_he, exercise:workout_exercises(id, name_he, name_en, main_category, sub_category, equipment, equipment_id, cues_he, default_sets, default_reps, default_weight_kg, default_duration_seconds, default_distance_m, equipment_ref:equipment(${EQUIPMENT_PROFILE_COLUMNS})), logs:exercise_logs(id, sets, reps, weight_kg, duration_seconds, distance_m, note_he, logged_at))`;
+  `*, exercises:training_session_exercises(id, session_id, exercise_id, order_index, target_sets, target_reps_he, target_load_he, target_reps, target_weight_kg, target_duration_seconds, target_distance_m, notes_he, exercise:workout_exercises(id, name_he, name_en, main_category, sub_category, equipment, equipment_id, cues_he, video_url, default_sets, default_reps, default_weight_kg, default_duration_seconds, default_distance_m, equipment_ref:equipment(${EQUIPMENT_PROFILE_COLUMNS})), logs:exercise_logs(id, sets, reps, weight_kg, duration_seconds, distance_m, note_he, logged_at))`;
 
 /** The equipment profile embedded alongside a session exercise. */
 export type SessionEquipmentRef = EquipmentProfile;
@@ -49,6 +49,8 @@ export interface SessionExercise {
     equipment: string | null;
     equipment_id?: string | null;
     cues_he?: string | null;
+    /** A YouTube or Vimeo link the workout page opens. */
+    video_url?: string | null;
     /** Per-exercise overrides; NULL means inherit from equipment_ref. */
     default_sets?: number | null;
     default_reps?: number | null;

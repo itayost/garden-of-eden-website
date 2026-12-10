@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -42,10 +42,11 @@ import {
 import { formatDate } from "@/lib/utils/date";
 import {
   exerciseToBuilderRow,
-  makeBuilderRow,
   rowsToExerciseInput,
+  sessionToBuilderRows,
 } from "@/lib/utils/session-import";
-import { formatMeasures, numText } from "@/lib/utils/performance-profile";
+import { formatMeasures } from "@/lib/utils/performance-profile";
+import { WeekActions } from "@/features/training-week/components/WeekActions";
 import { MAX_EXERCISES_PER_SESSION } from "@/lib/validations/training-session";
 import type { SessionTemplateSummary } from "@/types/session-template";
 import type {
@@ -71,26 +72,14 @@ interface SessionBuilderProps {
   loadError: string | null;
   programs: WorkoutProgram[];
   templates: SessionTemplateSummary[];
-}
-
-function sessionToRows(session: TrainingSession): SessionBuilderRow[] {
-  return session.exercises.map((exercise) =>
-    makeBuilderRow({
-      key: exercise.id,
-      exerciseId: exercise.exercise_id,
-      exerciseName:
-        exercise.exercise?.name_he ?? exercise.exercise?.name_en ?? "תרגיל",
-      targetSets: exercise.target_sets,
-      targetReps: exercise.target_reps_he ?? "",
-      targetLoad: exercise.target_load_he ?? "",
-      targetRepsNum: numText(exercise.target_reps),
-      targetWeightKg: numText(exercise.target_weight_kg),
-      targetDurationSeconds: numText(exercise.target_duration_seconds),
-      targetDistanceM: numText(exercise.target_distance_m),
-      notes: exercise.notes_he ?? "",
-      equipment: exercise.exercise?.equipment_ref ?? null,
-    }),
-  );
+  /**
+   * An online trainee's week strip, rendered on the server; the builder adds
+   * the week acts under it. With it, saving and deleting stay on this day
+   * instead of returning to the calendar's list.
+   */
+  weekStrip?: ReactNode;
+  /** Where "back" leads instead of the calendar's list (an online trainee is not on it). */
+  backHref?: string;
 }
 
 export function SessionBuilder({
@@ -103,10 +92,12 @@ export function SessionBuilder({
   loadError,
   programs,
   templates,
+  weekStrip,
+  backHref: backHrefOverride,
 }: SessionBuilderProps) {
   const router = useRouter();
   const [rows, setRows] = useState<SessionBuilderRow[]>(
-    session ? sessionToRows(session) : [],
+    session ? sessionToBuilderRows(session) : [],
   );
   const [pickerOpen, setPickerOpen] = useState(false);
   const [copyProgramOpen, setCopyProgramOpen] = useState(false);
@@ -121,7 +112,8 @@ export function SessionBuilder({
   const [deleting, setDeleting] = useState(false);
   const [loadingPrevious, setLoadingPrevious] = useState(false);
 
-  const backHref = `/admin/schedule?date=${date}${branchId ? `&branch=${branchId}` : ""}`;
+  const backHref =
+    backHrefOverride ?? `/admin/schedule?date=${date}${branchId ? `&branch=${branchId}` : ""}`;
 
   // What the trainee actually did — keyed by SESSION-EXERCISE id (the row key
   // of existing rows), so two rows of the same library exercise keep their own
@@ -200,7 +192,7 @@ export function SessionBuilder({
         return;
       }
       mergeRows(
-        sessionToRows(result.data).map((row, index) => ({
+        sessionToBuilderRows(result.data).map((row, index) => ({
           ...row,
           key: `prev-${row.exerciseId}-${index}`,
         })),
@@ -234,7 +226,7 @@ export function SessionBuilder({
         return;
       }
       toast.success("האימון נשמר");
-      router.push(backHref);
+      if (!weekStrip) router.push(backHref);
       router.refresh();
     } catch {
       toast.error("שגיאה בשמירת האימון");
@@ -253,7 +245,7 @@ export function SessionBuilder({
         return;
       }
       toast.success("האימון נמחק");
-      router.push(backHref);
+      if (!weekStrip) router.push(backHref);
       router.refresh();
     } catch {
       toast.error("שגיאה במחיקת האימון");
@@ -299,6 +291,14 @@ export function SessionBuilder({
           </Link>
         </Button>
       </div>
+
+      {weekStrip && (
+        <div className="space-y-3 rounded-2xl border p-3">
+          {weekStrip}
+          {/* Unsaved rows on an empty day keep that day out of the copy. */}
+          <WeekActions traineeId={traineeId} day={date} keepOpenDay={!session && rows.length > 0} />
+        </div>
+      )}
 
       {/* Add is the primary act; the three copy sources are one intent and
           share a menu; saving as a template is an export, so it sits apart. */}

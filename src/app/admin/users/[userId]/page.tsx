@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badges";
-import { ArrowRight, User, History, FileText } from "lucide-react";
+import { ArrowRight, User, History, FileText, Dumbbell } from "lucide-react";
 import { UserEditForm } from "@/components/admin/UserEditForm";
 import { ActivityLogTable } from "@/components/admin/ActivityLogTable";
 import { UserActionsCard } from "@/components/admin/users/UserActionsCard";
@@ -40,6 +40,8 @@ import { canManageBranches, isInBranchScope } from "@/lib/branches/branch-scope"
 import { HealthCard } from "@/features/plans/components/HealthCard";
 import { OnlineIntakeCard } from "@/features/online-intake/components/OnlineIntakeCard";
 import { getIntakeForStaffAction } from "@/features/online-intake/lib/actions/staff-intake";
+import { trackForUser } from "@/features/branches/lib/track";
+import { trainsOnline } from "@/lib/branches/track";
 import { TraineeCheckinsCard } from "@/features/checkins/components/TraineeCheckinsCard";
 import { TrainingHistoryCard } from "@/features/training-history/components/TrainingHistoryCard";
 import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
@@ -120,7 +122,7 @@ export default async function UserEditPage({ params }: UserEditPageProps) {
 
   // Everything the cards need, at once. The plan and health loaders are
   // branch scoped, so a trainer sees them for their own trainees only.
-  const [courseCtx, initialManagedBranchIds, ratingsResult, planRow, health, intake] = await Promise.all([
+  const [courseCtx, initialManagedBranchIds, ratingsResult, planRow, health, intake, track] = await Promise.all([
     // Course access, for the card staff see on a trainee. The rule is on once
     // a good sweep is a week old; until then the card says the old rule holds.
     isTrainee ? getCourseAccessContext() : null,
@@ -134,6 +136,9 @@ export default async function UserEditPage({ params }: UserEditPageProps) {
     isTrainee ? getTraineeHealthAction(userId) : null,
     // The online intake, when one was sent; scoped like the health card.
     isTrainee ? getIntakeForStaffAction(userId) : null,
+    // An online or hybrid trainee has no calendar Slot to open the builder
+    // from, so the page links to their week (online track, stage 3).
+    isTrainee ? trackForUser(userId) : ("none" as const),
   ]);
 
   const stats = ratingsResult
@@ -178,6 +183,14 @@ export default async function UserEditPage({ params }: UserEditPageProps) {
         <div className="flex flex-wrap gap-2 self-start sm:self-auto">
           {userToEdit.role === "trainee" && userToEdit.deleted_at === null && (
             <StartViewAsButton traineeId={userToEdit.id} />
+          )}
+          {trainsOnline(track) && (
+            <Button variant="outline" asChild>
+              <Link href={`/admin/schedule/session/${userToEdit.id}`}>
+                <Dumbbell className="me-2 h-4 w-4" />
+                אימוני השבוע
+              </Link>
+            </Button>
           )}
           {userToEdit.role === "trainee" && (
             <Button variant="outline" asChild data-testid="generate-report-link">

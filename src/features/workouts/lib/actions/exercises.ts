@@ -99,6 +99,7 @@ interface RawWorkoutExercise {
   equipment_id: string | null;
   cues_he: string | null;
   goal_he: string | null;
+  video_url: string | null;
   order_index: number;
   default_sets: number | null;
   default_reps: number | null;
@@ -117,7 +118,7 @@ interface RawWorkoutExercise {
  * full profile so the session builder can seed a row's targets without a
  * second round trip per exercise added.
  */
-const EXERCISE_SELECT = `id, main_category, sub_category, name_he, name_en, equipment, equipment_id, cues_he, goal_he, order_index, default_sets, default_reps, default_weight_kg, default_duration_seconds, default_distance_m, equipment_ref:equipment(code, ${EQUIPMENT_PROFILE_COLUMNS})`;
+const EXERCISE_SELECT = `id, main_category, sub_category, name_he, name_en, equipment, equipment_id, cues_he, goal_he, video_url, order_index, default_sets, default_reps, default_weight_kg, default_duration_seconds, default_distance_m, equipment_ref:equipment(code, ${EQUIPMENT_PROFILE_COLUMNS})`;
 
 // ---------------------------------------------------------------------------
 // Mapper: snake_case DB row -> camelCase WorkoutExercise
@@ -142,6 +143,7 @@ function mapExercise(raw: RawWorkoutExercise): WorkoutExercise {
     defaultDistanceM: raw.default_distance_m,
     cuesHe: raw.cues_he,
     goalHe: raw.goal_he,
+    videoUrl: raw.video_url,
     orderIndex: raw.order_index,
   };
 }
@@ -269,6 +271,7 @@ export async function createExercise(input: ExerciseInput): Promise<ActionResult
         equipment_id: validated.data.equipment_id ?? null,
         cues_he: emptyToNull(validated.data.cues_he),
         goal_he: emptyToNull(validated.data.goal_he),
+        video_url: emptyToNull(validated.data.video_url?.trim()),
         ...defaultOverrides(validated.data),
         order_index: orderIndex,
       })
@@ -322,6 +325,7 @@ export async function updateExercise(
         equipment_id: validated.data.equipment_id ?? null,
         cues_he: emptyToNull(validated.data.cues_he),
         goal_he: emptyToNull(validated.data.goal_he),
+        video_url: emptyToNull(validated.data.video_url?.trim()),
         ...defaultOverrides(validated.data),
       })
       .eq("id", id);

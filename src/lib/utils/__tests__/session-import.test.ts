@@ -136,6 +136,7 @@ function libraryExercise(
     defaultDurationSeconds: null,
     defaultDistanceM: null,
     cuesHe: null,
+    videoUrl: null,
     goalHe: null,
     orderIndex: 0,
     ...overrides,

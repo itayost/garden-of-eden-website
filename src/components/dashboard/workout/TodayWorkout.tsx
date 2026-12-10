@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import Link from "next/link";
@@ -11,6 +11,8 @@ import {
   Clock,
   Dumbbell,
   Loader2,
+  Lock,
+  PlayCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -20,7 +22,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { completeMySessionAction } from "@/lib/actions/trainee-workout";
 import type { PreviousLogMap } from "@/lib/actions/trainee-workout";
-import { israelToday } from "@/lib/utils/tasks";
+import { hebrewWeekday } from "@/lib/utils/date";
+import { WEEK_CLOSED_MESSAGE } from "@/lib/schedule/training-week";
+import { IntakePromptCard } from "@/features/online-intake/components/IntakePromptCard";
 import {
   formatDuration,
   formatMeasures,
@@ -38,8 +42,17 @@ import {
   type LogDialogValues,
 } from "./LogExerciseDialog";
 
+/** Why the day's sessions are shown read only. */
+export type WorkoutLock = "doctor" | "other_week";
+
 interface TodayWorkoutProps {
-  /** Today's sessions, earliest hour first. */
+  /** The day shown, YYYY-MM-DD (today unless the week strip picked another). */
+  day: string;
+  /** Set when nothing can be logged: the doctor hold, or another week. */
+  lock: WorkoutLock | null;
+  /** The online track's week strip, rendered on the server; null otherwise. */
+  weekStrip: ReactNode;
+  /** The day's sessions, earliest hour first. */
   sessions: TodaySession[];
   /** Which one renders open; the rest appear as links above it. */
   openId: string | null;
@@ -91,19 +104,6 @@ function loggedLine(exercise: SessionExercise): string | null {
   return log ? formatMeasures(log) : null;
 }
 
-const HEBREW_WEEKDAYS = [
-  "יום ראשון",
-  "יום שני",
-  "יום שלישי",
-  "יום רביעי",
-  "יום חמישי",
-  "יום שישי",
-  "שבת",
-];
-
-function weekdayLabel(isoDate: string): string {
-  return HEBREW_WEEKDAYS[new Date(`${isoDate}T00:00:00Z`).getUTCDay()];
-}
 
 
 /**
@@ -166,6 +166,9 @@ function toDialogTarget(
 }
 
 export function TodayWorkout({
+  day,
+  lock,
+  weekStrip,
   sessions,
   openId,
   loadError,
@@ -176,6 +179,7 @@ export function TodayWorkout({
   freeLogEquipment,
 }: TodayWorkoutProps) {
   const router = useRouter();
+  const canLog = lock === null;
   // The rest of this component works against one session, as it always has.
   // Which one that is became a decision, and it was made on the server.
   const session = sessions.find((candidate) => candidate.id === openId) ?? null;
@@ -190,7 +194,7 @@ export function TodayWorkout({
 
   const [logTarget, setLogTarget] = useState<LogDialogTarget | null>(() =>
     // A QR scan lands here with ?focus= — open the right form immediately.
-    focusExercise
+    focusExercise && canLog
       ? toDialogTarget(focusExercise, equipmentId, previousLogs)
       : null,
   );
@@ -267,22 +271,32 @@ export function TodayWorkout({
 
   return (
     // pb-24 clears the sticky CTA on mobile; desktop keeps the button in flow.
-    <div className={cn("space-y-4", session && !isCompleted && "pb-24 md:pb-0")}>
+    <div className={cn("space-y-4", session && !isCompleted && canLog && "pb-24 md:pb-0")}>
       <div>
         <h1 className="font-display text-3xl text-forest">האימון שלי</h1>
         <p className="text-sm text-muted-foreground">
           {session
-            ? `${weekdayLabel(session.session_date)} · ${session.built_by_name}`
-            : weekdayLabel(israelToday())}
+            ? `${hebrewWeekday(session.session_date)} · ${session.built_by_name}`
+            : hebrewWeekday(day)}
         </p>
       </div>
+
+      {weekStrip}
+
+      {lock === "doctor" && <IntakePromptCard status="waiting_doctor" />}
+      {lock === "other_week" && session && !isCompleted && (
+        <p className="flex items-center gap-2 rounded-xl bg-muted px-3 py-2 text-sm text-muted-foreground">
+          <Lock className="h-4 w-4 shrink-0" />
+          {WEEK_CLOSED_MESSAGE}
+        </p>
+      )}
 
       {others.length > 0 && (
         <ul className="flex flex-wrap gap-2" aria-label="אימונים נוספים היום">
           {others.map((other) => (
             <li key={other.id}>
               <Link
-                href={`/dashboard/workout?open=${other.id}`}
+                href={`/dashboard/workout?date=${day}&open=${other.id}`}
                 className="inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -410,6 +424,18 @@ export function TodayWorkout({
                           </div>
                         )}
 
+                        {exercise.exercise?.video_url && (
+                          <a
+                            href={exercise.exercise.video_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-forest underline-offset-2 hover:underline"
+                          >
+                            <PlayCircle className="h-4 w-4" />
+                            סרטון הדגמה
+                          </a>
+                        )}
+
                         {exercise.notes_he && (
                           <p className="text-xs text-muted-foreground">
                             הערת מאמן: {exercise.notes_he}
@@ -417,6 +443,7 @@ export function TodayWorkout({
                         )}
                       </div>
 
+                      {canLog && (
                       <Button
                         size="sm"
                         variant={logged ? "outline" : "default"}
@@ -428,6 +455,7 @@ export function TodayWorkout({
                       >
                         {logged ? "עדכון" : "בוצע"}
                       </Button>
+                      )}
                     </CardContent>
                   </Card>
                 </motion.div>
@@ -435,7 +463,17 @@ export function TodayWorkout({
             })}
           </div>
 
-          {!isCompleted && (
+          {isCompleted && (
+            <Button asChild variant="outline" className="w-full rounded-2xl">
+              <Link
+                href={`/dashboard/forms/post-workout?trainer=${session.built_by}&date=${session.session_date}`}
+              >
+                ספר למאמן איך היה
+              </Link>
+            </Button>
+          )}
+
+          {!isCompleted && canLog && (
             <div className="fixed inset-x-0 bottom-16 z-40 bg-gradient-to-t from-background via-background/95 to-transparent px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-6 md:static md:bg-none md:p-0">
               <Button
                 className="w-full rounded-2xl bg-forest text-base font-bold hover:bg-forest-light"
@@ -462,15 +500,16 @@ export function TodayWorkout({
               <Dumbbell className="h-6 w-6 text-muted-foreground" />
             </span>
             <p className="text-muted-foreground">
-              אין אימון להיום. המאמן בונה את האימון ביום האימון — דברו איתו אם
-              ציפיתם לאחד.
+              {weekStrip
+                ? "אין אימון ביום הזה."
+                : "אין אימון להיום. המאמן בונה את האימון ביום האימון. דברו איתו אם ציפיתם לאחד."}
             </p>
           </CardContent>
         </Card>
       )}
 
       {/* Free-log: the scanned equipment is outside today's session. */}
-      {equipmentId && equipmentExercises.length > 0 && (
+      {equipmentId && equipmentExercises.length > 0 && canLog && (
         <Card className="rounded-2xl">
           <CardHeader className="pb-2">
             <CardTitle className="text-base">רישום חופשי מהמכשיר שסרקת</CardTitle>
