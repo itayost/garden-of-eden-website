@@ -23,6 +23,8 @@ export const branchSchema = z.object({
     "מספר טלפון לא תקין",
   ).transform((v) => (v === null ? null : formatPhoneToInternational(v))),
   is_active: z.boolean().default(true),
+  /** סניף אונליין: its trainees train remotely, on workouts staff build for them. */
+  is_online: z.boolean().default(false),
   /** מחיר אימון בודד: what a used session on a cancelled Card costs. Empty: the 10-Card rate. */
   single_session_price_ils: z
     .number()

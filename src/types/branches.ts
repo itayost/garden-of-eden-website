@@ -1,12 +1,14 @@
 import type { Profile } from "@/types/database";
 import type { StaffPlanBadge } from "@/types/plans";
 
-/** One physical academy location. Mirrors the branches table. */
+/** One academy location, or the online branch. Mirrors the branches table. */
 export interface Branch {
   id: string;
   name_he: string;
   arbox_location_name: string | null;
   is_active: boolean;
+  /** An online branch: its trainees train remotely (src/lib/branches/track.ts). */
+  is_online: boolean;
   order_index: number;
   manager_phone: string | null;
   /** מחיר אימון בודד; null means the 10-Card per-session rate. */

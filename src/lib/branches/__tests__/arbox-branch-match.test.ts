@@ -7,6 +7,7 @@ function branch(overrides: Partial<Branch> & { id: string }): Branch {
     name_he: "x",
     arbox_location_name: null,
     is_active: true,
+    is_online: false,
     order_index: 0,
     manager_phone: null,
     single_session_price_ils: null,

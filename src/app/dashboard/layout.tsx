@@ -5,6 +5,8 @@ import { DashboardBottomNav } from "@/components/dashboard/DashboardBottomNav";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DASHBOARD_PAGE_TITLES } from "@/lib/navigation/dashboard-nav";
 import { canBookForUser } from "@/features/booking/lib/can-book";
+import { trackForRole } from "@/features/branches/lib/track";
+import { isInPerson } from "@/lib/branches/track";
 import { AppTopBar } from "@/components/layout/AppTopBar";
 import { MotionProvider } from "@/components/MotionProvider";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -83,8 +85,10 @@ export default async function DashboardLayout({
   // Independent reads; run together so every dashboard render pays for one.
   // The menu shows "קורסים" while any course is published. Locked courses
   // still appear in the list with a lock, so this does not depend on access.
-  const [canBook, { data: publishedCourse, error: coursesError }] = await Promise.all([
-    profile?.role === "trainee" ? canBookForUser(subject.userId) : Promise.resolve(false),
+  const isTrainee = profile?.role === "trainee";
+  const [canBook, track, { data: publishedCourse, error: coursesError }] = await Promise.all([
+    isTrainee ? canBookForUser(subject.userId) : Promise.resolve(false),
+    trackForRole(subject.userId, profile?.role),
     supabase
       .from("courses")
       .select("id")
@@ -95,7 +99,11 @@ export default async function DashboardLayout({
   if (coursesError) {
     console.error("Dashboard layout published courses read failed:", coursesError);
   }
-  const capabilities = { booking: canBook, courses: publishedCourse !== null };
+  const capabilities = {
+    booking: canBook,
+    courses: publishedCourse !== null,
+    inPerson: isInPerson(track),
+  };
   const firstName = firstNameOf(profile?.full_name ?? null);
   const cookieStore = await cookies();
   const sidebarOpen = cookieStore.get("sidebar_state")?.value !== "false";

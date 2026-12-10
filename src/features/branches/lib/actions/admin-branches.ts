@@ -79,6 +79,7 @@ export async function createBranchAction(input: BranchInput): Promise<ActionResu
     manager_phone: validated.data.manager_phone,
     single_session_price_ils: validated.data.single_session_price_ils,
     is_active: validated.data.is_active,
+    is_online: validated.data.is_online,
     order_index: (maxOrder?.order_index ?? -1) + 1,
   });
 
@@ -125,6 +126,7 @@ export async function updateBranchAction(
       manager_phone: validated.data.manager_phone,
       single_session_price_ils: validated.data.single_session_price_ils,
       is_active: validated.data.is_active,
+      is_online: validated.data.is_online,
     })
     .eq("id", id);
 

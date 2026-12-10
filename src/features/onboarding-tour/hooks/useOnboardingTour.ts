@@ -40,7 +40,11 @@ export function useOnboardingTour({ autoStart, onComplete }: UseOnboardingTourOp
       stagePadding: 12,
       stageRadius: 12,
       popoverOffset: 16,
-      steps: TOUR_STEPS,
+      // A step whose card is not on the page (the level card of an online-only
+      // trainee) is skipped rather than shown pointing at nothing.
+      steps: TOUR_STEPS.filter(
+        (step) => typeof step.element !== "string" || document.querySelector(step.element) !== null,
+      ),
       onDestroyStarted: () => {
         if (!completedRef.current) {
           completedRef.current = true;

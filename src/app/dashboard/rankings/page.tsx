@@ -6,6 +6,8 @@ import { loadBranchIdsByProfile, loadBranchOptions } from "@/features/branches/l
 import { ALL_BRANCHES } from "@/features/rankings/lib/config/branches";
 import { resolveAgeGroup } from "@/lib/age-group-override";
 import { requireSubject } from "@/features/view-as/lib/subject";
+import { isOnlineOnly } from "@/features/branches/lib/track";
+import { redirect } from "next/navigation";
 
 const RankingsView = dynamic(
   () => import("@/features/rankings").then(m => ({ default: m.RankingsView }))
@@ -18,6 +20,8 @@ export const metadata: Metadata = {
 export default async function RankingsPage() {
   const subject = await requireSubject("/dashboard/rankings");
   const user = { id: subject.userId };
+  // An online-only trainee has no assessments or rankings: the menu hides them too.
+  if (await isOnlineOnly(user.id, subject.profile?.role)) redirect("/dashboard");
 
   // The Trainee's profile (the viewed one in a view as player) for role and age group
   const { profile } = subject;

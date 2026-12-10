@@ -40,6 +40,7 @@ function BranchDialog({ open, branch, onClose, onSaved }: BranchDialogProps) {
     formatPhoneToLocal(branch?.manager_phone),
   );
   const [isActive, setIsActive] = useState(branch?.is_active ?? true);
+  const [isOnline, setIsOnline] = useState(branch?.is_online ?? false);
   const [singlePrice, setSinglePrice] = useState(
     branch?.single_session_price_ils != null ? String(branch.single_session_price_ils) : "",
   );
@@ -52,6 +53,7 @@ function BranchDialog({ open, branch, onClose, onSaved }: BranchDialogProps) {
       arbox_location_name: arboxName.trim() || null,
       manager_phone: managerPhone.trim() || null,
       is_active: isActive,
+      is_online: isOnline,
       single_session_price_ils: singlePrice.trim() === "" ? null : Number(singlePrice),
     };
 
@@ -147,6 +149,20 @@ function BranchDialog({ open, branch, onClose, onSaved }: BranchDialogProps) {
               disabled={pending}
             />
           </div>
+          <div className="flex items-center justify-between rounded-lg border p-3">
+            <div>
+              <Label htmlFor="branch-online">סניף אונליין</Label>
+              <p className="text-xs text-muted-foreground">
+                המתאמנים בו מתאמנים מרחוק, על אימונים שהצוות בונה להם. הם לא רואים מבדקים, דירוג והזמנת אימונים.
+              </p>
+            </div>
+            <Switch
+              id="branch-online"
+              checked={isOnline}
+              onCheckedChange={setIsOnline}
+              disabled={pending}
+            />
+          </div>
         </div>
         <DialogFooter className="flex-row-reverse gap-2">
           <Button onClick={handleSave} disabled={pending || !nameHe.trim()}>
@@ -231,6 +247,7 @@ export function BranchesClient({ initialBranches }: BranchesClientProps) {
               <div className="flex items-center gap-3 min-w-0">
                 <span className="font-medium truncate">{branch.name_he}</span>
                 {!branch.is_active && <Badge variant="outline">לא פעיל</Badge>}
+                {branch.is_online && <Badge variant="secondary">אונליין</Badge>}
                 <span className="text-xs text-muted-foreground">
                   {branch.memberCount} משתמשים
                 </span>
