@@ -13,7 +13,7 @@ import { buildFactSheet } from "../fact-sheet/build";
 import type { BuiltSheet, FactSheet, HoldReason } from "../fact-sheet/types";
 import { replaceTextProblems, reportProblems } from "../guardrails";
 import type { Db } from "../queries/read";
-import { offeredDrillIds, toJson, type StoredSheet } from "../queries/stored";
+import { offeredDrillIds, toJson, toJsonObject, type StoredSheet } from "../queries/stored";
 import { loadWeekInputs } from "../queries/week-input";
 import { reportWeekEnd } from "../report-week";
 import { anthropicClient, QUEUE_LIMITS } from "../writer/client";
@@ -58,7 +58,7 @@ export async function writeTextValues(sheet: FactSheet, holds: readonly HoldReas
       edited_by: null,
       edited_at: null,
       edit_ratio: null,
-      hold_reasons: toJson(next),
+      hold_reasons: toJsonObject(next),
       status: next.length > 0 ? "held" : "pending",
     },
   };

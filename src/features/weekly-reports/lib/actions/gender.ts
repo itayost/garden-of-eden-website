@@ -6,7 +6,7 @@ import { israelToday } from "@/lib/utils/tasks";
 import { genderSchema, type GenderInput } from "@/lib/validations/weekly-reports";
 import { revalidateWeeklyReports } from "../cache-tags";
 import type { HoldReason } from "../fact-sheet/types";
-import { toJson } from "../queries/stored";
+import { toJson, toJsonObject } from "../queries/stored";
 import {
   actionFailure,
   firstIssue,
@@ -84,7 +84,7 @@ export async function setReportGenderAction(input: GenderInput): Promise<ActionR
     const written = await writeTextValues(built.sheet, holds);
     const values = written.ok
       ? { ...written.values, fact_sheet: factSheet }
-      : { fact_sheet: factSheet, hold_reasons: toJson([...holds, WRITING_FAILED]), status: "held" };
+      : { fact_sheet: factSheet, hold_reasons: toJsonObject([...holds, WRITING_FAILED]), status: "held" };
 
     const updated = await updateIfUnchanged(caller.db, report, WRITABLE, values);
     if (!updated) return { error: STALE_REPORT };

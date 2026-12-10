@@ -14,7 +14,7 @@ import type { FactSheet, HoldReason } from "../fact-sheet/types";
 import { replaceTextProblems, reportProblems } from "../guardrails";
 import type { WriterOutput } from "../writer/output";
 import { must, type Db } from "./read";
-import { holdReasonsOf, offeredDrillIds, storedSheetOf, toJson, type StoredSheet } from "./stored";
+import { holdReasonsOf, offeredDrillIds, storedSheetOf, toJson, toJsonObject, type StoredSheet } from "./stored";
 
 export type { StoredSheet } from "./stored";
 
@@ -67,7 +67,7 @@ function toInsert(row: NewReportRow, now: string) {
     kind: row.kind,
     status: row.status,
     branch_ids: [...row.branchIds],
-    hold_reasons: toJson(row.holdReasons),
+    hold_reasons: toJsonObject(row.holdReasons),
     fact_sheet: row.factSheet === null ? null : toJson(row.factSheet),
     approved_automatically: row.approvedAutomatically,
     approved_at: row.approvedAutomatically ? now : null,
@@ -203,7 +203,7 @@ export async function saveWriterResult(
     prompt_version: promptVersion,
     usage: toJson(written.usage),
     written_at: new Date().toISOString(),
-    hold_reasons: toJson(holds),
+    hold_reasons: toJsonObject(holds),
     status: holds.length > 0 ? "held" : "pending",
   });
 }
@@ -216,5 +216,5 @@ export async function saveWriterFailure(db: Db, id: string): Promise<boolean> {
   const row = await readUnwritten(db, id);
   if (row === null) return false;
   const holds = [...row.holdReasons.filter((reason) => reason.code !== WRITING_FAILED.code), WRITING_FAILED];
-  return updateUnwritten(db, id, row.updatedAt, { hold_reasons: toJson(holds), status: "held" });
+  return updateUnwritten(db, id, row.updatedAt, { hold_reasons: toJsonObject(holds), status: "held" });
 }

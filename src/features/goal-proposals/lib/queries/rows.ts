@@ -13,7 +13,7 @@
 import "server-only";
 
 import { must, unique, type Db } from "@/features/weekly-reports/lib/queries/read";
-import { toJson } from "@/features/weekly-reports/lib/queries/stored";
+import { toJson, toJsonObject } from "@/features/weekly-reports/lib/queries/stored";
 import { chunk, readAllPages, readInChunks } from "@/lib/supabase/in-chunks";
 import type { TablesInsert } from "@/types/database";
 import { newestByTrainee, staleProposals, type DueItem, type OpenProposal } from "../due";
@@ -129,10 +129,10 @@ function toInsert(input: SaveProposalsInput, pick: CheckedPick): TablesInsert<"g
     rank: pick.rank,
     baseline_value: pick.candidate.value,
     target_value: pick.candidate.target,
-    facts: toJson(pick.candidate),
+    facts: toJsonObject(pick.candidate),
     reason: pick.reason,
     drill_ids: [...pick.drillIds],
-    problems: toJson(pick.problems),
+    problems: toJsonObject(pick.problems),
     model: input.model,
     prompt_version: input.promptVersion,
   };

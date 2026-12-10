@@ -4,7 +4,7 @@ import { textsSchema, type TextsInput } from "@/lib/validations/weekly-reports";
 import { revalidateWeeklyReports } from "../cache-tags";
 import { combinedEditRatio } from "../edit-ratio";
 import { MAX_DRILLS, replaceTextProblems, reportProblems } from "../guardrails";
-import { toJson } from "../queries/stored";
+import { toJsonObject } from "../queries/stored";
 import {
   actionFailure,
   firstIssue,
@@ -56,7 +56,7 @@ export async function saveReportTextsAction(input: TextsInput): Promise<ActionRe
       edited_by: caller.userId,
       edited_at: new Date().toISOString(),
       edit_ratio: combinedEditRatio(report.original, playerText, parentText),
-      hold_reasons: toJson(holds),
+      hold_reasons: toJsonObject(holds),
       status: holds.length > 0 ? "held" : "pending",
     });
     if (!updated) return { error: STALE_REPORT };
