@@ -34,6 +34,16 @@ function isObject(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/**
+ * toJson for an object or an array, which never comes back null: the value a
+ * NOT NULL jsonb column takes (the generated types call it NonNullable<Json>).
+ */
+export function toJsonObject(value: object): NonNullable<Json> {
+  const json = toJson(value);
+  if (json === null) throw new Error("toJsonObject: the value became null");
+  return json;
+}
+
 /** As JSON.stringify then JSON.parse: undefined fields drop, a non-finite number is null. */
 export function toJson(value: unknown): Json {
   if (value === null || typeof value === "string" || typeof value === "boolean") return value;

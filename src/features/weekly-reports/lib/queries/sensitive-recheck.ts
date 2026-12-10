@@ -9,7 +9,7 @@ import type { HoldReason } from "../fact-sheet/types";
 import { reportWeekEnd } from "../report-week";
 import { newSensitiveHolds, sensitiveHoldsNow } from "../sensitive-recheck";
 import type { Db } from "./read";
-import { toJson } from "./stored";
+import { toJsonObject } from "./stored";
 import { readShiftReports } from "./week-reads";
 
 export interface RecheckRow {
@@ -42,7 +42,7 @@ export async function holdLateSensitive(db: Db, weekStart: string, rows: readonl
     flagged.add(row.id);
     const { error } = await db
       .from("weekly_reports")
-      .update({ status: "held", hold_reasons: toJson([...row.holdReasons, ...fresh]), held_at: heldAt, held_by: null })
+      .update({ status: "held", hold_reasons: toJsonObject([...row.holdReasons, ...fresh]), held_at: heldAt, held_by: null })
       .eq("id", row.id)
       .eq("status", row.status);
     if (error) throw new Error(`weekly_reports late hold failed: ${error.message}`);

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { buildFactSheet } from "../../fact-sheet/build";
 import { emptyWeek } from "../../fact-sheet/__tests__/fixtures";
-import { holdReasonsOf, offeredDrillIds, storedSheetOf, toJson } from "../stored";
+import { holdReasonsOf, offeredDrillIds, storedSheetOf, toJson, toJsonObject } from "../stored";
 
 const DRILL = "33333333-3333-4333-8333-333333333333";
 
@@ -29,6 +29,14 @@ describe("toJson", () => {
   test("a built Fact sheet survives unchanged", () => {
     const { sheet, body } = builtWeek();
     expect(toJson({ sheet, body })).toEqual(JSON.parse(JSON.stringify({ sheet, body })));
+  });
+});
+
+describe("toJsonObject", () => {
+  test("keeps arrays and objects as toJson does, never null", () => {
+    expect(toJsonObject([])).toEqual([]);
+    expect(toJsonObject([{ kind: "manual", at: undefined }])).toEqual([{ kind: "manual" }]);
+    expect(toJsonObject({ a: 1, b: undefined })).toEqual({ a: 1 });
   });
 });
 

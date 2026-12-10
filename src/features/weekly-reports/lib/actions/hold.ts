@@ -3,7 +3,7 @@
 import { holdSchema, type HoldInput } from "@/lib/validations/weekly-reports";
 import { revalidateWeeklyReports } from "../cache-tags";
 import type { HoldReason } from "../fact-sheet/types";
-import { toJson } from "../queries/stored";
+import { toJsonObject } from "../queries/stored";
 import {
   actionFailure,
   firstIssue,
@@ -38,7 +38,7 @@ export async function holdReportAction(input: HoldInput): Promise<ActionResult> 
 
     const manual: HoldReason = { code: "manual", text: parsed.data.reason };
     const updated = await updateIfUnchanged(caller.db, report, HOLDABLE, {
-      hold_reasons: toJson([...report.holdReasons, manual]),
+      hold_reasons: toJsonObject([...report.holdReasons, manual]),
       held_by: caller.userId,
       held_at: new Date().toISOString(),
       status: "held",
