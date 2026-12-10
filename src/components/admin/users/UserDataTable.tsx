@@ -30,6 +30,7 @@ import { UserTablePagination } from "./UserTablePagination";
 import { Badge } from "@/components/ui/badge";
 import { matchesBranchFilter } from "@/lib/admin/branch-filter";
 import { formatPhoneToLocal } from "@/lib/validations/common";
+import { weekTallyLabel } from "@/lib/schedule/training-week";
 import type { ProfileWithBranches, BranchOption } from "@/types/branches";
 import { CalendarGuestResults } from "@/features/training-history/components/CalendarGuestResults";
 
@@ -48,6 +49,8 @@ interface UserDataTableProps {
   initialBranch?: string | null;
   initialShowDeleted?: boolean;
   isAdmin?: boolean;
+  /** Filtering on one of these shows the "השבוע" column (online track). */
+  onlineBranchIds?: readonly string[];
 }
 
 /**
@@ -65,13 +68,13 @@ export function UserDataTable({
   initialBranch = null,
   initialShowDeleted = false,
   isAdmin = true,
+  onlineBranchIds = [],
 }: UserDataTableProps) {
   const router = useRouter();
 
   // Table state
   const [sorting, setSorting] = useState<SortingState>([]);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
-  const columns = useMemo(() => getUserColumns({ selectable: isAdmin }), [isAdmin]);
 
   // Filter state (controlled by toolbar, synced with URL)
   const [globalFilter, setGlobalFilter] = useState(initialSearch);
@@ -79,6 +82,8 @@ export function UserDataTable({
   const [statusFilter, setStatusFilter] = useState<string | null>(initialStatus);
   const [positionFilter, setPositionFilter] = useState<string | null>(initialPosition);
   const [branchFilter, setBranchFilter] = useState<string | null>(initialBranch);
+  const showWeek = branchFilter !== null && onlineBranchIds.includes(branchFilter);
+  const columns = useMemo(() => getUserColumns({ selectable: isAdmin, week: showWeek }), [isAdmin, showWeek]);
   const [showDeleted, setShowDeleted] = useState(initialShowDeleted);
 
   // Memoized filtered data based on all criteria
@@ -222,6 +227,9 @@ export function UserDataTable({
                     <p className="text-xs text-muted-foreground" dir="ltr">
                       {formatPhoneToLocal(user.phone)}
                     </p>
+                  )}
+                  {showWeek && user.role === "trainee" && (
+                    <p className="text-xs text-muted-foreground">השבוע: {weekTallyLabel(user.week)}</p>
                   )}
                 </div>
                 <StatusBadge isActive={user.is_active} />

@@ -11,6 +11,7 @@ import type { ProfileWithBranches } from "@/types/branches";
 import { NO_BRANCH_LABEL_HE } from "@/types/branches";
 import { PlanStatusBadge } from "@/features/plans/components/PlanStatusBadge";
 import { formatPhoneToLocal } from "@/lib/validations/common";
+import { weekTallyLabel } from "@/lib/schedule/training-week";
 
 /**
  * Get initials from full name for avatar fallback
@@ -153,11 +154,31 @@ const baseColumns: ColumnDef<ProfileWithBranches>[] = [
   },
 ];
 
-/** The row-selection column is admin-only: it feeds the bulk branch assign bar. */
+/** This week's sessions done out of built, for a trainee of an online branch (online track). */
+const weekColumn: ColumnDef<ProfileWithBranches> = {
+  id: "week",
+  header: "השבוע",
+  cell: ({ row }) =>
+    row.original.role === "trainee" ? (
+      <span className={`text-xs tabular-nums ${row.original.week?.built ? "" : "text-muted-foreground"}`}>
+        {weekTallyLabel(row.original.week)}
+      </span>
+    ) : (
+      <span className="text-xs text-muted-foreground">-</span>
+    ),
+  enableSorting: false,
+};
+
+/**
+ * The row-selection column is admin-only: it feeds the bulk branch assign bar.
+ * The week column shows while the list is filtered on an online branch.
+ */
 export function getUserColumns({
   selectable,
+  week = false,
 }: {
   selectable: boolean;
+  week?: boolean;
 }): ColumnDef<ProfileWithBranches>[] {
-  return selectable ? [selectColumn, ...baseColumns] : baseColumns;
+  return [...(selectable ? [selectColumn] : []), ...baseColumns, ...(week ? [weekColumn] : [])];
 }

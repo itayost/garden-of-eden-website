@@ -1,5 +1,6 @@
 import type { Profile } from "@/types/database";
 import type { StaffPlanBadge } from "@/types/plans";
+import type { WeekTally } from "@/lib/schedule/training-week";
 
 /** One academy location, or the online branch. Mirrors the branches table. */
 export interface Branch {
@@ -50,6 +51,8 @@ export type ProfileWithBranches = UserListProfile & {
   branchNames: string[];
   /** Plan status and medical flag; absent for staff and for trainees with neither. */
   planBadge?: StaffPlanBadge;
+  /** This week's built and done sessions; set only for trainees of an online branch. */
+  week?: WeekTally;
 };
 
 export const NO_BRANCH_LABEL_HE = "ללא סניף";

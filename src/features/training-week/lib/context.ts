@@ -1,8 +1,16 @@
 import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
+import { readInChunks } from "@/lib/supabase/in-chunks";
+import { groupBy } from "@/lib/utils/collections";
 import { readIntakeBrief } from "@/features/online-intake/lib/queries";
-import { trainingWeekDates, type TeamDay, type WeekSessionLite } from "@/lib/schedule/training-week";
+import {
+  trainingWeekDates,
+  weekTally,
+  type TeamDay,
+  type WeekSessionLite,
+  type WeekTally,
+} from "@/lib/schedule/training-week";
 
 /** What the week strip shows beside the workouts: the team's usual week and the next game. */
 export interface WeekContext {
@@ -49,4 +57,29 @@ export async function loadWeekSessions(traineeId: string, day: string): Promise<
     return [];
   }
   return data ?? [];
+}
+
+/**
+ * This week's built and done sessions of many trainees, for the users list's
+ * "השבוע" column (online track, stage 4). Service role: the page is staff
+ * only and reads only the trainees it lists. A failed read is logged and the
+ * column shows nothing.
+ */
+export async function loadWeekTallies(traineeIds: readonly string[], day: string): Promise<Map<string, WeekTally>> {
+  if (traineeIds.length === 0) return new Map();
+  const week = trainingWeekDates(day);
+  const db = createAdminClient();
+  const { data, error } = await readInChunks(traineeIds, "trainee_id", () =>
+    db
+      .from("training_sessions")
+      .select("id, trainee_id, session_date, completed_at")
+      .gte("session_date", week[0])
+      .lte("session_date", week[6])
+      .order("id"),
+  );
+  if (error) {
+    console.error("loadWeekTallies failed:", error.message);
+    return new Map();
+  }
+  return new Map([...groupBy(data, (row) => row.trainee_id)].map(([id, rows]) => [id, weekTally(rows)]));
 }

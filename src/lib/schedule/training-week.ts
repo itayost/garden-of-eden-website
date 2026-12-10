@@ -92,6 +92,21 @@ export interface WeekSessionLite {
   readonly completed_at: string | null;
 }
 
+/** A week's sessions as the users list counts them: built and done. */
+export interface WeekTally {
+  readonly built: number;
+  readonly done: number;
+}
+
+export function weekTally(sessions: readonly WeekSessionLite[]): WeekTally {
+  return { built: sessions.length, done: sessions.filter((s) => s.completed_at !== null).length };
+}
+
+/** How the users list names a week: "2 מתוך 3", or "לא נבנה" with nothing built. */
+export function weekTallyLabel(tally: WeekTally | undefined): string {
+  return !tally || tally.built === 0 ? "לא נבנה" : `${tally.done} מתוך ${tally.built}`;
+}
+
 /** One day of the strip: the sessions built and done, the team's day and the game label. */
 export interface WeekDaySummary {
   readonly date: string;
