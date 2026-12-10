@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { copyWeekPlan, matchDayLabel, mayLogSession, teamDayOn, trainingWeekDates, weekDaySummaries } from "../training-week";
+import { copyWeekPlan, matchDayLabel, mayLogSession, teamDayOn, trainingWeekDates, weekDaySummaries, weekTally, weekTallyLabel } from "../training-week";
 
 // 2026-12-13 is a Sunday.
 describe("trainingWeekDates", () => {
@@ -91,5 +91,22 @@ describe("weekDaySummaries", () => {
     expect(days[1]).toMatchObject({ date: "2026-12-14", built: 1, completed: 1, matchDay: "MD-5" });
     expect(days[3]).toMatchObject({ built: 1, completed: 0, matchDay: "MD-3" });
     expect(days[6]).toMatchObject({ built: 0, matchDay: "MD", team: null });
+  });
+});
+
+describe("weekTally", () => {
+  it("counts built and done sessions", () => {
+    const sessions = [
+      { session_date: "2026-12-06", completed_at: "2026-12-06T18:00:00Z" },
+      { session_date: "2026-12-08", completed_at: null },
+    ];
+    expect(weekTally(sessions)).toEqual({ built: 2, done: 1 });
+    expect(weekTally([])).toEqual({ built: 0, done: 0 });
+  });
+
+  it("names a week done out of built, not built, or unknown", () => {
+    expect(weekTallyLabel({ built: 3, done: 2 })).toBe("2 מתוך 3");
+    expect(weekTallyLabel({ built: 0, done: 0 })).toBe("לא נבנה");
+    expect(weekTallyLabel(undefined)).toBe("-");
   });
 });

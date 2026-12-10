@@ -14,6 +14,7 @@ import { absentPlayers } from "./sources/absence";
 import { endingWithoutCall, longFreezes, openPaymentLinks, unsignedAgreements } from "./sources/branch";
 import type { Db } from "./sources/db";
 import { waitingLeadTasks } from "./sources/leads";
+import { onlineWork } from "./sources/online";
 import { myAssignedTasks, myRetentionCalls, myUndocumentedCalls, pendingWeeklyReports } from "./sources/personal";
 import { chargingOrders, doneTasksForReview, pendingShiftRequests } from "./sources/review";
 import { myShiftTasks, teamReports } from "./sources/shifts";
@@ -50,10 +51,10 @@ async function settle<T>(label: string, work: () => Promise<T>): Promise<Settled
   }
 }
 
-async function activeBranches(db: Db): Promise<BranchColumn[]> {
-  const { data, error } = await db.from("branches").select("id, name_he").eq("is_active", true).order("order_index");
+async function activeBranches(db: Db): Promise<(BranchColumn & { readonly isOnline: boolean })[]> {
+  const { data, error } = await db.from("branches").select("id, name_he, is_online").eq("is_active", true).order("order_index");
   if (error) throw new Error(`branches: ${error.message}`);
-  return (data ?? []).map((b) => ({ id: b.id, name: b.name_he }));
+  return (data ?? []).map((b) => ({ id: b.id, name: b.name_he, isOnline: b.is_online }));
 }
 
 
@@ -112,24 +113,31 @@ export async function loadStaffBoard(): Promise<StaffBoard | { error: string }> 
   // coming (owner, 2026-12-09), not only managers: it is read on the caller's
   // scope, not on signalBranches.
   const absenceRead = settle("שחקנים שלא מגיעים", () => absentPlayers(db, reportScope));
+  // The online coaches' work (online track, stage 4) is read on the caller's
+  // scope too: an online coach is usually a plain trainer of that branch.
+  // It starts from the board's own branch read, so it adds no branches query.
+  const onlineRead = settle("אונליין", async () => {
+    const read = await branchesRead;
+    if (!read.ok) throw new Error("branches unread");
+    return onlineWork(db, read.value.filter((b) => b.isOnline).map((b) => b.id), reportScope, today);
+  });
   const teamRead = signalBranches === undefined ? null : settle("דוחות הצוות", () => teamReports(db, signalBranches, today));
 
-  const [branches, tasksSettled, training, signalsSettled, absence, team] = await Promise.all([
+  const [branches, tasksSettled, training, signalsSettled, scopeSignals, team] = await Promise.all([
     branchesRead,
     Promise.all(taskReads),
     trainingRead,
     Promise.all(signalReads),
-    absenceRead,
+    Promise.all([absenceRead, onlineRead]),
     teamRead,
   ]);
 
-  const failed = [branches, ...tasksSettled, training, ...signalsSettled, absence, ...(team ? [team] : [])].flatMap(
+  const failed = [branches, ...tasksSettled, training, ...signalsSettled, ...scopeSignals, ...(team ? [team] : [])].flatMap(
     (s) => (s.ok ? [] : [s.label]),
   );
   const signals = [
     ...(training.ok ? training.value.signals : []),
-    ...signalsSettled.flatMap((s) => (s.ok ? s.value : [])),
-    ...(absence.ok ? absence.value : []),
+    ...[...signalsSettled, ...scopeSignals].flatMap((s) => (s.ok ? s.value : [])),
   ];
   const branchList = branches.ok ? branches.value : [];
   const nameOf = (id: string) => branchList.find((b) => b.id === id)?.name ?? "";

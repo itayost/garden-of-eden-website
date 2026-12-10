@@ -69,6 +69,13 @@ export interface CopySource {
  * deleted has no slot either, so for a hybrid trainee it copies like an
  * online one; an online-only trainee has no Slots.
  */
+/**
+ * An online workout: a session built for no Slot. A hybrid trainee's Slot
+ * sessions are the calendar's (and rarely finished in the app); a session
+ * whose Slot was deleted also counts as online.
+ */
+export const isOnlineWorkout = (s: { readonly slot_id: string | null }) => s.slot_id === null;
+
 export function copyWeekPlan(
   sources: readonly CopySource[],
   targetDay: string,
@@ -77,7 +84,7 @@ export function copyWeekPlan(
   const target = trainingWeekDates(targetDay);
   const previous = new Set(trainingWeekDates(addDays(target[0], -7)));
   return [...sources]
-    .filter((s) => s.slot_id === null && previous.has(s.session_date))
+    .filter((s) => isOnlineWorkout(s) && previous.has(s.session_date))
     .sort((a, b) => a.session_date.localeCompare(b.session_date))
     .reduce<{ sourceId: string; date: string }[]>((plan, s) => {
       const date = addDays(s.session_date, 7);
@@ -90,6 +97,22 @@ export function copyWeekPlan(
 export interface WeekSessionLite {
   readonly session_date: string;
   readonly completed_at: string | null;
+}
+
+/** A week's sessions as the users list counts them: built and done. */
+export interface WeekTally {
+  readonly built: number;
+  readonly done: number;
+}
+
+export function weekTally(sessions: readonly WeekSessionLite[]): WeekTally {
+  return { built: sessions.length, done: sessions.filter((s) => s.completed_at !== null).length };
+}
+
+/** How the users list names a week: "2 מתוך 3", "לא נבנה" with nothing built, a dash when unknown (a failed read). */
+export function weekTallyLabel(tally: WeekTally | undefined): string {
+  if (!tally) return "-";
+  return tally.built === 0 ? "לא נבנה" : `${tally.done} מתוך ${tally.built}`;
 }
 
 /** One day of the strip: the sessions built and done, the team's day and the game label. */

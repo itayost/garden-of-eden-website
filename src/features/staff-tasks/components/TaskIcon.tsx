@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Ruler,
   Snowflake,
+  Stethoscope,
   User,
   UserPlus,
   type LucideIcon,
@@ -35,6 +36,7 @@ const ICONS: Record<TaskIconName, LucideIcon> = {
   calendar: CalendarDays,
   card: CreditCard,
   dumbbell: Dumbbell,
+  stethoscope: Stethoscope,
 };
 
 /** Late and today tint the tile, so urgency reads down the list before any chip is read. */

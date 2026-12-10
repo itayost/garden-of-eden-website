@@ -2,7 +2,7 @@ import { addDays, daysBetween, shortDate } from "@/lib/utils/iso-date";
 import { hebrewWeekday } from "@/lib/utils/date";
 import { cleanGuestName, guestNameKey } from "@/lib/schedule/training-history";
 import type { StaffTask } from "../types";
-import type { SignalEntry } from "./branch-signals";
+import { traineeHref, type SignalEntry } from "./branch-signals";
 
 /**
  * Work read off the calendar: who trains without an Assessment, names typed
@@ -148,7 +148,7 @@ export function missingBirthdateEntries(
         id: t.traineeId,
         label: t.name,
         detail: null,
-        href: `/admin/users/${t.traineeId}`,
+        href: traineeHref(t.traineeId),
         date: t.firstDate,
       };
       byBranch.set(branchId, [...(byBranch.get(branchId) ?? []), entry]);

@@ -29,6 +29,8 @@ import { onlinePaymentsOpen } from "@/lib/payments/online-payments";
 import { staffCardEntryOpen } from "@/lib/payments/staff-card-entry";
 import { isMorningConfigured } from "@/lib/morning/config";
 import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
+import { loadWeekTallies } from "@/features/training-week/lib/context";
+import { israelToday } from "@/lib/utils/tasks";
 
 // The "סנכרון עם Arbox" action runs on this page and reads ~500 Arbox clients.
 export const maxDuration = 300;
@@ -97,12 +99,22 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
 
   // Memberships through the service role: the page is gated above, and a
   // trainer cannot read other users' profile_branches rows through RLS.
-  const [membershipMap, planBadges] = await Promise.all([
+  // The "השבוע" column (online track, stage 4) reads this week's online
+  // workouts alongside.
+  const [membershipMap, planBadges, weeks] = await Promise.all([
     loadBranchIdsByProfile(adminClient, typedUsers.map((u) => u.id)),
     loadPlanStatusesForStaff(
       typedUsers.filter((u) => u.role === "trainee").map((u) => u.id),
     ),
+    loadWeekTallies(israelToday()),
   ]);
+  const onlineBranchIds = allBranches.filter((b) => b.is_online).map((b) => b.id);
+  // A trainee of an online branch with nothing this week gets an empty
+  // tally ("לא נבנה"); a failed read leaves it unset (a dash).
+  const weekOf = (user: UserListProfile, branchIds: readonly string[]) =>
+    weeks && user.role === "trainee" && branchIds.some((id) => onlineBranchIds.includes(id))
+      ? (weeks.get(user.id) ?? { built: 0, done: 0 })
+      : undefined;
   // Inactive branches still resolve to a name so a deactivated branch is
   // shown on the users that keep it; pickers get active ones only.
   const allBranchOptions = allBranches.map(toBranchOption);
@@ -115,6 +127,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
       branchIds,
       branchNames: branchNamesFor(branchIds, allBranchOptions),
       planBadge: planBadges[user.id],
+      week: weekOf(user, branchIds),
     };
   });
 
@@ -169,6 +182,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
             initialBranch={params.branch || null}
             initialShowDeleted={params.deleted === "true"}
             isAdmin={isAdmin}
+            onlineBranchIds={onlineBranchIds}
           />
         </CardContent>
       </Card>
