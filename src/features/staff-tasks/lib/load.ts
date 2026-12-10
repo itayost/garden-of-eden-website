@@ -51,10 +51,10 @@ async function settle<T>(label: string, work: () => Promise<T>): Promise<Settled
   }
 }
 
-async function activeBranches(db: Db): Promise<BranchColumn[]> {
-  const { data, error } = await db.from("branches").select("id, name_he").eq("is_active", true).order("order_index");
+async function activeBranches(db: Db): Promise<(BranchColumn & { readonly isOnline: boolean })[]> {
+  const { data, error } = await db.from("branches").select("id, name_he, is_online").eq("is_active", true).order("order_index");
   if (error) throw new Error(`branches: ${error.message}`);
-  return (data ?? []).map((b) => ({ id: b.id, name: b.name_he }));
+  return (data ?? []).map((b) => ({ id: b.id, name: b.name_he, isOnline: b.is_online }));
 }
 
 
@@ -115,7 +115,12 @@ export async function loadStaffBoard(): Promise<StaffBoard | { error: string }> 
   const absenceRead = settle("שחקנים שלא מגיעים", () => absentPlayers(db, reportScope));
   // The online coaches' work (online track, stage 4) is read on the caller's
   // scope too: an online coach is usually a plain trainer of that branch.
-  const onlineRead = settle("אונליין", () => onlineWork(db, reportScope, today));
+  // It starts from the board's own branch read, so it adds no branches query.
+  const onlineRead = settle("אונליין", async () => {
+    const read = await branchesRead;
+    if (!read.ok) throw new Error("branches unread");
+    return onlineWork(db, read.value.filter((b) => b.isOnline).map((b) => b.id), reportScope, today);
+  });
   const teamRead = signalBranches === undefined ? null : settle("דוחות הצוות", () => teamReports(db, signalBranches, today));
 
   const [branches, tasksSettled, training, signalsSettled, scopeSignals, team] = await Promise.all([

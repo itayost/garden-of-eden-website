@@ -99,21 +99,22 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
 
   // Memberships through the service role: the page is gated above, and a
   // trainer cannot read other users' profile_branches rows through RLS.
-  // The online branches' trainees also get this week's sessions for the
-  // "השבוע" column (online track, stage 4), chained off the memberships.
-  const onlineBranchIds = allBranches.filter((b) => b.is_online).map((b) => b.id);
-  const trainees = typedUsers.filter((u) => u.role === "trainee").map((u) => u.id);
-  const membershipsRead = loadBranchIdsByProfile(adminClient, typedUsers.map((u) => u.id));
+  // The "השבוע" column (online track, stage 4) reads this week's online
+  // workouts alongside.
   const [membershipMap, planBadges, weeks] = await Promise.all([
-    membershipsRead,
-    loadPlanStatusesForStaff(trainees),
-    membershipsRead.then((memberships) =>
-      loadWeekTallies(
-        trainees.filter((id) => (memberships.get(id) ?? []).some((b) => onlineBranchIds.includes(b))),
-        israelToday(),
-      ),
+    loadBranchIdsByProfile(adminClient, typedUsers.map((u) => u.id)),
+    loadPlanStatusesForStaff(
+      typedUsers.filter((u) => u.role === "trainee").map((u) => u.id),
     ),
+    loadWeekTallies(israelToday()),
   ]);
+  const onlineBranchIds = allBranches.filter((b) => b.is_online).map((b) => b.id);
+  // A trainee of an online branch with nothing this week gets an empty
+  // tally ("לא נבנה"); a failed read leaves it unset (a dash).
+  const weekOf = (user: UserListProfile, branchIds: readonly string[]) =>
+    weeks && user.role === "trainee" && branchIds.some((id) => onlineBranchIds.includes(id))
+      ? (weeks.get(user.id) ?? { built: 0, done: 0 })
+      : undefined;
   // Inactive branches still resolve to a name so a deactivated branch is
   // shown on the users that keep it; pickers get active ones only.
   const allBranchOptions = allBranches.map(toBranchOption);
@@ -126,7 +127,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
       branchIds,
       branchNames: branchNamesFor(branchIds, allBranchOptions),
       planBadge: planBadges[user.id],
-      week: weeks?.get(user.id),
+      week: weekOf(user, branchIds),
     };
   });
 

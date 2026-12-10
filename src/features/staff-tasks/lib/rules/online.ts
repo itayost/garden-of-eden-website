@@ -2,8 +2,9 @@ import { groupBy } from "@/lib/utils/collections";
 import { addDays, shortDate } from "@/lib/utils/iso-date";
 import { israelDateStr } from "@/lib/utils/israel-time";
 import { intakeStatus } from "@/features/online-intake/lib/status";
-import { trainingWeekDates } from "@/lib/schedule/training-week";
-import type { BranchSignal, BranchSignalKey, SignalEntry } from "./branch-signals";
+import { isOnlineWorkout, trainingWeekDates, weekTally } from "@/lib/schedule/training-week";
+import { weekdayOf } from "@/lib/utils/weekly-schedule";
+import { traineeHref, type BranchSignal, type BranchSignalKey, type SignalEntry } from "./branch-signals";
 
 /**
  * The online track's staff tasks (stage 4, owner 2026-12-10): what an online
@@ -15,15 +16,17 @@ import type { BranchSignal, BranchSignalKey, SignalEntry } from "./branch-signal
  * - an intake nobody marked read (one waiting for the doctor is listed there
  *   instead, since marking the clearance means reading it);
  * - next week not built, from Thursday, for a trainee whose online plan runs
- *   next Sunday (slotless sessions only: a hybrid trainee's Slots are the
- *   calendar's);
+ *   next Sunday;
  * - last week built and none of it done, until the trainee finishes a
- *   session this week, for a trainee whose online plan runs today (not while
- *   waiting for the doctor: they could not). Slotless sessions only here too.
+ *   workout this week, for a trainee whose online plan runs today (not while
+ *   waiting for the doctor: they could not).
+ *
+ * Only online workouts count (isOnlineWorkout): a hybrid trainee's Slot
+ * sessions are the calendar's.
  */
 
 /** The day of the week from which next week's missing workouts are a task (Thursday). */
-export const BUILD_FROM_WEEKDAY = 4;
+const BUILD_FROM_WEEKDAY = 4;
 
 export interface OnlineTrainee {
   readonly id: string;
@@ -69,23 +72,17 @@ export function onlineWeeks(today: string) {
 }
 
 /** The session dates the source reads: last week's Sunday to next week's Saturday. */
-export function onlineSessionSpan(today: string): { from: string; to: string } {
-  const { lastWeek, nextWeek } = onlineWeeks(today);
-  return { from: lastWeek[0], to: nextWeek[6] };
+export function onlineSessionSpan(weeks: ReturnType<typeof onlineWeeks>): { from: string; to: string } {
+  return { from: weeks.lastWeek[0], to: weeks.nextWeek[6] };
 }
-
-/** An online workout: a session built for no Slot. A hybrid trainee's Slot sessions are the calendar's, rarely finished in the app. */
-const slotless = (s: OnlineSessionRow) => s.slot_id === null;
-
-export const traineeHref = (id: string) => `/admin/users/${id}`;
-export const buildWeekHref = (id: string, sunday: string) => `/admin/schedule/session/${id}?date=${sunday}`;
 
 export function onlineSignals(input: OnlineInput, today: string): BranchSignal[] {
   const { thisWeek, lastWeek, nextWeek } = onlineWeeks(today);
   const intakeOf = new Map(input.intakes.map((row) => [row.trainee_id, row]));
-  const sessionsOf = (id: string, week: readonly string[]) =>
-    input.sessions.filter((s) => s.trainee_id === id && week[0] <= s.session_date && s.session_date <= week[6]);
-  const buildDue = thisWeek.indexOf(today) >= BUILD_FROM_WEEKDAY;
+  const workoutsOf = groupBy(input.sessions.filter(isOnlineWorkout), (s) => s.trainee_id);
+  const inWeek = (id: string, week: readonly string[]) =>
+    (workoutsOf.get(id) ?? []).filter((s) => week[0] <= s.session_date && s.session_date <= week[6]);
+  const buildDue = weekdayOf(today) >= BUILD_FROM_WEEKDAY;
 
   const rows: { key: BranchSignalKey; branchId: string; entry: SignalEntry }[] = [];
   const add = (key: BranchSignalKey, trainee: OnlineTrainee, entry: Omit<SignalEntry, "id" | "label">) => {
@@ -97,30 +94,28 @@ export function onlineSignals(input: OnlineInput, today: string): BranchSignal[]
   for (const trainee of input.trainees) {
     const intake = intakeOf.get(trainee.id) ?? null;
     const waiting = intakeStatus(intake) === "waiting_doctor";
-    if (intake) {
+    if (intake && (waiting || intake.read_at === null)) {
       const sentOn = israelDateStr(intake.submitted_at);
-      const sent = `השאלון נשלח ב-${shortDate(sentOn)}`;
-      if (waiting) {
-        add("online_doctor_clearance", trainee, { detail: sent, href: traineeHref(trainee.id), date: sentOn });
-      } else if (intake.read_at === null) {
-        add("online_intake_unread", trainee, { detail: sent, href: traineeHref(trainee.id), date: sentOn });
-      }
+      add(waiting ? "online_doctor_clearance" : "online_intake_unread", trainee, {
+        detail: `השאלון נשלח ב-${shortDate(sentOn)}`,
+        href: traineeHref(trainee.id),
+        date: sentOn,
+      });
     }
 
-    if (buildDue && input.planNextWeek.has(trainee.id)) {
-      const built = sessionsOf(trainee.id, nextWeek).some(slotless);
-      if (!built) {
-        add("online_week_unbuilt", trainee, { detail: null, href: buildWeekHref(trainee.id, nextWeek[0]), date: nextWeek[0] });
-      }
+    if (buildDue && input.planNextWeek.has(trainee.id) && inWeek(trainee.id, nextWeek).length === 0) {
+      add("online_week_unbuilt", trainee, {
+        detail: null,
+        href: `/admin/schedule/session/${trainee.id}?date=${nextWeek[0]}`,
+        date: nextWeek[0],
+      });
     }
 
     if (!waiting && input.planToday.has(trainee.id)) {
-      const last = sessionsOf(trainee.id, lastWeek).filter(slotless);
-      const doneLast = last.some((s) => s.completed_at !== null);
-      const doneNow = sessionsOf(trainee.id, thisWeek).some((s) => slotless(s) && s.completed_at !== null);
-      if (last.length > 0 && !doneLast && !doneNow) {
+      const last = weekTally(inWeek(trainee.id, lastWeek));
+      if (last.built > 0 && last.done === 0 && weekTally(inWeek(trainee.id, thisWeek)).done === 0) {
         add("online_week_missed", trainee, {
-          detail: last.length === 1 ? "אימון אחד נבנה" : `${last.length} אימונים נבנו`,
+          detail: last.built === 1 ? "אימון אחד נבנה" : `${last.built} אימונים נבנו`,
           href: traineeHref(trainee.id),
           date: lastWeek[6],
         });

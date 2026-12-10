@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { branchSignalTasks, signalMatrix } from "../rules/branch-signals";
 import {
   onlineSessionSpan,
+  onlineWeeks,
   onlineSignals,
   type OnlineInput,
   type OnlineIntakeRow,
@@ -73,7 +74,7 @@ describe("onlineSignals: next week", () => {
     expect(onlineSignals(input({ planNextWeek: planned }), "2026-12-12")).toHaveLength(1);
   });
 
-  it("is quiet once a slotless session is built, but a Slot's session does not count", () => {
+  it("is quiet once an online workout is built, but a Slot's session does not count", () => {
     const built = input({ planNextWeek: planned, sessions: [session("a", "2026-12-15")] });
     expect(onlineSignals(built, THURSDAY)).toEqual([]);
     const slotOnly = input({ planNextWeek: planned, sessions: [session("a", "2026-12-15", { slot_id: "s1" })] });
@@ -147,6 +148,6 @@ describe("onlineSignals on the board", () => {
 
 describe("onlineSessionSpan", () => {
   it("reads last week's Sunday to next week's Saturday", () => {
-    expect(onlineSessionSpan(THURSDAY)).toEqual({ from: "2026-11-29", to: "2026-12-19" });
+    expect(onlineSessionSpan(onlineWeeks(THURSDAY))).toEqual({ from: "2026-11-29", to: "2026-12-19" });
   });
 });

@@ -9,40 +9,44 @@ import { onlineSessionSpan, onlineSignals, onlineWeeks, type OnlineTrainee } fro
 import { rowsOrThrow, type Db } from "./db";
 
 /**
- * The online track's tasks (stage 4) for the online branches among
+ * The online track's tasks (stage 4) for the active online branches among
  * `branchIds` (null: every branch, an admin): the live trainees of those
- * branches, their intakes, their sessions from last week to next week and
- * their Plans. Read on the caller's scope, like the absence list, so a plain
- * coach of an online branch gets them too. Nothing is read for a caller with
- * no online branch.
+ * branches, their intakes, their online workouts from last week to next week
+ * and their Plans. Read on the caller's scope, like the absence list, so a
+ * plain coach of an online branch gets them too. Nothing is read for a caller
+ * with no online branch.
  */
-export async function onlineWork(db: Db, branchIds: readonly string[] | null, today: string): Promise<BranchSignal[]> {
-  const branches = rowsOrThrow(
-    await db.from("branches").select("id").eq("is_online", true).eq("is_active", true),
-    "online branches",
-  );
-  const onlineIds = new Set(branches.map((b) => b.id));
-  const wanted = [...onlineIds].filter((id) => branchIds === null || branchIds.includes(id));
+export async function onlineWork(
+  db: Db,
+  onlineBranchIds: readonly string[],
+  branchIds: readonly string[] | null,
+  today: string,
+): Promise<BranchSignal[]> {
+  const wanted = onlineBranchIds.filter((id) => branchIds === null || branchIds.includes(id));
   if (wanted.length === 0) return [];
 
+  // Live trainees only (the builder opens only an active trainee), joined in
+  // the membership read.
   const members = rowsOrThrow(
     await readAllPages(() =>
-      db.from("profile_branches").select("profile_id, branch_id").in("branch_id", wanted).order("profile_id").order("branch_id"),
-    ),
-    "online members",
-  );
-  const branchesOf = groupBy(members, (m) => m.profile_id);
-  // Live trainees only: the builder opens only an active trainee.
-  const profiles = rowsOrThrow(
-    await readInChunks([...branchesOf.keys()], "id", () =>
-      db.from("profiles").select("id, full_name").eq("role", "trainee").eq("is_active", true).is("deleted_at", null).order("id"),
+      db
+        .from("profile_branches")
+        .select("profile_id, branch_id, profiles!inner(full_name)")
+        .in("branch_id", wanted)
+        .eq("profiles.role", "trainee")
+        .eq("profiles.is_active", true)
+        .is("profiles.deleted_at", null)
+        .order("profile_id")
+        .order("branch_id"),
     ),
     "online trainees",
   );
-  if (profiles.length === 0) return [];
-  const ids = profiles.map((p) => p.id);
+  if (members.length === 0) return [];
+  const byTrainee = groupBy(members, (m) => m.profile_id);
+  const ids = [...byTrainee.keys()];
 
-  const span = onlineSessionSpan(today);
+  const weeks = onlineWeeks(today);
+  const span = onlineSessionSpan(weeks);
   const [intakes, sessions, plans] = await Promise.all([
     readInChunks(ids, "trainee_id", () =>
       db
@@ -54,28 +58,24 @@ export async function onlineWork(db: Db, branchIds: readonly string[] | null, to
     readInChunks(ids, "trainee_id", () =>
       db
         .from("training_sessions")
-        .select("id, trainee_id, session_date, completed_at, slot_id")
+        .select("trainee_id, session_date, completed_at, slot_id")
         .gte("session_date", span.from)
         .lte("session_date", span.to)
+        .is("slot_id", null)
         .order("id"),
     ).then((r) => rowsOrThrow(r, "online sessions")),
     loadStoredPlans(db, ids, { onError: "throw" }),
   ]);
 
-  const nextSunday = onlineWeeks(today).nextWeek[0];
-  const trainees: OnlineTrainee[] = profiles.map((p) => ({
-    id: p.id,
-    name: p.full_name || "ללא שם",
-    branchIds: (branchesOf.get(p.id) ?? []).map((m) => m.branch_id),
+  const online = new Set(onlineBranchIds);
+  const planOn = (day: string) => new Set(ids.filter((id) => holdsOnlinePlanOn(plans.get(id), online, day)));
+  const trainees: OnlineTrainee[] = [...byTrainee].map(([id, rows]) => ({
+    id,
+    name: rows[0].profiles.full_name || "ללא שם",
+    branchIds: rows.map((m) => m.branch_id),
   }));
   return onlineSignals(
-    {
-      trainees,
-      intakes,
-      sessions,
-      planToday: new Set(ids.filter((id) => holdsOnlinePlanOn(plans.get(id), onlineIds, today))),
-      planNextWeek: new Set(ids.filter((id) => holdsOnlinePlanOn(plans.get(id), onlineIds, nextSunday))),
-    },
+    { trainees, intakes, sessions, planToday: planOn(today), planNextWeek: planOn(weeks.nextWeek[0]) },
     today,
   );
 }

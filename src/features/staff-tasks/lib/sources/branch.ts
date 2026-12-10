@@ -7,7 +7,7 @@ import { readInChunks } from "@/lib/supabase/in-chunks";
 import { groupBy } from "@/lib/utils/collections";
 import { addDays, shortDate } from "@/lib/utils/iso-date";
 import { israelDateStr } from "@/lib/utils/israel-time";
-import type { BranchSignal, BranchSignalKey, SignalEntry } from "../rules/branch-signals";
+import { traineeHref, type BranchSignal, type BranchSignalKey, type SignalEntry } from "../rules/branch-signals";
 import { rowsOrThrow, sinceIsraelDay, type Db } from "./db";
 
 /**
@@ -27,7 +27,7 @@ const LONG_FREEZE_DAYS = 21;
 /** The sale's Israel day is more than `days` days before today. */
 const olderThan = (createdAt: string, today: string, days: number) => israelDateStr(createdAt) < addDays(today, -days);
 
-const userHref = (profileId: string | null, fallback: string) => (profileId ? `/admin/users/${profileId}` : fallback);
+const userHref = (profileId: string | null, fallback: string) => (profileId ? traineeHref(profileId) : fallback);
 
 function grouped(key: BranchSignalKey, rows: readonly { branchId: string; entry: SignalEntry }[]): BranchSignal[] {
   return [...groupBy(rows, (row) => row.branchId)].map(([branchId, group]) => ({
@@ -142,7 +142,7 @@ export async function longFreezes(db: Db, branchIds: readonly string[] | null, t
         id: r.id,
         label: nameOf.get(r.trainee_plans.profile_id) ?? "בלי שם",
         detail: `מוקפא מ-${shortDate(r.starts_on)}`,
-        href: `/admin/users/${r.trainee_plans.profile_id}`,
+        href: traineeHref(r.trainee_plans.profile_id),
         date: r.starts_on,
       },
     })),

@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { readInChunks } from "@/lib/supabase/in-chunks";
+import { readAllPages } from "@/lib/supabase/in-chunks";
 import { groupBy } from "@/lib/utils/collections";
 import { readIntakeBrief } from "@/features/online-intake/lib/queries";
 import {
@@ -60,20 +60,19 @@ export async function loadWeekSessions(traineeId: string, day: string): Promise<
 }
 
 /**
- * This week's built and done online workouts (slotless sessions) of many
- * trainees, for the users list's "השבוע" column (online track, stage 4); a
- * trainee with none gets an empty tally. Service role: the page is staff only
- * and reads only the trainees it lists. A failed read is logged and answers
- * null, so the column shows a dash rather than "לא נבנה".
+ * This week's built and done online workouts (isOnlineWorkout: slotless
+ * sessions), by trainee, for the users list's "השבוע" column (online track,
+ * stage 4). One read of the whole academy's week: online workouts are few,
+ * and the page keeps only the trainees it lists. Service role: the page is
+ * staff only. A failed read is logged and answers null, so the column shows
+ * a dash rather than "לא נבנה".
  */
-export async function loadWeekTallies(traineeIds: readonly string[], day: string): Promise<Map<string, WeekTally> | null> {
-  if (traineeIds.length === 0) return new Map();
+export async function loadWeekTallies(day: string): Promise<Map<string, WeekTally> | null> {
   const week = trainingWeekDates(day);
-  const db = createAdminClient();
-  const { data, error } = await readInChunks(traineeIds, "trainee_id", () =>
-    db
+  const { data, error } = await readAllPages(() =>
+    createAdminClient()
       .from("training_sessions")
-      .select("id, trainee_id, session_date, completed_at")
+      .select("trainee_id, session_date, completed_at")
       .gte("session_date", week[0])
       .lte("session_date", week[6])
       .is("slot_id", null)
@@ -83,6 +82,5 @@ export async function loadWeekTallies(traineeIds: readonly string[], day: string
     console.error("loadWeekTallies failed:", error.message);
     return null;
   }
-  const byTrainee = groupBy(data, (row) => row.trainee_id);
-  return new Map(traineeIds.map((id) => [id, weekTally(byTrainee.get(id) ?? [])]));
+  return new Map([...groupBy(data, (row) => row.trainee_id)].map(([id, rows]) => [id, weekTally(rows)]));
 }

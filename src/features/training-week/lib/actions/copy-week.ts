@@ -3,7 +3,7 @@
 import { upsertSessionAction } from "@/lib/actions/training-sessions";
 import { verifyAdminOrTrainer } from "@/lib/actions/shared";
 import { assertTraineeInScope } from "@/lib/actions/shared/assert-trainee";
-import { copyWeekPlan, trainingWeekDates } from "@/lib/schedule/training-week";
+import { copyWeekPlan, isOnlineWorkout, trainingWeekDates } from "@/lib/schedule/training-week";
 import { createClient } from "@/lib/supabase/server";
 import { typedFrom } from "@/lib/supabase/helpers";
 import { addDays } from "@/lib/utils/iso-date";
@@ -49,7 +49,7 @@ export async function copyWeekAction(
   // Only an online (slotless) session fills a day: a hybrid trainee's
   // calendar session on the same day does not stop the online copy.
   const built = [
-    ...sessions.filter((s) => s.slot_id === null && week.includes(s.session_date)).map((s) => s.session_date),
+    ...sessions.filter((s) => isOnlineWorkout(s) && week.includes(s.session_date)).map((s) => s.session_date),
     ...(keepOpenDay ? [day] : []),
   ];
   // An empty session has nothing to copy, and the save would refuse it.

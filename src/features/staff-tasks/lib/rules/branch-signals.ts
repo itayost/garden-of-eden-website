@@ -60,6 +60,8 @@ interface SignalSpec {
 const plural = (count: number, one: string, many: (n: number) => string) => (count === 1 ? one : many(count));
 /** The chip on the oldest waiting entry. */
 export const waiting = (days: number) => (days <= 0 ? "מהיום" : days === 1 ? "ממתין יום" : `ממתין ${days} ימים`);
+/** The staff trainee page. */
+export const traineeHref = (profileId: string) => `/admin/users/${profileId}`;
 /** How long ago something came in. */
 export const ago = (days: number) => (days <= 0 ? "מהיום" : days === 1 ? "מאתמול" : `לפני ${days} ימים`);
 
