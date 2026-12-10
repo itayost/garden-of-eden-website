@@ -158,14 +158,11 @@ const baseColumns: ColumnDef<ProfileWithBranches>[] = [
 const weekColumn: ColumnDef<ProfileWithBranches> = {
   id: "week",
   header: "השבוע",
-  cell: ({ row }) =>
-    row.original.role === "trainee" ? (
-      <span className={`text-xs tabular-nums ${row.original.week?.built ? "" : "text-muted-foreground"}`}>
-        {weekTallyLabel(row.original.week)}
-      </span>
-    ) : (
-      <span className="text-xs text-muted-foreground">-</span>
-    ),
+  cell: ({ row }) => (
+    <span className={`text-xs tabular-nums ${row.original.week?.built ? "" : "text-muted-foreground"}`}>
+      {weekTallyLabel(row.original.week)}
+    </span>
+  ),
   enableSorting: false,
 };
 

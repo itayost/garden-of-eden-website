@@ -34,7 +34,7 @@ const session = (id: string, date: string, over: Partial<OnlineSessionRow> = {})
 });
 
 function input(over: Partial<OnlineInput>): OnlineInput {
-  return { trainees: [trainee("a")], intakes: [], sessions: [], planNextWeek: new Set(), ...over };
+  return { trainees: [trainee("a")], intakes: [], sessions: [], planToday: new Set(["a"]), planNextWeek: new Set(), ...over };
 }
 
 const keysOf = (signals: ReturnType<typeof onlineSignals>) => signals.map((s) => `${s.key}:${s.branchId}`).sort();
@@ -108,6 +108,17 @@ describe("onlineSignals: last week missed", () => {
 
   it("is quiet with nothing built last week", () => {
     expect(onlineSignals(input({ sessions: [session("a", "2026-12-08")] }), WEDNESDAY)).toEqual([]);
+  });
+
+  it("counts online workouts only: a hybrid trainee's Slot sessions are the calendar's", () => {
+    const slots = lastWeek.map((s) => ({ ...s, slot_id: "s1" }));
+    expect(onlineSignals(input({ sessions: slots }), WEDNESDAY)).toEqual([]);
+    const slotDoneNow = [...lastWeek, session("a", "2026-12-07", { slot_id: "s1", completed_at: "2026-12-07T18:00:00Z" })];
+    expect(keysOf(onlineSignals(input({ sessions: slotDoneNow }), WEDNESDAY))).toEqual(["online_week_missed:online"]);
+  });
+
+  it("is quiet once the trainee's online plan no longer runs", () => {
+    expect(onlineSignals(input({ sessions: lastWeek, planToday: new Set() }), WEDNESDAY)).toEqual([]);
   });
 });
 

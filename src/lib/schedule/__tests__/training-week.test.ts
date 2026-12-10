@@ -104,9 +104,9 @@ describe("weekTally", () => {
     expect(weekTally([])).toEqual({ built: 0, done: 0 });
   });
 
-  it("names a week done out of built, or not built", () => {
+  it("names a week done out of built, not built, or unknown", () => {
     expect(weekTallyLabel({ built: 3, done: 2 })).toBe("2 מתוך 3");
     expect(weekTallyLabel({ built: 0, done: 0 })).toBe("לא נבנה");
-    expect(weekTallyLabel(undefined)).toBe("לא נבנה");
+    expect(weekTallyLabel(undefined)).toBe("-");
   });
 });

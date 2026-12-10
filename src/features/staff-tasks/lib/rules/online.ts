@@ -18,7 +18,8 @@ import type { BranchSignal, BranchSignalKey, SignalEntry } from "./branch-signal
  *   next Sunday (slotless sessions only: a hybrid trainee's Slots are the
  *   calendar's);
  * - last week built and none of it done, until the trainee finishes a
- *   session this week (not while waiting for the doctor: they could not).
+ *   session this week, for a trainee whose online plan runs today (not while
+ *   waiting for the doctor: they could not). Slotless sessions only here too.
  */
 
 /** The day of the week from which next week's missing workouts are a task (Thursday). */
@@ -51,6 +52,8 @@ export interface OnlineInput {
   readonly intakes: readonly OnlineIntakeRow[];
   /** Sessions from last week's Sunday to next week's Saturday (onlineSessionSpan()). */
   readonly sessions: readonly OnlineSessionRow[];
+  /** Trainees whose online plan runs today. */
+  readonly planToday: ReadonlySet<string>;
   /** Trainees whose online plan runs on next week's Sunday. */
   readonly planNextWeek: ReadonlySet<string>;
 }
@@ -70,6 +73,9 @@ export function onlineSessionSpan(today: string): { from: string; to: string } {
   const { lastWeek, nextWeek } = onlineWeeks(today);
   return { from: lastWeek[0], to: nextWeek[6] };
 }
+
+/** An online workout: a session built for no Slot. A hybrid trainee's Slot sessions are the calendar's, rarely finished in the app. */
+const slotless = (s: OnlineSessionRow) => s.slot_id === null;
 
 export const traineeHref = (id: string) => `/admin/users/${id}`;
 export const buildWeekHref = (id: string, sunday: string) => `/admin/schedule/session/${id}?date=${sunday}`;
@@ -102,16 +108,16 @@ export function onlineSignals(input: OnlineInput, today: string): BranchSignal[]
     }
 
     if (buildDue && input.planNextWeek.has(trainee.id)) {
-      const built = sessionsOf(trainee.id, nextWeek).some((s) => s.slot_id === null);
+      const built = sessionsOf(trainee.id, nextWeek).some(slotless);
       if (!built) {
         add("online_week_unbuilt", trainee, { detail: null, href: buildWeekHref(trainee.id, nextWeek[0]), date: nextWeek[0] });
       }
     }
 
-    if (!waiting) {
-      const last = sessionsOf(trainee.id, lastWeek);
+    if (!waiting && input.planToday.has(trainee.id)) {
+      const last = sessionsOf(trainee.id, lastWeek).filter(slotless);
       const doneLast = last.some((s) => s.completed_at !== null);
-      const doneNow = sessionsOf(trainee.id, thisWeek).some((s) => s.completed_at !== null);
+      const doneNow = sessionsOf(trainee.id, thisWeek).some((s) => slotless(s) && s.completed_at !== null);
       if (last.length > 0 && !doneLast && !doneNow) {
         add("online_week_missed", trainee, {
           detail: last.length === 1 ? "אימון אחד נבנה" : `${last.length} אימונים נבנו`,

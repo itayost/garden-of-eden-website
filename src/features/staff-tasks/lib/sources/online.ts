@@ -65,7 +65,7 @@ export async function onlineWork(db: Db, branchIds: readonly string[] | null, to
   const nextSunday = onlineWeeks(today).nextWeek[0];
   const trainees: OnlineTrainee[] = profiles.map((p) => ({
     id: p.id,
-    name: p.full_name ?? "",
+    name: p.full_name || "ללא שם",
     branchIds: (branchesOf.get(p.id) ?? []).map((m) => m.branch_id),
   }));
   return onlineSignals(
@@ -73,6 +73,7 @@ export async function onlineWork(db: Db, branchIds: readonly string[] | null, to
       trainees,
       intakes,
       sessions,
+      planToday: new Set(ids.filter((id) => holdsOnlinePlanOn(plans.get(id), onlineIds, today))),
       planNextWeek: new Set(ids.filter((id) => holdsOnlinePlanOn(plans.get(id), onlineIds, nextSunday))),
     },
     today,

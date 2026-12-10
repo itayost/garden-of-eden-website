@@ -126,7 +126,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
       branchIds,
       branchNames: branchNamesFor(branchIds, allBranchOptions),
       planBadge: planBadges[user.id],
-      week: weeks.get(user.id),
+      week: weeks?.get(user.id),
     };
   });
 
