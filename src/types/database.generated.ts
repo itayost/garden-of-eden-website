@@ -25,6 +25,7 @@ export type Database = {
           metadata: Json | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
@@ -108,6 +109,7 @@ export type Database = {
           sprint_5m_worst: number | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           age_group: string
           blaze_spot_time_best?: number | null
@@ -209,6 +211,7 @@ export type Database = {
           row_id: string
           source_table: string
         }
+        ComputedFields: never
         Insert: {
           backed_up_at?: string
           column_name: string
@@ -239,6 +242,7 @@ export type Database = {
           updated_at: string
           what_he: string | null
         }
+        ComputedFields: never
         Insert: {
           age_group: string
           created_at?: string
@@ -281,6 +285,7 @@ export type Database = {
           slug: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           icon?: string | null
@@ -309,6 +314,7 @@ export type Database = {
           order_index: number
           text_he: string
         }
+        ComputedFields: never
         Insert: {
           card_id: string
           id?: string
@@ -342,6 +348,7 @@ export type Database = {
           order_index: number
           target_he: string | null
         }
+        ComputedFields: never
         Insert: {
           before_he?: string | null
           card_id: string
@@ -375,6 +382,7 @@ export type Database = {
           phase_id: string
           text_he: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           order_index?: number
@@ -407,6 +415,7 @@ export type Database = {
           order_index: number
           subtitle_he: string | null
         }
+        ComputedFields: never
         Insert: {
           card_id: string
           drill_note_he?: string | null
@@ -447,6 +456,7 @@ export type Database = {
           subtitle_he: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           age_min_label?: string | null
           created_at?: string
@@ -484,6 +494,7 @@ export type Database = {
           drill_id: string
           muscle_id: string
         }
+        ComputedFields: never
         Insert: {
           drill_id: string
           muscle_id: string
@@ -517,6 +528,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string
           drill_id: string
@@ -564,6 +576,7 @@ export type Database = {
           updated_at: string
           why_he: string | null
         }
+        ComputedFields: never
         Insert: {
           connect_he?: string | null
           created_at?: string
@@ -613,6 +626,7 @@ export type Database = {
           order_index: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           emoji?: string | null
@@ -638,6 +652,7 @@ export type Database = {
           metric_key: string
           parameter_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -672,6 +687,7 @@ export type Database = {
           parameter_id: string
           position: string
         }
+        ComputedFields: never
         Insert: {
           parameter_id: string
           position: string
@@ -708,6 +724,7 @@ export type Database = {
           verbal_text_he: string | null
           verbal_tip_he: string | null
         }
+        ComputedFields: never
         Insert: {
           age_metric_label?: string | null
           category_id: string
@@ -758,17 +775,20 @@ export type Database = {
           created_at: string
           id: string
           is_active: boolean
+          is_online: boolean
           manager_phone: string | null
           name_he: string
           order_index: number
           single_session_price_ils: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           arbox_location_name?: string | null
           created_at?: string
           id?: string
           is_active?: boolean
+          is_online?: boolean
           manager_phone?: string | null
           name_he: string
           order_index?: number
@@ -780,6 +800,7 @@ export type Database = {
           created_at?: string
           id?: string
           is_active?: boolean
+          is_online?: boolean
           manager_phone?: string | null
           name_he?: string
           order_index?: number
@@ -799,6 +820,7 @@ export type Database = {
           started_at: string
           trainee_phone: string | null
         }
+        ComputedFields: never
         Insert: {
           caller_id: string
           contact_name: string
@@ -848,6 +870,7 @@ export type Database = {
           note_color: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           assigned_trainer_id?: string | null
           author_id: string
@@ -880,6 +903,31 @@ export type Database = {
           },
         ]
       }
+      course_access_sweeps: {
+        Row: {
+          arbox_ids: number
+          created_at: string
+          plan_trainees: number
+          stamped: number
+          swept_on: string
+        }
+        ComputedFields: never
+        Insert: {
+          arbox_ids: number
+          created_at?: string
+          plan_trainees: number
+          stamped: number
+          swept_on: string
+        }
+        Update: {
+          arbox_ids?: number
+          created_at?: string
+          plan_trainees?: number
+          stamped?: number
+          swept_on?: string
+        }
+        Relationships: []
+      }
       course_chapters: {
         Row: {
           course_id: string
@@ -892,6 +940,7 @@ export type Database = {
           title_he: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           course_id: string
           created_at?: string
@@ -935,6 +984,7 @@ export type Database = {
           user_id: string
           watched_sec: number
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
@@ -981,6 +1031,7 @@ export type Database = {
           video_path: string | null
           video_path_sd: string | null
         }
+        ComputedFields: never
         Insert: {
           chapter_id: string
           created_at?: string
@@ -1035,6 +1086,7 @@ export type Database = {
           title_he: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active_only?: boolean
           cover_url?: string | null
@@ -1075,6 +1127,7 @@ export type Database = {
           updated_by_id: string | null
           updated_by_name: string | null
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           author_name: string
@@ -1121,6 +1174,7 @@ export type Database = {
           created_by: string | null
           schedule_date: string
         }
+        ComputedFields: never
         Insert: {
           band_id: string
           created_at?: string
@@ -1167,6 +1221,7 @@ export type Database = {
           trainee_id: string | null
           trainee_name: string
         }
+        ComputedFields: never
         Insert: {
           booked_at?: string | null
           cancelled_at?: string | null
@@ -1232,6 +1287,7 @@ export type Database = {
           trainer_id: string | null
           trainer_name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1287,6 +1343,7 @@ export type Database = {
           workout_notes_he: string | null
           workout_updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           band_id?: string | null
           branch_id?: string | null
@@ -1396,6 +1453,7 @@ export type Database = {
           signed_at: string | null
           signed_ip: string | null
         }
+        ComputedFields: never
         Insert: {
           accepts_terms: boolean
           agreement_version: string
@@ -1492,6 +1550,7 @@ export type Database = {
           weight_min_kg: number | null
           weight_step_kg: number
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -1553,6 +1612,7 @@ export type Database = {
           trainee_id: string
           weight_kg: number | null
         }
+        ComputedFields: never
         Insert: {
           distance_m?: number | null
           duration_seconds?: number | null
@@ -1623,6 +1683,7 @@ export type Database = {
           trainer_id: string
           trainer_name: string
         }
+        ComputedFields: never
         Insert: {
           action_type: string
           client_timestamp: string
@@ -1656,6 +1717,7 @@ export type Database = {
           trainee_id: string
           usage: Json | null
         }
+        ComputedFields: never
         Insert: {
           assessment_id: string
           attempts?: number
@@ -1703,12 +1765,12 @@ export type Database = {
           decided_at: string | null
           decided_by: string | null
           drill_ids: string[]
-          facts: Json
+          facts: NonNullable<Json>
           goal_id: string | null
           id: string
           metric_key: string
           model: string
-          problems: Json
+          problems: NonNullable<Json>
           prompt_version: string
           rank: number
           reason: string | null
@@ -1718,6 +1780,7 @@ export type Database = {
           trainee_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           accepted_target?: number | null
           assessment_id: string
@@ -1727,12 +1790,12 @@ export type Database = {
           decided_at?: string | null
           decided_by?: string | null
           drill_ids?: string[]
-          facts: Json
+          facts: NonNullable<Json>
           goal_id?: string | null
           id?: string
           metric_key: string
           model: string
-          problems?: Json
+          problems?: NonNullable<Json>
           prompt_version: string
           rank: number
           reason?: string | null
@@ -1751,12 +1814,12 @@ export type Database = {
           decided_at?: string | null
           decided_by?: string | null
           drill_ids?: string[]
-          facts?: Json
+          facts?: NonNullable<Json>
           goal_id?: string | null
           id?: string
           metric_key?: string
           model?: string
-          problems?: Json
+          problems?: NonNullable<Json>
           prompt_version?: string
           rank?: number
           reason?: string | null
@@ -1808,6 +1871,7 @@ export type Database = {
           outcome: Database["public"]["Enums"]["lead_contact_outcome"] | null
           rep: string | null
         }
+        ComputedFields: never
         Insert: {
           author_id?: string | null
           contact_type: Database["public"]["Enums"]["lead_contact_type"]
@@ -1855,6 +1919,7 @@ export type Database = {
           lead_id: string
           screen: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           data?: Json | null
@@ -1892,6 +1957,7 @@ export type Database = {
           message_type: Database["public"]["Enums"]["lead_message_type"]
           sent_at: string
         }
+        ComputedFields: never
         Insert: {
           campaign?: string | null
           id?: string
@@ -1930,6 +1996,7 @@ export type Database = {
           slug: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           color?: string | null
           created_at?: string
@@ -1977,6 +2044,7 @@ export type Database = {
           total_payment: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           additional_info?: string | null
           assigned_trainer_id?: string | null
@@ -2051,6 +2119,7 @@ export type Database = {
           wants_one_on_one: boolean | null
           zoom_feeling: string | null
         }
+        ComputedFields: never
         Insert: {
           full_name: string
           id?: string
@@ -2090,16 +2159,17 @@ export type Database = {
           delivery_id: string
           error: string | null
           order_id: string | null
-          payload: Json
+          payload: NonNullable<Json>
           processed_at: string | null
           received_at: string
           topic: string
         }
+        ComputedFields: never
         Insert: {
           delivery_id: string
           error?: string | null
           order_id?: string | null
-          payload: Json
+          payload: NonNullable<Json>
           processed_at?: string | null
           received_at?: string
           topic: string
@@ -2108,7 +2178,7 @@ export type Database = {
           delivery_id?: string
           error?: string | null
           order_id?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           processed_at?: string | null
           received_at?: string
           topic?: string
@@ -2141,6 +2211,7 @@ export type Database = {
           weight: number | null
           years_competitive: string | null
         }
+        ComputedFields: never
         Insert: {
           additional_comments?: string | null
           allergies?: boolean | null
@@ -2204,6 +2275,7 @@ export type Database = {
           user_id: string
           weight_kg: number | null
         }
+        ComputedFields: never
         Insert: {
           age?: number | null
           bmi?: number | null
@@ -2274,6 +2346,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           created_by?: string | null
@@ -2309,6 +2382,80 @@ export type Database = {
           },
         ]
       }
+      online_intakes: {
+        Row: {
+          answers: NonNullable<Json>
+          doctor_clearance_note: string | null
+          doctor_cleared_at: string | null
+          doctor_cleared_by: string | null
+          doctor_reasons: string[]
+          id: string
+          parent_signature: string | null
+          player_signature: string
+          read_at: string | null
+          read_by: string | null
+          submitted_at: string
+          trainee_id: string
+          updated_at: string
+          version: string
+        }
+        ComputedFields: never
+        Insert: {
+          answers: NonNullable<Json>
+          doctor_clearance_note?: string | null
+          doctor_cleared_at?: string | null
+          doctor_cleared_by?: string | null
+          doctor_reasons?: string[]
+          id?: string
+          parent_signature?: string | null
+          player_signature: string
+          read_at?: string | null
+          read_by?: string | null
+          submitted_at?: string
+          trainee_id: string
+          updated_at?: string
+          version: string
+        }
+        Update: {
+          answers?: NonNullable<Json>
+          doctor_clearance_note?: string | null
+          doctor_cleared_at?: string | null
+          doctor_cleared_by?: string | null
+          doctor_reasons?: string[]
+          id?: string
+          parent_signature?: string | null
+          player_signature?: string
+          read_at?: string | null
+          read_by?: string | null
+          submitted_at?: string
+          trainee_id?: string
+          updated_at?: string
+          version?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "online_intakes_doctor_cleared_by_fkey"
+            columns: ["doctor_cleared_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "online_intakes_read_by_fkey"
+            columns: ["read_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "online_intakes_trainee_id_fkey"
+            columns: ["trainee_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       orders: {
         Row: {
           amount_ils: number
@@ -2316,6 +2463,8 @@ export type Database = {
           arbox_purchased_on: string | null
           branch_id: string
           card_brand: string | null
+          card_entered_by: string | null
+          card_entry_consent_at: string | null
           card_last4: string | null
           cheque_account: string | null
           cheque_bank: string | null
@@ -2353,17 +2502,22 @@ export type Database = {
           received_by: string | null
           reference: string | null
           renewal_of_plan_id: string | null
+          sold_duration_days: number | null
+          sold_sessions_total: number | null
           status: string
           terms_duration_days: number | null
           terms_sessions_total: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount_ils: number
           approval_number?: string | null
           arbox_purchased_on?: string | null
           branch_id: string
           card_brand?: string | null
+          card_entered_by?: string | null
+          card_entry_consent_at?: string | null
           card_last4?: string | null
           cheque_account?: string | null
           cheque_bank?: string | null
@@ -2401,6 +2555,8 @@ export type Database = {
           received_by?: string | null
           reference?: string | null
           renewal_of_plan_id?: string | null
+          sold_duration_days?: number | null
+          sold_sessions_total?: number | null
           status?: string
           terms_duration_days?: number | null
           terms_sessions_total?: number | null
@@ -2412,6 +2568,8 @@ export type Database = {
           arbox_purchased_on?: string | null
           branch_id?: string
           card_brand?: string | null
+          card_entered_by?: string | null
+          card_entry_consent_at?: string | null
           card_last4?: string | null
           cheque_account?: string | null
           cheque_bank?: string | null
@@ -2449,6 +2607,8 @@ export type Database = {
           received_by?: string | null
           reference?: string | null
           renewal_of_plan_id?: string | null
+          sold_duration_days?: number | null
+          sold_sessions_total?: number | null
           status?: string
           terms_duration_days?: number | null
           terms_sessions_total?: number | null
@@ -2460,6 +2620,13 @@ export type Database = {
             columns: ["branch_id"]
             isOneToOne: false
             referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_card_entered_by_fkey"
+            columns: ["card_entered_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
           {
@@ -2538,6 +2705,7 @@ export type Database = {
           user_id: string | null
           webhook_received_at: string | null
         }
+        ComputedFields: never
         Insert: {
           all_payments_num?: number | null
           amount: number
@@ -2624,6 +2792,7 @@ export type Database = {
           sessions_before: number | null
           sessions_used: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -2679,6 +2848,7 @@ export type Database = {
           reason: string
           starts_on: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -2745,6 +2915,7 @@ export type Database = {
           staff_terms: boolean
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           blurb_he?: string | null
           branch_id: string
@@ -2811,6 +2982,7 @@ export type Database = {
           reason: string
           reference: string | null
         }
+        ComputedFields: never
         Insert: {
           amount_ils: number
           created_at?: string
@@ -2905,9 +3077,11 @@ export type Database = {
           sprint_10m_h_ball: number | null
           sprint_20m: number | null
           sprint_5m: number | null
+          updated_at: string
           user_id: string
           work_ethic_notes: string | null
         }
+        ComputedFields: never
         Insert: {
           assessed_by?: string | null
           assessment_date?: string | null
@@ -2943,6 +3117,7 @@ export type Database = {
           sprint_10m_h_ball?: number | null
           sprint_20m?: number | null
           sprint_5m?: number | null
+          updated_at?: string
           user_id: string
           work_ethic_notes?: string | null
         }
@@ -2981,6 +3156,7 @@ export type Database = {
           sprint_10m_h_ball?: number | null
           sprint_20m?: number | null
           sprint_5m?: number | null
+          updated_at?: string
           user_id?: string
           work_ethic_notes?: string | null
         }
@@ -3016,6 +3192,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           achieved_at?: string | null
           achieved_value?: number | null
@@ -3061,6 +3238,109 @@ export type Database = {
           },
         ]
       }
+      player_level_status: {
+        Row: {
+          streak_weeks: number
+          through_week: string | null
+          trainee_id: string
+          updated_at: string
+          week_arbox_dates: string[]
+          week_start: string | null
+          week_target: number
+        }
+        ComputedFields: never
+        Insert: {
+          streak_weeks?: number
+          through_week?: string | null
+          trainee_id: string
+          updated_at?: string
+          week_arbox_dates?: string[]
+          week_start?: string | null
+          week_target?: number
+        }
+        Update: {
+          streak_weeks?: number
+          through_week?: string | null
+          trainee_id?: string
+          updated_at?: string
+          week_arbox_dates?: string[]
+          week_start?: string | null
+          week_target?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_level_status_trainee_id_fkey"
+            columns: ["trainee_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      player_level_weeks: {
+        Row: {
+          finished_at: string
+          rows_written: number
+          trainees: number
+          week_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          finished_at?: string
+          rows_written?: number
+          trainees?: number
+          week_start: string
+        }
+        Update: {
+          finished_at?: string
+          rows_written?: number
+          trainees?: number
+          week_start?: string
+        }
+        Relationships: []
+      }
+      player_points: {
+        Row: {
+          created_at: string
+          detail: NonNullable<Json>
+          earned_on: string
+          id: string
+          kind: string
+          points: number
+          source: string
+          trainee_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          detail?: NonNullable<Json>
+          earned_on: string
+          id?: string
+          kind: string
+          points: number
+          source: string
+          trainee_id: string
+        }
+        Update: {
+          created_at?: string
+          detail?: NonNullable<Json>
+          earned_on?: string
+          id?: string
+          kind?: string
+          points?: number
+          source?: string
+          trainee_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_points_trainee_id_fkey"
+            columns: ["trainee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       player_rating_snapshots: {
         Row: {
           age_group: string | null
@@ -3078,6 +3358,7 @@ export type Database = {
           shooting: number | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           age_group?: string | null
           assessment_date: string
@@ -3174,6 +3455,7 @@ export type Database = {
           vision: number | null
           work_rate: number | null
         }
+        ComputedFields: never
         Insert: {
           acceleration?: number | null
           agility?: number | null
@@ -3299,6 +3581,7 @@ export type Database = {
           updated_by: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           defending?: number | null
@@ -3366,6 +3649,7 @@ export type Database = {
           training_date: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           comments?: string | null
           contact_info?: string | null
@@ -3407,6 +3691,52 @@ export type Database = {
           },
         ]
       }
+      post_workout_reminders: {
+        Row: {
+          claimed_at: string
+          id: string
+          message_id: string | null
+          reminder_date: string
+          skip_reason: string | null
+          trainee_id: string
+          trainer_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          claimed_at?: string
+          id?: string
+          message_id?: string | null
+          reminder_date: string
+          skip_reason?: string | null
+          trainee_id: string
+          trainer_id?: string | null
+        }
+        Update: {
+          claimed_at?: string
+          id?: string
+          message_id?: string | null
+          reminder_date?: string
+          skip_reason?: string | null
+          trainee_id?: string
+          trainer_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "post_workout_reminders_trainee_id_fkey"
+            columns: ["trainee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_workout_reminders_trainer_id_fkey"
+            columns: ["trainer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pre_workout_forms: {
         Row: {
           age: number | null
@@ -3423,6 +3753,7 @@ export type Database = {
           urine_color: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           age?: number | null
           full_name: string
@@ -3470,6 +3801,7 @@ export type Database = {
           manages: boolean
           profile_id: string
         }
+        ComputedFields: never
         Insert: {
           branch_id: string
           created_at?: string
@@ -3512,6 +3844,8 @@ export type Database = {
           birthdate: string | null
           branches_set_by_admin_at: string | null
           club: string | null
+          course_access_until: string | null
+          course_seen_training_on: string | null
           created_at: string | null
           deleted_at: string | null
           emergency_contact_name: string | null
@@ -3537,6 +3871,7 @@ export type Database = {
           updated_at: string | null
           welcome_message_sent_at: string | null
         }
+        ComputedFields: never
         Insert: {
           access_override?: string | null
           age_group_override?: string | null
@@ -3549,6 +3884,8 @@ export type Database = {
           birthdate?: string | null
           branches_set_by_admin_at?: string | null
           club?: string | null
+          course_access_until?: string | null
+          course_seen_training_on?: string | null
           created_at?: string | null
           deleted_at?: string | null
           emergency_contact_name?: string | null
@@ -3586,6 +3923,8 @@ export type Database = {
           birthdate?: string | null
           branches_set_by_admin_at?: string | null
           club?: string | null
+          course_access_until?: string | null
+          course_seen_training_on?: string | null
           created_at?: string | null
           deleted_at?: string | null
           emergency_contact_name?: string | null
@@ -3624,6 +3963,7 @@ export type Database = {
           trainee_name: string
           trainee_phone: string
         }
+        ComputedFields: never
         Insert: {
           author_id?: string | null
           created_at?: string
@@ -3667,6 +4007,7 @@ export type Database = {
           trainee_phone: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           assigned_trainer_id?: string | null
           author_id: string
@@ -3704,19 +4045,20 @@ export type Database = {
       retention_reports: {
         Row: {
           created_at: string
-          data: Json
+          data: NonNullable<Json>
           id: string
           report_month: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
-          data: Json
+          data: NonNullable<Json>
           id?: string
           report_month: string
         }
         Update: {
           created_at?: string
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           report_month?: string
         }
@@ -3737,6 +4079,7 @@ export type Database = {
           target_weight_kg: number | null
           template_id: string
         }
+        ComputedFields: never
         Insert: {
           exercise_id: string
           id?: string
@@ -3792,6 +4135,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -3841,6 +4185,7 @@ export type Database = {
           trainer_name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           applied_shift_id?: string | null
           created_at?: string
@@ -3898,101 +4243,6 @@ export type Database = {
           },
         ]
       }
-      slot_trainee_notes: {
-        Row: {
-          note: string
-          slot_id: string
-          trainee_id: string
-          updated_at: string
-          updated_by: string | null
-        }
-        Insert: {
-          note: string
-          slot_id: string
-          trainee_id: string
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Update: {
-          note?: string
-          slot_id?: string
-          trainee_id?: string
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "slot_trainee_notes_slot_id_fkey"
-            columns: ["slot_id"]
-            isOneToOne: false
-            referencedRelation: "daily_schedule_slots"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "slot_trainee_notes_trainee_id_fkey"
-            columns: ["trainee_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "slot_trainee_notes_updated_by_fkey"
-            columns: ["updated_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      slot_trainee_tags: {
-        Row: {
-          created_at: string
-          created_by: string | null
-          id: string
-          slot_id: string
-          tag: string
-          trainee_id: string
-        }
-        Insert: {
-          created_at?: string
-          created_by?: string | null
-          id?: string
-          slot_id: string
-          tag: string
-          trainee_id: string
-        }
-        Update: {
-          created_at?: string
-          created_by?: string | null
-          id?: string
-          slot_id?: string
-          tag?: string
-          trainee_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "slot_trainee_tags_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "slot_trainee_tags_slot_id_fkey"
-            columns: ["slot_id"]
-            isOneToOne: false
-            referencedRelation: "daily_schedule_slots"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "slot_trainee_tags_trainee_id_fkey"
-            columns: ["trainee_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       slot_workout_exercises: {
         Row: {
           exercise_id: string
@@ -4008,6 +4258,7 @@ export type Database = {
           target_sets: number | null
           target_weight_kg: number | null
         }
+        ComputedFields: never
         Insert: {
           exercise_id: string
           id?: string
@@ -4062,6 +4313,7 @@ export type Database = {
           response_id: string
           text_value: string | null
         }
+        ComputedFields: never
         Insert: {
           id?: string
           option_id?: string | null
@@ -4107,6 +4359,7 @@ export type Database = {
           branch_id: string
           survey_id: string
         }
+        ComputedFields: never
         Insert: {
           branch_id: string
           survey_id: string
@@ -4139,6 +4392,7 @@ export type Database = {
           position: number
           question_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           label: string
@@ -4172,6 +4426,7 @@ export type Database = {
           required: boolean
           survey_id: string
         }
+        ComputedFields: never
         Insert: {
           high_label?: string | null
           id?: string
@@ -4210,6 +4465,7 @@ export type Database = {
           submitted_at: string
           survey_id: string
         }
+        ComputedFields: never
         Insert: {
           branch_ids?: string[]
           id?: string
@@ -4247,6 +4503,7 @@ export type Database = {
           profile_id: string
           survey_id: string
         }
+        ComputedFields: never
         Insert: {
           first_seen_at?: string
           profile_id: string
@@ -4290,6 +4547,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           birth_years?: number[]
           closed_at?: string | null
@@ -4355,6 +4613,7 @@ export type Database = {
           trainee_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           checkin_date: string
           created_at?: string
@@ -4394,6 +4653,7 @@ export type Database = {
           uploaded_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           mime_type: string
@@ -4431,6 +4691,7 @@ export type Database = {
           id: string
           trainee_id: string
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           author_name: string
@@ -4491,6 +4752,7 @@ export type Database = {
           workout_day_pdf_path: string | null
           workout_day_pdf_url: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           created_by?: string | null
@@ -4547,6 +4809,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           game_date: string
@@ -4581,6 +4844,7 @@ export type Database = {
           id: string
           profile_id: string
         }
+        ComputedFields: never
         Insert: {
           body_he: string
           created_at?: string
@@ -4629,6 +4893,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           branch_id: string
           created_at?: string
@@ -4722,6 +4987,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           created_at?: string
@@ -4760,11 +5026,8 @@ export type Database = {
           achievements_details: string | null
           achievements_per_trainee: Json | null
           achievements_trainee_ids: string[] | null
-          complaints_details: string | null
-          complaints_per_trainee: Json
-          complaints_trainee_ids: string[] | null
           discipline_details: string | null
-          discipline_per_trainee: Json
+          discipline_per_trainee: NonNullable<Json>
           discipline_trainee_ids: string[] | null
           external_visitors_details: string | null
           facility_cleaned_scheduled: boolean
@@ -4772,73 +5035,56 @@ export type Database = {
           facility_not_clean_reason: string | null
           facility_not_cleaned_reason: string | null
           has_achievements: boolean
-          has_complaints: boolean
           has_discipline_issues: boolean
           has_external_visitors: boolean
-          has_homework: boolean
           has_injuries: boolean
-          has_insufficient_attention: boolean
           has_parent_complaints: boolean
           has_parent_seeking_staff: boolean
           has_physical_limitations: boolean
           has_poor_mental_state: boolean
           has_praise: boolean
-          has_pro_candidates: boolean
-          has_social_skills: boolean
           has_video_feedback: boolean
           has_worked_on_focus: boolean
-          homework_details: string | null
-          homework_per_trainee: Json
-          homework_trainee_ids: string[]
           id: string
           injuries_details: string | null
-          injuries_per_trainee: Json
+          injuries_per_trainee: NonNullable<Json>
           injuries_trainee_ids: string[] | null
-          insufficient_attention_details: string | null
-          insufficient_attention_per_trainee: Json
-          insufficient_attention_trainee_ids: string[] | null
           limitations_details: string | null
-          limitations_per_trainee: Json
+          limitations_per_trainee: NonNullable<Json>
           limitations_trainee_ids: string[] | null
           mental_state_details: string | null
-          mental_state_per_trainee: Json
+          mental_state_per_trainee: NonNullable<Json>
           mental_state_trainee_ids: string[] | null
           new_trainees_details: string | null
           new_trainees_ids: string[] | null
-          new_trainees_per_trainee: Json
+          new_trainees_per_trainee: NonNullable<Json>
           parent_complaints_details: string | null
           parent_seeking_details: string | null
           praise_details: string | null
-          praise_per_trainee: Json
+          praise_per_trainee: NonNullable<Json>
           praise_trainee_ids: string[]
-          pro_candidates_details: string | null
-          pro_candidates_per_trainee: Json
-          pro_candidates_trainee_ids: string[] | null
           report_date: string
-          social_skills_details: string | null
-          social_skills_per_trainee: Json
-          social_skills_trainee_ids: string[] | null
           submitted_at: string | null
           trained_new_trainees: boolean
           trainer_id: string
           trainer_name: string
+          trainer_notes: string | null
+          training_star_ids: string[]
           updated_at: string | null
           video_feedback_details: string | null
-          video_feedback_per_trainee: Json
+          video_feedback_per_trainee: NonNullable<Json>
           video_feedback_trainee_ids: string[]
           worked_on_details: string | null
-          worked_on_per_trainee: Json
+          worked_on_per_trainee: NonNullable<Json>
           worked_on_trainee_ids: string[]
         }
+        ComputedFields: never
         Insert: {
           achievements_details?: string | null
           achievements_per_trainee?: Json | null
           achievements_trainee_ids?: string[] | null
-          complaints_details?: string | null
-          complaints_per_trainee?: Json
-          complaints_trainee_ids?: string[] | null
           discipline_details?: string | null
-          discipline_per_trainee?: Json
+          discipline_per_trainee?: NonNullable<Json>
           discipline_trainee_ids?: string[] | null
           external_visitors_details?: string | null
           facility_cleaned_scheduled?: boolean
@@ -4846,73 +5092,55 @@ export type Database = {
           facility_not_clean_reason?: string | null
           facility_not_cleaned_reason?: string | null
           has_achievements?: boolean
-          has_complaints?: boolean
           has_discipline_issues?: boolean
           has_external_visitors?: boolean
-          has_homework?: boolean
           has_injuries?: boolean
-          has_insufficient_attention?: boolean
           has_parent_complaints?: boolean
           has_parent_seeking_staff?: boolean
           has_physical_limitations?: boolean
           has_poor_mental_state?: boolean
           has_praise?: boolean
-          has_pro_candidates?: boolean
-          has_social_skills?: boolean
           has_video_feedback?: boolean
           has_worked_on_focus?: boolean
-          homework_details?: string | null
-          homework_per_trainee?: Json
-          homework_trainee_ids?: string[]
           id?: string
           injuries_details?: string | null
-          injuries_per_trainee?: Json
+          injuries_per_trainee?: NonNullable<Json>
           injuries_trainee_ids?: string[] | null
-          insufficient_attention_details?: string | null
-          insufficient_attention_per_trainee?: Json
-          insufficient_attention_trainee_ids?: string[] | null
           limitations_details?: string | null
-          limitations_per_trainee?: Json
+          limitations_per_trainee?: NonNullable<Json>
           limitations_trainee_ids?: string[] | null
           mental_state_details?: string | null
-          mental_state_per_trainee?: Json
+          mental_state_per_trainee?: NonNullable<Json>
           mental_state_trainee_ids?: string[] | null
           new_trainees_details?: string | null
           new_trainees_ids?: string[] | null
-          new_trainees_per_trainee?: Json
+          new_trainees_per_trainee?: NonNullable<Json>
           parent_complaints_details?: string | null
           parent_seeking_details?: string | null
           praise_details?: string | null
-          praise_per_trainee?: Json
+          praise_per_trainee?: NonNullable<Json>
           praise_trainee_ids?: string[]
-          pro_candidates_details?: string | null
-          pro_candidates_per_trainee?: Json
-          pro_candidates_trainee_ids?: string[] | null
           report_date: string
-          social_skills_details?: string | null
-          social_skills_per_trainee?: Json
-          social_skills_trainee_ids?: string[] | null
           submitted_at?: string | null
           trained_new_trainees?: boolean
           trainer_id: string
           trainer_name: string
+          trainer_notes?: string | null
+          training_star_ids?: string[]
           updated_at?: string | null
           video_feedback_details?: string | null
-          video_feedback_per_trainee?: Json
+          video_feedback_per_trainee?: NonNullable<Json>
           video_feedback_trainee_ids?: string[]
           worked_on_details?: string | null
-          worked_on_per_trainee?: Json
+          worked_on_per_trainee?: NonNullable<Json>
           worked_on_trainee_ids?: string[]
         }
         Update: {
           achievements_details?: string | null
           achievements_per_trainee?: Json | null
           achievements_trainee_ids?: string[] | null
-          complaints_details?: string | null
-          complaints_per_trainee?: Json
-          complaints_trainee_ids?: string[] | null
           discipline_details?: string | null
-          discipline_per_trainee?: Json
+          discipline_per_trainee?: NonNullable<Json>
           discipline_trainee_ids?: string[] | null
           external_visitors_details?: string | null
           facility_cleaned_scheduled?: boolean
@@ -4920,62 +5148,47 @@ export type Database = {
           facility_not_clean_reason?: string | null
           facility_not_cleaned_reason?: string | null
           has_achievements?: boolean
-          has_complaints?: boolean
           has_discipline_issues?: boolean
           has_external_visitors?: boolean
-          has_homework?: boolean
           has_injuries?: boolean
-          has_insufficient_attention?: boolean
           has_parent_complaints?: boolean
           has_parent_seeking_staff?: boolean
           has_physical_limitations?: boolean
           has_poor_mental_state?: boolean
           has_praise?: boolean
-          has_pro_candidates?: boolean
-          has_social_skills?: boolean
           has_video_feedback?: boolean
           has_worked_on_focus?: boolean
-          homework_details?: string | null
-          homework_per_trainee?: Json
-          homework_trainee_ids?: string[]
           id?: string
           injuries_details?: string | null
-          injuries_per_trainee?: Json
+          injuries_per_trainee?: NonNullable<Json>
           injuries_trainee_ids?: string[] | null
-          insufficient_attention_details?: string | null
-          insufficient_attention_per_trainee?: Json
-          insufficient_attention_trainee_ids?: string[] | null
           limitations_details?: string | null
-          limitations_per_trainee?: Json
+          limitations_per_trainee?: NonNullable<Json>
           limitations_trainee_ids?: string[] | null
           mental_state_details?: string | null
-          mental_state_per_trainee?: Json
+          mental_state_per_trainee?: NonNullable<Json>
           mental_state_trainee_ids?: string[] | null
           new_trainees_details?: string | null
           new_trainees_ids?: string[] | null
-          new_trainees_per_trainee?: Json
+          new_trainees_per_trainee?: NonNullable<Json>
           parent_complaints_details?: string | null
           parent_seeking_details?: string | null
           praise_details?: string | null
-          praise_per_trainee?: Json
+          praise_per_trainee?: NonNullable<Json>
           praise_trainee_ids?: string[]
-          pro_candidates_details?: string | null
-          pro_candidates_per_trainee?: Json
-          pro_candidates_trainee_ids?: string[] | null
           report_date?: string
-          social_skills_details?: string | null
-          social_skills_per_trainee?: Json
-          social_skills_trainee_ids?: string[] | null
           submitted_at?: string | null
           trained_new_trainees?: boolean
           trainer_id?: string
           trainer_name?: string
+          trainer_notes?: string | null
+          training_star_ids?: string[]
           updated_at?: string | null
           video_feedback_details?: string | null
-          video_feedback_per_trainee?: Json
+          video_feedback_per_trainee?: NonNullable<Json>
           video_feedback_trainee_ids?: string[]
           worked_on_details?: string | null
-          worked_on_per_trainee?: Json
+          worked_on_per_trainee?: NonNullable<Json>
           worked_on_trainee_ids?: string[]
         }
         Relationships: []
@@ -4996,6 +5209,7 @@ export type Database = {
           trainer_name: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           auto_ended?: boolean | null
           branch_id?: string | null
@@ -5056,6 +5270,7 @@ export type Database = {
           trainee_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           admin_seen_at?: string | null
           assigned_to: string
@@ -5132,6 +5347,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean | null
           created_at?: string | null
@@ -5161,6 +5377,7 @@ export type Database = {
           target_sets: number | null
           target_weight_kg: number | null
         }
+        ComputedFields: never
         Insert: {
           exercise_id: string
           id?: string
@@ -5220,6 +5437,7 @@ export type Database = {
           trainee_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           built_by: string
           built_by_name: string
@@ -5279,6 +5497,7 @@ export type Database = {
           unlocked_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           badge_type: Database["public"]["Enums"]["achievement_badge_type"]
           celebrated?: boolean
@@ -5314,6 +5533,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           current_streak?: number
@@ -5348,6 +5568,7 @@ export type Database = {
           watched: boolean | null
           watched_at: string | null
         }
+        ComputedFields: never
         Insert: {
           id?: string
           user_id: string
@@ -5389,6 +5610,7 @@ export type Database = {
           started_at: string
           week_start: string
         }
+        ComputedFields: never
         Insert: {
           batch_collected_at?: string | null
           batch_id?: string | null
@@ -5418,6 +5640,7 @@ export type Database = {
           missed_you: boolean
           mode: string
         }
+        ComputedFields: never
         Insert: {
           birth_years?: number[] | null
           branch_id: string
@@ -5468,7 +5691,7 @@ export type Database = {
           flagged_wrong_reason: string | null
           held_at: string | null
           held_by: string | null
-          hold_reasons: Json
+          hold_reasons: NonNullable<Json>
           id: string
           kind: string
           model: string | null
@@ -5478,6 +5701,8 @@ export type Database = {
           parent_skip_reason: string | null
           parent_text: string | null
           player_first_opened_at: string | null
+          player_message_id: string | null
+          player_skip_reason: string | null
           player_text: string | null
           prompt_version: string | null
           sampled: boolean
@@ -5489,6 +5714,7 @@ export type Database = {
           week_start: string
           written_at: string | null
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           approved_automatically?: boolean
@@ -5505,7 +5731,7 @@ export type Database = {
           flagged_wrong_reason?: string | null
           held_at?: string | null
           held_by?: string | null
-          hold_reasons?: Json
+          hold_reasons?: NonNullable<Json>
           id?: string
           kind: string
           model?: string | null
@@ -5515,6 +5741,8 @@ export type Database = {
           parent_skip_reason?: string | null
           parent_text?: string | null
           player_first_opened_at?: string | null
+          player_message_id?: string | null
+          player_skip_reason?: string | null
           player_text?: string | null
           prompt_version?: string | null
           sampled?: boolean
@@ -5542,7 +5770,7 @@ export type Database = {
           flagged_wrong_reason?: string | null
           held_at?: string | null
           held_by?: string | null
-          hold_reasons?: Json
+          hold_reasons?: NonNullable<Json>
           id?: string
           kind?: string
           model?: string | null
@@ -5552,6 +5780,8 @@ export type Database = {
           parent_skip_reason?: string | null
           parent_text?: string | null
           player_first_opened_at?: string | null
+          player_message_id?: string | null
+          player_skip_reason?: string | null
           player_text?: string | null
           prompt_version?: string | null
           sampled?: boolean
@@ -5610,6 +5840,7 @@ export type Database = {
           trainer_id: string | null
           trainer_name: string
         }
+        ComputedFields: never
         Insert: {
           band_id: string
           created_at?: string
@@ -5659,6 +5890,7 @@ export type Database = {
           updated_at: string
           weekday: number
         }
+        ComputedFields: never
         Insert: {
           branch_id?: string | null
           created_at?: string
@@ -5723,6 +5955,7 @@ export type Database = {
           trainer_name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           branch_id?: string | null
           created_at?: string
@@ -5798,7 +6031,9 @@ export type Database = {
           order_index: number
           sub_category: string | null
           updated_at: string
+          video_url: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           cues_he?: string | null
@@ -5817,6 +6052,7 @@ export type Database = {
           order_index?: number
           sub_category?: string | null
           updated_at?: string
+          video_url?: string | null
         }
         Update: {
           created_at?: string
@@ -5836,6 +6072,7 @@ export type Database = {
           order_index?: number
           sub_category?: string | null
           updated_at?: string
+          video_url?: string | null
         }
         Relationships: [
           {
@@ -5857,6 +6094,7 @@ export type Database = {
           sets: number | null
           week_number: number
         }
+        ComputedFields: never
         Insert: {
           id?: string
           load_he?: string | null
@@ -5894,6 +6132,7 @@ export type Database = {
           order_index: number
           program_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           exercise_id: string
@@ -5939,6 +6178,7 @@ export type Database = {
           updated_at: string
           weeks: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -5983,6 +6223,7 @@ export type Database = {
           title: string
           youtube_url: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           day_number: number
@@ -6186,9 +6427,12 @@ export type Database = {
         Args: { user_id: string }
         Returns: Database["public"]["Enums"]["user_role"]
       }
-      is_admin_or_trainer: { Args: never; Returns: boolean }
-      is_course_admin: { Args: never; Returns: boolean }
-      is_course_staff: { Args: never; Returns: boolean }
+      is_admin_or_trainer: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      is_course_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_course_staff: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_goal_achieved: {
         Args: {
           p_current_value: number
@@ -6327,9 +6571,25 @@ export type Database = {
       }
       shares_branch_with: { Args: { p_profile_id: string }; Returns: boolean }
       soft_delete_user: { Args: { target_user_id: string }; Returns: undefined }
+      submit_online_intake: {
+        Args: {
+          p_answers: Json
+          p_doctor_reasons: string[]
+          p_parent_signature: string
+          p_player_signature: string
+          p_trainee: string
+          p_version: string
+          p_writes: Json
+        }
+        Returns: string
+      }
       submit_survey_response: {
         Args: { p_answers: Json; p_profile_id: string; p_survey_id: string }
         Returns: string
+      }
+      trainee_may_log: {
+        Args: { p_session_exercise_id: string }
+        Returns: boolean
       }
       undo_plan: {
         Args: {
