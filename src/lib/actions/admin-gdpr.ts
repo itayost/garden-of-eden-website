@@ -11,6 +11,7 @@ import type {
 import type { PlayerAssessment } from "@/types/assessment";
 import { verifyAdmin } from "@/lib/actions/shared";
 import { isValidUUID } from "@/lib/validations/common";
+import { typedFrom } from "@/lib/supabase/helpers";
 
 /**
  * GDPR export data structure
@@ -36,6 +37,8 @@ export interface GDPRExportData {
   nutritionForms: NutritionForm[];
   assessments: PlayerAssessment[];
   videoProgress: VideoProgress[];
+  /** The online intake questionnaire (one row at most), with its health answers. */
+  onlineIntakes: Record<string, unknown>[];
 }
 
 type ActionResult =
@@ -80,6 +83,7 @@ export async function exportUserDataAction(
       { data: nutritionForms },
       { data: assessments },
       { data: videoProgress },
+      { data: onlineIntakes },
     ] = await Promise.all([
       adminClient
         .from("profiles")
@@ -118,6 +122,9 @@ export async function exportUserDataAction(
       adminClient.from("video_progress").select("*").eq("user_id", userId) as unknown as {
         data: VideoProgress[] | null;
       },
+      typedFrom(adminClient, "online_intakes").select("*").eq("trainee_id", userId) as unknown as {
+        data: Record<string, unknown>[] | null;
+      },
     ]);
 
     if (!profile) {
@@ -135,6 +142,7 @@ export async function exportUserDataAction(
         nutritionForms: nutritionForms || [],
         assessments: (assessments || []) as PlayerAssessment[],
         videoProgress: videoProgress || [],
+        onlineIntakes: onlineIntakes || [],
       },
     };
   } catch (error) {

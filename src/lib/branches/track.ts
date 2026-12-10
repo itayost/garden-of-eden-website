@@ -32,3 +32,8 @@ export function trackOf(branches: readonly TrackBranch[]): Track {
 export function isInPerson(track: Track): boolean {
   return track !== "online";
 }
+
+/** Whether the online surfaces (the intake questionnaire) show: an online or hybrid trainee. */
+export function trainsOnline(track: Track): boolean {
+  return track === "online" || track === "hybrid";
+}

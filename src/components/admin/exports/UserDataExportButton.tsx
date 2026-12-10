@@ -66,7 +66,8 @@ export function UserDataExportButton({
         data.postWorkoutForms.length +
         data.nutritionForms.length +
         data.assessments.length +
-        data.videoProgress.length;
+        data.videoProgress.length +
+        data.onlineIntakes.length;
 
       toast.success(`יוצאו ${totalRecords} רשומות עבור ${userName}`);
     } catch (error) {

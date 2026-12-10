@@ -38,6 +38,8 @@ import type { UserAchievementRow } from "@/types/database";
 import { firstNameOf } from "@/lib/utils/profile";
 import { requireSubject } from "@/features/view-as/lib/subject";
 import { trackForRole } from "@/features/branches/lib/track";
+import { IntakePromptCard } from "@/features/online-intake/components/IntakePromptCard";
+import { ownIntakeStatus } from "@/features/online-intake/lib/queries";
 import { isInPerson } from "@/lib/branches/track";
 
 export default async function DashboardPage() {
@@ -62,6 +64,7 @@ export default async function DashboardPage() {
     notices,
     canAskParent,
     track,
+    intakeStatus,
   ] = await Promise.all([
     supabase.from("nutrition_forms").select("id").eq("user_id", userId).limit(1).maybeSingle() as unknown as { data: { id: string } | null },
     supabase.from("pre_workout_forms").select("id", { count: "exact", head: true }).eq("user_id", userId) as unknown as { count: number | null },
@@ -76,6 +79,7 @@ export default async function DashboardPage() {
     getMyNoticesAction(),
     canAskParentToBuy(createAdminClient(), userId),
     trackForRole(userId, profile?.role),
+    ownIntakeStatus(userId, profile?.role),
   ]);
   // An online-only trainee has no levels, weekly report, check-in or clip upload.
   const inPerson = isInPerson(track);
@@ -165,8 +169,11 @@ export default async function DashboardPage() {
       {canBook && <NextTrainingCard next={nextBooking} />}
       {ownPlan ? <MyPlanCard planQueue={ownPlan} canAskParent={canAskParent} /> : canAskParent && <BuyPlanCard />}
 
+      {/* Online intake: fills the nutrition form too, so it replaces that alert until sent */}
+      {intakeStatus && <IntakePromptCard status={intakeStatus} />}
+
       {/* Nutrition Alert */}
-      {!hasCompletedNutrition && (
+      {!hasCompletedNutrition && intakeStatus !== "not_sent" && (
         <Card className="border-orange-500/50 bg-orange-500/5">
           <CardContent className="flex flex-col sm:flex-row sm:items-center gap-4 py-4">
             <div className="flex items-center gap-4 flex-1">
