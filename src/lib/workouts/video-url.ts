@@ -27,6 +27,7 @@ export function videoUrlProblem(value: string): string | null {
   } catch {
     return "קישור לא תקין";
   }
-  if (url.protocol !== "https:" || url.username || url.password || url.port) return "קישור לא תקין";
+  // https on the bare host: no other scheme, no port, no credentials before it.
+  if (!url.href.startsWith(`https://${url.hostname}/`)) return "קישור לא תקין";
   return VIDEO_HOSTS.has(url.hostname.toLowerCase()) ? null : "רק קישור של YouTube או Vimeo";
 }

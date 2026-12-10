@@ -14,6 +14,7 @@ describe("videoUrlProblem", () => {
     expect(videoUrlProblem("javascript:alert(1)")).toBe("קישור לא תקין");
     expect(videoUrlProblem("youtube.com/watch")).toBe("קישור לא תקין");
     expect(videoUrlProblem("https://user:pw@youtube.com/x")).toBe("קישור לא תקין");
+    expect(videoUrlProblem("https://youtube.com:8443/x")).toBe("קישור לא תקין");
     expect(videoUrlProblem(`https://youtu.be/${"a".repeat(500)}`)).toBe("הקישור ארוך מדי");
   });
 });
