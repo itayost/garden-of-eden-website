@@ -85,6 +85,7 @@ export function ExerciseForm({
       equipment_id: exercise?.equipmentId ?? null,
       cues_he: exercise?.cuesHe ?? null,
       goal_he: exercise?.goalHe ?? null,
+      video_url: exercise?.videoUrl ?? null,
       default_sets: numText(exercise?.defaultSets),
       default_reps: numText(exercise?.defaultReps),
       default_weight_kg: numText(exercise?.defaultWeightKg),
@@ -381,6 +382,22 @@ export function ExerciseForm({
         />
         {errors.cues_he && (
           <p className="text-destructive text-xs">{errors.cues_he.message}</p>
+        )}
+      </div>
+
+      {/* video_url */}
+      <div className="space-y-1">
+        <Label htmlFor="video-url">קישור לסרטון (YouTube או Vimeo)</Label>
+        <Input
+          id="video-url"
+          type="url"
+          dir="ltr"
+          placeholder="https://www.youtube.com/watch?v=..."
+          disabled={pending}
+          {...register("video_url")}
+        />
+        {errors.video_url && (
+          <p className="text-destructive text-xs">{errors.video_url.message}</p>
         )}
       </div>
 

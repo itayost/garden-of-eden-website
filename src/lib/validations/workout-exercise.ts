@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { UUID_REGEX } from "@/lib/validations/common";
+import { videoUrlProblem } from "@/lib/workouts/video-url";
 import {
   distanceMSchema,
   durationSecondsSchema,
@@ -30,6 +31,15 @@ export const exerciseSchema = z.object({
     .optional(),
   cues_he: z.string().max(1000, "הוראות ביצוע ארוכות מדי").nullable().optional(),
   goal_he: z.string().max(500, "תיאור מטרה ארוך מדי").nullable().optional(),
+  // A YouTube or Vimeo link the workout page opens (online track, stage 3).
+  video_url: z
+    .string()
+    .nullable()
+    .optional()
+    .superRefine((value, ctx) => {
+      const problem = value ? videoUrlProblem(value) : null;
+      if (problem) ctx.addIssue({ code: "custom", message: problem });
+    }),
   // Per-exercise overrides of the machine's defaults. Empty means inherit —
   // a cable tower hosts three exercises with three different rep schemes.
   default_sets: setsSchema,

@@ -54,6 +54,7 @@ const optionalServerVars = [
   "WHATSAPP_MISSED_YOU_TEMPLATE_NAME",
   "WHATSAPP_PLAYER_REPORT_TEMPLATE_NAME",
   "WHATSAPP_POST_WORKOUT_TEMPLATE_NAME",
+  "WHATSAPP_WEEK_READY_TEMPLATE_NAME",
   // The weekly report writer. Without the key the write job logs and stops;
   // the model falls back to claude-opus-5-5 for any value it does not know.
   "ANTHROPIC_API_KEY",

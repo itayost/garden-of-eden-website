@@ -25,6 +25,11 @@ export interface UseFormDraftOptions {
    * before it is older than the record and is dropped, never restored over it.
    */
   staleBefore?: number;
+  /**
+   * Fields a restored draft may not change: the page set them from the link
+   * that opened the form (the post-workout form's coach and day).
+   */
+  pinned?: Record<string, unknown>;
 }
 
 export interface UseFormDraftReturn {

@@ -29,7 +29,7 @@ import { FormShell } from "@/components/forms/FormShell";
 import { BrandSlider } from "@/components/ui/brand-slider";
 import { ClipboardCheck } from "lucide-react";
 
-const getDefaultValues = (): PostWorkoutFormInput => ({
+const blankValues = (): PostWorkoutFormInput => ({
   training_date: new Date().toISOString().split("T")[0],
   trainer_id: "",
   difficulty_level: 5,
@@ -38,9 +38,20 @@ const getDefaultValues = (): PostWorkoutFormInput => ({
   contact_info: "",
 });
 
-/** The trainee's post-training report; trainers comes from the server page (trainers and admins). */
-export function PostWorkoutForm({ trainers }: { trainers: TrainerOption[] }) {
-  const defaultValues = getDefaultValues();
+/**
+ * The trainee's post-training report; trainers comes from the server page
+ * (trainers and admins). `pinned` is the coach and day of the session the
+ * trainee just finished (the workout page links here with them): the form
+ * starts on them and a restored draft keeps them.
+ */
+export function PostWorkoutForm({
+  trainers,
+  pinned = {},
+}: {
+  trainers: TrainerOption[];
+  pinned?: Partial<Pick<PostWorkoutFormInput, "trainer_id" | "training_date">>;
+}) {
+  const defaultValues = { ...blankValues(), ...pinned };
 
   const form = useForm<PostWorkoutFormInput>({
     resolver: zodResolver(postWorkoutSchema),
@@ -48,7 +59,7 @@ export function PostWorkoutForm({ trainers }: { trainers: TrainerOption[] }) {
   });
 
   // Enable draft saving with auto-restore
-  const draft = useFormDraft(form, { formId: "post-workout" }, defaultValues);
+  const draft = useFormDraft(form, { formId: "post-workout", pinned }, defaultValues);
 
   // Form submission with shared hook
   const { loading, onSubmit } = useFormSubmission<PostWorkoutFormData>({

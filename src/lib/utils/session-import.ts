@@ -17,6 +17,7 @@ import type { SessionTemplate } from "@/types/session-template";
 import type {
   SessionBuilderRow,
   SessionEquipmentRef,
+  TrainingSession,
 } from "@/types/training-session";
 
 /**
@@ -208,6 +209,31 @@ export function slotWorkoutToBuilderRows(workout: SlotWorkout): SessionBuilderRo
       notes: exercise.notes_he ?? "",
       equipment: exercise.exercise?.equipment_ref ?? null,
       seededFromEquipment: false,
+    }),
+  );
+}
+
+/**
+ * A built session as builder rows: the session being edited, the previous
+ * session, and the week a coach copies (copyWeekAction). Same full restore
+ * as a template, keyed by the session exercise's id, in the session's order.
+ */
+export function sessionToBuilderRows(session: TrainingSession): SessionBuilderRow[] {
+  return [...session.exercises].sort((a, b) => a.order_index - b.order_index).map((exercise) =>
+    makeBuilderRow({
+      key: exercise.id,
+      exerciseId: exercise.exercise_id,
+      exerciseName:
+        exercise.exercise?.name_he ?? exercise.exercise?.name_en ?? "תרגיל",
+      targetSets: exercise.target_sets,
+      targetReps: exercise.target_reps_he ?? "",
+      targetLoad: exercise.target_load_he ?? "",
+      targetRepsNum: numText(exercise.target_reps),
+      targetWeightKg: numText(exercise.target_weight_kg),
+      targetDurationSeconds: numText(exercise.target_duration_seconds),
+      targetDistanceM: numText(exercise.target_distance_m),
+      notes: exercise.notes_he ?? "",
+      equipment: exercise.exercise?.equipment_ref ?? null,
     }),
   );
 }

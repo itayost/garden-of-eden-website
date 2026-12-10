@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { trackForUser } from "@/features/branches/lib/track";
 import { trainsOnline } from "@/lib/branches/track";
@@ -39,6 +40,30 @@ export async function readIntake(db: SupabaseClient, traineeId: string): Promise
   return data;
 }
 
+/** The few intake columns the trainee's own screens read: the clearance and the team's week. */
+export interface IntakeBrief {
+  readonly doctor_reasons: string[];
+  readonly doctor_cleared_at: string | null;
+  readonly team_week: unknown;
+}
+
+/**
+ * One trainee's IntakeBrief through the service role, once per request (the
+ * workout page asks for the hold and the team week; both share this read).
+ * Null when none was sent; `failed` when the read failed (logged).
+ */
+export const readIntakeBrief = cache(async (userId: string): Promise<IntakeBrief | null | "failed"> => {
+  const { data, error } = (await typedFrom(createAdminClient(), "online_intakes")
+    .select("doctor_reasons, doctor_cleared_at, team_week:answers->team_week")
+    .eq("trainee_id", userId)
+    .maybeSingle()) as { data: IntakeBrief | null; error: { message: string } | null };
+  if (error) {
+    console.error("readIntakeBrief failed:", error.message);
+    return "failed";
+  }
+  return data;
+});
+
 /**
  * Where an online or hybrid trainee's intake stands, for their dashboard and
  * the form page; null for anyone else, or when the read fails (the card then
@@ -46,23 +71,21 @@ export async function readIntake(db: SupabaseClient, traineeId: string): Promise
  */
 export async function ownIntakeStatus(userId: string, role: string | null | undefined): Promise<IntakeStatus | null> {
   if (role !== "trainee") return null;
-  // The status read starts beside the track read (cached per request), so an
-  // online trainee's dashboard waits one round trip, not two; it reads only
-  // the two columns the status needs.
-  const [track, intake] = await Promise.all([
-    trackForUser(userId),
-    typedFrom(createAdminClient(), "online_intakes")
-      .select("doctor_reasons, doctor_cleared_at")
-      .eq("trainee_id", userId)
-      .maybeSingle() as unknown as Promise<{
-      data: Pick<IntakeRow, "doctor_reasons" | "doctor_cleared_at"> | null;
-      error: { message: string } | null;
-    }>,
-  ]);
-  if (!trainsOnline(track)) return null;
-  if (intake.error) {
-    console.error("ownIntakeStatus failed:", intake.error.message);
-    return null;
-  }
-  return intakeStatus(intake.data);
+  // The intake read starts beside the track read (cached per request), so an
+  // online trainee's dashboard waits one round trip, not two.
+  const [track, intake] = await Promise.all([trackForUser(userId), readIntakeBrief(userId)]);
+  if (!trainsOnline(track) || intake === "failed") return null;
+  return intakeStatus(intake);
+}
+
+/**
+ * Whether the trainee's workouts wait for a doctor's clearance (owner,
+ * 2026-12-10: the intake named a reason and no staff member has marked it).
+ * A failed read holds nothing here: a broken read must never stop a trainee
+ * who sent no intake from training (the exercise_logs policies still hold a
+ * waiting trainee through trainee_may_log()).
+ */
+export async function waitingForDoctor(traineeId: string): Promise<boolean> {
+  const intake = await readIntakeBrief(traineeId);
+  return intake !== "failed" && intakeStatus(intake) === "waiting_doctor";
 }

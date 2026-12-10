@@ -235,3 +235,24 @@ export async function sendPostWorkoutReminder(phone: string, params: { firstName
   const { token, phoneNumberId } = getConfig();
   return callWhatsAppAPI(phoneNumberId, token, templateMessage(phone, templateName, [params.firstName]));
 }
+
+const weekReadyTemplateName = () => process.env.WHATSAPP_WEEK_READY_TEMPLATE_NAME?.trim() || null;
+
+/** Whether the online track's "השבוע מוכן" template is named; until then the coach sends it by hand. */
+export function weekReadyTemplateConfigured(): boolean {
+  return weekReadyTemplateName() !== null;
+}
+
+/**
+ * The online track's "השבוע מוכן": Meta-approved template
+ * WHATSAPP_WEEK_READY_TEMPLATE_NAME with body parameter {{1}} the trainee's
+ * first name, and a fixed URL button to /dashboard/workout.
+ */
+export async function sendWeekReady(phone: string, params: { firstName: string }): Promise<WhatsAppResult> {
+  const templateName = weekReadyTemplateName();
+  if (!templateName) {
+    return { success: false, error: "WHATSAPP_WEEK_READY_TEMPLATE_NAME not configured" };
+  }
+  const { token, phoneNumberId } = getConfig();
+  return callWhatsAppAPI(phoneNumberId, token, templateMessage(phone, templateName, [params.firstName]));
+}

@@ -32,6 +32,8 @@ export interface WorkoutExercise {
   defaultDistanceM: number | null;
   cuesHe: string | null;
   goalHe: string | null;
+  /** A YouTube or Vimeo link, or null. */
+  videoUrl: string | null;
   orderIndex: number;
 }
 

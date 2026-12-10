@@ -8,6 +8,10 @@ import { listTemplatesAction } from "@/lib/actions/session-templates";
 import { getSessionAction } from "@/lib/actions/training-sessions";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { listPrograms } from "@/features/workouts/lib/actions";
+import { trackForUser } from "@/features/branches/lib/track";
+import { WeekStrip } from "@/features/training-week/components/WeekStrip";
+import { loadWeekContext, loadWeekSessions } from "@/features/training-week/lib/context";
+import { trainsOnline } from "@/lib/branches/track";
 import { israelToday } from "@/lib/utils/tasks";
 import { isValidDateString, isValidUUID } from "@/lib/validations/common";
 
@@ -41,13 +45,22 @@ export default async function SessionBuilderPage({
   const slotId = query.slot && isValidUUID(query.slot) ? query.slot : null;
   const branchId = query.branch && isValidUUID(query.branch) ? query.branch : null;
 
+  // An online or hybrid trainee's sessions are built by the week (online
+  // track, stage 3): the strip, with the team's days and the game beside
+  // them, and the week acts. Slotless days only: a day opened from a Slot
+  // stays that Slot's session, as before. Chained off the track (cached per
+  // request) inside the batch, so it adds no round trip.
+  const loadWeek = async () =>
+    !slotId && trainsOnline(await trackForUser(traineeId))
+      ? Promise.all([loadWeekContext(traineeId), loadWeekSessions(traineeId, date)])
+      : null;
   // Admin client for the trainee lookup: no profiles RLS policy lets a
   // trainer read a trainee row, and trainers are this page's primary users.
   // Safe because verifyAdminOrTrainer() gated above. is_active matches the
   // save action's filter so a deactivated trainee 404s here instead of
   // failing after the trainer composed the whole session.
   const adminClient = createAdminClient();
-  const [{ data: trainee }, sessionResult, programs, templatesResult] =
+  const [{ data: trainee }, sessionResult, programs, templatesResult, week] =
     await Promise.all([
       adminClient
         .from("profiles")
@@ -60,9 +73,20 @@ export default async function SessionBuilderPage({
       getSessionAction(traineeId, date, slotId),
       listPrograms(),
       listTemplatesAction(),
+      loadWeek(),
     ]);
 
   if (!trainee) notFound();
+
+  const weekStrip = week ? (
+    <WeekStrip
+      selected={date}
+      today={israelToday()}
+      sessions={week[1]}
+      context={week[0]}
+      hrefFor={(day) => `/admin/schedule/session/${traineeId}?date=${day}${branchId ? `&branch=${branchId}` : ""}`}
+    />
+  ) : undefined;
 
   const session = "success" in sessionResult ? sessionResult.data : null;
   const loadError = "error" in sessionResult ? sessionResult.error : null;
@@ -75,7 +99,9 @@ export default async function SessionBuilderPage({
       // Remount on trainee/date change: the builder seeds its rows from props
       // on mount, and a param-only navigation would otherwise carry trainee
       // A's exercises into trainee B's builder.
-      key={`${traineeId}-${date}`}
+      // The session id too: copying a week can build the day on screen, and
+      // the refresh must then show it.
+      key={`${traineeId}-${date}-${session?.id ?? "new"}`}
       traineeId={traineeId}
       traineeName={trainee.full_name ?? "מתאמן"}
       date={date}
@@ -85,6 +111,9 @@ export default async function SessionBuilderPage({
       loadError={loadError}
       programs={programs}
       templates={templates}
+      weekStrip={weekStrip}
+      // An online trainee is on no calendar list: back goes to their page.
+      backHref={week ? `/admin/users/${traineeId}` : undefined}
     />
   );
 }
