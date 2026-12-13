@@ -2,16 +2,17 @@ import Link from "next/link";
 import { Heart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import type { MissedYouLink } from "../../lib/missed-you-link";
 
 interface MissedYouCardProps {
   /** Null when the profile has no name. */
   firstName: string | null;
-  /** The Trainee books on the site: the card links to the booking page. */
-  canBook: boolean;
+  /** Where the card sends the Trainee next, from `missedYouLink()`; null shows no button. */
+  link: MissedYouLink | null;
 }
 
 /** "התגעגענו" on the dashboard, for a week with no training after a recent one. */
-export function MissedYouCard({ firstName, canBook }: MissedYouCardProps) {
+export function MissedYouCard({ firstName, link }: MissedYouCardProps) {
   return (
     <Card>
       <CardContent className="flex flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between">
@@ -24,9 +25,9 @@ export function MissedYouCard({ firstName, canBook }: MissedYouCardProps) {
             <p className="text-muted-foreground">מחכים לראות אותך באימון הבא</p>
           </div>
         </div>
-        {canBook && (
+        {link && (
           <Button asChild size="sm" className="self-start sm:self-auto">
-            <Link href="/dashboard/schedule">לקביעת אימון</Link>
+            <Link href={link.href}>{link.label}</Link>
           </Button>
         )}
       </CardContent>

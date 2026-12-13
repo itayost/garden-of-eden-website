@@ -228,15 +228,16 @@ function Contact() {
   );
 }
 
-function PlayerClose() {
+/** An online-only player books nothing: the first link opens their workouts instead. */
+function PlayerClose({ onlineOnly }: { onlineOnly: boolean }) {
   return (
     <>
       <Arc />
       <h2 className="text-[52px] font-black leading-none tracking-[-0.02em]">ממשיכים</h2>
-      <p className="mt-3 text-[19px]">נתראה באימון הבא.</p>
+      <p className="mt-3 text-[19px]">{onlineOnly ? "נתראה באימון הבא באפליקציה." : "נתראה באימון הבא."}</p>
       <div className="mt-auto space-y-3 pt-8">
-        <Link href="/dashboard/schedule" className={PILL_LIME}>
-          לקביעת אימון
+        <Link href={onlineOnly ? "/dashboard/workout" : "/dashboard/schedule"} className={PILL_LIME}>
+          {onlineOnly ? "לאימונים שלי" : "לקביעת אימון"}
         </Link>
         <Link href="/dashboard" className={PILL_LINE}>
           לאפליקציה
@@ -337,7 +338,7 @@ function cardsOf(view: ReportPageView): StoryCard[] {
       : null,
     hasBody && body ? { key: "body", name: "מדידה", tones: ["paper", "lime"], seconds: 8, body: () => <Body body={body} /> } : null,
     player
-      ? { key: "close", name: "ממשיכים", tones: ["field", "ink"], seconds: 6, body: () => <PlayerClose /> }
+      ? { key: "close", name: "ממשיכים", tones: ["field", "ink"], seconds: 6, body: () => <PlayerClose onlineOnly={view.onlineOnly} /> }
       : {
           key: "close",
           name: "המסלול",

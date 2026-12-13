@@ -26,7 +26,7 @@ export function trackOf(branches: readonly TrackBranch[]): Track {
 
 /**
  * Whether the in-person surfaces (assessments, rankings, levels, the daily
- * check-in, the weekly report card, clip upload) show. Only an online-only
+ * check-in, clip upload) show. Only an online-only
  * trainee loses them; a trainee with no branch yet sees the app as before.
  */
 export function isInPerson(track: Track): boolean {

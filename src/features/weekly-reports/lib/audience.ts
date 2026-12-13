@@ -4,8 +4,9 @@
  *
  * Taking part reuses the survey audience (active, not deleted, full access, a
  * member of the branch, the birth year when one is named). "Trained" on a day
- * is a counted Roster row or an Arbox entrance; one day counts once, so a
- * Trainee who trains through Arbox only is never told we missed them.
+ * is a counted Roster row, an Arbox entrance or a finished online workout;
+ * one day counts once, so a Trainee who trains through Arbox only, or online
+ * only, is never told we missed them.
  */
 import { type AudienceCandidate, inSurveyAudience } from "@/features/surveys/lib/audience";
 import type { FreezeSpan } from "@/lib/attendance/types";
@@ -51,16 +52,17 @@ export interface TrainingRow {
 }
 
 /**
- * The distinct, sorted days with an attended Roster row or an Arbox entrance.
- * A late cancel is left out: a week that holds only one would otherwise get a
- * report saying nothing was trained.
+ * The distinct, sorted days with an attended Roster row, an Arbox entrance or
+ * a finished online workout. A late cancel is left out: a week that holds
+ * only one would otherwise get a report saying nothing was trained.
  */
 export function trainingDays(
   roster: readonly TrainingRow[],
   arboxDates: readonly string[],
+  onlineDates: readonly string[] = [],
 ): string[] {
   const counted = roster.filter((row) => row.counts && !row.lateCancel).map((row) => row.date);
-  return [...new Set([...counted, ...arboxDates])].sort();
+  return [...new Set([...counted, ...arboxDates, ...onlineDates])].sort();
 }
 
 /**

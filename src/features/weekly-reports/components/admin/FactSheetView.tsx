@@ -77,7 +77,7 @@ function Attendance({ attendance }: { attendance: FactSheet["attendance"] }) {
             {day.weekday} {shortDate(day.date)}
             {day.focus ? ` · ${day.focus}` : ""}
             {day.trainers.length > 0 ? ` · ${day.trainers.join(", ")}` : ""}
-            {day.source === "ארבוקס" ? " · ארבוקס" : ""}
+            {day.source === "יומן" ? "" : ` · ${day.source}`}
           </li>
         ))}
       </ul>

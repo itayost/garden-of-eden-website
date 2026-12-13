@@ -12,9 +12,11 @@
  */
 import "server-only";
 
+import { trackForUser } from "@/features/branches/lib/track";
 import { readDrillsByIds } from "@/features/development-book/lib/queries/drill-pool";
 import { loadPlanQueues } from "@/features/plans/lib/queries";
 import { buildRenewalUrl } from "@/features/plans/lib/renewal-link";
+import { isInPerson } from "@/lib/branches/track";
 import { onlinePaymentsOpen } from "@/lib/payments/online-payments";
 import type { BodyFacts, DrillCandidate, FactSheet, GoalFact } from "../fact-sheet/types";
 import { fillName, firstNameOf } from "../fill-name";
@@ -44,6 +46,8 @@ export interface ReportPageView {
   drills: DrillCandidate[];
   /** The parent's page only. */
   plan: ParentPlan | null;
+  /** The player's page: an online-only player has no booking, so the last card links to their workouts. */
+  onlineOnly: boolean;
 }
 
 function errorText(error: unknown): string {
@@ -128,9 +132,10 @@ export async function loadReportPageView(
 
   const opened = audience === "parent" ? row.parent_first_opened_at : row.player_first_opened_at;
   const stored = storedSheetOf(row.fact_sheet);
-  const [drills, plan] = await Promise.all([
+  const [drills, plan, track] = await Promise.all([
     readDrills(db, stored?.sheet ?? null, row.drill_ids),
     audience === "parent" ? readPlan(db, row.trainee_id, today) : Promise.resolve(null),
+    audience === "player" ? trackForUser(row.trainee_id) : Promise.resolve(null),
     stampOpen && opened === null ? recordOpen(db, row.id, audience) : Promise.resolve(),
   ]);
 
@@ -150,5 +155,6 @@ export async function loadReportPageView(
     body: stored?.body ?? null,
     drills,
     plan,
+    onlineOnly: track !== null && !isInPerson(track),
   };
 }

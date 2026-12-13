@@ -39,6 +39,21 @@ describe("attendanceFacts", () => {
     expect(facts.total).toBe(1);
   });
 
+  test("a finished online workout is its own day, after the Roster and Arbox on the same date", () => {
+    const facts = attendanceFacts(
+      [row()],
+      [{ date: "2026-11-15", className: "קבוצתי" }],
+      ["2026-11-17", "2026-11-15", "2026-11-19", "2026-11-19"],
+    );
+    expect(facts.days.map((d) => [d.date, d.source])).toEqual([
+      ["2026-11-15", "ארבוקס"],
+      ["2026-11-17", "יומן"],
+      ["2026-11-19", "אונליין"],
+    ]);
+    expect(facts.days[2]).toEqual({ date: "2026-11-19", weekday: "יום חמישי", focus: null, trainers: [], source: "אונליין" });
+    expect(facts.total).toBe(3);
+  });
+
   test("a row that does not count is not a day", () => {
     const facts = attendanceFacts([row({ counts: false })], []);
     expect(facts).toEqual({ total: 0, lateCancels: 0, days: [] });

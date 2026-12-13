@@ -81,7 +81,7 @@ export default async function DashboardPage() {
     trackForRole(userId, profile?.role),
     ownIntakeStatus(userId, profile?.role),
   ]);
-  // An online-only trainee has no levels, weekly report, check-in or clip upload.
+  // An online-only trainee has no levels, check-in or clip upload.
   const inPerson = isInPerson(track);
   const canBook = booking.canBook;
   const nextBooking = booking.next;
@@ -153,11 +153,9 @@ export default async function DashboardPage() {
       <Suspense fallback={null}>
         <ParentPhoneSection userId={userId} />
       </Suspense>
-      {inPerson && (
-        <Suspense fallback={null}>
-          <WeeklyReportSection userId={userId} canBook={canBook} />
-        </Suspense>
-      )}
+      <Suspense fallback={null}>
+        <WeeklyReportSection userId={userId} canBook={canBook} onlineOnly={track === "online"} />
+      </Suspense>
       <Suspense fallback={null}>
         <OpenSurveysSection userId={userId} firstName={firstName} />
       </Suspense>

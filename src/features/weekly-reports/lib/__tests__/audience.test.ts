@@ -85,6 +85,11 @@ describe("trainingDays", () => {
     expect(trainingDays(roster, [])).toEqual(["2026-11-16"]);
   });
 
+  test("a finished online workout is a day trained, once per date", () => {
+    const roster = [{ date: "2026-11-17", counts: true }];
+    expect(trainingDays(roster, [], ["2026-11-19", "2026-11-17", "2026-11-19"])).toEqual(["2026-11-17", "2026-11-19"]);
+  });
+
   test("drops rows that do not count", () => {
     const roster = [
       { date: "2026-11-15", counts: true },
