@@ -9,7 +9,14 @@ import "server-only";
 import { mustRead, type Db } from "@/lib/supabase/must-read";
 import { readInChunks } from "@/lib/supabase/in-chunks";
 import { readBranchIdsByProfile } from "@/features/branches/lib/memberships";
-import { contactLabel, matchedBranches, profilePhone, type ContactLabel, type PhoneMatches } from "./contacts";
+import {
+  contactLabel,
+  isKnownCustomer,
+  matchedBranches,
+  profilePhone,
+  type ContactLabel,
+  type PhoneMatches,
+} from "./contacts";
 import {
   canSeeConversation,
   conversationBranches,
@@ -20,7 +27,8 @@ import {
   type InboxViewer,
   type MessageAuthor,
 } from "./inbox-rules";
-import { conversationsTable, handoffsTable, messagesTable } from "./tables";
+import type { BotSwitch } from "./bot/gate";
+import { botSettingsTable, conversationsTable, handoffsTable, messagesTable } from "./tables";
 
 const must = mustRead("whatsapp inbox");
 
@@ -184,6 +192,45 @@ export async function loadVisibleConversation(
     contactName: record.contact_name,
     lastCustomerMessageAt: record.last_customer_message_at,
     lastMessageId: record.last_message_id,
+  };
+}
+
+/** The bot's switches as stored; a missing row is off. */
+export async function loadBotSwitches(db: Db): Promise<BotSwitch[]> {
+  const rows = must<{ branch_id: string | null; enabled: boolean }[]>(
+    "wa_bot_settings",
+    await botSettingsTable(db).select("branch_id, enabled"),
+  );
+  return rows.map((row) => ({ branchId: row.branch_id, enabled: row.enabled }));
+}
+
+export interface BotConversationRead {
+  readonly id: string;
+  readonly phone: string;
+  readonly mode: ConversationMode;
+  readonly storedBranchId: string | null;
+  readonly lastMessageId: string | null;
+  /** The trainees' branches behind the number, else the stored one. */
+  readonly branchIds: readonly string[];
+  readonly knownCustomer: boolean;
+}
+
+/** One conversation as the bot needs it, or null when it is gone. */
+export async function loadBotConversation(db: Db, conversationId: string): Promise<BotConversationRead | null> {
+  const record = must<ConversationRecord | null>(
+    "wa_conversations",
+    await conversationsTable(db).select(CONVERSATION_COLUMNS).eq("id", conversationId).maybeSingle(),
+  );
+  if (!record) return null;
+  const matches = await loadPhoneMatches(db, [record.phone]);
+  return {
+    id: record.id,
+    phone: record.phone,
+    mode: record.mode,
+    storedBranchId: record.branch_id,
+    lastMessageId: record.last_message_id,
+    branchIds: conversationBranches(matchedBranches(record.phone, matches), record.branch_id),
+    knownCustomer: isKnownCustomer(record.phone, matches),
   };
 }
 

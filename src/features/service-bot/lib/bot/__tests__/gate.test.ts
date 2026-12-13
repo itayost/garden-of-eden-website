@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import { botSilence, switchRows, testPhonesFrom, type GateInput } from "../gate";
+
+const BRANCH_A = "11111111-1111-4111-8111-111111111111";
+const BRANCH_B = "22222222-2222-4222-8222-222222222222";
+
+const base: GateInput = {
+  mode: "bot",
+  phone: "972501234567",
+  branchIds: [],
+  switches: [{ branchId: null, enabled: true }],
+  testPhones: null,
+};
+
+describe("botSilence", () => {
+  it("answers a conversation with no branch while the global switch is on", () => {
+    expect(botSilence(base)).toBeNull();
+  });
+
+  it("stays silent while staff handle the conversation", () => {
+    expect(botSilence({ ...base, mode: "staff" })).toBe("staff_mode");
+  });
+
+  it("stays silent with the global switch off or missing", () => {
+    expect(botSilence({ ...base, switches: [{ branchId: null, enabled: false }] })).toBe("switched_off");
+    expect(botSilence({ ...base, switches: [] })).toBe("switched_off");
+  });
+
+  it("needs the switch of every branch of the conversation", () => {
+    const switches = [
+      { branchId: null, enabled: true },
+      { branchId: BRANCH_A, enabled: true },
+    ];
+    expect(botSilence({ ...base, switches, branchIds: [BRANCH_A] })).toBeNull();
+    expect(botSilence({ ...base, switches, branchIds: [BRANCH_A, BRANCH_B] })).toBe("switched_off");
+  });
+
+  it("answers only the test numbers while the list is set", () => {
+    expect(botSilence({ ...base, testPhones: new Set(["972501234567"]) })).toBeNull();
+    expect(botSilence({ ...base, testPhones: new Set(["972509999999"]) })).toBe("not_test_phone");
+  });
+});
+
+describe("testPhonesFrom", () => {
+  it("is null when unset or empty, so everyone may be answered", () => {
+    expect(testPhonesFrom(undefined)).toBeNull();
+    expect(testPhonesFrom(" , ")).toBeNull();
+  });
+
+  it("reads numbers in any common format as WhatsApp ids", () => {
+    expect([...testPhonesFrom("050-123-4567, +972521112222 0539998888")!]).toEqual([
+      "972501234567",
+      "972521112222",
+      "972539998888",
+    ]);
+  });
+
+  it("answers nobody when no number on the list is valid", () => {
+    expect(testPhonesFrom("abc")!.size).toBe(0);
+  });
+});
+
+describe("switchRows", () => {
+  it("lists the global switch first, a missing row as off", () => {
+    expect(
+      switchRows([{ branchId: BRANCH_A, enabled: true }], [
+        { id: BRANCH_A, name: "חיפה" },
+        { id: BRANCH_B, name: "קריית אתא" },
+      ]),
+    ).toEqual([
+      { branchId: null, label: "כל הבוט", enabled: false },
+      { branchId: BRANCH_A, label: "חיפה", enabled: true },
+      { branchId: BRANCH_B, label: "קריית אתא", enabled: false },
+    ]);
+  });
+});

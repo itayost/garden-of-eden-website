@@ -13,6 +13,7 @@ import { typedFrom } from "@/lib/supabase/helpers";
 export const conversationsTable = (db: Db) => typedFrom(db, "wa_conversations");
 export const messagesTable = (db: Db) => typedFrom(db, "wa_messages");
 export const handoffsTable = (db: Db) => typedFrom(db, "wa_handoffs");
+export const botSettingsTable = (db: Db) => typedFrom(db, "wa_bot_settings");
 
 /** wa_mark_handled (migration 20261213170000): true when it applied, false when a message came in since. */
 export function markHandledRpc(
