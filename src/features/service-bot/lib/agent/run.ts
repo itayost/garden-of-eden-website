@@ -18,7 +18,9 @@ import { servedBlocks } from "@/features/weekly-reports/lib/writer/direct";
 import { answerProblems, withLinks } from "../bot/answer-check";
 import { BOT_INSTRUCTIONS } from "./instructions";
 import { botRequest, type BotModel } from "./request";
-import { runTool, type BotContext } from "./tools";
+import { runTool } from "./tools";
+import type { BotContext } from "./tool-result";
+import { contactNote } from "../identify";
 import { parseToolCall, type ToolCall } from "./tools-schema";
 
 type Message = Anthropic.Beta.Messages.BetaMessageParam;
@@ -74,12 +76,13 @@ export async function runAgent(input: AgentInput): Promise<AgentOutcome> {
   let links: string[] = [];
   let rewritten = false;
   const amounts = knownAmounts(context);
+  const note = contactNote(context.people, context.catalog.branches);
 
   for (let call = 0; call < MAX_CALLS; call++) {
     if (Date.now() > input.deadline) return { kind: "failed", why: "out of time" };
     let reply: Anthropic.Beta.Messages.BetaMessage;
     try {
-      reply = await client.beta.messages.create(botRequest(model, messages));
+      reply = await client.beta.messages.create(botRequest(model, messages, note));
     } catch (error) {
       return { kind: "failed", why: `api ${apiErrorLabel(error)}` };
     }

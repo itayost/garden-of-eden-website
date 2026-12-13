@@ -29,6 +29,13 @@ describe("parseToolCall", () => {
     });
   });
 
+  it("reads the registered customer's tools, a blank player as none", () => {
+    expect(parseToolCall("get_my_plan", { player: " נועה " })).toEqual({ name: "get_my_plan", player: "נועה" });
+    expect(parseToolCall("send_renewal_link", { player: "" })).toEqual({ name: "send_renewal_link", player: null });
+    expect(parseToolCall("get_open_slots", {})).toEqual({ name: "get_open_slots" });
+    expect(parseToolCall("send_booking_link", { extra: 1 })).toEqual({ name: "send_booking_link" });
+  });
+
   it("refuses an unknown tool, a missing branch or a missing name", () => {
     expect(parseToolCall("book_slot", {})).toBeNull();
     expect(parseToolCall("get_catalog", { branch: "tel_aviv" })).toBeNull();

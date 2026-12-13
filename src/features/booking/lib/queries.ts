@@ -79,14 +79,19 @@ export interface BookableSlotRow {
   seatsTaken: number;
 }
 
-/** Bookable slots (those with seats) of a branch in a date range, with seats taken. */
+/**
+ * Bookable slots (those with seats) of a branch in a date range, with seats
+ * taken. A failed read is none, unless the caller asks it to throw (the
+ * service bot must not tell a parent there is no room).
+ */
 export async function loadBookableSlots(
   db: SupabaseClient,
   branchId: string,
   from: string,
   to: string,
+  onError: "empty" | "throw" = "empty",
 ): Promise<BookableSlotRow[]> {
-  const { data } = (await typedFrom(db, "daily_schedule_slots")
+  const { data, error } = (await typedFrom(db, "daily_schedule_slots")
     .select(
       "id, schedule_date, start_time, focus_he, location_he, branch_id, max_trainees, trainees:daily_schedule_slot_trainees(cancelled_at)",
     )
@@ -99,7 +104,9 @@ export async function loadBookableSlots(
     data:
       | (Omit<BookableSlotRow, "seatsTaken"> & { trainees: { cancelled_at: string | null }[] | null })[]
       | null;
+    error: { message: string } | null;
   };
+  if (error && onError === "throw") throw new Error(`bookable slots: ${error.message}`);
   return (data ?? []).map(({ trainees, ...slot }) => ({
     ...slot,
     seatsTaken: (trainees ?? []).filter((t) => t.cancelled_at === null).length,
