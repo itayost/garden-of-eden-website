@@ -1,11 +1,11 @@
 import { CalendarDays, Footprints, Infinity as InfinityIcon, Ticket, Users } from "lucide-react";
 import { PosterPlanCard, type PosterPlan } from "./poster/PosterPlanCard";
 import { PosterSection } from "./poster/PosterSection";
+import { SITE_WHATSAPP, STAFF_PHONE } from "@/lib/whatsapp/site-numbers";
 
-const WHATSAPP_PHONE = "972525779446";
 
 function buildWhatsAppUrl(message: string): string {
-  return `https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(message)}`;
+  return `https://wa.me/${SITE_WHATSAPP}?text=${encodeURIComponent(message)}`;
 }
 
 function whatsapp(label: string, message: string): PosterPlan["cta"] {
@@ -71,7 +71,7 @@ export function Services() {
     <PosterSection
       branchLabel="סניף חיפה"
       address="רחוב המלך שלמה 57, חיפה"
-      phoneE164={WHATSAPP_PHONE}
+      phoneE164={STAFF_PHONE}
       phoneDisplay="052-5779446"
       secondaryAction={{
         label: "להרשמה ולפרטים נוספים",

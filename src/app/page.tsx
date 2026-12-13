@@ -73,6 +73,7 @@ export default async function HomePage() {
               highlightedSlug: services.highlightedSlug,
               address: location.address,
               whatsapp: location.whatsapp,
+              phone: location.phone,
               phoneDisplay: location.phoneDisplay,
               notes: services.notes,
             }}

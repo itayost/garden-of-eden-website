@@ -4,6 +4,8 @@
  * Location details are null until Eden supplies them, and the page hides the
  * map and address until then.
  */
+import { SITE_WHATSAPP, STAFF_PHONE } from "@/lib/whatsapp/site-numbers";
+
 export const KIRYAT_ATA_LANDING = {
   path: "/kiryat-ata",
   branchName: "קריית אתא",
@@ -35,7 +37,8 @@ export const KIRYAT_ATA_LANDING = {
     address: "דרך חיפה 18, קריית אתא",
     mapEmbedUrl: "https://www.google.com/maps?q=%D7%93%D7%A8%D7%9A+%D7%97%D7%99%D7%A4%D7%94+18+%D7%A7%D7%A8%D7%99%D7%99%D7%AA+%D7%90%D7%AA%D7%90&output=embed",
     hours: null as string | null,
-    whatsapp: "972525779446",
+    whatsapp: SITE_WHATSAPP,
+    phone: STAFF_PHONE,
     phoneDisplay: "052-577-9446",
   },
   /** FAQ entries whose Haifa answer does not hold here. */

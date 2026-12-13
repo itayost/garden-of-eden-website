@@ -30,7 +30,10 @@ export interface BranchServicesCopy {
   highlightedSlug: string;
   address: string;
   /** Digits only, international form. */
+  /** wa.me digits. */
   whatsapp: string;
+  /** tel: digits. */
+  phone: string;
   phoneDisplay: string;
   /** Branch small print, above the payment and cancellation lines. */
   notes?: readonly string[];
@@ -67,7 +70,7 @@ export function BranchServices({
     <PosterSection
       branchLabel={`סניף ${copy.branchName}`}
       address={copy.address}
-      phoneE164={copy.whatsapp}
+      phoneE164={copy.phone}
       phoneDisplay={copy.phoneDisplay}
       secondaryAction={{
         label: "שאלה בוואטסאפ",

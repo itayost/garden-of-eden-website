@@ -7,6 +7,7 @@ import { MessageCircle, Instagram, ArrowUp, Phone, MapPin } from "lucide-react";
 import { SiTiktok } from "react-icons/si";
 import { useState, useEffect } from "react";
 import { preferredScrollBehavior } from "@/lib/utils/scroll-behavior";
+import { SITE_WHATSAPP } from "@/lib/whatsapp/site-numbers";
 
 const quickLinks = [
   { href: "#", label: "בית" },
@@ -24,7 +25,7 @@ const serviceLinks = [
 
 const socialLinks = [
   {
-    href: "https://wa.me/972525779446",
+    href: `https://wa.me/${SITE_WHATSAPP}`,
     label: "וואטסאפ",
     icon: MessageCircle,
     external: true,

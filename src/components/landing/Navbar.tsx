@@ -7,6 +7,7 @@ import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { preferredScrollBehavior } from "@/lib/utils/scroll-behavior";
+import { SITE_WHATSAPP } from "@/lib/whatsapp/site-numbers";
 
 const navLinks = [
   { label: "בית", href: "#" },
@@ -31,7 +32,7 @@ interface NavbarProps {
 
 export function Navbar({
   otherBranch,
-  ctaHref = "https://wa.me/972525779446",
+  ctaHref = `https://wa.me/${SITE_WHATSAPP}`,
   ctaLabel = "התחילו עכשיו",
   solid = false,
 }: NavbarProps = {}) {
