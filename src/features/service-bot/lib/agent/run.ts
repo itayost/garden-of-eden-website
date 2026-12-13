@@ -1,7 +1,7 @@
 /**
  * One bot turn: the model reads the conversation, may call tools, and ends
  * with an answer, a handoff or a failure. A Messages API loop the server
- * owns: it runs each tool, adds the signup links itself, and checks the
+ * owns: it runs each tool, adds the links tools give itself, and checks the
  * answer (bot/answer-check.ts) before anything goes out. An answer that
  * fails the check is written once more with the problems named; failing
  * again passes the conversation to staff.
@@ -70,7 +70,6 @@ const resultBlock = (use: Anthropic.Beta.Messages.BetaToolUseBlock, result: Tool
 export async function runAgent(input: AgentInput): Promise<AgentOutcome> {
   const { client, model, context } = input;
   let messages: Message[] = [...input.history];
-  let links: string[] = [];
   let rewritten = false;
   let done: ReadonlyMap<string, ToolResult> = new Map();
   const amounts = knownAmounts(context);
@@ -103,7 +102,6 @@ export async function runAgent(input: AgentInput): Promise<AgentOutcome> {
         }
         results = [...results, resultBlock(use, result)];
         if (parsed && !earlier) done = new Map([...done, [callKey(parsed), result]]);
-        if (result.link && !earlier) links = [...links, result.link];
       }
       const handoff = calls.find(({ parsed }) => parsed?.name === "hand_off")?.parsed;
       if (handoff?.name === "hand_off") return { kind: "handoff", ...handoff };
@@ -117,7 +115,7 @@ export async function runAgent(input: AgentInput): Promise<AgentOutcome> {
       .map((block) => block.text)
       .join("\n")
       .trim();
-    const text = withLinks(written, links);
+    const text = withLinks(written, [...done.values()].flatMap((result) => result.link ?? []));
     const problems = answerProblems(text, amounts);
     if (problems.length === 0) return { kind: "answer", text };
     if (rewritten) {

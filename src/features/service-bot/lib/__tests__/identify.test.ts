@@ -49,30 +49,27 @@ const omer: PersonBehind = { profileId: "c2", firstName: "עומר", relation: "
 
 describe("pickPerson", () => {
   it("refuses an unknown number", () => {
-    expect(pickPerson([], "נועה")).toHaveProperty("refusal");
+    expect(typeof pickPerson([], "נועה")).toBe("string");
   });
 
   it("takes the only player on the number without a name", () => {
-    expect(pickPerson([noa], null)).toEqual({ person: noa });
+    expect(pickPerson([noa], null)).toBe(noa);
   });
 
   it("asks which player when several are on the number and no name is given", () => {
-    const pick = pickPerson([noa, omer], null);
-    expect("refusal" in pick && pick.refusal).toContain("נועה, עומר");
+    expect(pickPerson([noa, omer], null)).toContain("נועה, עומר");
   });
 
   it("finds a player by first name, even when given in full", () => {
-    expect(pickPerson([noa, omer], "עומר לוי")).toEqual({ person: omer });
+    expect(pickPerson([noa, omer], "עומר לוי")).toBe(omer);
   });
 
   it("hands off when two players on the number share the name", () => {
-    const pick = pickPerson([noa, { ...omer, firstName: "נועה" }], "נועה");
-    expect("refusal" in pick && pick.refusal).toContain("hand_off");
+    expect(pickPerson([noa, { ...omer, firstName: "נועה" }], "נועה")).toContain("hand_off");
   });
 
   it("refuses a name that is not on the number", () => {
-    const pick = pickPerson([noa, omer], "דני");
-    expect("refusal" in pick && pick.refusal).toContain("אין שחקן בשם הזה");
+    expect(pickPerson([noa, omer], "דני")).toContain("אין שחקן בשם הזה");
   });
 });
 

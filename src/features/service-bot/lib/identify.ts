@@ -6,10 +6,10 @@
  * Pure.
  */
 import { firstWord } from "@/lib/utils/profile";
-import { profilePhone, type PhoneMatches } from "./contacts";
+import { profilePhone, traineesBehind, type PhoneMatches } from "./contacts";
 
 /** "self": the trainee writes from their own number; "child": the number is this trainee's parent's. */
-export type Relation = "self" | "child";
+type Relation = "self" | "child";
 
 export interface PersonBehind {
   readonly profileId: string;
@@ -22,14 +22,11 @@ const NO_NAME = "ללא שם";
 
 /** The trainees behind a number: the trainee first, then the children; one entry per profile. */
 export function peopleBehind(waPhone: string, matches: PhoneMatches): PersonBehind[] {
-  const plus = profilePhone(waPhone);
-  const own = matches.trainees
-    .filter((row) => row.phone === plus)
-    .map((row) => ({ id: row.id, name: row.full_name, relation: "self" as const }));
-  const children = matches.children
-    .filter((row) => row.guardian_phone === plus)
-    .map((row) => ({ id: row.id, name: row.full_name, relation: "child" as const }));
-  const unique = [...own, ...children].filter((row, index, all) => all.findIndex((other) => other.id === row.id) === index);
+  const { trainees, children } = traineesBehind(profilePhone(waPhone), matches);
+  const unique = [
+    ...trainees.map((row) => ({ id: row.id, name: row.full_name, relation: "self" as const })),
+    ...children.map((row) => ({ id: row.id, name: row.full_name, relation: "child" as const })),
+  ].filter((row, index, all) => all.findIndex((other) => other.id === row.id) === index);
   return unique.map((row) => ({
     profileId: row.id,
     firstName: firstWord(row.name) || NO_NAME,
@@ -38,20 +35,18 @@ export function peopleBehind(waPhone: string, matches: PhoneMatches): PersonBehi
   }));
 }
 
-export type PersonPick = { readonly person: PersonBehind } | { readonly refusal: string };
-
-/** The one person a tool call means: by first name, or the only one on the number. */
-export function pickPerson(people: readonly PersonBehind[], name: string | null): PersonPick {
+/** The one person a tool call means (by first name, or the only one on the number), or why not, in words for the model. */
+export function pickPerson(people: readonly PersonBehind[], name: string | null): PersonBehind | string {
   if (people.length === 0) {
-    return { refusal: "המספר הזה לא רשום אצלנו כשחקן או כהורה, ולכן אין גישה לפרטי מנוי. אם זה מספר אחר מזה שרשום, העבר לצוות." };
+    return "המספר הזה לא רשום אצלנו כשחקן או כהורה, ולכן אין גישה לפרטי מנוי. אם זה מספר אחר מזה שרשום, העבר לצוות.";
   }
   const wanted = firstWord(name);
   const matching = wanted === "" ? people : people.filter((person) => person.firstName === wanted);
-  if (matching.length === 1) return { person: matching[0] };
+  if (matching.length === 1) return matching[0];
   const names = people.map((person) => person.firstName).join(", ");
-  if (matching.length === 0) return { refusal: `אין שחקן בשם הזה על המספר הזה. רשומים עליו: ${names}.` };
-  if (wanted !== "") return { refusal: `על המספר הזה רשומים כמה שחקנים בשם ${wanted}. העבר לצוות (hand_off).` };
-  return { refusal: `על המספר הזה רשומים כמה שחקנים (${names}). שאל על מי מדובר, לפי שם פרטי.` };
+  if (matching.length === 0) return `אין שחקן בשם הזה על המספר הזה. רשומים עליו: ${names}.`;
+  if (wanted !== "") return `על המספר הזה רשומים כמה שחקנים בשם ${wanted}. העבר לצוות (hand_off).`;
+  return `על המספר הזה רשומים כמה שחקנים (${names}). שאל על מי מדובר, לפי שם פרטי.`;
 }
 
 /** Whether the person trains at the branch. */

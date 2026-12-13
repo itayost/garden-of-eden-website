@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { typedFrom } from "@/lib/supabase/helpers";
 import { loadBranchIdsByProfile } from "@/features/branches/lib/memberships";
 import type { RosterRowLite } from "@/lib/schedule/booking-rules";
+import type { LoadOptions } from "@/features/plans/lib/queries";
 import { bookableBranchIds } from "./materialize";
 
 /** The first of the trainee's branches that has a bookable band, or null. */
@@ -81,15 +82,15 @@ export interface BookableSlotRow {
 
 /**
  * Bookable slots (those with seats) of a branch in a date range, with seats
- * taken. A failed read is none, unless the caller asks it to throw (the
- * service bot must not tell a parent there is no room).
+ * taken. A failed read is logged and read as none, unless the caller asks it
+ * to throw (the service bot must not tell a parent there is no room).
  */
 export async function loadBookableSlots(
   db: SupabaseClient,
   branchId: string,
   from: string,
   to: string,
-  onError: "empty" | "throw" = "empty",
+  options: LoadOptions = {},
 ): Promise<BookableSlotRow[]> {
   const { data, error } = (await typedFrom(db, "daily_schedule_slots")
     .select(
@@ -106,7 +107,10 @@ export async function loadBookableSlots(
       | null;
     error: { message: string } | null;
   };
-  if (error && onError === "throw") throw new Error(`bookable slots: ${error.message}`);
+  if (error) {
+    if (options.onError === "throw") throw new Error(`loadBookableSlots: ${error.message}`);
+    console.error("loadBookableSlots error:", error);
+  }
   return (data ?? []).map(({ trainees, ...slot }) => ({
     ...slot,
     seatsTaken: (trainees ?? []).filter((t) => t.cancelled_at === null).length,

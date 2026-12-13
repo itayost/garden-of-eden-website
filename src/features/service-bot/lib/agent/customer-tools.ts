@@ -9,16 +9,18 @@
 import "server-only";
 
 import { waitUntil } from "@vercel/functions";
+import { onlinePaymentsOpen } from "@/lib/payments/online-payments";
+import { queueTail } from "@/lib/plans/plan-queue";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { BOOKING_WINDOW_DAYS, WEEKLY_CAP, WEEKLY_CAP_KINDS, bookingClosed } from "@/lib/schedule/booking-rules";
 import { hebrewWeekday } from "@/lib/utils/date";
 import { israelMinutesOfDay } from "@/lib/utils/israel-time";
+import { groupBy } from "@/lib/utils/collections";
 import { addDays, shortDate } from "@/lib/utils/iso-date";
 import { israelToday } from "@/lib/utils/tasks";
 import { PLAN_STATUS_LABELS_HE } from "@/types/plans";
 import { materializeBookableSlots } from "@/features/booking/lib/materialize";
 import { loadBookableSlots } from "@/features/booking/lib/queries";
-import { canAskParentToBuy } from "@/features/plans/lib/can-ask-parent";
 import { loadPlanQueues, type PlanQueueView } from "@/features/plans/lib/queries";
 import { buildRenewalUrl, buildTraineePurchaseUrl } from "@/features/plans/lib/renewal-link";
 import { pickPerson, trainsAt, type PersonBehind } from "../identify";
@@ -33,23 +35,27 @@ const dayLabel = (date: string) => `${hebrewWeekday(date)} ${shortDate(date)}`;
 const staffPlan = (name: string) =>
   refused(`המנוי של ${name} מנוהל אצל הצוות ולא באתר, ואין לך גישה אליו. העבר לצוות (hand_off).`);
 
+/** A plan whose numbers live in Arbox: the one shown or any ahead of today. */
 const arboxPaid = (view: PlanQueueView) => view.plan.paidInArbox || view.queue.ahead.some((entry) => entry.plan.paidInArbox);
 
+const kiryatAtaId = (context: BotContext) => branchIdOf(context.catalog, "kiryat_ata");
+
 /** The one person the call means, at Kiryat Ata, or why not. */
-function kiryatAtaPerson(context: BotContext, player: string | null): { person: PersonBehind } | ToolResult {
+function kiryatAtaPerson(context: BotContext, player: string | null): PersonBehind | ToolResult {
   const pick = pickPerson(context.people, player);
-  if ("refusal" in pick) return refused(pick.refusal);
-  return trainsAt(pick.person, branchIdOf(context.catalog, "kiryat_ata")) ? pick : staffPlan(pick.person.firstName);
+  if (typeof pick === "string") return refused(pick);
+  return trainsAt(pick, kiryatAtaId(context)) ? pick : staffPlan(pick.firstName);
 }
 
-/** The Kiryat Ata branch, when someone on the number trains there; else why not. */
-function kiryatAtaBranch(context: BotContext): { branchId: string } | ToolResult {
-  if (context.people.length === 0) return refused("המספר הזה לא רשום אצלנו כשחקן או כהורה.");
-  const branchId = branchIdOf(context.catalog, "kiryat_ata");
+const isRefusal = (value: PersonBehind | ToolResult): value is ToolResult => "isError" in value;
+
+/** The Kiryat Ata branch id, when someone on the number trains there; else why not. */
+function kiryatAtaBranch(context: BotContext): string | ToolResult {
+  const branchId = kiryatAtaId(context);
   if (!branchId || !context.people.some((person) => trainsAt(person, branchId))) {
     return refused("קביעת אימונים באתר היא לשחקני קריית אתא בלבד. בסניף אחר הקביעה דרך הצוות.");
   }
-  return { branchId };
+  return branchId;
 }
 
 async function planOf(context: BotContext, person: PersonBehind): Promise<PlanQueueView | null> {
@@ -58,9 +64,8 @@ async function planOf(context: BotContext, person: PersonBehind): Promise<PlanQu
 }
 
 async function getMyPlan(context: BotContext, player: string | null): Promise<ToolResult> {
-  const found = kiryatAtaPerson(context, player);
-  if (!("person" in found)) return found;
-  const { person } = found;
+  const person = kiryatAtaPerson(context, player);
+  if (isRefusal(person)) return person;
   const view = await planOf(context, person);
   if (!view) return ok({ player: person.firstName, has_plan: false });
   const { queue } = view;
@@ -85,48 +90,42 @@ async function getMyPlan(context: BotContext, player: string | null): Promise<To
 }
 
 async function getOpenSlots(context: BotContext): Promise<ToolResult> {
-  const branch = kiryatAtaBranch(context);
-  if (!("branchId" in branch)) return branch;
+  const branchId = kiryatAtaBranch(context);
+  if (typeof branchId !== "string") return branchId;
   const today = israelToday();
   const now = { date: today, minutes: israelMinutesOfDay(new Date()) };
   // As the booking page does: the days the nightly job has not projected yet.
-  const projected = await materializeBookableSlots(context.db, branch.branchId, today);
+  const projected = await materializeBookableSlots(context.db, branchId, today);
   if (projected.error) console.error("[service bot] materialize slots:", projected.error);
-  const slots = await loadBookableSlots(context.db, branch.branchId, today, addDays(today, BOOKING_WINDOW_DAYS), "throw");
+  const slots = await loadBookableSlots(context.db, branchId, today, addDays(today, BOOKING_WINDOW_DAYS), { onError: "throw" });
   const open = slots.filter((slot) => slot.max_trainees > slot.seatsTaken && !bookingClosed(slot.schedule_date, slot.start_time, now));
-  const days = [...new Set(open.map((slot) => slot.schedule_date))].map((date) => ({
+  // Slots come in date and time order; each hour as "17:00 (3)", the places left in brackets.
+  const days = [...groupBy(open, (slot) => slot.schedule_date)].map(([date, daySlots]) => ({
     day: dayLabel(date),
-    hours: open
-      .filter((slot) => slot.schedule_date === date)
-      .map((slot) => ({ time: slot.start_time.slice(0, 5), places_left: slot.max_trainees - slot.seatsTaken })),
+    hours: daySlots.map((slot) => `${slot.start_time.slice(0, 5)} (${slot.max_trainees - slot.seatsTaken})`),
   }));
-  return ok({
-    today: dayLabel(today),
-    days_with_free_places: days,
-    note: "כל יום שלא מופיע ברשימה אין בו מקום פנוי. השחקן קובע בעצמו בדף האימונים באתר (send_booking_link).",
-  });
+  return ok({ today: dayLabel(today), days });
 }
 
 function sendBookingLink(context: BotContext): ToolResult {
-  const branch = kiryatAtaBranch(context);
-  if (!("branchId" in branch)) return branch;
+  const branchId = kiryatAtaBranch(context);
+  if (typeof branchId !== "string") return branchId;
   return ok({ added: true }, `${siteUrl()}${BOOKING_PATH}`);
 }
 
 async function sendRenewalLink(context: BotContext, player: string | null): Promise<ToolResult> {
-  const found = kiryatAtaPerson(context, player);
-  if (!("person" in found)) return found;
-  const { person } = found;
+  const person = kiryatAtaPerson(context, player);
+  if (isRefusal(person)) return person;
   if (person.relation !== "child") {
     return refused("קישור קנייה נשלח רק להורה, ממספר ההורה. השחקן יכול לבקש מההורה בכפתור \"בקשה מההורה\" באפליקציה.");
   }
-  const [selling, view] = await Promise.all([
-    canAskParentToBuy(context.db, person.profileId, person.branchIds),
-    planOf(context, person),
-  ]);
+  // canAskParentToBuy()'s rule, from the catalog the turn read: payments open and Kiryat Ata sells.
+  const kiryatAta = kiryatAtaId(context);
+  const selling = onlinePaymentsOpen() && kiryatAta !== null && (context.catalog.catalogs.get(kiryatAta)?.length ?? 0) > 0;
   if (!selling) return refused(`קנייה באתר לא זמינה כרגע עבור ${person.firstName}. העבר לצוות (hand_off).`);
-  // An Arbox-paid queue renews in Arbox, as the reminders and the weekly report leave it.
-  if (view && arboxPaid(view)) return staffPlan(person.firstName);
+  const view = await planOf(context, person);
+  // A queue that ends on an Arbox purchase renews in Arbox, as the reminders leave it (dueReminder).
+  if (view && queueTail(view.queue)?.plan.paidInArbox) return staffPlan(person.firstName);
   // Last, so a refused call spends nothing: the same three a day per trainee as the app's "בקשה מההורה".
   const limit = await checkRateLimit(`purchase-request:${person.profileId}`, "purchase_request");
   waitUntil(limit.pending);

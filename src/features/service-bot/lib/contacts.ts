@@ -34,7 +34,8 @@ export interface PhoneMatches {
 /** The numbers to look up for a WhatsApp id: as profiles store them, and as leads do. */
 export const profilePhone = (waPhone: string) => `+${waPhone}`;
 
-const traineesBehind = (plus: string, matches: PhoneMatches) => ({
+/** The trainees whose login phone is the number, and the children who list it as the parent's. */
+export const traineesBehind = (plus: string, matches: PhoneMatches) => ({
   trainees: matches.trainees.filter((row) => row.phone === plus),
   children: matches.children.filter((row) => row.guardian_phone === plus),
 });

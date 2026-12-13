@@ -58,7 +58,7 @@ export const BOT_TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
   ),
   tool(
     "get_open_slots",
-    "The Kiryat Ata training hours with free places in the coming 14 days, for a registered Kiryat Ata customer. Players book them themselves on the site.",
+    "The Kiryat Ata training hours with free places in the coming 14 days, for a registered Kiryat Ata customer: each day with room, each hour as \"17:00 (3)\" with the places left. A day not listed has no room. Players book them themselves on the site (send_booking_link).",
     {},
   ),
   tool(

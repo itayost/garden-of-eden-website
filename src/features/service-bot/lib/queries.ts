@@ -240,10 +240,13 @@ export async function loadBotContact(
   db: Db,
   conversation: BotConversationRead,
 ): Promise<{ branchIds: string[]; people: PersonBehind[] }> {
-  const matches = await loadPhoneMatches(db, [conversation.phone]);
+  const people = peopleBehind(conversation.phone, await loadPhoneMatches(db, [conversation.phone]));
   return {
-    branchIds: conversationBranches(matchedBranches(conversation.phone, matches), conversation.storedBranchId),
-    people: peopleBehind(conversation.phone, matches),
+    branchIds: conversationBranches(
+      people.flatMap((person) => person.branchIds),
+      conversation.storedBranchId,
+    ),
+    people,
   };
 }
 
