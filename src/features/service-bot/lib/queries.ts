@@ -216,27 +216,34 @@ export interface BotConversationRead {
   readonly mode: ConversationMode;
   readonly storedBranchId: string | null;
   readonly lastMessageId: string | null;
-  /** The trainees' branches behind the number, else the stored one. */
-  readonly branchIds: readonly string[];
-  readonly knownCustomer: boolean;
 }
 
-/** One conversation as the bot needs it, or null when it is gone. */
+/** One conversation's row as the bot needs it, or null when it is gone. */
 export async function loadBotConversation(db: Db, conversationId: string): Promise<BotConversationRead | null> {
-  const record = must<ConversationRecord | null>(
+  const record = must<Pick<ConversationRecord, "id" | "phone" | "mode" | "branch_id" | "last_message_id"> | null>(
     "wa_conversations",
-    await conversationsTable(db).select(CONVERSATION_COLUMNS).eq("id", conversationId).maybeSingle(),
+    await conversationsTable(db).select("id, phone, mode, branch_id, last_message_id").eq("id", conversationId).maybeSingle(),
   );
-  if (!record) return null;
-  const matches = await loadPhoneMatches(db, [record.phone]);
+  return record
+    ? {
+        id: record.id,
+        phone: record.phone,
+        mode: record.mode,
+        storedBranchId: record.branch_id,
+        lastMessageId: record.last_message_id,
+      }
+    : null;
+}
+
+/** Who writes from a number: the conversation's branches (the trainees', else the stored one) and whether it is a customer. */
+export async function loadBotContact(
+  db: Db,
+  conversation: BotConversationRead,
+): Promise<{ branchIds: string[]; knownCustomer: boolean }> {
+  const matches = await loadPhoneMatches(db, [conversation.phone]);
   return {
-    id: record.id,
-    phone: record.phone,
-    mode: record.mode,
-    storedBranchId: record.branch_id,
-    lastMessageId: record.last_message_id,
-    branchIds: conversationBranches(matchedBranches(record.phone, matches), record.branch_id),
-    knownCustomer: isKnownCustomer(record.phone, matches),
+    branchIds: conversationBranches(matchedBranches(conversation.phone, matches), conversation.storedBranchId),
+    knownCustomer: isKnownCustomer(conversation.phone, matches),
   };
 }
 

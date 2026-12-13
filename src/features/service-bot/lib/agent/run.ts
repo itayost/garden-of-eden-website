@@ -13,6 +13,8 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import type { LandingBranchKey } from "@/lib/branches/landing-branches";
 import { shekelAmounts, shownBlurb } from "@/lib/plans/blurb";
+import { apiErrorLabel } from "@/features/weekly-reports/lib/writer/client";
+import { servedBlocks } from "@/features/weekly-reports/lib/writer/direct";
 import { answerProblems, withLinks } from "../bot/answer-check";
 import { BOT_INSTRUCTIONS } from "./instructions";
 import { botRequest, type BotModel } from "./request";
@@ -20,7 +22,6 @@ import { runTool, type BotContext } from "./tools";
 import { parseToolCall, type ToolCall } from "./tools-schema";
 
 type Message = Anthropic.Beta.Messages.BetaMessageParam;
-type Block = Anthropic.Beta.Messages.BetaContentBlock;
 
 export type AgentOutcome =
   | { readonly kind: "answer"; readonly text: string }
@@ -39,16 +40,6 @@ export interface AgentInput {
   readonly deadline: number;
 }
 
-/** The blocks after the last fallback switch: what the model that answered wrote. */
-function servedBlocks(content: readonly Block[]): Block[] {
-  return content.slice(content.findLastIndex((block) => block.type === "fallback") + 1);
-}
-
-function failureOf(error: unknown): string {
-  if (error instanceof Anthropic.APIError) return `api ${error.status ?? "no status"} ${error.type ?? "no type"}`;
-  return error instanceof Error ? error.name : typeof error;
-}
-
 const INSTRUCTION_AMOUNTS = shekelAmounts(BOT_INSTRUCTIONS);
 
 /** The amounts an answer may name: catalog prices, amounts in the plans' own words, and the knowledge's. */
@@ -61,13 +52,13 @@ function knownAmounts(context: BotContext): number[] {
   ];
 }
 
-/** Runs one tool call; a call that did not parse (or a stray hand_off) is refused to the model. */
+/** Runs one tool call; a call that did not parse is refused to the model. */
 async function toolResult(
   context: BotContext,
   use: Anthropic.Beta.Messages.BetaToolUseBlock,
-  parsed: ToolCall | null,
+  parsed: Exclude<ToolCall, { name: "hand_off" }> | null,
 ): Promise<{ block: Anthropic.Beta.Messages.BetaToolResultBlockParam; link: string | null }> {
-  if (!parsed || parsed.name === "hand_off") {
+  if (!parsed) {
     return { block: { type: "tool_result", tool_use_id: use.id, content: "קריאה לא תקינה", is_error: true }, link: null };
   }
   const result = await runTool(context, parsed);
@@ -82,6 +73,7 @@ export async function runAgent(input: AgentInput): Promise<AgentOutcome> {
   let messages: Message[] = [...input.history];
   let links: string[] = [];
   let rewritten = false;
+  const amounts = knownAmounts(context);
 
   for (let call = 0; call < MAX_CALLS; call++) {
     if (Date.now() > input.deadline) return { kind: "failed", why: "out of time" };
@@ -89,7 +81,7 @@ export async function runAgent(input: AgentInput): Promise<AgentOutcome> {
     try {
       reply = await client.beta.messages.create(botRequest(model, messages));
     } catch (error) {
-      return { kind: "failed", why: failureOf(error) };
+      return { kind: "failed", why: `api ${apiErrorLabel(error)}` };
     }
     if (reply.stop_reason === "refusal") return { kind: "failed", why: "refusal" };
     if (reply.stop_reason === "max_tokens") return { kind: "failed", why: "max_tokens" };
@@ -123,7 +115,7 @@ export async function runAgent(input: AgentInput): Promise<AgentOutcome> {
       .join("\n")
       .trim();
     const text = withLinks(written, links);
-    const problems = answerProblems(text, knownAmounts(context));
+    const problems = answerProblems(text, amounts);
     if (problems.length === 0) return { kind: "answer", text };
     if (rewritten) {
       return { kind: "handoff", reason: "תשובת הבוט לא עברה בדיקה", summary: problems.join("; "), branch: null };

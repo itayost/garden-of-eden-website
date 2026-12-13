@@ -24,3 +24,18 @@ export function markHandledRpc(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return (db as any).rpc("wa_mark_handled", args);
 }
+
+/** wa_open_handoff (migration 20261213170000): true when it applied, false when a message came in or staff took over. */
+export function openHandoffRpc(
+  db: Db,
+  args: {
+    p_conversation_id: string;
+    p_answered_message_id: string | null;
+    p_reason: string;
+    p_summary: string;
+    p_branch_id: string | null;
+  },
+): PromiseLike<{ data: boolean | null; error: { message: string } | null }> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (db as any).rpc("wa_open_handoff", args);
+}

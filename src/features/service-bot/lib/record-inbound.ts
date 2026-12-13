@@ -61,16 +61,16 @@ async function recordOne(db: Db, message: InboundMessage): Promise<string | null
 }
 
 export async function recordInbound(db: Db, messages: readonly InboundMessage[]): Promise<string[]> {
-  let fresh: readonly string[] = [];
+  let fresh: string[] = [];
   // One at a time: two messages of one phone in a payload share a conversation row.
   for (const message of messages) {
     try {
       const conversationId = await recordOne(db, message);
-      if (conversationId && !fresh.includes(conversationId)) fresh = [...fresh, conversationId];
+      if (conversationId) fresh = [...fresh, conversationId];
     } catch (error) {
       if (!(error instanceof RefusedData)) throw error;
       console.error("[WhatsApp Webhook] message skipped, the database refused it:", message.waMessageId, error.message);
     }
   }
-  return [...fresh];
+  return [...new Set(fresh)];
 }

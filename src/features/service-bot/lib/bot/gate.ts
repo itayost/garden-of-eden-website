@@ -32,9 +32,9 @@ export function switchRows(
   ];
 }
 
-export type BotSilence = "staff_mode" | "switched_off" | "not_test_phone";
+type BotSilence = "staff_mode" | "switched_off" | "not_test_phone";
 
-export function switchOn(switches: readonly BotSwitch[], branchId: string | null): boolean {
+function switchOn(switches: readonly BotSwitch[], branchId: string | null): boolean {
   return switches.some((row) => row.branchId === branchId && row.enabled);
 }
 

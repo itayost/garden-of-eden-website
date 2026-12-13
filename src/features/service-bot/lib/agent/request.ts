@@ -2,16 +2,19 @@
  * The service bot's request: model, instructions, tools and history. Pure but
  * for reading SERVICE_BOT_MODEL.
  *
- * Thinking is left adaptive and the effort low: a short chat answer. These
+ * The instructions and tools are cached, and so is the conversation so far,
+ * for the next call of the same turn. Thinking is left adaptive and the
+ * effort low: a short chat answer. These
  * models refuse a forced tool choice, so the tools are `auto` and strict.
  * Sonnet declines through server-side fallbacks to its default fallback;
  * Haiku has none, so its request goes without them.
  */
 import type Anthropic from "@anthropic-ai/sdk";
+import { FALLBACK_BETA } from "@/features/weekly-reports/lib/writer/direct";
 import { BOT_INSTRUCTIONS } from "./instructions";
 import { BOT_TOOLS } from "./tools-schema";
 
-export const BOT_MODELS = ["claude-sonnet-5-5", "claude-haiku-5-5"] as const;
+const BOT_MODELS = ["claude-sonnet-5-5", "claude-haiku-5-5"] as const;
 
 export type BotModel = (typeof BOT_MODELS)[number];
 
@@ -19,8 +22,6 @@ const DEFAULT_BOT_MODEL: BotModel = "claude-sonnet-5-5";
 
 /** Room for the thinking and a short answer or a tool call. */
 const MAX_TOKENS = 4096;
-
-const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
 /** SERVICE_BOT_MODEL when it names one of BOT_MODELS, else Sonnet 5.5. */
 export function botModel(): BotModel {
@@ -40,6 +41,8 @@ export function botRequest(
     tool_choice: { type: "auto" },
     output_config: { effort: "low" },
     messages: [...messages],
+    // Beside the instructions' breakpoint: each call of a turn's tool loop reads the one before from the cache.
+    cache_control: { type: "ephemeral" },
     ...(model === "claude-sonnet-5-5" ? { betas: [FALLBACK_BETA], fallbacks: "default" as const } : {}),
   };
 }

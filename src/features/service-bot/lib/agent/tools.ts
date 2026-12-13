@@ -15,24 +15,17 @@ import { onlinePaymentsOpen } from "@/lib/payments/online-payments";
 import { shownBlurb } from "@/lib/plans/blurb";
 import { validityLabel } from "@/lib/plans/validity";
 import type { JoinCatalog } from "@/features/enrollment/lib/catalog";
+import type { BotConversationRead } from "../queries";
 import { conversationsTable } from "../tables";
 import type { ToolCall } from "./tools-schema";
 
 /** The leads tab the bot's leads go to, made the first time. */
-export const BOT_LEAD_TAB_NAME = "וואטסאפ";
-
-export interface BotConversation {
-  readonly id: string;
-  /** WhatsApp id, 972XXXXXXXXX, as leads store it. */
-  readonly phone: string;
-  readonly storedBranchId: string | null;
-  /** A trainee or a parent of one: not a lead. */
-  readonly knownCustomer: boolean;
-}
+const BOT_LEAD_TAB_NAME = "וואטסאפ";
 
 export interface BotContext {
   readonly db: Db;
-  readonly conversation: BotConversation;
+  /** The phone is the WhatsApp id, 972XXXXXXXXX, as leads store it. */
+  readonly conversation: Pick<BotConversationRead, "id" | "phone" | "storedBranchId"> & { readonly knownCustomer: boolean };
   readonly catalog: JoinCatalog;
 }
 
@@ -54,11 +47,13 @@ function siteUrl(): string {
   return (process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://www.edengarden.co.il").replace(/\/+$/, "");
 }
 
-const branchIdOf = (context: BotContext, key: LandingBranchKey) =>
-  context.catalog.branches.find((branch) => branch.key === key)?.id ?? null;
+/** A landing branch's row id, from the catalog the turn read. */
+export function branchIdOf(catalog: JoinCatalog, key: LandingBranchKey | null): string | null {
+  return key ? (catalog.branches.find((branch) => branch.key === key)?.id ?? null) : null;
+}
 
 const productsOf = (context: BotContext, key: LandingBranchKey) => {
-  const branchId = branchIdOf(context, key);
+  const branchId = branchIdOf(context.catalog, key);
   return branchId ? (context.catalog.catalogs.get(branchId) ?? []) : [];
 };
 
@@ -118,7 +113,7 @@ async function createLead(context: BotContext, call: Extract<ToolCall, { name: "
   if (error?.code === "23505") return ok({ recorded: false, already_known: true });
   if (error) throw new Error(`lead insert: ${error.message}`);
 
-  const branchId = branchIdOf(context, call.branch);
+  const branchId = branchIdOf(context.catalog, call.branch);
   if (branchId && !conversation.storedBranchId) {
     const { error: branchError } = await conversationsTable(db).update({ branch_id: branchId }).eq("id", conversation.id).is("branch_id", null);
     if (branchError) console.error("[service bot] storing the lead's branch failed:", branchError.message);

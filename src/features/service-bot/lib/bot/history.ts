@@ -1,6 +1,8 @@
 /**
- * The conversation as the bot reads it: the messages of the last 24 hours,
- * at most the newest 20, as user and assistant turns. Pure.
+ * The conversation as the bot reads it, as user and assistant turns. Pure.
+ * The read (bot/respond.ts) takes the messages of the last HISTORY_HOURS,
+ * at most the newest HISTORY_LIMIT, newest first, as both functions here
+ * take them.
  *
  * A customer message is a user turn; a bot or staff message an assistant
  * turn, staff ones marked as the staff's. Turns of one side in a row are
@@ -28,12 +30,8 @@ function turnOf(message: StoredMessage): Turn {
   return { role: "assistant", content: message.author === "staff" ? `(הצוות כתב) ${text}` : text };
 }
 
-export function botHistory(messages: readonly StoredMessage[], now: Date): Anthropic.Beta.Messages.BetaMessageParam[] {
-  const since = now.getTime() - HISTORY_HOURS * 60 * 60 * 1000;
-  const recent = messages
-    .filter((message) => new Date(message.sentAt).getTime() >= since)
-    .toSorted((a, b) => (a.sentAt < b.sentAt ? -1 : a.sentAt > b.sentAt ? 1 : 0))
-    .slice(-HISTORY_LIMIT);
+export function botHistory(newestFirst: readonly StoredMessage[]): Anthropic.Beta.Messages.BetaMessageParam[] {
+  const recent = newestFirst.toReversed();
   const firstCustomer = recent.findIndex((message) => message.author === "customer");
   if (firstCustomer < 0) return [];
   return recent.slice(firstCustomer).map(turnOf).reduce<Turn[]>((turns, turn) => {

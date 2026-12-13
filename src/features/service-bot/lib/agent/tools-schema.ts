@@ -4,9 +4,13 @@
  * model only asks. Pure.
  */
 import type Anthropic from "@anthropic-ai/sdk";
-import type { LandingBranchKey } from "@/lib/branches/landing-branches";
+import { LANDING_BRANCHES, landingBranchByKey, type LandingBranchKey } from "@/lib/branches/landing-branches";
 
-const BRANCH = { type: "string", enum: ["haifa", "kiryat_ata"], description: "haifa = חיפה, kiryat_ata = קריית אתא" };
+const BRANCH = {
+  type: "string",
+  enum: LANDING_BRANCHES.map((branch) => branch.key),
+  description: LANDING_BRANCHES.map((branch) => `${branch.key} = ${branch.nameHe}`).join(", "),
+};
 const nullable = (schema: Record<string, unknown>) => ({ anyOf: [schema, { type: "null" }] });
 
 function tool(
@@ -63,7 +67,7 @@ export type ToolCall =
 type Json = Record<string, unknown>;
 
 const branchOf = (value: unknown): LandingBranchKey | null =>
-  value === "haifa" || value === "kiryat_ata" ? value : null;
+  typeof value === "string" ? (landingBranchByKey(value)?.key ?? null) : null;
 const textOf = (value: unknown): string | null => (typeof value === "string" && value.trim() !== "" ? value.trim() : null);
 
 /** A tool call the server may run, or null for an unknown tool or arguments that do not fit. */

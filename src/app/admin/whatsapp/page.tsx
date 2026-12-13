@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { Db } from "@/lib/supabase/must-read";
+import { anthropicConfigured } from "@/features/weekly-reports/lib/writer/client";
 import { cn } from "@/lib/utils";
 import { isValidUUID } from "@/lib/validations/common";
 import { staffReplyTemplateConfigured } from "@/lib/whatsapp/plan-templates";
@@ -38,12 +40,12 @@ export default async function WhatsAppInboxPage({ searchParams }: PageProps) {
   const now = new Date();
   // Read before the data, so a change while the page reads is caught by the next poll.
   const version = await loadInboxVersion(db);
-  const [rows, thread] = await Promise.all([
+  const [rows, thread, switches] = await Promise.all([
     loadInbox(db, staff),
     conversationId ? loadThread(db, staff, conversationId, now) : Promise.resolve(null),
+    staff.role === "admin" ? botSwitchCard(db) : Promise.resolve(null),
   ]);
   const callbackReady = staffReplyTemplateConfigured();
-  const switches = staff.role === "admin" ? await botSwitchCard(db) : null;
 
   return (
     <div className="space-y-4">
@@ -70,10 +72,10 @@ export default async function WhatsAppInboxPage({ searchParams }: PageProps) {
 }
 
 /** The bot's switches for Admins, with what keeps it silent besides them. */
-async function botSwitchCard(db: ReturnType<typeof createAdminClient>) {
+async function botSwitchCard(db: Db) {
   const [switches, branches] = await Promise.all([loadBotSwitches(db), loadActiveBranches(db)]);
   const notes = [
-    ...(process.env.ANTHROPIC_API_KEY?.trim() ? [] : ["חסר ANTHROPIC_API_KEY, ולכן הבוט לא עונה לאף אחד."]),
+    ...(anthropicConfigured() ? [] : ["חסר ANTHROPIC_API_KEY, ולכן הבוט לא עונה לאף אחד."]),
     ...(testPhonesFrom(process.env.WHATSAPP_BOT_TEST_PHONES) ? ["מצב בדיקה: הבוט עונה רק למספרים שב-WHATSAPP_BOT_TEST_PHONES."] : []),
     "שיחה של סניף עונה רק כשגם המתג הכללי וגם מתג הסניף דלוקים.",
   ];

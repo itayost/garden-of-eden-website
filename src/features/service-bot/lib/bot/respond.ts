@@ -10,9 +10,11 @@
  * goes to staff. A message with no words gets a fixed reply. Otherwise the
  * model answers (agent/run.ts), hands off, or fails, which hands off too.
  *
- * A handoff opens a wa_handoffs row, puts the conversation in staff mode and
- * sends the fixed handoff text; the conversation then waits on the staff
- * screen and board until someone marks it handled.
+ * A handoff (wa_open_handoff, one transaction that applies only while the
+ * conversation is as the run found it) opens a wa_handoffs row and puts the
+ * conversation in staff mode; the fixed handoff text is then sent, and the
+ * conversation waits on the staff screen and board until someone marks it
+ * handled.
  */
 import "server-only";
 
@@ -20,15 +22,21 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { mustRead, type Db } from "@/lib/supabase/must-read";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { sendTextMessage } from "@/lib/whatsapp/client";
-import type { WhatsAppResult } from "@/lib/whatsapp/api";
-import type { LandingBranchKey } from "@/lib/branches/landing-branches";
 import { readJoinCatalog, type JoinCatalog } from "@/features/enrollment/lib/catalog";
 import { anthropicClient, type ClientLimits } from "@/features/weekly-reports/lib/writer/client";
 import { BOT_FAILURE_TEXT, BOT_HANDOFF_TEXT, BOT_NON_TEXT_TEXT, BOT_OPENING_TEXT } from "../../../../../content/service-bot";
-import { loadActiveBranches, loadBotConversation, loadBotSwitches, type BotConversationRead } from "../queries";
-import { conversationsTable, handoffsTable, messagesTable } from "../tables";
-import { runAgent } from "../agent/run";
+import { recordOutgoing, sendSafely } from "../outgoing";
+import {
+  loadActiveBranches,
+  loadBotContact,
+  loadBotConversation,
+  loadBotSwitches,
+  type BotConversationRead,
+} from "../queries";
+import { conversationsTable, messagesTable, openHandoffRpc } from "../tables";
+import { runAgent, type AgentOutcome } from "../agent/run";
 import { botModel } from "../agent/request";
+import { branchIdOf } from "../agent/tools";
 import { botSilence, testPhonesFrom } from "./gate";
 import { botHistory, HISTORY_HOURS, HISTORY_LIMIT, unansweredHasText, type StoredMessage } from "./history";
 
@@ -42,16 +50,28 @@ const must = mustRead("service bot");
 const BOT_LIMITS: ClientLimits = { timeoutMs: 20_000, maxRetries: 1 };
 const RUN_BUDGET_MS = 60_000;
 
-const FAILED_TURN = {
-  reason: "תקלה בבוט",
-  summary: "הבוט לא הצליח לענות על ההודעה האחרונה.",
-  branchId: null,
-  text: BOT_FAILURE_TEXT,
-} as const;
+interface Handoff {
+  readonly reason: string;
+  readonly summary: string;
+  readonly branchId: string | null;
+  readonly text: string;
+}
+
+/** What the run does: send a text, or hand the conversation to staff. */
+type Step = { readonly send: string } | { readonly handoff: Handoff };
+
+const FAILED_TURN: Step = {
+  handoff: {
+    reason: "תקלה בבוט",
+    summary: "הבוט לא הצליח לענות על ההודעה האחרונה.",
+    branchId: null,
+    text: BOT_FAILURE_TEXT,
+  },
+};
 
 /** The last day's messages, newest first, at most as many as the bot reads. */
-async function readRecentMessages(db: Db, conversationId: string, now: Date): Promise<StoredMessage[]> {
-  const since = new Date(now.getTime() - HISTORY_HOURS * 60 * 60 * 1000).toISOString();
+async function readRecentMessages(db: Db, conversationId: string): Promise<StoredMessage[]> {
+  const since = new Date(Date.now() - HISTORY_HOURS * 60 * 60 * 1000).toISOString();
   const rows = must<{ author: StoredMessage["author"]; kind: string; body: string | null; sent_at: string }[]>(
     "wa_messages recent",
     await messagesTable(db)
@@ -82,74 +102,76 @@ async function stillCurrent(db: Db, conversation: BotConversationRead): Promise<
 }
 
 async function sendAndRecord(db: Db, conversation: BotConversationRead, text: string): Promise<void> {
-  const body = Array.from(text).slice(0, 4096).join("");
-  let sent: WhatsAppResult;
-  try {
-    sent = await sendTextMessage(conversation.phone, body);
-  } catch (error) {
-    sent = { success: false, error: error instanceof Error ? error.message : String(error) };
-  }
+  const sent = await sendSafely(() => sendTextMessage(conversation.phone, text));
   if (!sent.success) {
     console.error("[service bot] send failed:", sent.error);
     return;
   }
-  const { error } = await messagesTable(db).insert({
-    conversation_id: conversation.id,
-    wa_message_id: sent.messageId ?? null,
+  const error = await recordOutgoing(db, {
+    conversationId: conversation.id,
+    sent,
     author: "bot",
+    staffId: null,
     kind: "text",
-    body,
-    sent_at: new Date().toISOString(),
+    body: text,
   });
-  if (error) console.error("[service bot] storing a sent answer failed:", error.message);
+  if (error) console.error("[service bot] storing a sent answer failed:", error);
 }
 
-async function handOff(
-  db: Db,
-  conversation: BotConversationRead,
-  handoff: { reason: string; summary: string; branchId: string | null; text: string },
-): Promise<void> {
-  const { error } = await handoffsTable(db).insert({
-    conversation_id: conversation.id,
-    reason: handoff.reason,
-    summary: handoff.summary || null,
+/** Does the step, only while the conversation is as the run found it. */
+async function take(db: Db, conversation: BotConversationRead, step: Step): Promise<void> {
+  if ("send" in step) {
+    if (await stillCurrent(db, conversation)) await sendAndRecord(db, conversation, step.send);
+    return;
+  }
+  const { data: applied, error } = await openHandoffRpc(db, {
+    p_conversation_id: conversation.id,
+    p_answered_message_id: conversation.lastMessageId,
+    p_reason: step.handoff.reason,
+    p_summary: step.handoff.summary,
+    p_branch_id: step.handoff.branchId,
   });
-  // One open handoff per conversation: an open one already does the job.
-  if (error && error.code !== "23505") throw new Error(`wa_handoffs insert: ${error.message}`);
-  const { error: modeError } = await conversationsTable(db)
-    .update({
-      mode: "staff",
-      updated_at: new Date().toISOString(),
-      ...(handoff.branchId && !conversation.storedBranchId ? { branch_id: handoff.branchId } : {}),
-    })
-    .eq("id", conversation.id);
-  if (modeError) throw new Error(`wa_conversations staff mode: ${modeError.message}`);
-  await sendAndRecord(db, conversation, handoff.text);
+  if (error) throw new Error(`wa_open_handoff: ${error.message}`);
+  if (applied) await sendAndRecord(db, conversation, step.handoff.text);
 }
 
-async function answer(db: Db, conversationId: string): Promise<void> {
+function stepOf(outcome: AgentOutcome, catalog: JoinCatalog, greeted: boolean): Step {
+  if (outcome.kind === "answer") {
+    return { send: greeted ? outcome.text : `${BOT_OPENING_TEXT}\n\n${outcome.text}` };
+  }
+  if (outcome.kind === "handoff") {
+    return {
+      handoff: {
+        reason: outcome.reason,
+        summary: outcome.summary,
+        branchId: branchIdOf(catalog, outcome.branch),
+        text: BOT_HANDOFF_TEXT,
+      },
+    };
+  }
+  console.error("[service bot] no answer:", outcome.why);
+  return FAILED_TURN;
+}
+
+/** What the run should do with the conversation, or null to stay silent. */
+async function decide(db: Db, conversation: BotConversationRead, started: number): Promise<Step | null> {
   const client = anthropicClient(BOT_LIMITS);
-  if (!client) return;
-  const started = Date.now();
-  const [conversation, switches, activeBranches] = await Promise.all([
-    loadBotConversation(db, conversationId),
-    loadBotSwitches(db),
-    loadActiveBranches(db),
-  ]);
-  if (!conversation) return;
-  const silence = botSilence({
+  if (!client) return null;
+
+  const gate = {
     mode: conversation.mode,
     phone: conversation.phone,
-    branchIds: conversation.branchIds,
-    activeBranchIds: activeBranches.map((branch) => branch.id),
-    switches,
+    switches: await loadBotSwitches(db),
     testPhones: testPhonesFrom(process.env.WHATSAPP_BOT_TEST_PHONES),
-  });
-  if (silence) return;
+  };
+  // The checks that need no branch first, so a silent bot reads no phone matches.
+  if (botSilence({ ...gate, branchIds: [], activeBranchIds: [] })) return null;
+  const [contact, activeBranches] = await Promise.all([loadBotContact(db, conversation), loadActiveBranches(db)]);
+  const activeBranchIds = activeBranches.map((branch) => branch.id);
+  if (botSilence({ ...gate, branchIds: contact.branchIds, activeBranchIds })) return null;
 
-  const now = new Date();
   const [recent, catalog, greeted] = await Promise.all([
-    readRecentMessages(db, conversation.id, now),
+    readRecentMessages(db, conversation.id),
     // A failed read is not "nothing on sale": the turn hands off instead.
     readJoinCatalog().catch((error: unknown): JoinCatalog | null => {
       console.error("[service bot] catalog read failed:", error instanceof Error ? error.message : error);
@@ -157,59 +179,35 @@ async function answer(db: Db, conversationId: string): Promise<void> {
     }),
     hasBotMessage(db, conversation.id),
   ]);
-  const latest = recent[0];
   // Already answered, by staff or by an earlier run.
-  if (!latest || latest.author !== "customer") return;
+  if (recent[0]?.author !== "customer") return null;
 
   const limit = await checkRateLimit(`service-bot:${conversation.phone}`, "service_bot");
   if (limit.rateLimited) {
-    if (!(await stillCurrent(db, conversation))) return;
-    await handOff(db, conversation, { reason: "יותר מ-30 הודעות בשעה", summary: "", branchId: null, text: BOT_HANDOFF_TEXT });
-    return;
+    return { handoff: { reason: "יותר מ-30 הודעות בשעה", summary: "", branchId: null, text: BOT_HANDOFF_TEXT } };
   }
-  if (!unansweredHasText(recent)) {
-    if (await stillCurrent(db, conversation)) await sendAndRecord(db, conversation, BOT_NON_TEXT_TEXT);
-    return;
-  }
-  if (!catalog) {
-    if (await stillCurrent(db, conversation)) await handOff(db, conversation, FAILED_TURN);
-    return;
-  }
+  if (!unansweredHasText(recent)) return { send: BOT_NON_TEXT_TEXT };
+  if (!catalog) return FAILED_TURN;
 
   const outcome = await runAgent({
     client,
     model: botModel(),
-    history: botHistory(recent, now),
-    context: {
-      db,
-      conversation: {
-        id: conversation.id,
-        phone: conversation.phone,
-        storedBranchId: conversation.storedBranchId,
-        knownCustomer: conversation.knownCustomer,
-      },
-      catalog,
-    },
+    history: botHistory(recent),
+    context: { db, conversation: { ...conversation, knownCustomer: contact.knownCustomer }, catalog },
     deadline: started + RUN_BUDGET_MS,
   });
-  if (!(await stillCurrent(db, conversation))) return;
-
-  const branchIdOf = (key: LandingBranchKey | null) =>
-    key ? (catalog.branches.find((branch) => branch.key === key)?.id ?? null) : null;
-  if (outcome.kind === "answer") {
-    await sendAndRecord(db, conversation, greeted ? outcome.text : `${BOT_OPENING_TEXT}\n\n${outcome.text}`);
-  } else if (outcome.kind === "handoff") {
-    await handOff(db, conversation, { ...outcome, branchId: branchIdOf(outcome.branch), text: BOT_HANDOFF_TEXT });
-  } else {
-    console.error("[service bot] no answer:", outcome.why);
-    await handOff(db, conversation, FAILED_TURN);
-  }
+  return stepOf(outcome, catalog, greeted);
 }
 
 /** Answers one conversation; never throws, so one failure cannot touch the webhook. */
 export async function answerConversation(conversationId: string): Promise<void> {
   try {
-    await answer(createAdminClient(), conversationId);
+    const started = Date.now();
+    const db = createAdminClient();
+    const conversation = await loadBotConversation(db, conversationId);
+    if (!conversation) return;
+    const step = await decide(db, conversation, started);
+    if (step) await take(db, conversation, step);
   } catch (error) {
     console.error("[service bot] run failed:", error instanceof Error ? error.message : error);
   }
