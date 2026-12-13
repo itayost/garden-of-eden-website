@@ -154,19 +154,6 @@ const weeklyRewriteLimiter = redis
   : null;
 
 /**
- * The online track's "השבוע מוכן" WhatsApp: 2 a day per trainee, so a double
- * click or a second coach does not send the paid template twice.
- */
-const weekReadyLimiter = redis
-  ? new Ratelimit({
-      redis,
-      limiter: Ratelimit.slidingWindow(2, "24 h"),
-      prefix: "goe:week-ready",
-      analytics: true,
-    })
-  : null;
-
-/**
  * General rate limiter: 100 requests per minute
  * Used for standard API endpoints
  */
@@ -209,7 +196,6 @@ const LIMITERS = {
   purchase_request: purchaseRequestLimiter,
   arbox_sync: arboxSyncLimiter,
   weekly_rewrite: weeklyRewriteLimiter,
-  week_ready: weekReadyLimiter,
   general: generalLimiter,
 } as const;
 
