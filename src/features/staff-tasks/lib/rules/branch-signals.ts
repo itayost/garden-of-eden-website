@@ -11,6 +11,7 @@ import type { StaffTask, TaskIcon, TaskItem, TaskSection, TaskTone } from "../ty
  */
 
 export const BRANCH_SIGNAL_KEYS = [
+  "whatsapp_waiting",
   "absent_players",
   "ending_without_call",
   "unsigned_agreements",
@@ -66,6 +67,18 @@ export const traineeHref = (profileId: string) => `/admin/users/${profileId}`;
 export const ago = (days: number) => (days <= 0 ? "מהיום" : days === 1 ? "מאתמול" : `לפני ${days} ימים`);
 
 export const SIGNAL_SPECS: Record<BranchSignalKey, SignalSpec> = {
+  whatsapp_waiting: {
+    icon: "message",
+    section: "branch",
+    title: (n) => plural(n, "שיחת וואטסאפ אחת מחכה לתשובה", (c) => `${c} שיחות וואטסאפ מחכות לתשובה`),
+    detail: () => "לקוחות כתבו למספר המערכת ומחכים לצוות. עונים ממסך השיחות ומסמנים טופל.",
+    tone: (d) => (d >= 1 ? "late" : "today"),
+    dueLabel: (d) => waiting(d),
+    itemAction: "לשיחה",
+    listHref: "/admin/whatsapp",
+    matrixLabel: "שיחות וואטסאפ ממתינות",
+    matrixNote: "מספר המערכת 054",
+  },
   absent_players: {
     icon: "phone",
     section: "branch",

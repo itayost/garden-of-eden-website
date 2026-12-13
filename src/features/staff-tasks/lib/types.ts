@@ -29,7 +29,8 @@ export type TaskIcon =
   | "calendar"
   | "card"
   | "dumbbell"
-  | "stethoscope";
+  | "stethoscope"
+  | "message";
 
 /** One line inside an expanded task, such as a trainee or a date. */
 export interface TaskItem {

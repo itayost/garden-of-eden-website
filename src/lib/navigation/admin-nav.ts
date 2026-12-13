@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   ListChecks,
   MapPin,
+  MessageCircle,
   Newspaper,
   Receipt,
   RefreshCw,
@@ -76,6 +77,7 @@ export const ADMIN_NAV_SECTIONS: NavSection[] = [
     label: "שיווק ולקוחות",
     items: [
       { href: "/admin/leads", label: "לידים", icon: UserPlus },
+      { href: "/admin/whatsapp", label: "שיחות וואטסאפ", icon: MessageCircle, adminOrManager: true },
       { href: "/admin/retention", label: "שימור לקוחות", icon: RefreshCw },
     ],
   },
