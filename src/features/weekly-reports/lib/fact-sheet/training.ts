@@ -42,21 +42,29 @@ function arboxDay(date: string, entrances: readonly ArboxEntrance[]): Attendance
   };
 }
 
+/** A day the Trainee finished an online workout, done alone from the coach's plan. */
+function onlineDay(date: string): AttendanceDay {
+  return { date, weekday: hebrewWeekday(date), focus: null, trainers: [], source: "אונליין" };
+}
+
 /**
- * Counted Roster days and Arbox days merged by date, the Roster winning on the
- * same date. A late cancel still costs a session but is not a day trained; it
- * is counted in `lateCancels`.
+ * Counted Roster days, Arbox days and finished online workout days merged by
+ * date, the Roster winning on the same date, then Arbox. A late cancel still
+ * costs a session but is not a day trained; it is counted in `lateCancels`.
  */
 export function attendanceFacts(
   roster: readonly RosterAttendance[],
   arbox: readonly ArboxEntrance[],
+  onlineDates: readonly string[] = [],
 ): FactSheet["attendance"] {
   const trained = roster.filter((r) => r.counts && !r.lateCancel);
   const rosterDates = distinct(trained.map((r) => r.date));
   const arboxDates = distinct(arbox.map((e) => e.date)).filter((date) => !rosterDates.includes(date));
+  const taken = new Set([...rosterDates, ...arboxDates]);
   const days = byDate([
     ...rosterDates.map((date) => rosterDay(date, trained.filter((r) => r.date === date))),
     ...arboxDates.map((date) => arboxDay(date, arbox.filter((e) => e.date === date))),
+    ...distinct(onlineDates).filter((date) => !taken.has(date)).map(onlineDay),
   ]);
   return {
     total: days.length,

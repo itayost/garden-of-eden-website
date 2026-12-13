@@ -51,6 +51,10 @@ export interface WeekTrainee {
 export interface LoadedTraining {
   roster: ReadonlyMap<string, readonly RosterAttendance[]>;
   arbox: ReadonlyMap<string, readonly ArboxEntrance[]>;
+  /** Days each Trainee finished an online workout (loadOnlineWorkoutDays()). */
+  online: ReadonlyMap<string, readonly string[]>;
+  /** Trainees in an online branch: only theirs count online days, and their slotless sessions only once finished. */
+  onlineTrainees: ReadonlySet<string>;
 }
 
 /** Whether any category of the Shift report names the Trainee, by id list or per-trainee key. */
@@ -74,12 +78,15 @@ function inRange(range: DayRange) {
 
 /**
  * A session built for a Slot counts only when the Trainee trained in that
- * Slot (not called off, not cancelled, not a late cancel); a personal
- * session always counts.
+ * Slot (not called off, not cancelled, not a late cancel). A personal
+ * session counts, except that an online Trainee's counts only once finished:
+ * an online workout is done alone, so one never finished was not trained.
  */
-function attendedSessions(sessions: readonly SessionRead[], roster: readonly RosterAttendance[]) {
+function attendedSessions(sessions: readonly SessionRead[], roster: readonly RosterAttendance[], online: boolean) {
   const attended = new Set(roster.filter((r) => r.counts && !r.lateCancel).map((r) => r.slotId));
-  return sessions.filter((s) => s.slotId === null || attended.has(s.slotId)).map((s) => s.session);
+  return sessions
+    .filter((s) => (s.slotId === null ? !online || s.completed : attended.has(s.slotId)))
+    .map((s) => s.session);
 }
 
 /** Drills marked done in these many days up to the Report week's Thursday are not offered. */
@@ -168,8 +175,11 @@ function inputOf(
     },
     roster,
     arbox: (training.arbox.get(id) ?? []).filter(inRange(range)),
+    onlineDates: training.onlineTrainees.has(id)
+      ? (training.online.get(id) ?? []).filter((date) => date >= range.from && date <= range.to)
+      : [],
     shiftReports: parts.shiftReports.filter((report) => namesTrainee(report, id)),
-    sessions: attendedSessions(parts.sessions.get(id) ?? [], roster),
+    sessions: attendedSessions(parts.sessions.get(id) ?? [], roster, training.onlineTrainees.has(id)),
     checkins: parts.checkins.get(id) ?? [],
     preForms: parts.preForms.get(id) ?? [],
     postForms: parts.postForms.get(id) ?? [],

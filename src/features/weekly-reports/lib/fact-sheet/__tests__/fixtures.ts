@@ -123,6 +123,7 @@ export function emptyWeek(overrides: Partial<TraineeWeekInput> = {}): TraineeWee
     },
     roster: [],
     arbox: [],
+    onlineDates: [],
     shiftReports: [],
     sessions: [],
     checkins: [],

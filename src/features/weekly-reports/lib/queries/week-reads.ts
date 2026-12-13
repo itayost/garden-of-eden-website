@@ -55,11 +55,13 @@ export async function readShiftReports(db: Db, range: DayRange): Promise<ShiftRe
 // ---------------------------------------------------------------------------
 
 const SESSION_SELECT =
-  "id, trainee_id, slot_id, session_date, exercises:training_session_exercises(order_index, target_sets, target_reps_he, target_reps, target_load_he, target_weight_kg, target_duration_seconds, target_distance_m, exercise:workout_exercises(name_he, name_en, main_category))";
+  "id, trainee_id, slot_id, session_date, completed_at, exercises:training_session_exercises(order_index, target_sets, target_reps_he, target_reps, target_load_he, target_weight_kg, target_duration_seconds, target_distance_m, exercise:workout_exercises(name_he, name_en, main_category))";
 
 /** A Training session and the Slot it was built for (null for a personal one). */
 export interface SessionRead {
   slotId: string | null;
+  /** The Trainee finished it in the app. */
+  completed: boolean;
   session: WeekSession;
 }
 
@@ -84,6 +86,7 @@ export async function readSessions(
       traineeId: row.trainee_id,
       value: {
         slotId: row.slot_id,
+        completed: row.completed_at !== null,
         session: {
           date: row.session_date,
           exercises: [...row.exercises]

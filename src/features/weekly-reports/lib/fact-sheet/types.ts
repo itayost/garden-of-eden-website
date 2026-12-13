@@ -100,6 +100,8 @@ export interface TraineeWeekInput {
   };
   roster: RosterAttendance[];
   arbox: ArboxEntrance[];
+  /** Days in the week the Trainee finished an online workout. */
+  onlineDates: string[];
   /** The week's Shift reports that name the Trainee. */
   shiftReports: ShiftReportForNotes[];
   sessions: WeekSession[];
@@ -129,7 +131,7 @@ export interface AttendanceDay {
   weekday: string;
   focus: string | null;
   trainers: string[];
-  source: "יומן" | "ארבוקס";
+  source: "יומן" | "ארבוקס" | "אונליין";
 }
 
 export interface WorkedOnFact {

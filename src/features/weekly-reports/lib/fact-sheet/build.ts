@@ -38,7 +38,7 @@ export function buildFactSheet(input: TraineeWeekInput): BuiltSheet {
     version: 1,
     week: { from: input.weekStart, to: addDays(input.weekStart, 6) },
     player: playerOf(input.profile),
-    attendance: attendanceFacts(input.roster, input.arbox),
+    attendance: attendanceFacts(input.roster, input.arbox, input.onlineDates),
     workedOn: byDate([...shift.workedOn, ...sessionFacts(input.sessions)]),
     progress: byDate(shift.progress),
     habits: habitsFacts(input.checkins, input.preForms, input.postForms),

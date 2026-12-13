@@ -5,7 +5,7 @@
  * the job inserts, countRows() sums them for the run's result.
  *
  * Kept apart from the job so the composition is tested: an Arbox entrance
- * counts as training, a failed Arbox read turns "התגעגענו" off, and a Freeze
+ * and a finished online workout count as training, a failed Arbox read turns "התגעגענו" off, and a Freeze
  * on any day of the week means nothing goes out.
  */
 import type { FreezeSpan } from "@/lib/attendance/types";
@@ -29,6 +29,8 @@ export interface TraineeTraining {
   branchIds: readonly string[];
   roster: readonly TrainingRow[];
   arboxDates: readonly string[];
+  /** Days the Trainee finished an online workout (loadOnlineWorkoutDays()). */
+  onlineDates?: readonly string[];
   freezes: readonly FreezeSpan[];
 }
 
@@ -41,7 +43,7 @@ export function classifyTrainee(
 ): WeekKind {
   return classifyWeek({
     weekStart,
-    days: trainingDays(training.roster, training.arboxDates),
+    days: trainingDays(training.roster, training.arboxDates, training.onlineDates),
     frozen: training.freezes.some((freeze) => freezeTouchesWeek(freeze, weekStart)),
     missedYouOn: missedYouAllowed(training.branchIds, settings, arboxReadFailed),
   });

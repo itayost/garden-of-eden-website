@@ -6,7 +6,10 @@
  */
 import "server-only";
 
+import { trackForUser } from "@/features/branches/lib/track";
+import { loadOnlineWorkoutDays } from "@/lib/attendance/online";
 import { loadRosterAttendance } from "@/lib/attendance/roster";
+import { trainsOnline } from "@/lib/branches/track";
 import type { ArboxEntrance } from "@/lib/attendance/types";
 import type { TablesUpdate } from "@/types/database";
 import { buildFactSheet } from "../fact-sheet/build";
@@ -81,17 +84,28 @@ export interface RebuildTarget {
 /**
  * The row's Fact sheet built again from the week's data, for one Trainee.
  * The Arbox entrances are the ones the stored sheet already counted, so a
- * click in the queue never reads the whole Arbox report again. Null when the
+ * click in the queue never reads the whole Arbox report again; the Roster and
+ * the online workout days are read again. Null when the
  * Trainee's profile is gone.
  */
 export async function rebuildSheet(db: Db, target: RebuildTarget, today: string): Promise<BuiltSheet | null> {
-  const roster = await loadRosterAttendance(db, [target.traineeId], target.weekStart, reportWeekEnd(target.weekStart));
+  const weekEnd = reportWeekEnd(target.weekStart);
+  const [roster, online, track] = await Promise.all([
+    loadRosterAttendance(db, [target.traineeId], target.weekStart, weekEnd),
+    loadOnlineWorkoutDays(db, [target.traineeId], target.weekStart, weekEnd),
+    trackForUser(target.traineeId),
+  ]);
   const inputs = await loadWeekInputs(
     db,
     [{ id: target.traineeId, branchIds: [...target.branchIds] }],
     target.weekStart,
     today,
-    { roster, arbox: new Map([[target.traineeId, storedArboxDays(target.stored)]]) },
+    {
+      roster,
+      arbox: new Map([[target.traineeId, storedArboxDays(target.stored)]]),
+      online,
+      onlineTrainees: new Set(trainsOnline(track) ? [target.traineeId] : []),
+    },
   );
   const input = inputs.get(target.traineeId);
   return input ? buildFactSheet(input) : null;

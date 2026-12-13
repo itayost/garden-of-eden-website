@@ -13,6 +13,7 @@ import "server-only";
 import { loadAudienceCandidates } from "@/features/surveys/lib/queries";
 import { loadArboxEntrances } from "@/lib/attendance/arbox";
 import { loadFreezeSpans } from "@/lib/attendance/freezes";
+import { loadOnlineWorkoutDays } from "@/lib/attendance/online";
 import { loadRosterAttendance } from "@/lib/attendance/roster";
 import { readInChunks } from "@/lib/supabase/in-chunks";
 import { addDays } from "@/lib/utils/iso-date";
@@ -36,7 +37,7 @@ export interface WeekPlan {
   weekStart: string;
   /** Every Trainee of the week's audience, each with its verdict, "nothing" included. */
   trainees: PlannedTrainee[];
-  /** The five weeks of Roster rows and Arbox entrances, for the Fact sheets. */
+  /** The five weeks of Roster rows, Arbox entrances and online workout days, for the Fact sheets. */
   training: LoadedTraining;
   /** The Arbox read failed, so "התגעגענו" is off for the run. */
   arboxFailed: boolean;
@@ -49,6 +50,12 @@ async function readArboxIds(db: Db, ids: readonly string[]): Promise<Map<string,
     await readInChunks(unique(ids), "id", () => db.from("profiles").select("id, arbox_user_id").order("id")),
   );
   return new Map(rows.flatMap((row) => (row.arbox_user_id === null ? [] : [[row.id, row.arbox_user_id] as const])));
+}
+
+/** The ids of the online branches (branches.is_online). */
+async function readOnlineBranchIds(db: Db): Promise<Set<string>> {
+  const rows = must("branches", await db.from("branches").select("id").eq("is_online", true));
+  return new Set((rows ?? []).map((row) => row.id));
 }
 
 /**
@@ -66,8 +73,8 @@ export async function planWeek(db: Db, weekStart: string, settings: readonly Rep
 
   const from = addDays(weekStart, -LOOKBACK_DAYS);
   const to = reportWeekEnd(weekStart);
-  const arboxIds = await readArboxIds(db, ids);
-  const [roster, arbox, freezes] = await Promise.all([
+  const [arboxIds, onlineBranchIds] = await Promise.all([readArboxIds(db, ids), readOnlineBranchIds(db)]);
+  const [roster, arbox, freezes, online] = await Promise.all([
     loadRosterAttendance(db, ids, from, to),
     loadArboxEntrances(
       ids.map((id) => ({ id, arboxUserId: arboxIds.get(id) ?? null })),
@@ -75,7 +82,13 @@ export async function planWeek(db: Db, weekStart: string, settings: readonly Rep
       to,
     ),
     loadFreezeSpans(db, ids, to),
+    loadOnlineWorkoutDays(db, ids, from, to),
   ]);
+  const onlineTrainees = new Set(
+    audience
+      .filter(({ candidate }) => candidate.branchIds.some((id) => onlineBranchIds.has(id)))
+      .map(({ candidate }) => candidate.profileId),
+  );
 
   const trainees = audience.map(({ candidate, branchIds }): PlannedTrainee => {
     const traineeId = candidate.profileId;
@@ -85,6 +98,7 @@ export async function planWeek(db: Db, weekStart: string, settings: readonly Rep
         branchIds,
         roster: roster.get(traineeId) ?? [],
         arboxDates: (arbox.byProfile.get(traineeId) ?? []).map((entrance) => entrance.date),
+        onlineDates: onlineTrainees.has(traineeId) ? (online.get(traineeId) ?? []) : [],
         freezes: freezes.get(traineeId) ?? [],
       },
       weekStart,
@@ -94,7 +108,12 @@ export async function planWeek(db: Db, weekStart: string, settings: readonly Rep
     return { traineeId, fullName: candidate.fullName, branchIds, kind };
   });
 
-  return { weekStart, trainees, training: { roster, arbox: arbox.byProfile }, arboxFailed: arbox.failed };
+  return {
+    weekStart,
+    trainees,
+    training: { roster, arbox: arbox.byProfile, online, onlineTrainees },
+    arboxFailed: arbox.failed,
+  };
 }
 
 /**
