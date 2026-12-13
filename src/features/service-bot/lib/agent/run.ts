@@ -19,8 +19,7 @@ import { answerProblems, withLinks } from "../bot/answer-check";
 import { BOT_INSTRUCTIONS } from "./instructions";
 import { botRequest, type BotModel } from "./request";
 import { runTool } from "./tools";
-import type { BotContext } from "./tool-result";
-import { contactNote } from "../identify";
+import type { BotContext, ToolResult } from "./tool-result";
 import { parseToolCall, type ToolCall } from "./tools-schema";
 
 type Message = Anthropic.Beta.Messages.BetaMessageParam;
@@ -38,6 +37,8 @@ export interface AgentInput {
   readonly model: BotModel;
   readonly history: readonly Message[];
   readonly context: BotContext;
+  /** Who writes from the number (identify.ts), sent after the cached instructions. */
+  readonly contactNote: string;
   /** No model call starts after this time (ms since the epoch). */
   readonly deadline: number;
 }
@@ -54,35 +55,31 @@ function knownAmounts(context: BotContext): number[] {
   ];
 }
 
-/** Runs one tool call; a call that did not parse is refused to the model. */
-async function toolResult(
-  context: BotContext,
-  use: Anthropic.Beta.Messages.BetaToolUseBlock,
-  parsed: Exclude<ToolCall, { name: "hand_off" }> | null,
-): Promise<{ block: Anthropic.Beta.Messages.BetaToolResultBlockParam; link: string | null }> {
-  if (!parsed) {
-    return { block: { type: "tool_result", tool_use_id: use.id, content: "קריאה לא תקינה", is_error: true }, link: null };
-  }
-  const result = await runTool(context, parsed);
-  return {
-    block: { type: "tool_result", tool_use_id: use.id, content: result.content, is_error: result.isError },
-    link: result.link,
-  };
-}
+const NOT_PARSED: ToolResult = { content: "קריאה לא תקינה", isError: true, link: null };
+
+/** A tool call's key: the same call twice in a turn runs once (a renewal link spends a daily request). */
+const callKey = (parsed: ToolCall) => JSON.stringify(parsed);
+
+const resultBlock = (use: Anthropic.Beta.Messages.BetaToolUseBlock, result: ToolResult) => ({
+  type: "tool_result" as const,
+  tool_use_id: use.id,
+  content: result.content,
+  is_error: result.isError,
+});
 
 export async function runAgent(input: AgentInput): Promise<AgentOutcome> {
   const { client, model, context } = input;
   let messages: Message[] = [...input.history];
   let links: string[] = [];
   let rewritten = false;
+  let done: ReadonlyMap<string, ToolResult> = new Map();
   const amounts = knownAmounts(context);
-  const note = contactNote(context.people, context.catalog.branches);
 
   for (let call = 0; call < MAX_CALLS; call++) {
     if (Date.now() > input.deadline) return { kind: "failed", why: "out of time" };
     let reply: Anthropic.Beta.Messages.BetaMessage;
     try {
-      reply = await client.beta.messages.create(botRequest(model, messages, note));
+      reply = await client.beta.messages.create(botRequest(model, messages, input.contactNote));
     } catch (error) {
       return { kind: "failed", why: `api ${apiErrorLabel(error)}` };
     }
@@ -97,13 +94,16 @@ export async function runAgent(input: AgentInput): Promise<AgentOutcome> {
       let results: Anthropic.Beta.Messages.BetaToolResultBlockParam[] = [];
       for (const { use, parsed } of calls) {
         if (parsed?.name === "hand_off") continue;
+        const earlier = parsed ? done.get(callKey(parsed)) : undefined;
+        let result: ToolResult;
         try {
-          const { block, link } = await toolResult(context, use, parsed);
-          results = [...results, block];
-          if (link) links = [...links, link];
+          result = !parsed ? NOT_PARSED : (earlier ?? (await runTool(context, parsed)));
         } catch (error) {
           return { kind: "failed", why: `tool ${use.name}: ${error instanceof Error ? error.message : String(error)}` };
         }
+        results = [...results, resultBlock(use, result)];
+        if (parsed && !earlier) done = new Map([...done, [callKey(parsed), result]]);
+        if (result.link && !earlier) links = [...links, result.link];
       }
       const handoff = calls.find(({ parsed }) => parsed?.name === "hand_off")?.parsed;
       if (handoff?.name === "hand_off") return { kind: "handoff", ...handoff };

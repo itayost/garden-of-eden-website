@@ -3,10 +3,12 @@
  * phone, or a parent from the phone their child lists. Each acts only on the
  * trainees behind the conversation's number (identify.ts) and answers with
  * first names, never an id or another phone. Plans are read through the one
- * Plan queue every screen uses; a Haifa or Arbox-paid plan is left to staff.
+ * Plan queue every screen uses; a plan outside Kiryat Ata or paid in Arbox is
+ * left to staff.
  */
 import "server-only";
 
+import { waitUntil } from "@vercel/functions";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { BOOKING_WINDOW_DAYS, WEEKLY_CAP, WEEKLY_CAP_KINDS, bookingClosed } from "@/lib/schedule/booking-rules";
 import { hebrewWeekday } from "@/lib/utils/date";
@@ -14,6 +16,7 @@ import { israelMinutesOfDay } from "@/lib/utils/israel-time";
 import { addDays, shortDate } from "@/lib/utils/iso-date";
 import { israelToday } from "@/lib/utils/tasks";
 import { PLAN_STATUS_LABELS_HE } from "@/types/plans";
+import { materializeBookableSlots } from "@/features/booking/lib/materialize";
 import { loadBookableSlots } from "@/features/booking/lib/queries";
 import { canAskParentToBuy } from "@/features/plans/lib/can-ask-parent";
 import { loadPlanQueues, type PlanQueueView } from "@/features/plans/lib/queries";
@@ -22,16 +25,15 @@ import { pickPerson, trainsAt, type PersonBehind } from "../identify";
 import type { ToolCall } from "./tools-schema";
 import { branchIdOf, ok, refused, siteUrl, type BotContext, type ToolResult } from "./tool-result";
 
-/** Open hours listed at most; the model names a few of them. */
-const MAX_SLOTS = 30;
-
 /** The trainee's booking page. */
 const BOOKING_PATH = "/dashboard/schedule";
 
 const dayLabel = (date: string) => `${hebrewWeekday(date)} ${shortDate(date)}`;
 
 const staffPlan = (name: string) =>
-  refused(`המנוי של ${name} מנוהל אצל הצוות (בחיפה או ב-Arbox), ואין לך גישה אליו. העבר לצוות (hand_off).`);
+  refused(`המנוי של ${name} מנוהל אצל הצוות ולא באתר, ואין לך גישה אליו. העבר לצוות (hand_off).`);
+
+const arboxPaid = (view: PlanQueueView) => view.plan.paidInArbox || view.queue.ahead.some((entry) => entry.plan.paidInArbox);
 
 /** The one person the call means, at Kiryat Ata, or why not. */
 function kiryatAtaPerson(context: BotContext, player: string | null): { person: PersonBehind } | ToolResult {
@@ -62,7 +64,7 @@ async function getMyPlan(context: BotContext, player: string | null): Promise<To
   const view = await planOf(context, person);
   if (!view) return ok({ player: person.firstName, has_plan: false });
   const { queue } = view;
-  if (view.plan.paidInArbox || queue.ahead.some((entry) => entry.plan.paidInArbox)) return staffPlan(person.firstName);
+  if (arboxPaid(view)) return staffPlan(person.firstName);
 
   const running = queue.current?.plan.kind ?? null;
   const frozen = queue.frozen;
@@ -87,17 +89,22 @@ async function getOpenSlots(context: BotContext): Promise<ToolResult> {
   if (!("branchId" in branch)) return branch;
   const today = israelToday();
   const now = { date: today, minutes: israelMinutesOfDay(new Date()) };
+  // As the booking page does: the days the nightly job has not projected yet.
+  const projected = await materializeBookableSlots(context.db, branch.branchId, today);
+  if (projected.error) console.error("[service bot] materialize slots:", projected.error);
   const slots = await loadBookableSlots(context.db, branch.branchId, today, addDays(today, BOOKING_WINDOW_DAYS), "throw");
-  const open = slots
-    .filter((slot) => slot.max_trainees > slot.seatsTaken && !bookingClosed(slot.schedule_date, slot.start_time, now))
-    .slice(0, MAX_SLOTS)
-    .map((slot) => ({
-      day: dayLabel(slot.schedule_date),
-      time: slot.start_time.slice(0, 5),
-      places_left: slot.max_trainees - slot.seatsTaken,
-      focus: slot.focus_he,
-    }));
-  return ok({ open, booking: "השחקן קובע בעצמו בדף האימונים באתר (send_booking_link)." });
+  const open = slots.filter((slot) => slot.max_trainees > slot.seatsTaken && !bookingClosed(slot.schedule_date, slot.start_time, now));
+  const days = [...new Set(open.map((slot) => slot.schedule_date))].map((date) => ({
+    day: dayLabel(date),
+    hours: open
+      .filter((slot) => slot.schedule_date === date)
+      .map((slot) => ({ time: slot.start_time.slice(0, 5), places_left: slot.max_trainees - slot.seatsTaken })),
+  }));
+  return ok({
+    today: dayLabel(today),
+    days_with_free_places: days,
+    note: "כל יום שלא מופיע ברשימה אין בו מקום פנוי. השחקן קובע בעצמו בדף האימונים באתר (send_booking_link).",
+  });
 }
 
 function sendBookingLink(context: BotContext): ToolResult {
@@ -113,14 +120,18 @@ async function sendRenewalLink(context: BotContext, player: string | null): Prom
   if (person.relation !== "child") {
     return refused("קישור קנייה נשלח רק להורה, ממספר ההורה. השחקן יכול לבקש מההורה בכפתור \"בקשה מההורה\" באפליקציה.");
   }
-  if (!(await canAskParentToBuy(context.db, person.profileId, person.branchIds))) {
-    return refused(`קנייה באתר לא זמינה כרגע עבור ${person.firstName}. העבר לצוות (hand_off).`);
-  }
-  // The same three a day per trainee as the app's "בקשה מההורה".
+  const [selling, view] = await Promise.all([
+    canAskParentToBuy(context.db, person.profileId, person.branchIds),
+    planOf(context, person),
+  ]);
+  if (!selling) return refused(`קנייה באתר לא זמינה כרגע עבור ${person.firstName}. העבר לצוות (hand_off).`);
+  // An Arbox-paid queue renews in Arbox, as the reminders and the weekly report leave it.
+  if (view && arboxPaid(view)) return staffPlan(person.firstName);
+  // Last, so a refused call spends nothing: the same three a day per trainee as the app's "בקשה מההורה".
   const limit = await checkRateLimit(`purchase-request:${person.profileId}`, "purchase_request");
+  waitUntil(limit.pending);
   if (limit.rateLimited) return refused("כבר נשלחו היום קישורי קנייה לשחקן הזה. אפשר לנסות שוב מחר, או להעביר לצוות.");
   // A renewal names the Plan (its product preselected); with none, the link is bound to the trainee.
-  const view = await planOf(context, person);
   return ok(
     { added: true, kind: view ? "renewal" : "purchase" },
     view ? buildRenewalUrl(view.plan.id) : buildTraineePurchaseUrl(person.profileId),

@@ -37,6 +37,7 @@ import { conversationsTable, messagesTable, openHandoffRpc } from "../tables";
 import { runAgent, type AgentOutcome } from "../agent/run";
 import { botModel } from "../agent/request";
 import { branchIdOf } from "../agent/tool-result";
+import { contactNote } from "../identify";
 import { botSilence, testPhonesFrom } from "./gate";
 import { botHistory, HISTORY_HOURS, HISTORY_LIMIT, unansweredHasText, type StoredMessage } from "./history";
 
@@ -194,6 +195,7 @@ async function decide(db: Db, conversation: BotConversationRead, started: number
     model: botModel(),
     history: botHistory(recent),
     context: { db, conversation, people: contact.people, catalog },
+    contactNote: contactNote(contact.people, activeBranches),
     deadline: started + RUN_BUDGET_MS,
   });
   return stepOf(outcome, catalog, greeted);

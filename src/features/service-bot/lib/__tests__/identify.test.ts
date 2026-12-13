@@ -6,9 +6,9 @@ const PHONE = "972501234567";
 const PLUS = "+972501234567";
 const none: PhoneMatches = { trainees: [], children: [], leads: [], branchesByProfile: new Map() };
 const BRANCHES = [
-  { key: "haifa" as const, nameHe: "חיפה", id: "b-haifa" },
-  { key: "kiryat_ata" as const, nameHe: "קריית אתא", id: "b-ka" },
-] as unknown as Parameters<typeof contactNote>[1];
+  { id: "b-haifa", name: "חיפה" },
+  { id: "b-ka", name: "קריית אתא" },
+];
 
 describe("peopleBehind", () => {
   it("is nobody for a lead's number", () => {
@@ -63,6 +63,11 @@ describe("pickPerson", () => {
 
   it("finds a player by first name, even when given in full", () => {
     expect(pickPerson([noa, omer], "עומר לוי")).toEqual({ person: omer });
+  });
+
+  it("hands off when two players on the number share the name", () => {
+    const pick = pickPerson([noa, { ...omer, firstName: "נועה" }], "נועה");
+    expect("refusal" in pick && pick.refusal).toContain("hand_off");
   });
 
   it("refuses a name that is not on the number", () => {

@@ -6,7 +6,6 @@
  * Pure.
  */
 import { firstWord } from "@/lib/utils/profile";
-import type { LandingBranch } from "@/lib/branches/landing-branches";
 import { profilePhone, type PhoneMatches } from "./contacts";
 
 /** "self": the trainee writes from their own number; "child": the number is this trainee's parent's. */
@@ -51,6 +50,7 @@ export function pickPerson(people: readonly PersonBehind[], name: string | null)
   if (matching.length === 1) return { person: matching[0] };
   const names = people.map((person) => person.firstName).join(", ");
   if (matching.length === 0) return { refusal: `אין שחקן בשם הזה על המספר הזה. רשומים עליו: ${names}.` };
+  if (wanted !== "") return { refusal: `על המספר הזה רשומים כמה שחקנים בשם ${wanted}. העבר לצוות (hand_off).` };
   return { refusal: `על המספר הזה רשומים כמה שחקנים (${names}). שאל על מי מדובר, לפי שם פרטי.` };
 }
 
@@ -59,12 +59,12 @@ export const trainsAt = (person: PersonBehind, branchId: string | null) =>
   branchId !== null && person.branchIds.includes(branchId);
 
 /** The note the model gets on who writes: first names and branch names only. */
-export function contactNote(people: readonly PersonBehind[], branches: readonly (LandingBranch & { id: string })[]): string {
+export function contactNote(people: readonly PersonBehind[], branches: readonly { id: string; name: string }[]): string {
   if (people.length === 0) {
     return "Who writes: no player or parent is registered on this number. Treat the writer as a new or prospective customer; you have no access to any plan.";
   }
   const branchNames = (person: PersonBehind) => {
-    const names = person.branchIds.flatMap((id) => branches.find((branch) => branch.id === id)?.nameHe ?? []);
+    const names = person.branchIds.flatMap((id) => branches.find((branch) => branch.id === id)?.name ?? []);
     return names.length > 0 ? names.join(", ") : "אין סניף";
   };
   const lines = people.map((person) =>
