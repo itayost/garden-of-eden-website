@@ -245,14 +245,18 @@ export function weekReadyTemplateConfigured(): boolean {
 
 /**
  * The online track's "השבוע מוכן": Meta-approved template
- * WHATSAPP_WEEK_READY_TEMPLATE_NAME with body parameter {{1}} the trainee's
- * first name, and a fixed URL button to /dashboard/workout.
+ * WHATSAPP_WEEK_READY_TEMPLATE_NAME with body parameters {{1}} the trainee's
+ * first name and {{2}} the week words, and a URL button to
+ * /dashboard/workout?date={{1}} whose suffix is the day it opens.
  */
-export async function sendWeekReady(phone: string, params: { firstName: string }): Promise<WhatsAppResult> {
+export async function sendWeekReady(
+  phone: string,
+  params: { firstName: string; weekWords: string; openDate: string },
+): Promise<WhatsAppResult> {
   const templateName = weekReadyTemplateName();
   if (!templateName) {
     return { success: false, error: "WHATSAPP_WEEK_READY_TEMPLATE_NAME not configured" };
   }
   const { token, phoneNumberId } = getConfig();
-  return callWhatsAppAPI(phoneNumberId, token, templateMessage(phone, templateName, [params.firstName]));
+  return callWhatsAppAPI(phoneNumberId, token, templateMessage(phone, templateName, [params.firstName, params.weekWords], params.openDate));
 }

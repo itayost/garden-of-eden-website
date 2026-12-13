@@ -9,7 +9,7 @@ import { typedFrom } from "@/lib/supabase/helpers";
 import { intakeStatus, type IntakeStatus } from "./status";
 import type { IntakeAnswers } from "./types";
 
-/** An online_intakes row. typedFrom until db:types runs after the migration. */
+/** An online_intakes row, with the answers read as IntakeAnswers (the generated type says Json). */
 export interface IntakeRow {
   id: string;
   trainee_id: string;

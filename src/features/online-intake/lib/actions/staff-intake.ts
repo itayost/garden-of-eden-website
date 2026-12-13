@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { getBranchScopeAction, verifyAdminOrTrainer } from "@/lib/actions/shared";
 import { assertTraineeInScope } from "@/lib/actions/shared/assert-trainee";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { typedFrom } from "@/lib/supabase/helpers";
 import { isValidUUID } from "@/lib/validations/common";
 import { readIntake, type IntakeRow } from "../queries";
 import { activeBranchesOf } from "@/features/branches/lib/track";
@@ -87,11 +86,12 @@ export async function markDoctorClearanceAction(input: { traineeId: string; note
 
   const db = createAdminClient();
   const clearedAt = new Date().toISOString();
-  const { data, error } = (await typedFrom(db, "online_intakes")
+  const { data, error } = await db
+    .from("online_intakes")
     .update({ doctor_cleared_at: clearedAt, doctor_cleared_by: staff.user.id, doctor_clearance_note: note || null })
     .eq("trainee_id", input.traineeId)
     .is("doctor_cleared_at", null)
-    .select("id")) as { data: { id: string }[] | null; error: { message: string } | null };
+    .select("id");
   if (error) {
     console.error("markDoctorClearanceAction failed:", error.message);
     return { error: "שמירה נכשלה" };
@@ -115,7 +115,8 @@ export async function markDoctorClearanceAction(input: { traineeId: string; note
 export async function markIntakeReadAction(traineeId: string): Promise<ActionResult> {
   const staff = await staffForTrainee(traineeId);
   if ("error" in staff) return { error: staff.error };
-  const { error } = await typedFrom(createAdminClient(), "online_intakes")
+  const { error } = await createAdminClient()
+    .from("online_intakes")
     .update({ read_at: new Date().toISOString(), read_by: staff.user.id })
     .eq("trainee_id", traineeId)
     .is("read_at", null);

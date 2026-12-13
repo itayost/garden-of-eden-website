@@ -289,4 +289,9 @@ describe("answerLines", () => {
   it("adds the unit to a number", () => {
     expect(answerLines(question("height_cm"), 170)).toEqual(["170 ס״מ"]);
   });
+  it("shows text as written and a date as a day", () => {
+    expect(answerLines(question("city"), "חיפה")).toEqual(["חיפה"]);
+    expect(answerLines(question("h_details"), "אסתמה קלה")).toEqual(["אסתמה קלה"]);
+    expect(answerLines(question("birthdate"), "2011-03-01")).toEqual(["01.03.2011"]);
+  });
 });

@@ -5,6 +5,7 @@ import { WEEK_ACTIVITY_OPTIONS, WEEK_DAYS_HE } from "../../../../content/online-
 import { cn } from "@/lib/utils";
 import { addDays, shortDate } from "@/lib/utils/iso-date";
 import { weekDaySummaries, type WeekSessionLite } from "@/lib/schedule/training-week";
+import { WEEKDAY_LETTERS } from "@/lib/utils/weekly-schedule";
 import type { WeekContext } from "../lib/context";
 
 const teamLabel = (what: string) => WEEK_ACTIVITY_OPTIONS.find((o) => o.value === what)?.label ?? null;
@@ -62,7 +63,7 @@ export function WeekStrip({ selected, today, sessions, context, hrefFor }: WeekS
                   day.date === today && "font-bold",
                 )}
               >
-                <span className="text-xs text-muted-foreground">{WEEK_DAYS_HE[i].slice(0, 1)}׳</span>
+                <span className="text-xs text-muted-foreground">{WEEKDAY_LETTERS[i]}</span>
                 <span className="text-sm tabular-nums">{shortDate(day.date)}</span>
                 {done ? (
                   <Check className="h-4 w-4 text-grass" strokeWidth={3} aria-hidden="true" />

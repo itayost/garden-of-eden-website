@@ -36,6 +36,9 @@ export function weekdayOf(date: string): Weekday {
   return new Date(`${date}T00:00:00Z`).getUTCDay() as Weekday;
 }
 
+/** The Hebrew day letters, Sunday to Saturday, as weekdayOf() numbers them. */
+export const WEEKDAY_LETTERS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"] as const;
+
 function bandToOnDuty(band: WeeklyBand): OnDutyBand {
   return {
     id: band.id,
