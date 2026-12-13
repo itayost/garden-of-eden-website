@@ -6,7 +6,13 @@
  */
 
 /** wa.me digits of the system's WhatsApp number. */
-export const SITE_WHATSAPP = "972549321945";
+const SITE_WHATSAPP = "972549321945";
 
 /** tel: digits of the staff phone. */
 export const STAFF_PHONE = "972525779446";
+
+/** A wa.me link to the system's number, with a first message when given. */
+export function siteWhatsAppUrl(text?: string): string {
+  const base = `https://wa.me/${SITE_WHATSAPP}`;
+  return text ? `${base}?text=${encodeURIComponent(text)}` : base;
+}

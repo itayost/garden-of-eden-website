@@ -4,6 +4,7 @@ import { joinHref, type LandingBranchKey } from "@/lib/branches/landing-branches
 import type { PlanKind, PlanProduct } from "@/types/plans";
 import { shownBlurb } from "@/lib/plans/blurb";
 import { periodFor } from "@/lib/plans/plan-period";
+import { STAFF_PHONE, siteWhatsAppUrl } from "@/lib/whatsapp/site-numbers";
 import { featuresFor } from "../../../content/landing-plans";
 import { PosterPlanCard, type PosterPlan } from "./poster/PosterPlanCard";
 import { PosterSection } from "./poster/PosterSection";
@@ -29,11 +30,6 @@ export interface BranchServicesCopy {
   /** The gold card. */
   highlightedSlug: string;
   address: string;
-  /** Digits only, international form. */
-  /** wa.me digits. */
-  whatsapp: string;
-  /** tel: digits. */
-  phone: string;
   phoneDisplay: string;
   /** Branch small print, above the payment and cancellation lines. */
   notes?: readonly string[];
@@ -70,13 +66,11 @@ export function BranchServices({
     <PosterSection
       branchLabel={`סניף ${copy.branchName}`}
       address={copy.address}
-      phoneE164={copy.phone}
+      phoneE164={STAFF_PHONE}
       phoneDisplay={copy.phoneDisplay}
       secondaryAction={{
         label: "שאלה בוואטסאפ",
-        href: `https://wa.me/${copy.whatsapp}?text=${encodeURIComponent(
-          `היי, יש לי שאלה על מסלולי האימונים ב${copy.branchName}. תודה!`,
-        )}`,
+        href: siteWhatsAppUrl(`היי, יש לי שאלה על מסלולי האימונים ב${copy.branchName}. תודה!`),
         external: true,
       }}
       intro={copy.intro}

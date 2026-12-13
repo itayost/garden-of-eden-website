@@ -1,15 +1,10 @@
 import { CalendarDays, Footprints, Infinity as InfinityIcon, Ticket, Users } from "lucide-react";
 import { PosterPlanCard, type PosterPlan } from "./poster/PosterPlanCard";
 import { PosterSection } from "./poster/PosterSection";
-import { SITE_WHATSAPP, STAFF_PHONE } from "@/lib/whatsapp/site-numbers";
-
-
-function buildWhatsAppUrl(message: string): string {
-  return `https://wa.me/${SITE_WHATSAPP}?text=${encodeURIComponent(message)}`;
-}
+import { STAFF_PHONE, siteWhatsAppUrl } from "@/lib/whatsapp/site-numbers";
 
 function whatsapp(label: string, message: string): PosterPlan["cta"] {
-  return { kind: "whatsapp", label, href: buildWhatsAppUrl(message) };
+  return { kind: "whatsapp", label, href: siteWhatsAppUrl(message) };
 }
 
 /**
@@ -75,7 +70,7 @@ export function Services() {
       phoneDisplay="052-5779446"
       secondaryAction={{
         label: "להרשמה ולפרטים נוספים",
-        href: buildWhatsAppUrl("היי, אשמח להירשם ולשמוע פרטים נוספים על מסלולי האימונים בחיפה. תודה!"),
+        href: siteWhatsAppUrl("היי, אשמח להירשם ולשמוע פרטים נוספים על מסלולי האימונים בחיפה. תודה!"),
         external: true,
       }}
       notes={<p>* כל האימונים משולבים עם כדור</p>}
