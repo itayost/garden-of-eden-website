@@ -1,8 +1,12 @@
 /**
  * Stores the customer messages of one webhook: finds or makes the
  * conversation of each phone, then inserts the message once (Meta's message
- * id is unique, so a webhook delivered twice adds nothing). Throws on a
- * failed write, so the route answers an error and Meta delivers the webhook
+ * id is unique, so a webhook delivered twice adds nothing; a trigger moves
+ * the conversation's last customer message time in the same insert).
+ *
+ * A message the database refuses as data (SQLSTATE class 22 or 23) is logged
+ * and skipped, so one bad message never blocks the webhook. Any other failed
+ * write throws, so the route answers an error and Meta delivers the webhook
  * again.
  */
 import "server-only";
@@ -11,10 +15,17 @@ import type { Db } from "@/lib/supabase/must-read";
 import type { InboundMessage } from "@/lib/whatsapp/inbound";
 import { conversationsTable, messagesTable } from "./tables";
 
-export interface RecordedMessage {
-  readonly conversationId: string;
-  readonly messageId: string;
-  readonly message: InboundMessage;
+interface DbError {
+  readonly code?: string;
+  readonly message: string;
+}
+
+class RefusedData extends Error {}
+
+function throwIfFailed(error: DbError | null, what: string): void {
+  if (!error) return;
+  const text = `${what}: ${error.message}`;
+  throw /^2[23]/.test(error.code ?? "") ? new RefusedData(text) : new Error(text);
 }
 
 async function conversationIdFor(db: Db, message: InboundMessage): Promise<string> {
@@ -25,47 +36,35 @@ async function conversationIdFor(db: Db, message: InboundMessage): Promise<strin
     ...(message.contactName ? { contact_name: message.contactName } : {}),
   };
   const { data, error } = await conversationsTable(db).upsert(row, { onConflict: "phone" }).select("id").single();
-  if (error || !data) throw new Error(`wa_conversations upsert: ${error?.message ?? "no row"}`);
+  throwIfFailed(error, "wa_conversations upsert");
+  if (!data) throw new Error("wa_conversations upsert: no row");
   return data.id as string;
 }
 
-async function recordOne(db: Db, message: InboundMessage): Promise<RecordedMessage | null> {
+async function recordOne(db: Db, message: InboundMessage): Promise<void> {
   const conversationId = await conversationIdFor(db, message);
-  const { data, error } = await messagesTable(db)
-    .upsert(
-      {
-        conversation_id: conversationId,
-        wa_message_id: message.waMessageId,
-        direction: "in",
-        author: "customer",
-        kind: message.kind,
-        body: message.body,
-        sent_at: message.sentAt,
-      },
-      { onConflict: "wa_message_id", ignoreDuplicates: true },
-    )
-    .select("id");
-  if (error) throw new Error(`wa_messages insert: ${error.message}`);
-  const inserted = (data ?? []) as { id: string }[];
-  if (inserted.length === 0) return null;
-
-  // Only forward: a message Meta delivers late never moves the time back.
-  const { error: stampError } = await conversationsTable(db)
-    .update({ last_customer_message_at: message.sentAt })
-    .eq("id", conversationId)
-    .or(`last_customer_message_at.is.null,last_customer_message_at.lt.${message.sentAt}`);
-  if (stampError) throw new Error(`wa_conversations stamp: ${stampError.message}`);
-
-  return { conversationId, messageId: inserted[0].id, message };
+  const { error } = await messagesTable(db).upsert(
+    {
+      conversation_id: conversationId,
+      wa_message_id: message.waMessageId,
+      author: "customer",
+      kind: message.kind,
+      body: message.body,
+      sent_at: message.sentAt,
+    },
+    { onConflict: "wa_message_id", ignoreDuplicates: true },
+  );
+  throwIfFailed(error, "wa_messages insert");
 }
 
-/** The messages that were new, in the order given. */
-export async function recordInbound(db: Db, messages: readonly InboundMessage[]): Promise<RecordedMessage[]> {
-  let recorded: readonly RecordedMessage[] = [];
+export async function recordInbound(db: Db, messages: readonly InboundMessage[]): Promise<void> {
   // One at a time: two messages of one phone in a payload share a conversation row.
   for (const message of messages) {
-    const result = await recordOne(db, message);
-    if (result) recorded = [...recorded, result];
+    try {
+      await recordOne(db, message);
+    } catch (error) {
+      if (!(error instanceof RefusedData)) throw error;
+      console.error("[WhatsApp Webhook] message skipped, the database refused it:", message.waMessageId, error.message);
+    }
   }
-  return [...recorded];
 }

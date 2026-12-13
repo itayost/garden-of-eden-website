@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { timingSafeEqual } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { safeEqualUtf8 } from "@/lib/security/safe-equal";
 import { parseInboundMessages, verifyMetaSignature } from "@/lib/whatsapp/inbound";
 import { recordInbound } from "@/features/service-bot/lib/record-inbound";
 
@@ -17,18 +17,12 @@ import { recordInbound } from "@/features/service-bot/lib/record-inbound";
  * message id is unique, so a second delivery adds nothing.
  */
 
-function sameText(a: string, b: string): boolean {
-  const left = Buffer.from(a, "utf-8");
-  const right = Buffer.from(b, "utf-8");
-  return left.length === right.length && timingSafeEqual(left, right);
-}
-
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const expected = process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN?.trim() ?? "";
   const token = params.get("hub.verify_token") ?? "";
   const challenge = params.get("hub.challenge") ?? "";
-  if (params.get("hub.mode") !== "subscribe" || !expected || !sameText(token, expected)) {
+  if (params.get("hub.mode") !== "subscribe" || !expected || !safeEqualUtf8(token, expected)) {
     return new NextResponse("Forbidden", { status: 403 });
   }
   return new NextResponse(challenge, { status: 200, headers: { "Content-Type": "text/plain" } });

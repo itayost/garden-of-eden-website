@@ -7,9 +7,11 @@
  * `messages` changes for our number carry customer messages, beside status
  * updates of what we sent, which are left out here.
  */
-import { createHmac, timingSafeEqual } from "crypto";
+import { verifyWebhookSignature } from "@/lib/webhook-security";
 
-export const MAX_BODY_LENGTH = 4096;
+/** The longest body and contact name the inbox tables keep (their CHECKs). */
+const MAX_BODY_LENGTH = 4096;
+const MAX_NAME_LENGTH = 200;
 
 export interface InboundMessage {
   /** Meta's message id (wamid). */
@@ -28,9 +30,9 @@ export interface InboundMessage {
 export function verifyMetaSignature(rawBody: string, header: string | null, appSecret: string): boolean {
   if (!appSecret || !header?.startsWith("sha256=")) return false;
   const given = header.slice("sha256=".length);
+  // Checked here because the shared check's hex decoding would quietly drop bad digits.
   if (!/^[0-9a-f]{64}$/i.test(given)) return false;
-  const expected = createHmac("sha256", appSecret).update(rawBody).digest("hex");
-  return timingSafeEqual(Buffer.from(given.toLowerCase(), "hex"), Buffer.from(expected, "hex"));
+  return verifyWebhookSignature(rawBody, given, appSecret).valid;
 }
 
 type Json = Record<string, unknown>;
@@ -43,9 +45,14 @@ const asString = (value: unknown): string | null => (typeof value === "string" ?
 const IGNORED_TYPES = new Set(["reaction", "system", "ephemeral"]);
 const MEDIA_TYPES = new Set(["image", "video", "document", "audio", "sticker"]);
 
-function cleanBody(value: string | null): string | null {
-  const trimmed = value?.trim() ?? "";
-  return trimmed === "" ? null : trimmed.slice(0, MAX_BODY_LENGTH);
+/**
+ * Trimmed text cut to `max` characters, or null when nothing is left. Cuts by
+ * code point, as Postgres counts, so an emoji is never split in half, and
+ * drops NUL, which Postgres text refuses.
+ */
+function cleanText(value: string | null, max: number): string | null {
+  const trimmed = value?.replace(/\u0000/g, "").trim() ?? "";
+  return trimmed === "" ? null : Array.from(trimmed).slice(0, max).join("");
 }
 
 function interactiveParts(interactive: unknown): { kind: string; body: string | null } {
@@ -78,7 +85,9 @@ function readMessage(message: unknown, names: ReadonlyMap<string, string>): Inbo
   const from = asString(message.from);
   const type = asString(message.type);
   const seconds = Number(asString(message.timestamp));
-  if (!id || !from || !/^[0-9]{8,15}$/.test(from) || !type || !Number.isFinite(seconds) || seconds <= 0) return null;
+  if (!id || !from || !/^[0-9]{8,15}$/.test(from) || !type || !(seconds > 0)) return null;
+  const sentAt = new Date(seconds * 1000);
+  if (Number.isNaN(sentAt.getTime())) return null;
   if (IGNORED_TYPES.has(type)) return null;
   const { kind, body } = kindAndBody(message, type);
   return {
@@ -86,8 +95,8 @@ function readMessage(message: unknown, names: ReadonlyMap<string, string>): Inbo
     phone: from,
     contactName: names.get(from) ?? null,
     kind,
-    body: cleanBody(body),
-    sentAt: new Date(seconds * 1000).toISOString(),
+    body: cleanText(body, MAX_BODY_LENGTH),
+    sentAt: sentAt.toISOString(),
   };
 }
 
@@ -95,7 +104,7 @@ function contactNames(contacts: unknown): Map<string, string> {
   const pairs = asArray(contacts).flatMap((contact) => {
     if (!isObject(contact)) return [];
     const waId = asString(contact.wa_id);
-    const name = isObject(contact.profile) ? asString(contact.profile.name)?.trim().slice(0, 200) : null;
+    const name = isObject(contact.profile) ? cleanText(asString(contact.profile.name), MAX_NAME_LENGTH) : null;
     return waId && name ? [[waId, name] as const] : [];
   });
   return new Map(pairs);

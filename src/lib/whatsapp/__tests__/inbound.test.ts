@@ -119,6 +119,25 @@ describe("parseInboundMessages", () => {
     expect(blank.body).toBeNull();
   });
 
+  it("never splits an emoji when cutting, and drops NUL", () => {
+    const [cut] = parseInboundMessages(payload([text("a", "א".repeat(4095) + "\u{1F600}\u{1F600}")]), BOT_NUMBER);
+    expect(Array.from(cut.body ?? "")).toHaveLength(4096);
+    expect(cut.body?.endsWith("\u{1F600}")).toBe(true);
+    const [nul] = parseInboundMessages(payload([text("b", "שלום\u0000")]), BOT_NUMBER);
+    expect(nul.body).toBe("שלום");
+  });
+
+  it("skips a message whose time cannot be a date", () => {
+    const parsed = parseInboundMessages(
+      payload([
+        { from: "972501234567", id: "far", timestamp: "99999999999999", type: "text", text: { body: "x" } },
+        text("ok", "fine"),
+      ]),
+      BOT_NUMBER,
+    );
+    expect(parsed.map((m) => m.waMessageId)).toEqual(["ok"]);
+  });
+
   it("answers nothing for a body that is not a WhatsApp payload", () => {
     expect(parseInboundMessages(null, BOT_NUMBER)).toEqual([]);
     expect(parseInboundMessages({ entry: "x" }, BOT_NUMBER)).toEqual([]);
