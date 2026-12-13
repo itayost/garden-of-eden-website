@@ -2,13 +2,11 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CONTACT_KIND_LABELS } from "../lib/contacts";
-import { messageText, messageTime } from "../lib/message-text";
+import { AUTHOR_LABELS, messageText, messageTime } from "../lib/message-text";
 import type { Thread } from "../lib/queries";
 import { HandledButton } from "./HandledButton";
 import { ReplyBox } from "./ReplyBox";
 import { StateBadge } from "./StateBadge";
-
-const AUTHOR_NAMES = { customer: null, bot: "הבוט", staff: "צוות" } as const;
 
 export function ThreadView({ thread, now, callbackReady }: { thread: Thread; now: Date; callbackReady: boolean }) {
   const kind = CONTACT_KIND_LABELS[thread.contact.kind];
@@ -29,7 +27,9 @@ export function ThreadView({ thread, now, callbackReady }: { thread: Thread; now
         </div>
         <div className="flex items-center gap-2">
           <StateBadge state={thread.state} />
-          {thread.state !== "quiet" && thread.state !== "bot" && <HandledButton conversationId={thread.id} shownWaitingSince={thread.customerWaitingSince} />}
+          {(thread.state === "waiting" || thread.state === "staff") && (
+            <HandledButton conversationId={thread.id} shownLastMessageId={thread.lastMessageId} />
+          )}
         </div>
       </header>
 
@@ -44,7 +44,7 @@ export function ThreadView({ thread, now, callbackReady }: { thread: Thread; now
       <ol className="flex max-h-[60vh] flex-col-reverse gap-2 overflow-y-auto px-4 py-4">
         {thread.messages.map((message) => {
           const ours = message.author !== "customer";
-          const who = message.author === "staff" ? (message.staffName ?? AUTHOR_NAMES.staff) : AUTHOR_NAMES[message.author];
+          const who = message.author === "staff" ? (message.staffName ?? AUTHOR_LABELS.staff) : AUTHOR_LABELS[message.author];
           return (
             <li
               key={message.id}

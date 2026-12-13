@@ -1,7 +1,6 @@
 "use client";
 
 import { useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Check, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,21 +8,17 @@ import { markHandledAction } from "../lib/actions/handled";
 
 export function HandledButton({
   conversationId,
-  shownWaitingSince,
+  shownLastMessageId,
 }: {
   conversationId: string;
-  shownWaitingSince: string | null;
+  shownLastMessageId: string | null;
 }) {
-  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const markHandled = () =>
     startTransition(async () => {
-      const result = await markHandledAction(conversationId, shownWaitingSince);
-      if ("error" in result) {
-        toast.error(result.error);
-        return;
-      }
-      router.refresh();
+      const result = await markHandledAction(conversationId, shownLastMessageId);
+      // On success the action's revalidation re-renders the page.
+      if ("error" in result) toast.error(result.error);
     });
   return (
     <Button size="sm" variant="outline" onClick={markHandled} disabled={pending}>

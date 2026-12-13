@@ -30,3 +30,6 @@ export function messageTime(sentAt: string, now: Date): string {
   const clock = israelClock(sentAt);
   return day === israelDateStr(now) ? clock : `${shortDate(day)} ${clock}`;
 }
+
+/** Who wrote an outgoing message; a customer's needs no name. */
+export const AUTHOR_LABELS = { customer: null, bot: "הבוט", staff: "צוות" } as const;

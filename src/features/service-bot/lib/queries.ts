@@ -1,13 +1,15 @@
 /**
- * Reads for the staff chat screen and the staff board, with the service role
- * behind requireInboxStaff(). A failed read throws: the admin error page, not
- * an empty inbox, and never a conversation shown to the wrong manager.
+ * Reads for the staff chat screen, its actions and the staff board, with the
+ * service role behind requireInboxStaff(). A failed read throws: the admin
+ * error page, not an empty inbox, and never a conversation shown to the
+ * wrong manager.
  */
 import "server-only";
 
-import type { Db } from "@/lib/supabase/must-read";
+import { mustRead, type Db } from "@/lib/supabase/must-read";
 import { readInChunks } from "@/lib/supabase/in-chunks";
-import { contactLabel, profilePhone, type ContactLabel, type PhoneMatches } from "./contacts";
+import { readBranchIdsByProfile } from "@/features/branches/lib/memberships";
+import { contactLabel, matchedBranches, profilePhone, type ContactLabel, type PhoneMatches } from "./contacts";
 import {
   canSeeConversation,
   conversationBranches,
@@ -19,6 +21,8 @@ import {
   type MessageAuthor,
 } from "./inbox-rules";
 import { conversationsTable, handoffsTable, messagesTable } from "./tables";
+
+const must = mustRead("whatsapp inbox");
 
 /** The newest conversations the list shows, besides every waiting one. */
 const INBOX_LIMIT = 200;
@@ -32,20 +36,14 @@ interface ConversationRecord {
   readonly mode: ConversationMode;
   readonly branch_id: string | null;
   readonly last_customer_message_at: string | null;
-  readonly customer_waiting_since: string | null;
+  readonly waiting_since: string | null;
+  readonly last_message_id: string | null;
   readonly last_message: { author: MessageAuthor; kind: string; body: string | null; sent_at: string } | null;
 }
 
 const CONVERSATION_COLUMNS =
-  "id, phone, contact_name, mode, branch_id, last_customer_message_at, customer_waiting_since, " +
+  "id, phone, contact_name, mode, branch_id, last_customer_message_at, waiting_since, last_message_id, " +
   "last_message:wa_messages!wa_conversations_last_message_id_fkey(author, kind, body, sent_at)";
-
-interface HandoffRecord {
-  readonly conversation_id: string;
-  readonly reason: string;
-  readonly summary: string | null;
-  readonly opened_at: string;
-}
 
 export interface LastMessage {
   readonly author: MessageAuthor;
@@ -57,26 +55,12 @@ export interface LastMessage {
 export interface InboxRow {
   readonly id: string;
   readonly contact: ContactLabel;
-  /** The stored branch, else the branches of the trainees behind the number. Empty: admins only. */
+  /** The trainees' branches, else the stored one. Empty: admins and every manager. */
   readonly branchIds: readonly string[];
   readonly state: ConversationState;
   readonly lastMessage: LastMessage | null;
-  /** When the conversation started waiting: the handoff, else the first unanswered customer message. */
+  /** Since when it waits for staff; null when it does not. */
   readonly waitingSince: string | null;
-}
-
-function orThrow<T>(result: { data: T | null; error: { message: string } | null }, what: string): T {
-  if (result.error) throw new Error(`${what}: ${result.error.message}`);
-  return result.data as T;
-}
-
-/** Every open handoff, by conversation. There is at most one per conversation and few at all. */
-async function loadOpenHandoffs(db: Db): Promise<Map<string, HandoffRecord>> {
-  const rows = orThrow<HandoffRecord[]>(
-    await handoffsTable(db).select("conversation_id, reason, summary, opened_at").is("closed_at", null),
-    "wa_handoffs",
-  );
-  return new Map((rows ?? []).map((row) => [row.conversation_id, row]));
 }
 
 /** Trainees, parents and leads behind these WhatsApp numbers, with the trainees' branches. */
@@ -92,108 +76,115 @@ async function loadPhoneMatches(db: Db, waPhones: readonly string[]): Promise<Ph
     ),
     readInChunks([...waPhones], "phone", () => db.from("leads").select("id, phone, name").order("id")),
   ]);
-  const traineeRows = orThrow(trainees, "profiles by phone").flatMap((r) =>
+  const traineeRows = must("profiles by phone", trainees).flatMap((r) =>
     r.phone ? [{ id: r.id, phone: r.phone, full_name: r.full_name }] : [],
   );
-  const childRows = orThrow(children, "profiles by guardian phone").flatMap((r) =>
+  const childRows = must("profiles by guardian phone", children).flatMap((r) =>
     r.guardian_phone ? [{ id: r.id, guardian_phone: r.guardian_phone, full_name: r.full_name }] : [],
   );
-  const leadRows = orThrow(leads, "leads by phone").flatMap((r) => (r.phone ? [{ phone: r.phone, name: r.name }] : []));
-
+  const leadRows = must("leads by phone", leads).flatMap((r) => (r.phone ? [{ phone: r.phone, name: r.name }] : []));
   const profileIds = [...new Set([...traineeRows, ...childRows].map((r) => r.id))];
-  const memberships = orThrow(
-    await readInChunks(profileIds, "profile_id", () =>
-      db.from("profile_branches").select("profile_id, branch_id").order("profile_id").order("branch_id"),
-    ),
-    "profile_branches",
-  );
-  const branchesByProfile = new Map<string, string[]>();
-  for (const row of memberships) {
-    branchesByProfile.set(row.profile_id, [...(branchesByProfile.get(row.profile_id) ?? []), row.branch_id]);
-  }
+  // An empty branch list opens a conversation to every manager, so a failed read throws.
+  const branchesByProfile = must("profile_branches", await readBranchIdsByProfile(db, profileIds));
   return { trainees: traineeRows, children: childRows, leads: leadRows, branchesByProfile };
 }
 
-/** Who is behind one conversation and its branches, for the screen and every staff action. */
-export async function loadContact(
-  db: Db,
-  conversation: { phone: string; contactName: string | null; branchId: string | null },
-): Promise<{ contact: ContactLabel; branchIds: string[] }> {
-  const matches = await loadPhoneMatches(db, [conversation.phone]);
-  const contact = contactLabel(conversation.phone, conversation.contactName, matches);
-  return { contact, branchIds: conversationBranches(conversation.branchId, contact.branchIds) };
-}
-
-const lastMessageOf = (record: ConversationRecord): LastMessage | null =>
-  record.last_message
-    ? {
-        author: record.last_message.author,
-        kind: record.last_message.kind,
-        body: record.last_message.body,
-        sentAt: record.last_message.sent_at,
-      }
-    : null;
-
-function toRow(record: ConversationRecord, handoff: HandoffRecord | undefined, matches: PhoneMatches): InboxRow {
-  const contact = contactLabel(record.phone, record.contact_name, matches);
+function toRow(record: ConversationRecord, matches: PhoneMatches): InboxRow {
+  const message = record.last_message;
   return {
     id: record.id,
-    contact,
-    branchIds: conversationBranches(record.branch_id, contact.branchIds),
+    contact: contactLabel(record.phone, record.contact_name, matches),
+    branchIds: conversationBranches(matchedBranches(record.phone, matches), record.branch_id),
     state: conversationState({
       mode: record.mode,
-      lastMessageAuthor: record.last_message?.author ?? null,
-      customerWaitingSince: record.customer_waiting_since,
-      hasOpenHandoff: handoff !== undefined,
+      lastMessageAuthor: message?.author ?? null,
+      waitingSince: record.waiting_since,
     }),
-    lastMessage: lastMessageOf(record),
-    waitingSince: handoff?.opened_at ?? record.customer_waiting_since,
+    lastMessage: message ? { author: message.author, kind: message.kind, body: message.body, sentAt: message.sent_at } : null,
+    waitingSince: record.waiting_since,
   };
 }
 
-const sentAtOf = (row: InboxRow) => row.lastMessage?.sentAt ?? "";
+/** Waiting first, then newest message first. */
+function byInboxOrder(a: InboxRow, b: InboxRow): number {
+  const waiting = Number(b.state === "waiting") - Number(a.state === "waiting");
+  if (waiting !== 0) return waiting;
+  const x = a.lastMessage?.sentAt ?? "";
+  const y = b.lastMessage?.sentAt ?? "";
+  return x === y ? 0 : x < y ? 1 : -1;
+}
 
 /**
- * The conversations the viewer may see, newest first, waiting ones on top.
- * Every waiting conversation is read, however old; `waitingOnly` (the staff
- * board) reads nothing else.
+ * The conversations the viewer may see, waiting ones on top. Every waiting
+ * conversation is read, however old; `waitingOnly` (the staff board) reads
+ * nothing else.
  */
 export async function loadInbox(
   db: Db,
   viewer: InboxViewer,
   options: { waitingOnly?: boolean } = {},
 ): Promise<InboxRow[]> {
-  const handoffs = await loadOpenHandoffs(db);
-  // Ids come from the handoffs table itself, never from the request.
-  const waitingFilter = [
-    "customer_waiting_since.not.is.null",
-    ...(handoffs.size > 0 ? [`id.in.(${[...handoffs.keys()].join(",")})`] : []),
-  ].join(",");
   const [waiting, newest] = await Promise.all([
-    conversationsTable(db).select(CONVERSATION_COLUMNS).or(waitingFilter),
+    conversationsTable(db).select(CONVERSATION_COLUMNS).not("waiting_since", "is", null),
     options.waitingOnly
-      ? Promise.resolve({ data: [], error: null })
+      ? { data: [], error: null }
       : conversationsTable(db)
           .select(CONVERSATION_COLUMNS)
           .order("last_message_at", { ascending: false, nullsFirst: false })
           .limit(INBOX_LIMIT),
   ]);
-  const byId = new Map<string, ConversationRecord>();
-  for (const record of [
-    ...orThrow<ConversationRecord[]>(waiting, "wa_conversations waiting"),
-    ...orThrow<ConversationRecord[]>(newest, "wa_conversations newest"),
-  ]) {
-    byId.set(record.id, record);
-  }
+  const byId = new Map<string, ConversationRecord>(
+    [
+      ...must<ConversationRecord[]>("wa_conversations waiting", waiting),
+      ...must<ConversationRecord[]>("wa_conversations newest", newest),
+    ].map((record) => [record.id, record]),
+  );
   const records = [...byId.values()];
-
   const matches = await loadPhoneMatches(db, records.map((r) => r.phone));
-  const rows = records
-    .map((record) => toRow(record, handoffs.get(record.id), matches))
+  return records
+    .map((record) => toRow(record, matches))
     .filter((row) => canSeeConversation(viewer, row.branchIds))
-    .filter((row) => !options.waitingOnly || row.state === "waiting")
-    .sort((a, b) => (sentAtOf(a) < sentAtOf(b) ? 1 : sentAtOf(a) > sentAtOf(b) ? -1 : 0));
-  return [...rows.filter((r) => r.state === "waiting"), ...rows.filter((r) => r.state !== "waiting")];
+    .sort(byInboxOrder);
+}
+
+/** The newest change to any conversation: the screen refreshes when it moves. */
+export async function loadInboxVersion(db: Db): Promise<string> {
+  const latest = must<{ updated_at: string } | null>(
+    "wa_conversations version",
+    await conversationsTable(db).select("updated_at").order("updated_at", { ascending: false }).limit(1).maybeSingle(),
+  );
+  return latest?.updated_at ?? "";
+}
+
+export interface VisibleConversation {
+  readonly row: InboxRow;
+  readonly phone: string;
+  readonly contactName: string | null;
+  readonly lastCustomerMessageAt: string | null;
+  /** The version "טופל" sends back: refused once another message came in. */
+  readonly lastMessageId: string | null;
+}
+
+/** One conversation, or null when it is missing or not the viewer's to see. */
+export async function loadVisibleConversation(
+  db: Db,
+  viewer: InboxViewer,
+  conversationId: string,
+): Promise<VisibleConversation | null> {
+  const record = must<ConversationRecord | null>(
+    "wa_conversations",
+    await conversationsTable(db).select(CONVERSATION_COLUMNS).eq("id", conversationId).maybeSingle(),
+  );
+  if (!record) return null;
+  const row = toRow(record, await loadPhoneMatches(db, [record.phone]));
+  if (!canSeeConversation(viewer, row.branchIds)) return null;
+  return {
+    row,
+    phone: record.phone,
+    contactName: record.contact_name,
+    lastCustomerMessageAt: record.last_customer_message_at,
+    lastMessageId: record.last_message_id,
+  };
 }
 
 export interface ThreadMessage {
@@ -209,8 +200,7 @@ export interface Thread extends InboxRow {
   /** Free text is allowed: under 24 hours since the customer's last message. */
   readonly inWindow: boolean;
   readonly handoff: { readonly reason: string; readonly summary: string | null } | null;
-  /** As stored; "טופל" sends it back so a message that arrived since is never hidden. */
-  readonly customerWaitingSince: string | null;
+  readonly lastMessageId: string | null;
   /** Newest first: the screen lays them out bottom up. */
   readonly messages: readonly ThreadMessage[];
 }
@@ -224,39 +214,26 @@ interface MessageRecord {
   readonly staff: { full_name: string | null } | null;
 }
 
-/** One conversation with its messages, or null when it is missing or not the viewer's to see. */
+/** One conversation with its messages and open handoff, or null when it is not the viewer's to see. */
 export async function loadThread(db: Db, viewer: InboxViewer, conversationId: string, now: Date): Promise<Thread | null> {
-  const [conversation, handoff] = await Promise.all([
-    conversationsTable(db).select(CONVERSATION_COLUMNS).eq("id", conversationId).maybeSingle(),
-    handoffsTable(db)
-      .select("conversation_id, reason, summary, opened_at")
-      .eq("conversation_id", conversationId)
-      .is("closed_at", null)
-      .maybeSingle(),
-  ]);
-  const record = orThrow<ConversationRecord | null>(conversation, "wa_conversations");
-  if (!record) return null;
-  const open = orThrow<HandoffRecord | null>(handoff, "wa_handoffs") ?? undefined;
-
-  const matches = await loadPhoneMatches(db, [record.phone]);
-  const row = toRow(record, open, matches);
-  if (!canSeeConversation(viewer, row.branchIds)) return null;
-
-  const messageRows = orThrow<MessageRecord[]>(
-    await messagesTable(db)
+  // The messages and handoff are read alongside and dropped when the viewer may not see it.
+  const [conversation, messages, handoff] = await Promise.all([
+    loadVisibleConversation(db, viewer, conversationId),
+    messagesTable(db)
       .select("id, author, kind, body, sent_at, staff:profiles!wa_messages_staff_id_fkey(full_name)")
       .eq("conversation_id", conversationId)
       .order("sent_at", { ascending: false })
       .limit(THREAD_LIMIT),
-    "wa_messages",
-  );
-
+    handoffsTable(db).select("reason, summary").eq("conversation_id", conversationId).is("closed_at", null).maybeSingle(),
+  ]);
+  if (!conversation) return null;
+  const open = must<{ reason: string; summary: string | null } | null>("wa_handoffs", handoff);
   return {
-    ...row,
-    inWindow: inServiceWindow(record.last_customer_message_at, now),
-    handoff: open ? { reason: open.reason, summary: open.summary } : null,
-    customerWaitingSince: record.customer_waiting_since,
-    messages: (messageRows ?? []).map((m) => ({
+    ...conversation.row,
+    inWindow: inServiceWindow(conversation.lastCustomerMessageAt, now),
+    handoff: open,
+    lastMessageId: conversation.lastMessageId,
+    messages: must<MessageRecord[]>("wa_messages", messages).map((m) => ({
       id: m.id,
       author: m.author,
       staffName: m.staff?.full_name ?? null,

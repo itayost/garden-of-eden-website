@@ -2,43 +2,29 @@
 
 /**
  * "טופל": gives the conversation back to the bot, stops it waiting and
- * closes its open handoff. It applies only to the conversation as the screen
- * showed it: if a customer message arrived since, nothing changes and staff
- * are asked to refresh, so a new message is never hidden.
+ * closes its open handoff, in one transaction (wa_mark_handled). It applies
+ * only while the conversation's last message is the one the screen showed,
+ * so a message that came in since is never hidden.
  */
+import { isValidUUID } from "@/lib/validations/common";
 import { INBOX_MESSAGES, loadStaffConversation, revalidateInbox, type ActionResult } from "../staff-conversation";
-import { conversationsTable, handoffsTable } from "../tables";
+import { markHandledRpc } from "../tables";
 
-const CHANGED = "הגיעה הודעה חדשה, רעננו את הדף";
-
-export async function markHandledAction(conversationId: string, shownWaitingSince: string | null): Promise<ActionResult> {
+export async function markHandledAction(conversationId: string, shownLastMessageId: string | null): Promise<ActionResult> {
+  if (shownLastMessageId !== null && !isValidUUID(shownLastMessageId)) return { error: INBOX_MESSAGES.changed };
   const context = await loadStaffConversation(conversationId);
   if ("error" in context) return context;
-  const { db, staff, conversation } = context;
-  if (conversation.customerWaitingSince !== shownWaitingSince) return { error: CHANGED };
 
-  const now = new Date().toISOString();
-  const update = conversationsTable(db)
-    .update({ mode: "bot", customer_waiting_since: null, updated_at: now })
-    .eq("id", conversation.id);
-  const moved = await (shownWaitingSince === null
-    ? update.is("customer_waiting_since", null)
-    : update.eq("customer_waiting_since", shownWaitingSince)
-  ).select("id");
-  if (moved.error) {
-    console.error("[whatsapp inbox] mark handled failed:", moved.error.message);
+  const { data: applied, error } = await markHandledRpc(context.db, {
+    p_conversation_id: context.conversation.row.id,
+    p_shown_last_message_id: shownLastMessageId,
+    p_staff_id: context.staff.userId,
+  });
+  if (error) {
+    console.error("[whatsapp inbox] mark handled failed:", error.message);
     return { error: INBOX_MESSAGES.failed };
   }
-  if ((moved.data ?? []).length === 0) return { error: CHANGED };
-
-  const closed = await handoffsTable(db)
-    .update({ closed_at: now, closed_by: staff.userId })
-    .eq("conversation_id", conversation.id)
-    .is("closed_at", null);
+  if (!applied) return { error: INBOX_MESSAGES.changed };
   revalidateInbox();
-  if (closed.error) {
-    console.error("[whatsapp inbox] closing the handoff failed:", closed.error.message);
-    return { error: INBOX_MESSAGES.failed };
-  }
   return { success: true };
 }

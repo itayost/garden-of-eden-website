@@ -3,6 +3,7 @@
  * when a conversation waits for staff, and when staff may still write
  * freely. Pure.
  */
+import { canManageBranches, isBranchManager } from "@/lib/branches/branch-scope";
 
 export type ConversationMode = "bot" | "staff";
 export type MessageAuthor = "customer" | "bot" | "staff";
@@ -16,23 +17,19 @@ export const STATE_LABELS: Record<ConversationState, string> = {
 };
 
 /** Meta allows free text only this long after the customer's last message. */
-export const SERVICE_WINDOW_HOURS = 24;
-export const MAX_REPLY_LENGTH = 4096;
+const SERVICE_WINDOW_HOURS = 24;
+const MAX_REPLY_LENGTH = 4096;
 
 export interface InboxConversation {
   readonly mode: ConversationMode;
   readonly lastMessageAuthor: MessageAuthor | null;
-  /** When we received the first customer message nobody answered yet (set and cleared by the database). */
-  readonly customerWaitingSince: string | null;
-  readonly hasOpenHandoff: boolean;
+  /** Since when it waits for staff (an unanswered customer message or an open handoff), kept by the database. */
+  readonly waitingSince: string | null;
 }
 
-/**
- * Waiting: an open handoff, or a customer message no bot or staff message
- * answered and nobody marked handled. Otherwise named by who handles it.
- */
+/** Waiting while the database says so; otherwise named by who handles it. */
 export function conversationState(conversation: InboxConversation): ConversationState {
-  if (conversation.hasOpenHandoff || conversation.customerWaitingSince !== null) return "waiting";
+  if (conversation.waitingSince !== null) return "waiting";
   if (conversation.mode === "staff") return "staff";
   return conversation.lastMessageAuthor === "bot" ? "bot" : "quiet";
 }
@@ -45,28 +42,29 @@ export function inServiceWindow(lastCustomerMessageAt: string | null, now: Date)
 }
 
 export interface InboxViewer {
-  readonly isAdmin: boolean;
+  readonly role: string;
   readonly managedBranchIds: readonly string[];
 }
 
 /** Admins and Branch managers; a plain trainer has no access. */
 export function canUseInbox(viewer: InboxViewer): boolean {
-  return viewer.isAdmin || viewer.managedBranchIds.length > 0;
+  return viewer.role === "admin" || isBranchManager(viewer.role, viewer.managedBranchIds);
 }
 
 /**
- * A conversation's branches: the one stored on it, else those of the trainees
- * behind the number (the trainee, or a parent's children). None for a lead or
- * an unknown number.
+ * A conversation's branches: those of the trainees behind the number (the
+ * trainee, or a parent's children), else the one stored on it (a lead the
+ * bot asked). None for an unknown number.
  */
-export function conversationBranches(storedBranchId: string | null, matchedBranchIds: readonly string[]): string[] {
-  return storedBranchId !== null ? [storedBranchId] : [...new Set(matchedBranchIds)];
+export function conversationBranches(matchedBranchIds: readonly string[], storedBranchId: string | null): string[] {
+  if (matchedBranchIds.length > 0) return [...new Set(matchedBranchIds)];
+  return storedBranchId !== null ? [storedBranchId] : [];
 }
 
 /** A manager sees conversations of a branch they manage and those with no branch (new leads). */
 export function canSeeConversation(viewer: InboxViewer, branchIds: readonly string[]): boolean {
   if (!canUseInbox(viewer)) return false;
-  return viewer.isAdmin || branchIds.length === 0 || branchIds.some((id) => viewer.managedBranchIds.includes(id));
+  return branchIds.length === 0 || canManageBranches(viewer.role, viewer.managedBranchIds, branchIds);
 }
 
 export function replyProblem(text: string): string | null {

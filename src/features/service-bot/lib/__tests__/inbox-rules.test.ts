@@ -15,18 +15,16 @@ const OTHER = "22222222-2222-4222-8222-222222222222";
 const conversation = (over: Partial<InboxConversation> = {}): InboxConversation => ({
   mode: "bot",
   lastMessageAuthor: "customer",
-  customerWaitingSince: null,
-  hasOpenHandoff: false,
+  waitingSince: null,
   ...over,
 });
 
 describe("conversationState", () => {
-  it("waits on an open handoff or an unanswered customer message", () => {
-    expect(conversationState(conversation({ hasOpenHandoff: true, lastMessageAuthor: "bot" }))).toBe("waiting");
-    expect(conversationState(conversation({ customerWaitingSince: "2026-12-13T10:00:00.000Z" }))).toBe("waiting");
-    expect(conversationState(conversation({ mode: "staff", customerWaitingSince: "2026-12-13T10:00:00.000Z" }))).toBe(
+  it("waits while the database holds a waiting time, whoever handles it", () => {
+    expect(conversationState(conversation({ waitingSince: "2026-12-13T10:00:00.000Z", lastMessageAuthor: "bot" }))).toBe(
       "waiting",
     );
+    expect(conversationState(conversation({ mode: "staff", waitingSince: "2026-12-13T10:00:00.000Z" }))).toBe("waiting");
   });
 
   it("names the rest by who handles the conversation", () => {
@@ -37,10 +35,10 @@ describe("conversationState", () => {
 });
 
 describe("conversationBranches", () => {
-  it("takes the stored branch, else the matched trainees' branches once each", () => {
-    expect(conversationBranches(BRANCH, [OTHER])).toEqual([BRANCH]);
-    expect(conversationBranches(null, [OTHER, OTHER, BRANCH])).toEqual([OTHER, BRANCH]);
-    expect(conversationBranches(null, [])).toEqual([]);
+  it("takes the matched trainees' branches once each, else the stored branch", () => {
+    expect(conversationBranches([OTHER, OTHER, BRANCH], BRANCH)).toEqual([OTHER, BRANCH]);
+    expect(conversationBranches([], BRANCH)).toEqual([BRANCH]);
+    expect(conversationBranches([], null)).toEqual([]);
   });
 });
 
@@ -55,14 +53,16 @@ describe("inServiceWindow", () => {
 });
 
 describe("access", () => {
-  const admin = { isAdmin: true, managedBranchIds: [] };
-  const manager = { isAdmin: false, managedBranchIds: [BRANCH] };
-  const trainer = { isAdmin: false, managedBranchIds: [] };
+  const admin = { role: "admin", managedBranchIds: [] };
+  const manager = { role: "trainer", managedBranchIds: [BRANCH] };
+  const trainer = { role: "trainer", managedBranchIds: [] };
+  const trainee = { role: "trainee", managedBranchIds: [BRANCH] };
 
   it("opens the inbox to admins and branch managers only", () => {
     expect(canUseInbox(admin)).toBe(true);
     expect(canUseInbox(manager)).toBe(true);
     expect(canUseInbox(trainer)).toBe(false);
+    expect(canUseInbox(trainee)).toBe(false);
   });
 
   it("shows a manager their branches' conversations and those with no branch", () => {

@@ -11,15 +11,14 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { Db } from "@/lib/supabase/must-read";
 import { isValidUUID } from "@/lib/validations/common";
 import { requireInboxStaff, type InboxStaff } from "./access";
-import { canSeeConversation } from "./inbox-rules";
-import { loadContact } from "./queries";
-import { conversationsTable } from "./tables";
+import { loadVisibleConversation, type VisibleConversation } from "./queries";
 
 export type ActionResult = { success: true } | { error: string };
 
 export const INBOX_MESSAGES = {
   notFound: "השיחה לא נמצאה",
   failed: "הפעולה נכשלה, נסו שוב",
+  changed: "הגיעה הודעה חדשה, רעננו את הדף",
   sendFailed: "השליחה לוואטסאפ נכשלה",
   sentNotSaved: "ההודעה נשלחה, אבל לא נשמרה במסך. רעננו את הדף",
   windowClosed: "עברו 24 שעות מההודעה האחרונה של הלקוח. אפשר לשלוח רק הודעת חזרה",
@@ -28,18 +27,10 @@ export const INBOX_MESSAGES = {
   tooMany: "נשלחו יותר מדי הודעות בשעה האחרונה, נסו שוב מאוחר יותר",
 } as const;
 
-export interface StaffConversation {
-  readonly id: string;
-  readonly phone: string;
-  readonly contactName: string | null;
-  readonly lastCustomerMessageAt: string | null;
-  readonly customerWaitingSince: string | null;
-}
-
 export interface StaffContext {
   readonly db: Db;
   readonly staff: InboxStaff;
-  readonly conversation: StaffConversation;
+  readonly conversation: VisibleConversation;
 }
 
 export async function loadStaffConversation(conversationId: string): Promise<{ error: string } | StaffContext> {
@@ -48,33 +39,14 @@ export async function loadStaffConversation(conversationId: string): Promise<{ e
   if (!isValidUUID(conversationId)) return { error: INBOX_MESSAGES.notFound };
 
   const db = createAdminClient();
-  const { data, error } = await conversationsTable(db)
-    .select("id, phone, contact_name, branch_id, last_customer_message_at, customer_waiting_since")
-    .eq("id", conversationId)
-    .maybeSingle();
-  if (error) {
-    console.error("[whatsapp inbox] conversation read failed:", error.message);
-    return { error: INBOX_MESSAGES.failed };
-  }
-  if (!data) return { error: INBOX_MESSAGES.notFound };
   try {
-    const { branchIds } = await loadContact(db, { phone: data.phone, contactName: data.contact_name, branchId: data.branch_id });
-    if (!canSeeConversation(access.staff, branchIds)) return { error: INBOX_MESSAGES.notFound };
-  } catch (readError) {
-    console.error("[whatsapp inbox] contact read failed:", readError);
+    const conversation = await loadVisibleConversation(db, access.staff, conversationId);
+    if (!conversation) return { error: INBOX_MESSAGES.notFound };
+    return { db, staff: access.staff, conversation };
+  } catch {
+    // Logged by the read.
     return { error: INBOX_MESSAGES.failed };
   }
-  return {
-    db,
-    staff: access.staff,
-    conversation: {
-      id: data.id,
-      phone: data.phone,
-      contactName: data.contact_name,
-      lastCustomerMessageAt: data.last_customer_message_at,
-      customerWaitingSince: data.customer_waiting_since,
-    },
-  };
 }
 
 /** The inbox and the staff board, which counts waiting conversations. */

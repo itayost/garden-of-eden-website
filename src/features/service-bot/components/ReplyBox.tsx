@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Loader2, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -18,7 +17,6 @@ interface ReplyBoxProps {
 }
 
 export function ReplyBox({ conversationId, inWindow, callbackReady }: ReplyBoxProps) {
-  const router = useRouter();
   const [text, setText] = useState("");
   const [pending, startTransition] = useTransition();
 
@@ -29,8 +27,8 @@ export function ReplyBox({ conversationId, inWindow, callbackReady }: ReplyBoxPr
         toast.error(result.error);
         return;
       }
+      // The action's revalidation re-renders the page.
       onDone?.();
-      router.refresh();
     });
 
   if (!inWindow) {

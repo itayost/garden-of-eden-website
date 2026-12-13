@@ -3,8 +3,9 @@ import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cn } from "@/lib/utils";
 import { isValidUUID } from "@/lib/validations/common";
+import { staffReplyTemplateConfigured } from "@/lib/whatsapp/plan-templates";
 import { requireInboxStaff } from "@/features/service-bot/lib/access";
-import { loadInbox, loadThread } from "@/features/service-bot/lib/queries";
+import { loadInbox, loadInboxVersion, loadThread } from "@/features/service-bot/lib/queries";
 import { AutoRefresh } from "@/features/service-bot/components/AutoRefresh";
 import { InboxList } from "@/features/service-bot/components/InboxList";
 import { ThreadView } from "@/features/service-bot/components/ThreadView";
@@ -27,15 +28,17 @@ export default async function WhatsAppInboxPage({ searchParams }: PageProps) {
   const conversationId = requested && isValidUUID(requested) ? requested : null;
   const db = createAdminClient();
   const now = new Date();
+  // Read before the data, so a change while the page reads is caught by the next poll.
+  const version = await loadInboxVersion(db);
   const [rows, thread] = await Promise.all([
     loadInbox(db, staff),
     conversationId ? loadThread(db, staff, conversationId, now) : Promise.resolve(null),
   ]);
-  const callbackReady = Boolean(process.env.WHATSAPP_STAFF_REPLY_TEMPLATE_NAME?.trim());
+  const callbackReady = staffReplyTemplateConfigured();
 
   return (
     <div className="space-y-4">
-      <AutoRefresh seconds={REFRESH_SECONDS} />
+      <AutoRefresh seconds={REFRESH_SECONDS} version={version} />
       <header>
         <h1 className="mb-1 text-3xl font-bold">שיחות וואטסאפ</h1>
         <p className="text-muted-foreground">ההודעות שמגיעות למספר המערכת 054-932-1945</p>

@@ -6,7 +6,7 @@
  */
 import { firstWord } from "@/lib/utils/profile";
 
-export const STAFF_REPLY_TEMPLATE_TEXT =
+const STAFF_REPLY_TEMPLATE_TEXT =
   "שלום {{1}}, כאן הצוות של גארדן אוף עדן. חזרנו אליך לגבי הפנייה שלך. אפשר להשיב להודעה הזו ונמשיך מכאן.";
 
 /** {{1}}: the first name on the WhatsApp profile, else "רב" ("שלום רב"). */

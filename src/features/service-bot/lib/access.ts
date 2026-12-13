@@ -11,7 +11,7 @@ export interface InboxStaff extends InboxViewer {
   readonly userId: string;
 }
 
-export const INBOX_STAFF_ONLY = "מסך השיחות פתוח למנהלים ולמנהלי סניפים בלבד";
+const INBOX_STAFF_ONLY = "מסך השיחות פתוח למנהלים ולמנהלי סניפים בלבד";
 
 /** The signed-in Admin or Branch manager; anyone else gets an error. */
 export async function requireInboxStaff(): Promise<{ error: string } | { staff: InboxStaff }> {
@@ -22,7 +22,7 @@ export async function requireInboxStaff(): Promise<{ error: string } | { staff: 
 
   const staff: InboxStaff = {
     userId: user!.id,
-    isAdmin: profile!.role === "admin",
+    role: profile!.role,
     managedBranchIds: scope.data.managedBranchIds,
   };
   return canUseInbox(staff) ? { staff } : { error: INBOX_STAFF_ONLY };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contactLabel, type PhoneMatches } from "../contacts";
+import { contactLabel, matchedBranches, type PhoneMatches } from "../contacts";
 import { staffReplyGreeting, staffReplyText } from "../staff-reply";
 
 const none: PhoneMatches = { trainees: [], children: [], leads: [], branchesByProfile: new Map() };
@@ -17,8 +17,8 @@ describe("contactLabel", () => {
       name: "דני כהן",
       kind: "trainee",
       localPhone: "0501234567",
-      branchIds: ["b1"],
     });
+    expect(matchedBranches(PHONE, matches)).toEqual(["b1"]);
   });
 
   it("names a parent by the children's first names, with all their branches", () => {
@@ -35,13 +35,14 @@ describe("contactLabel", () => {
     };
     const label = contactLabel(PHONE, null, matches);
     expect(label.name).toBe("הורה של יעל ונועם");
-    expect(label.branchIds).toEqual(["b1", "b2"]);
+    expect(matchedBranches(PHONE, matches)).toEqual(["b1", "b2"]);
   });
 
   it("falls back to a lead, the WhatsApp name, then the number", () => {
     expect(contactLabel(PHONE, null, { ...none, leads: [{ phone: PHONE, name: "משה" }] }).kind).toBe("lead");
-    expect(contactLabel(PHONE, "Moshe", none)).toEqual({ name: "Moshe", kind: "unknown", localPhone: "0501234567", branchIds: [] });
+    expect(contactLabel(PHONE, "Moshe", none)).toEqual({ name: "Moshe", kind: "unknown", localPhone: "0501234567" });
     expect(contactLabel(PHONE, null, none).name).toBe("0501234567");
+    expect(matchedBranches(PHONE, none)).toEqual([]);
   });
 });
 

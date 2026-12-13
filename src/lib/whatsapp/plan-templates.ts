@@ -235,3 +235,23 @@ export async function sendPostWorkoutReminder(phone: string, params: { firstName
   const { token, phoneNumberId } = getConfig();
   return callWhatsAppAPI(phoneNumberId, token, templateMessage(phone, templateName, [params.firstName]));
 }
+
+const staffReplyTemplateName = () => process.env.WHATSAPP_STAFF_REPLY_TEMPLATE_NAME?.trim() || null;
+
+export function staffReplyTemplateConfigured(): boolean {
+  return staffReplyTemplateName() !== null;
+}
+
+/**
+ * The staff callback on the system's number once Meta's 24-hour window has
+ * closed: Meta-approved template WHATSAPP_STAFF_REPLY_TEMPLATE_NAME with body
+ * parameter {{1}} the greeting (a first name, or "רב").
+ */
+export async function sendStaffReply(phone: string, params: { greeting: string }): Promise<WhatsAppResult> {
+  const templateName = staffReplyTemplateName();
+  if (!templateName) {
+    return { success: false, error: "WHATSAPP_STAFF_REPLY_TEMPLATE_NAME not configured" };
+  }
+  const { token, phoneNumberId } = getConfig();
+  return callWhatsAppAPI(phoneNumberId, token, templateMessage(phone, templateName, [params.greeting]));
+}

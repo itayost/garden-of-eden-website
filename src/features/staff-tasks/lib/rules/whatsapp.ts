@@ -1,7 +1,6 @@
 import { groupBy } from "@/lib/utils/collections";
-import { daysBetween } from "@/lib/utils/iso-date";
 import type { StaffTask } from "../types";
-import { SIGNAL_SPECS, waiting, type BranchSignal } from "./branch-signals";
+import { byEntryDate, signalTask, type BranchSignal } from "./branch-signals";
 
 /**
  * WhatsApp conversations waiting for staff on the system's number. One with
@@ -20,7 +19,7 @@ export interface WaitingConversation {
   readonly since: string;
 }
 
-export const conversationHref = (id: string) => `/admin/whatsapp?c=${id}`;
+const conversationHref = (id: string) => `/admin/whatsapp?c=${id}`;
 const PREVIEW_CHARS = 80;
 const shortPreview = (text: string) => {
   const chars = Array.from(text);
@@ -49,25 +48,15 @@ export function unassignedWhatsappTask(conversations: readonly WaitingConversati
   const entries = conversations
     .filter((c) => c.branchIds.length === 0)
     .map(entryOf)
-    .sort((a, b) => a.date.localeCompare(b.date));
+    .sort(byEntryDate);
   if (entries.length === 0) return [];
-  const spec = SIGNAL_SPECS.whatsapp_waiting;
-  const oldest = Math.max(...entries.map((e) => daysBetween(e.date, today)));
-  const one = entries.length === 1;
+  const task = signalTask("whatsapp_waiting", entries, today);
   return [
     {
+      ...task,
       id: "whatsapp:unassigned",
-      source: "whatsapp_waiting",
       section: "mine",
-      tone: spec.tone(oldest, 0),
-      dueLabel: waiting(oldest),
-      icon: spec.icon,
-      title: spec.title(entries.length),
-      detail: one ? `${entries[0].label}: ${entries[0].detail}` : "שיחות שעוד לא ידוע לאיזה סניף הן שייכות. עונים ממסך השיחות ומסמנים טופל.",
-      href: one ? entries[0].href : spec.listHref,
-      actionLabel: one ? spec.itemAction : "לרשימה",
-      items: one ? [] : entries.map((e) => ({ ...e, actionLabel: spec.itemAction })),
-      rank: -oldest,
+      detail: entries.length === 1 ? task.detail : "שיחות שעוד לא ידוע לאיזה סניף הן שייכות. עונים ממסך השיחות ומסמנים טופל.",
     },
   ];
 }

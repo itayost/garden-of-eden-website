@@ -127,9 +127,7 @@ export async function loadStaffBoard(): Promise<StaffBoard | { error: string }> 
   // Waiting WhatsApp conversations: a branch's are its signal; those with no
   // branch yet are the admins' own task.
   const whatsappRead =
-    signalBranches === undefined
-      ? Promise.resolve(null)
-      : settle("שיחות וואטסאפ", () => waitingConversations(db, signalBranches));
+    signalBranches === undefined ? null : settle("שיחות וואטסאפ", () => waitingConversations(db, signalBranches));
 
   const [branches, tasksSettled, training, signalsSettled, scopeSignals, team, whatsapp] = await Promise.all([
     branchesRead,

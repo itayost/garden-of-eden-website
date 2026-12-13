@@ -3,13 +3,13 @@
 /**
  * Staff replies from the chat screen: free text while Meta's 24-hour window
  * is open, else the approved callback template. Either one is stored with
- * who wrote it and puts the conversation in staff mode, so the bot stays
- * silent until someone marks it handled.
+ * who wrote it; the database then puts the conversation in staff mode and
+ * ends its wait, so the bot stays silent until someone marks it handled.
  */
 import { checkRateLimit } from "@/lib/rate-limit";
 import { sendTextMessage } from "@/lib/whatsapp/client";
-import { callWhatsAppAPI, getConfig, type WhatsAppResult } from "@/lib/whatsapp/api";
-import { templateMessage } from "@/lib/whatsapp/template-message";
+import type { WhatsAppResult } from "@/lib/whatsapp/api";
+import { sendStaffReply, staffReplyTemplateConfigured } from "@/lib/whatsapp/plan-templates";
 import { inServiceWindow, replyProblem } from "../inbox-rules";
 import { staffReplyGreeting, staffReplyText } from "../staff-reply";
 import {
@@ -19,8 +19,9 @@ import {
   type ActionResult,
   type StaffContext,
 } from "../staff-conversation";
-import { conversationsTable, messagesTable } from "../tables";
+import { messagesTable } from "../tables";
 
+/** Sends, turning a thrown failure (no config, network) into a result. */
 async function send(work: () => Promise<WhatsAppResult>): Promise<WhatsAppResult> {
   try {
     return await work();
@@ -35,7 +36,7 @@ async function overLimit(context: StaffContext): Promise<boolean> {
   return limit.rateLimited;
 }
 
-/** Stores what went out and hands the conversation to staff. */
+/** Stores what went out; the trigger moves the conversation. */
 async function recordSent(
   context: StaffContext,
   sent: WhatsAppResult,
@@ -46,24 +47,18 @@ async function recordSent(
     console.error("[whatsapp inbox] send failed:", sent.error);
     return { error: INBOX_MESSAGES.sendFailed };
   }
-  const { db, staff, conversation } = context;
-  const now = new Date().toISOString();
-  const [stored, moved] = await Promise.all([
-    messagesTable(db).insert({
-      conversation_id: conversation.id,
-      wa_message_id: sent.messageId ?? null,
-      author: "staff",
-      staff_id: staff.userId,
-      kind,
-      body,
-      sent_at: now,
-    }),
-    conversationsTable(db).update({ mode: "staff", updated_at: now }).eq("id", conversation.id),
-  ]);
+  const { error } = await messagesTable(context.db).insert({
+    conversation_id: context.conversation.row.id,
+    wa_message_id: sent.messageId ?? null,
+    author: "staff",
+    staff_id: context.staff.userId,
+    kind,
+    body,
+    sent_at: new Date().toISOString(),
+  });
   revalidateInbox();
-  const failed = stored.error ?? moved.error;
-  if (failed) {
-    console.error("[whatsapp inbox] storing a sent reply failed:", failed.message);
+  if (error) {
+    console.error("[whatsapp inbox] storing a sent reply failed:", error.message);
     return { error: INBOX_MESSAGES.sentNotSaved };
   }
   return { success: true };
@@ -90,14 +85,10 @@ export async function sendStaffCallbackAction(conversationId: string): Promise<A
   if (inServiceWindow(context.conversation.lastCustomerMessageAt, new Date())) {
     return { error: INBOX_MESSAGES.windowOpen };
   }
-  const templateName = process.env.WHATSAPP_STAFF_REPLY_TEMPLATE_NAME?.trim();
-  if (!templateName) return { error: INBOX_MESSAGES.templateMissing };
+  if (!staffReplyTemplateConfigured()) return { error: INBOX_MESSAGES.templateMissing };
   if (await overLimit(context)) return { error: INBOX_MESSAGES.tooMany };
 
   const greeting = staffReplyGreeting(context.conversation.contactName);
-  const sent = await send(() => {
-    const { token, phoneNumberId } = getConfig();
-    return callWhatsAppAPI(phoneNumberId, token, templateMessage(context.conversation.phone, templateName, [greeting]));
-  });
+  const sent = await send(() => sendStaffReply(context.conversation.phone, { greeting }));
   return recordSent(context, sent, "template", staffReplyText(greeting));
 }
