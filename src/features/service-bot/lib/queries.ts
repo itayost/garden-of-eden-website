@@ -195,6 +195,12 @@ export async function loadVisibleConversation(
   };
 }
 
+/** The active branches in display order: the ones with a bot switch. */
+export async function loadActiveBranches(db: Db): Promise<{ id: string; name: string }[]> {
+  const rows = must("branches", await db.from("branches").select("id, name_he").eq("is_active", true).order("order_index"));
+  return (rows ?? []).map((row) => ({ id: row.id, name: row.name_he }));
+}
+
 /** The bot's switches as stored; a missing row is off. */
 export async function loadBotSwitches(db: Db): Promise<BotSwitch[]> {
   const rows = must<{ branch_id: string | null; enabled: boolean }[]>(

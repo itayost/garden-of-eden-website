@@ -43,3 +43,13 @@ export function botHistory(messages: readonly StoredMessage[], now: Date): Anthr
       : [...turns, turn];
   }, []);
 }
+
+/**
+ * Whether the customer's messages since the last bot or staff message hold
+ * any words: a question followed by a photo is still answered, not met with
+ * the fixed "text only" reply. Takes the messages newest first.
+ */
+export function unansweredHasText(newestFirst: readonly StoredMessage[]): boolean {
+  const end = newestFirst.findIndex((message) => message.author !== "customer");
+  return newestFirst.slice(0, end < 0 ? undefined : end).some((message) => message.body !== null);
+}

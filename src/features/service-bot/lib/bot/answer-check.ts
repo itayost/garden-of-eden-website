@@ -1,9 +1,11 @@
 /**
  * The check every bot answer passes before it goes out. Pure.
  *
- * Every amount in shekels must be a price in the catalog, no answer may name
- * a price per session (the academy shows none, owner 2026-12-09), and an
- * answer stays short enough to read on a phone. Links do not count as words.
+ * Every amount in shekels must be one the bot was given (a catalog price or
+ * an amount in a plan's own words, the terms or the cancellation policy), no
+ * answer may name a price per session (the academy shows none, owner
+ * 2026-12-09), and an answer stays short enough to read on a phone. Links do
+ * not count as words.
  */
 import { hasSessionPrice, shekelAmounts } from "@/lib/plans/blurb";
 
@@ -16,15 +18,15 @@ export function answerWords(text: string): number {
 }
 
 /** What is wrong with an answer, in words the model reads; empty when it may go out. */
-export function answerProblems(text: string, catalogPrices: readonly number[]): string[] {
-  const problems: string[] = [];
-  if (text.trim() === "") problems.push("התשובה ריקה");
-  const unknown = shekelAmounts(text).filter((amount) => !catalogPrices.includes(amount));
-  if (unknown.length > 0) problems.push(`סכום שאינו מחיר בקטלוג: ${unknown.join(", ")}`);
-  if (hasSessionPrice(text)) problems.push("מחיר לאימון בודד, שהאקדמיה לא מציגה");
+export function answerProblems(text: string, knownAmounts: readonly number[]): string[] {
+  const unknown = shekelAmounts(text).filter((amount) => !knownAmounts.includes(amount));
   const words = answerWords(text);
-  if (words > MAX_ANSWER_WORDS) problems.push(`${words} מילים, יותר מ-${MAX_ANSWER_WORDS}`);
-  return problems;
+  return [
+    text.trim() === "" ? "התשובה ריקה" : null,
+    unknown.length > 0 ? `סכום שלא מופיע בקטלוג או בידע שקיבלת: ${unknown.join(", ")}` : null,
+    hasSessionPrice(text) ? "מחיר לאימון בודד, שהאקדמיה לא מציגה" : null,
+    words > MAX_ANSWER_WORDS ? `${words} מילים, יותר מ-${MAX_ANSWER_WORDS}` : null,
+  ].filter((problem): problem is string => problem !== null);
 }
 
 /** The answer with each join link the bot was given that it did not already write, one per line. */

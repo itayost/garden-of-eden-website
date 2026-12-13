@@ -2,8 +2,8 @@
  * Whether the service bot may answer a conversation. Pure.
  *
  * The bot stays silent while staff handle the conversation, while the
- * global switch or the switch of any of the conversation's branches is off
- * (a missing switch row is off), and, while WHATSAPP_BOT_TEST_PHONES is set,
+ * global switch or the switch of any of the conversation's active branches
+ * is off (a missing switch row is off), and, while WHATSAPP_BOT_TEST_PHONES is set,
  * for every number not on that list. A silent bot leaves the customer's
  * message waiting for staff, as the database already marks it.
  */
@@ -54,6 +54,8 @@ export interface GateInput {
   readonly phone: string;
   /** The conversation's branches: the trainees' behind the number, else the stored one. */
   readonly branchIds: readonly string[];
+  /** Only an active branch has a switch; an inactive one behind the number is not checked. */
+  readonly activeBranchIds: readonly string[];
   readonly switches: readonly BotSwitch[];
   readonly testPhones: ReadonlySet<string> | null;
 }
@@ -62,7 +64,8 @@ export interface GateInput {
 export function botSilence(input: GateInput): BotSilence | null {
   if (input.mode === "staff") return "staff_mode";
   if (!switchOn(input.switches, null)) return "switched_off";
-  if (!input.branchIds.every((branchId) => switchOn(input.switches, branchId))) return "switched_off";
+  const switchable = input.branchIds.filter((branchId) => input.activeBranchIds.includes(branchId));
+  if (!switchable.every((branchId) => switchOn(input.switches, branchId))) return "switched_off";
   if (input.testPhones && !input.testPhones.has(input.phone)) return "not_test_phone";
   return null;
 }

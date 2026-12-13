@@ -22,22 +22,32 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { sendTextMessage } from "@/lib/whatsapp/client";
 import type { WhatsAppResult } from "@/lib/whatsapp/api";
 import type { LandingBranchKey } from "@/lib/branches/landing-branches";
-import { loadJoinCatalog } from "@/features/enrollment/lib/catalog";
+import { readJoinCatalog, type JoinCatalog } from "@/features/enrollment/lib/catalog";
 import { anthropicClient, type ClientLimits } from "@/features/weekly-reports/lib/writer/client";
 import { BOT_FAILURE_TEXT, BOT_HANDOFF_TEXT, BOT_NON_TEXT_TEXT, BOT_OPENING_TEXT } from "../../../../../content/service-bot";
-import { loadBotConversation, loadBotSwitches, type BotConversationRead } from "../queries";
+import { loadActiveBranches, loadBotConversation, loadBotSwitches, type BotConversationRead } from "../queries";
 import { conversationsTable, handoffsTable, messagesTable } from "../tables";
 import { runAgent } from "../agent/run";
 import { botModel } from "../agent/request";
 import { botSilence, testPhonesFrom } from "./gate";
-import { botHistory, HISTORY_HOURS, HISTORY_LIMIT, type StoredMessage } from "./history";
+import { botHistory, HISTORY_HOURS, HISTORY_LIMIT, unansweredHasText, type StoredMessage } from "./history";
 
 const must = mustRead("service bot");
 
-/** A model call gives up in time for a retry inside the webhook's minute. */
+/**
+ * The webhook route runs 120 seconds at most. No model call starts after 60
+ * seconds, and one call takes at most two tries of 20 seconds, so the last
+ * call, the send and the writes end well inside the route's time.
+ */
 const BOT_LIMITS: ClientLimits = { timeoutMs: 20_000, maxRetries: 1 };
-/** No model call starts this long after the run began. */
-const RUN_BUDGET_MS = 40_000;
+const RUN_BUDGET_MS = 60_000;
+
+const FAILED_TURN = {
+  reason: "תקלה בבוט",
+  summary: "הבוט לא הצליח לענות על ההודעה האחרונה.",
+  branchId: null,
+  text: BOT_FAILURE_TEXT,
+} as const;
 
 /** The last day's messages, newest first, at most as many as the bot reads. */
 async function readRecentMessages(db: Db, conversationId: string, now: Date): Promise<StoredMessage[]> {
@@ -121,12 +131,17 @@ async function answer(db: Db, conversationId: string): Promise<void> {
   const client = anthropicClient(BOT_LIMITS);
   if (!client) return;
   const started = Date.now();
-  const [conversation, switches] = await Promise.all([loadBotConversation(db, conversationId), loadBotSwitches(db)]);
+  const [conversation, switches, activeBranches] = await Promise.all([
+    loadBotConversation(db, conversationId),
+    loadBotSwitches(db),
+    loadActiveBranches(db),
+  ]);
   if (!conversation) return;
   const silence = botSilence({
     mode: conversation.mode,
     phone: conversation.phone,
     branchIds: conversation.branchIds,
+    activeBranchIds: activeBranches.map((branch) => branch.id),
     switches,
     testPhones: testPhonesFrom(process.env.WHATSAPP_BOT_TEST_PHONES),
   });
@@ -135,7 +150,11 @@ async function answer(db: Db, conversationId: string): Promise<void> {
   const now = new Date();
   const [recent, catalog, greeted] = await Promise.all([
     readRecentMessages(db, conversation.id, now),
-    loadJoinCatalog(),
+    // A failed read is not "nothing on sale": the turn hands off instead.
+    readJoinCatalog().catch((error: unknown): JoinCatalog | null => {
+      console.error("[service bot] catalog read failed:", error instanceof Error ? error.message : error);
+      return null;
+    }),
     hasBotMessage(db, conversation.id),
   ]);
   const latest = recent[0];
@@ -148,8 +167,12 @@ async function answer(db: Db, conversationId: string): Promise<void> {
     await handOff(db, conversation, { reason: "יותר מ-30 הודעות בשעה", summary: "", branchId: null, text: BOT_HANDOFF_TEXT });
     return;
   }
-  if (latest.body === null) {
+  if (!unansweredHasText(recent)) {
     if (await stillCurrent(db, conversation)) await sendAndRecord(db, conversation, BOT_NON_TEXT_TEXT);
+    return;
+  }
+  if (!catalog) {
+    if (await stillCurrent(db, conversation)) await handOff(db, conversation, FAILED_TURN);
     return;
   }
 
@@ -179,12 +202,7 @@ async function answer(db: Db, conversationId: string): Promise<void> {
     await handOff(db, conversation, { ...outcome, branchId: branchIdOf(outcome.branch), text: BOT_HANDOFF_TEXT });
   } else {
     console.error("[service bot] no answer:", outcome.why);
-    await handOff(db, conversation, {
-      reason: "תקלה בבוט",
-      summary: "הבוט לא הצליח לענות על ההודעה האחרונה.",
-      branchId: null,
-      text: BOT_FAILURE_TEXT,
-    });
+    await handOff(db, conversation, FAILED_TURN);
   }
 }
 

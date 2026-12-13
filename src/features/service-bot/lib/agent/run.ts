@@ -12,10 +12,12 @@ import "server-only";
 
 import Anthropic from "@anthropic-ai/sdk";
 import type { LandingBranchKey } from "@/lib/branches/landing-branches";
+import { shekelAmounts, shownBlurb } from "@/lib/plans/blurb";
 import { answerProblems, withLinks } from "../bot/answer-check";
+import { BOT_INSTRUCTIONS } from "./instructions";
 import { botRequest, type BotModel } from "./request";
 import { runTool, type BotContext } from "./tools";
-import { parseToolCall } from "./tools-schema";
+import { parseToolCall, type ToolCall } from "./tools-schema";
 
 type Message = Anthropic.Beta.Messages.BetaMessageParam;
 type Block = Anthropic.Beta.Messages.BetaContentBlock;
@@ -47,8 +49,33 @@ function failureOf(error: unknown): string {
   return error instanceof Error ? error.name : typeof error;
 }
 
-const catalogPrices = (context: BotContext) =>
-  [...context.catalog.catalogs.values()].flat().map((product) => product.price_ils);
+const INSTRUCTION_AMOUNTS = shekelAmounts(BOT_INSTRUCTIONS);
+
+/** The amounts an answer may name: catalog prices, amounts in the plans' own words, and the knowledge's. */
+function knownAmounts(context: BotContext): number[] {
+  const products = [...context.catalog.catalogs.values()].flat();
+  return [
+    ...products.map((product) => product.price_ils),
+    ...products.flatMap((product) => shekelAmounts(`${shownBlurb(product.blurb_he) ?? ""} ${product.gift_he ?? ""}`)),
+    ...INSTRUCTION_AMOUNTS,
+  ];
+}
+
+/** Runs one tool call; a call that did not parse (or a stray hand_off) is refused to the model. */
+async function toolResult(
+  context: BotContext,
+  use: Anthropic.Beta.Messages.BetaToolUseBlock,
+  parsed: ToolCall | null,
+): Promise<{ block: Anthropic.Beta.Messages.BetaToolResultBlockParam; link: string | null }> {
+  if (!parsed || parsed.name === "hand_off") {
+    return { block: { type: "tool_result", tool_use_id: use.id, content: "קריאה לא תקינה", is_error: true }, link: null };
+  }
+  const result = await runTool(context, parsed);
+  return {
+    block: { type: "tool_result", tool_use_id: use.id, content: result.content, is_error: result.isError },
+    link: result.link,
+  };
+}
 
 export async function runAgent(input: AgentInput): Promise<AgentOutcome> {
   const { client, model, context } = input;
@@ -70,25 +97,21 @@ export async function runAgent(input: AgentInput): Promise<AgentOutcome> {
     const served = servedBlocks(reply.content);
     const uses = served.filter((block): block is Anthropic.Beta.Messages.BetaToolUseBlock => block.type === "tool_use");
     if (uses.length > 0) {
-      const calls = uses.map((use) => ({ use, call: parseToolCall(use.name, use.input) }));
-      const handoff = calls.find(({ call: parsed }) => parsed?.name === "hand_off")?.call;
-      if (handoff?.name === "hand_off") return { kind: "handoff", ...handoff };
-
-      const results: Anthropic.Beta.Messages.BetaToolResultBlockParam[] = [];
-      for (const { use, call: parsed } of calls) {
-        // hand_off is handled above; anything left that did not parse is refused.
-        if (!parsed || parsed.name === "hand_off") {
-          results.push({ type: "tool_result", tool_use_id: use.id, content: "קריאה לא תקינה", is_error: true });
-          continue;
-        }
+      const calls = uses.map((use) => ({ use, parsed: parseToolCall(use.name, use.input) }));
+      // One at a time and in order, the other calls before a hand_off: a lead asked for with it is kept.
+      let results: Anthropic.Beta.Messages.BetaToolResultBlockParam[] = [];
+      for (const { use, parsed } of calls) {
+        if (parsed?.name === "hand_off") continue;
         try {
-          const result = await runTool(context, parsed);
-          if (result.link) links = [...links, result.link];
-          results.push({ type: "tool_result", tool_use_id: use.id, content: result.content, is_error: result.isError });
+          const { block, link } = await toolResult(context, use, parsed);
+          results = [...results, block];
+          if (link) links = [...links, link];
         } catch (error) {
-          return { kind: "failed", why: `tool ${parsed.name}: ${error instanceof Error ? error.message : String(error)}` };
+          return { kind: "failed", why: `tool ${use.name}: ${error instanceof Error ? error.message : String(error)}` };
         }
       }
+      const handoff = calls.find(({ parsed }) => parsed?.name === "hand_off")?.parsed;
+      if (handoff?.name === "hand_off") return { kind: "handoff", ...handoff };
       // The whole reply goes back as it came, fallback blocks in place.
       messages = [...messages, { role: "assistant", content: reply.content }, { role: "user", content: results }];
       continue;
@@ -100,7 +123,7 @@ export async function runAgent(input: AgentInput): Promise<AgentOutcome> {
       .join("\n")
       .trim();
     const text = withLinks(written, links);
-    const problems = answerProblems(text, catalogPrices(context));
+    const problems = answerProblems(text, knownAmounts(context));
     if (problems.length === 0) return { kind: "answer", text };
     if (rewritten) {
       return { kind: "handoff", reason: "תשובת הבוט לא עברה בדיקה", summary: problems.join("; "), branch: null };

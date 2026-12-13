@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { botHistory, HISTORY_LIMIT, type StoredMessage } from "../history";
+import { botHistory, HISTORY_LIMIT, unansweredHasText, type StoredMessage } from "../history";
 
 const NOW = new Date("2026-12-13T12:00:00Z");
 const at = (minutesAgo: number) => new Date(NOW.getTime() - minutesAgo * 60_000).toISOString();
@@ -45,5 +45,17 @@ describe("botHistory", () => {
 
   it("is empty without a customer message", () => {
     expect(botHistory([message("bot", "שלום", 1)], NOW)).toEqual([]);
+  });
+});
+
+describe("unansweredHasText", () => {
+  it("sees a question sent before a photo", () => {
+    expect(unansweredHasText([message("customer", null, 1, "image"), message("customer", "כמה עולה?", 2)])).toBe(true);
+  });
+
+  it("looks only past the last answer", () => {
+    expect(
+      unansweredHasText([message("customer", null, 1, "audio"), message("bot", "שלום", 2), message("customer", "היי", 3)]),
+    ).toBe(false);
   });
 });

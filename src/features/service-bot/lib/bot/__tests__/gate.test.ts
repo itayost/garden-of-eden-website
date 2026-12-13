@@ -8,6 +8,7 @@ const base: GateInput = {
   mode: "bot",
   phone: "972501234567",
   branchIds: [],
+  activeBranchIds: [BRANCH_A, BRANCH_B],
   switches: [{ branchId: null, enabled: true }],
   testPhones: null,
 };
@@ -33,6 +34,14 @@ describe("botSilence", () => {
     ];
     expect(botSilence({ ...base, switches, branchIds: [BRANCH_A] })).toBeNull();
     expect(botSilence({ ...base, switches, branchIds: [BRANCH_A, BRANCH_B] })).toBe("switched_off");
+  });
+
+  it("does not check an inactive branch, which has no switch", () => {
+    const switches = [
+      { branchId: null, enabled: true },
+      { branchId: BRANCH_A, enabled: true },
+    ];
+    expect(botSilence({ ...base, switches, branchIds: [BRANCH_A, BRANCH_B], activeBranchIds: [BRANCH_A] })).toBeNull();
   });
 
   it("answers only the test numbers while the list is set", () => {

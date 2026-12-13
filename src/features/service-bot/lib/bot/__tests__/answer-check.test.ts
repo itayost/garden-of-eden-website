@@ -6,8 +6,8 @@ describe("answerProblems", () => {
     expect(answerProblems("המנוי החודשי עולה 450 ₪ וכולל 8 אימונים.", [450, 1200])).toEqual([]);
   });
 
-  it("refuses an amount that is not a catalog price", () => {
-    expect(answerProblems("המנוי עולה 400 ש\"ח", [450])).toEqual(["סכום שאינו מחיר בקטלוג: 400"]);
+  it("refuses an amount the bot was not given", () => {
+    expect(answerProblems("המנוי עולה 400 ש\"ח", [450])).toEqual(["סכום שלא מופיע בקטלוג או בידע שקיבלת: 400"]);
   });
 
   it("refuses a price per session even when it is a catalog price", () => {

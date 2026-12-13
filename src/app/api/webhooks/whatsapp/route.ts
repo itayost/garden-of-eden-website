@@ -17,10 +17,10 @@ import { answerConversation } from "@/features/service-bot/lib/bot/respond";
  * and a failed write answers 500 so Meta delivers the webhook again; Meta's
  * message id is unique, so a second delivery adds nothing. After the answer,
  * the service bot replies to each conversation that got a new message
- * (features/service-bot/lib/bot/respond.ts), inside this function's minute.
+ * (features/service-bot/lib/bot/respond.ts), inside this function's time.
  */
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;

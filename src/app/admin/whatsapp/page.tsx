@@ -5,8 +5,13 @@ import { cn } from "@/lib/utils";
 import { isValidUUID } from "@/lib/validations/common";
 import { staffReplyTemplateConfigured } from "@/lib/whatsapp/plan-templates";
 import { requireInboxStaff } from "@/features/service-bot/lib/access";
-import { loadBranchOptions } from "@/features/branches/lib/memberships";
-import { loadBotSwitches, loadInbox, loadInboxVersion, loadThread } from "@/features/service-bot/lib/queries";
+import {
+  loadActiveBranches,
+  loadBotSwitches,
+  loadInbox,
+  loadInboxVersion,
+  loadThread,
+} from "@/features/service-bot/lib/queries";
 import { switchRows, testPhonesFrom } from "@/features/service-bot/lib/bot/gate";
 import { BotSwitches } from "@/features/service-bot/components/BotSwitches";
 import { AutoRefresh } from "@/features/service-bot/components/AutoRefresh";
@@ -66,13 +71,13 @@ export default async function WhatsAppInboxPage({ searchParams }: PageProps) {
 
 /** The bot's switches for Admins, with what keeps it silent besides them. */
 async function botSwitchCard(db: ReturnType<typeof createAdminClient>) {
-  const [switches, branches] = await Promise.all([loadBotSwitches(db), loadBranchOptions(db)]);
+  const [switches, branches] = await Promise.all([loadBotSwitches(db), loadActiveBranches(db)]);
   const notes = [
     ...(process.env.ANTHROPIC_API_KEY?.trim() ? [] : ["חסר ANTHROPIC_API_KEY, ולכן הבוט לא עונה לאף אחד."]),
     ...(testPhonesFrom(process.env.WHATSAPP_BOT_TEST_PHONES) ? ["מצב בדיקה: הבוט עונה רק למספרים שב-WHATSAPP_BOT_TEST_PHONES."] : []),
     "שיחה של סניף עונה רק כשגם המתג הכללי וגם מתג הסניף דלוקים.",
   ];
   return (
-    <BotSwitches rows={switchRows(switches, branches.map((b) => ({ id: b.id, name: b.nameHe })))} notes={notes} />
+    <BotSwitches rows={switchRows(switches, branches)} notes={notes} />
   );
 }
