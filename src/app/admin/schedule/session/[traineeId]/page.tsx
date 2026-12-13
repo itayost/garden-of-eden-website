@@ -52,7 +52,7 @@ export default async function SessionBuilderPage({
   // request) inside the batch, so it adds no round trip.
   const loadWeek = async () =>
     !slotId && trainsOnline(await trackForUser(traineeId))
-      ? Promise.all([loadWeekContext(traineeId), loadWeekSessions(traineeId, date)])
+      ? Promise.all([loadWeekContext(traineeId), loadWeekSessions(traineeId, date, { onlineOnly: true })])
       : null;
   // Admin client for the trainee lookup: no profiles RLS policy lets a
   // trainer read a trainee row, and trainers are this page's primary users.

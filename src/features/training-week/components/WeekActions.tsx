@@ -42,7 +42,7 @@ export function WeekActions({
 
   const send = () =>
     startSend(async () => {
-      const result = await weekReadyAction(traineeId);
+      const result = await weekReadyAction(traineeId, day);
       if ("error" in result) {
         toast.error(result.error);
         return;

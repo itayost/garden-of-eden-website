@@ -7,7 +7,6 @@ import { loadAllBranches, loadBranchIdsByProfile } from "@/features/branches/lib
 import { loadStoredPlans, planQueuesOf } from "@/features/plans/lib/queries";
 import { fetchTrainingNowUserIds, type TrainingNow } from "@/lib/arbox/training-now";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { typedFrom } from "@/lib/supabase/helpers";
 import { chunk, readAllPages } from "@/lib/supabase/in-chunks";
 import { addDays } from "@/lib/utils/iso-date";
 import { israelDateStr } from "@/lib/utils/israel-time";
@@ -77,11 +76,7 @@ const earlierStampFilter = (day: string): string =>
 
 /** Ids of the online branches (branches.is_online), whose Add-ons count as training. Throws on a failed read. */
 async function readOnlineBranchIds(db: SupabaseClient): Promise<Set<string>> {
-  // typedFrom until db:types runs after the is_online migration.
-  const { data, error } = (await typedFrom(db, "branches").select("id").eq("is_online", true)) as {
-    data: { id: string }[] | null;
-    error: { message: string } | null;
-  };
+  const { data, error } = await db.from("branches").select("id").eq("is_online", true);
   if (error) throw new Error(`branches: ${error.message}`);
   return new Set((data ?? []).map((branch) => branch.id));
 }

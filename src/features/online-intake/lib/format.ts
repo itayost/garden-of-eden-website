@@ -17,6 +17,7 @@ export function answerLines(question: IntakeQuestion, value: AnswerValue | undef
   switch (question.kind) {
     case "text":
     case "long":
+      return [String(value)];
     case "date":
       return [formatIsoDay(String(value))];
     case "number":

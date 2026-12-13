@@ -8,7 +8,7 @@
  */
 
 import { addDays, shortDate } from "@/lib/utils/iso-date";
-import { weekdayOf } from "@/lib/utils/weekly-schedule";
+import { WEEKDAY_LETTERS, weekdayOf } from "@/lib/utils/weekly-schedule";
 
 /** Today and the six days before it. */
 export const REPORT_WINDOW_DAYS = 7;
@@ -33,8 +33,6 @@ export function reportDateFromParam(param: string | undefined, today: string, mi
     ? param
     : defaultReportDate(today, minutesOfDay);
 }
-
-const WEEKDAY_LETTERS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"] as const;
 
 /**
  * How the form names a day: `label` on the day picker ("היום", "אתמול, 3.12",

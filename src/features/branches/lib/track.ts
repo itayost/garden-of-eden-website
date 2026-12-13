@@ -2,13 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { typedFrom } from "@/lib/supabase/helpers";
 import { isInPerson, trackOf, type Track } from "@/lib/branches/track";
-
-interface MembershipWithBranch {
-  branch_id: string;
-  branches: { is_online: boolean | null; is_active: boolean } | null;
-}
 
 export interface ActiveBranch {
   readonly id: string;
@@ -24,12 +18,10 @@ export interface ActiveBranch {
  * the app as before.
  */
 export const activeBranchesOf = cache(async (userId: string): Promise<ActiveBranch[] | null> => {
-  const { data, error } = (await typedFrom(createAdminClient(), "profile_branches")
+  const { data, error } = await createAdminClient()
+    .from("profile_branches")
     .select("branch_id, branches(is_online, is_active)")
-    .eq("profile_id", userId)) as {
-    data: MembershipWithBranch[] | null;
-    error: { message: string } | null;
-  };
+    .eq("profile_id", userId);
   if (error) {
     console.error("activeBranchesOf read failed:", error.message);
     return null;

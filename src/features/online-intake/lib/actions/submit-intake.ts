@@ -65,7 +65,7 @@ export async function submitOnlineIntakeAction(input: SubmitIntakeInput): Promis
   if (signedProblem) return { error: signedProblem };
 
   const reasons = doctorReasons(answers);
-  // submit_online_intake is not in the generated types until db:types runs after its migration.
+  // Untyped rpc: the generated args type null as string and the answers as Json.
   const { error } = await (db as unknown as SupabaseClient).rpc("submit_online_intake", {
     p_trainee: user.id,
     p_version: ONLINE_INTAKE.version,
