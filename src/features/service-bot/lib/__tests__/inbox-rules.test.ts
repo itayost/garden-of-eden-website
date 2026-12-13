@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  botAnswers,
   canSeeConversation,
   canUseInbox,
+  conversationBranches,
   conversationState,
   inServiceWindow,
   replyProblem,
-  switchesFromRows,
   type InboxConversation,
 } from "../inbox-rules";
 
@@ -14,60 +13,34 @@ const BRANCH = "11111111-1111-4111-8111-111111111111";
 const OTHER = "22222222-2222-4222-8222-222222222222";
 
 const conversation = (over: Partial<InboxConversation> = {}): InboxConversation => ({
-  branchId: null,
   mode: "bot",
   lastMessageAuthor: "customer",
-  lastCustomerMessageAt: "2026-12-13T10:00:00.000Z",
-  handledAt: null,
+  customerWaitingSince: null,
   hasOpenHandoff: false,
   ...over,
 });
 
-const off = switchesFromRows([]);
-const allOn = switchesFromRows([
-  { branch_id: null, enabled: true },
-  { branch_id: BRANCH, enabled: true },
-]);
-
-describe("switchesFromRows", () => {
-  it("treats a missing row as off", () => {
-    expect(off.global).toBe(false);
-    expect(allOn.global).toBe(true);
-    expect(allOn.branches.get(BRANCH)).toBe(true);
-    expect(allOn.branches.get(OTHER)).toBeUndefined();
-  });
-});
-
-describe("botAnswers", () => {
-  it("needs the global switch, the branch switch when there is a branch, and bot mode", () => {
-    expect(botAnswers(conversation(), off)).toBe(false);
-    expect(botAnswers(conversation(), allOn)).toBe(true);
-    expect(botAnswers(conversation({ branchId: BRANCH }), allOn)).toBe(true);
-    expect(botAnswers(conversation({ branchId: OTHER }), allOn)).toBe(false);
-    expect(botAnswers(conversation({ mode: "staff" }), allOn)).toBe(false);
-  });
-});
-
 describe("conversationState", () => {
-  it("waits for staff on an open handoff, whatever else holds", () => {
-    expect(conversationState(conversation({ hasOpenHandoff: true, lastMessageAuthor: "bot" }), allOn)).toBe("waiting");
-  });
-
-  it("waits when the customer wrote last and the bot will not answer", () => {
-    expect(conversationState(conversation(), off)).toBe("waiting");
-    expect(conversationState(conversation({ mode: "staff" }), allOn)).toBe("waiting");
-  });
-
-  it("does not wait once staff marked it handled after the customer's last message", () => {
-    expect(conversationState(conversation({ handledAt: "2026-12-13T11:00:00.000Z" }), off)).toBe("quiet");
-    expect(conversationState(conversation({ handledAt: "2026-12-13T09:00:00.000Z" }), off)).toBe("waiting");
+  it("waits on an open handoff or an unanswered customer message", () => {
+    expect(conversationState(conversation({ hasOpenHandoff: true, lastMessageAuthor: "bot" }))).toBe("waiting");
+    expect(conversationState(conversation({ customerWaitingSince: "2026-12-13T10:00:00.000Z" }))).toBe("waiting");
+    expect(conversationState(conversation({ mode: "staff", customerWaitingSince: "2026-12-13T10:00:00.000Z" }))).toBe(
+      "waiting",
+    );
   });
 
   it("names the rest by who handles the conversation", () => {
-    expect(conversationState(conversation({ mode: "staff", lastMessageAuthor: "staff" }), off)).toBe("staff");
-    expect(conversationState(conversation(), allOn)).toBe("bot");
-    expect(conversationState(conversation({ lastMessageAuthor: "staff" }), off)).toBe("quiet");
-    expect(conversationState(conversation({ lastMessageAuthor: null, lastCustomerMessageAt: null }), off)).toBe("quiet");
+    expect(conversationState(conversation({ mode: "staff", lastMessageAuthor: "staff" }))).toBe("staff");
+    expect(conversationState(conversation({ lastMessageAuthor: "bot" }))).toBe("bot");
+    expect(conversationState(conversation())).toBe("quiet");
+  });
+});
+
+describe("conversationBranches", () => {
+  it("takes the stored branch, else the matched trainees' branches once each", () => {
+    expect(conversationBranches(BRANCH, [OTHER])).toEqual([BRANCH]);
+    expect(conversationBranches(null, [OTHER, OTHER, BRANCH])).toEqual([OTHER, BRANCH]);
+    expect(conversationBranches(null, [])).toEqual([]);
   });
 });
 
@@ -93,11 +66,12 @@ describe("access", () => {
   });
 
   it("shows a manager their branches' conversations and those with no branch", () => {
-    expect(canSeeConversation(admin, OTHER)).toBe(true);
-    expect(canSeeConversation(manager, BRANCH)).toBe(true);
-    expect(canSeeConversation(manager, null)).toBe(true);
-    expect(canSeeConversation(manager, OTHER)).toBe(false);
-    expect(canSeeConversation(trainer, null)).toBe(false);
+    expect(canSeeConversation(admin, [OTHER])).toBe(true);
+    expect(canSeeConversation(manager, [BRANCH])).toBe(true);
+    expect(canSeeConversation(manager, [OTHER, BRANCH])).toBe(true);
+    expect(canSeeConversation(manager, [])).toBe(true);
+    expect(canSeeConversation(manager, [OTHER])).toBe(false);
+    expect(canSeeConversation(trainer, [])).toBe(false);
   });
 });
 

@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { unassignedWhatsappTask, whatsappSignals, type WaitingConversation } from "../rules/whatsapp";
 
 const BRANCH = "11111111-1111-4111-8111-111111111111";
+const OTHER = "22222222-2222-4222-8222-222222222222";
 const chat = (over: Partial<WaitingConversation>): WaitingConversation => ({
   id: "c1",
   name: "דנה",
-  branchId: null,
+  branchIds: [],
   preview: "כמה עולה כרטיסייה?",
   since: "2026-12-13",
   ...over,
@@ -13,21 +14,28 @@ const chat = (over: Partial<WaitingConversation>): WaitingConversation => ({
 
 describe("whatsappSignals", () => {
   it("makes a branch signal of conversations with a branch only", () => {
-    const signals = whatsappSignals([chat({ id: "a", branchId: BRANCH }), chat({ id: "b" })]);
+    const signals = whatsappSignals([chat({ id: "a", branchIds: [BRANCH] }), chat({ id: "b" })]);
     expect(signals).toHaveLength(1);
     expect(signals[0]).toMatchObject({ key: "whatsapp_waiting", branchId: BRANCH });
     expect(signals[0].entries.map((e) => [e.id, e.href])).toEqual([["a", "/admin/whatsapp?c=a"]]);
+  });
+
+  it("puts a parent of children in two branches on both", () => {
+    const signals = whatsappSignals([chat({ branchIds: [BRANCH, OTHER] })]);
+    expect(signals.map((s) => s.branchId).sort()).toEqual([BRANCH, OTHER]);
   });
 });
 
 describe("unassignedWhatsappTask", () => {
   it("is nothing when every waiting conversation has a branch", () => {
-    expect(unassignedWhatsappTask([chat({ branchId: BRANCH })], "2026-12-13")).toEqual([]);
+    expect(unassignedWhatsappTask([chat({ branchIds: [BRANCH] })], "2026-12-13")).toEqual([]);
   });
 
-  it("opens the one conversation directly, and is late from the next day", () => {
-    const [task] = unassignedWhatsappTask([chat({ since: "2026-12-12" })], "2026-12-13");
-    expect(task).toMatchObject({ href: "/admin/whatsapp?c=c1", tone: "late", section: "mine", items: [] });
+  it("opens the one conversation directly, and is late from the second day", () => {
+    const [yesterday] = unassignedWhatsappTask([chat({ since: "2026-12-12" })], "2026-12-13");
+    expect(yesterday).toMatchObject({ href: "/admin/whatsapp?c=c1", tone: "today", section: "mine", items: [] });
+    const [older] = unassignedWhatsappTask([chat({ since: "2026-12-11" })], "2026-12-13");
+    expect(older.tone).toBe("late");
   });
 
   it("lists several, oldest first, and cuts long previews", () => {

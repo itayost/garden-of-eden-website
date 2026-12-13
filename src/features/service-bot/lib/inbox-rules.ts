@@ -1,7 +1,7 @@
 /**
  * The staff chat screen's rules: who may open it and which conversations,
- * when the bot answers, when a conversation waits for staff, and when staff
- * may still write freely. Pure.
+ * when a conversation waits for staff, and when staff may still write
+ * freely. Pure.
  */
 
 export type ConversationMode = "bot" | "staff";
@@ -11,7 +11,7 @@ export type ConversationState = "waiting" | "staff" | "bot" | "quiet";
 export const STATE_LABELS: Record<ConversationState, string> = {
   waiting: "ממתין לצוות",
   staff: "בטיפול צוות",
-  bot: "הבוט עונה",
+  bot: "הבוט ענה",
   quiet: "טופל",
 };
 
@@ -19,52 +19,22 @@ export const STATE_LABELS: Record<ConversationState, string> = {
 export const SERVICE_WINDOW_HOURS = 24;
 export const MAX_REPLY_LENGTH = 4096;
 
-export interface BotSwitches {
-  readonly global: boolean;
-  /** Per branch; a branch with no row is off. */
-  readonly branches: ReadonlyMap<string, boolean>;
-}
-
-export function switchesFromRows(rows: readonly { branch_id: string | null; enabled: boolean }[]): BotSwitches {
-  return {
-    global: rows.some((row) => row.branch_id === null && row.enabled),
-    branches: new Map(rows.flatMap((row) => (row.branch_id === null ? [] : [[row.branch_id, row.enabled] as const]))),
-  };
-}
-
 export interface InboxConversation {
-  readonly branchId: string | null;
   readonly mode: ConversationMode;
   readonly lastMessageAuthor: MessageAuthor | null;
-  readonly lastCustomerMessageAt: string | null;
-  readonly handledAt: string | null;
+  /** When we received the first customer message nobody answered yet (set and cleared by the database). */
+  readonly customerWaitingSince: string | null;
   readonly hasOpenHandoff: boolean;
 }
 
-/** The bot answers a conversation in bot mode while the global switch and its branch's switch are on. */
-export function botAnswers(conversation: InboxConversation, switches: BotSwitches): boolean {
-  if (conversation.mode !== "bot" || !switches.global) return false;
-  return conversation.branchId === null || switches.branches.get(conversation.branchId) === true;
-}
-
-function handledSinceCustomer(conversation: InboxConversation): boolean {
-  const { handledAt, lastCustomerMessageAt } = conversation;
-  return handledAt !== null && lastCustomerMessageAt !== null && handledAt >= lastCustomerMessageAt;
-}
-
 /**
- * Waiting: an open handoff, or the customer wrote last, the bot will not
- * answer and staff did not mark it handled since. Otherwise named by who
- * handles it.
+ * Waiting: an open handoff, or a customer message no bot or staff message
+ * answered and nobody marked handled. Otherwise named by who handles it.
  */
-export function conversationState(conversation: InboxConversation, switches: BotSwitches): ConversationState {
-  if (conversation.hasOpenHandoff) return "waiting";
-  const answers = botAnswers(conversation, switches);
-  if (conversation.lastMessageAuthor === "customer" && !answers && !handledSinceCustomer(conversation)) {
-    return "waiting";
-  }
+export function conversationState(conversation: InboxConversation): ConversationState {
+  if (conversation.hasOpenHandoff || conversation.customerWaitingSince !== null) return "waiting";
   if (conversation.mode === "staff") return "staff";
-  return answers ? "bot" : "quiet";
+  return conversation.lastMessageAuthor === "bot" ? "bot" : "quiet";
 }
 
 export function inServiceWindow(lastCustomerMessageAt: string | null, now: Date): boolean {
@@ -84,10 +54,19 @@ export function canUseInbox(viewer: InboxViewer): boolean {
   return viewer.isAdmin || viewer.managedBranchIds.length > 0;
 }
 
-/** A manager sees their branches' conversations and those with no branch yet (new leads). */
-export function canSeeConversation(viewer: InboxViewer, branchId: string | null): boolean {
+/**
+ * A conversation's branches: the one stored on it, else those of the trainees
+ * behind the number (the trainee, or a parent's children). None for a lead or
+ * an unknown number.
+ */
+export function conversationBranches(storedBranchId: string | null, matchedBranchIds: readonly string[]): string[] {
+  return storedBranchId !== null ? [storedBranchId] : [...new Set(matchedBranchIds)];
+}
+
+/** A manager sees conversations of a branch they manage and those with no branch (new leads). */
+export function canSeeConversation(viewer: InboxViewer, branchIds: readonly string[]): boolean {
   if (!canUseInbox(viewer)) return false;
-  return viewer.isAdmin || branchId === null || viewer.managedBranchIds.includes(branchId);
+  return viewer.isAdmin || branchIds.length === 0 || branchIds.some((id) => viewer.managedBranchIds.includes(id));
 }
 
 export function replyProblem(text: string): string | null {

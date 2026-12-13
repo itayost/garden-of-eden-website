@@ -12,6 +12,7 @@ import type { Db } from "@/lib/supabase/must-read";
 import { isValidUUID } from "@/lib/validations/common";
 import { requireInboxStaff, type InboxStaff } from "./access";
 import { canSeeConversation } from "./inbox-rules";
+import { loadContact } from "./queries";
 import { conversationsTable } from "./tables";
 
 export type ActionResult = { success: true } | { error: string };
@@ -24,6 +25,7 @@ export const INBOX_MESSAGES = {
   windowClosed: "עברו 24 שעות מההודעה האחרונה של הלקוח. אפשר לשלוח רק הודעת חזרה",
   windowOpen: "אפשר עדיין לכתוב חופשי, אין צורך בהודעת חזרה",
   templateMissing: "תבנית הודעת החזרה עוד לא אושרה",
+  tooMany: "נשלחו יותר מדי הודעות בשעה האחרונה, נסו שוב מאוחר יותר",
 } as const;
 
 export interface StaffConversation {
@@ -31,6 +33,7 @@ export interface StaffConversation {
   readonly phone: string;
   readonly contactName: string | null;
   readonly lastCustomerMessageAt: string | null;
+  readonly customerWaitingSince: string | null;
 }
 
 export interface StaffContext {
@@ -46,14 +49,21 @@ export async function loadStaffConversation(conversationId: string): Promise<{ e
 
   const db = createAdminClient();
   const { data, error } = await conversationsTable(db)
-    .select("id, phone, contact_name, branch_id, last_customer_message_at")
+    .select("id, phone, contact_name, branch_id, last_customer_message_at, customer_waiting_since")
     .eq("id", conversationId)
     .maybeSingle();
   if (error) {
     console.error("[whatsapp inbox] conversation read failed:", error.message);
     return { error: INBOX_MESSAGES.failed };
   }
-  if (!data || !canSeeConversation(access.staff, data.branch_id)) return { error: INBOX_MESSAGES.notFound };
+  if (!data) return { error: INBOX_MESSAGES.notFound };
+  try {
+    const { branchIds } = await loadContact(db, { phone: data.phone, contactName: data.contact_name, branchId: data.branch_id });
+    if (!canSeeConversation(access.staff, branchIds)) return { error: INBOX_MESSAGES.notFound };
+  } catch (readError) {
+    console.error("[whatsapp inbox] contact read failed:", readError);
+    return { error: INBOX_MESSAGES.failed };
+  }
   return {
     db,
     staff: access.staff,
@@ -62,6 +72,7 @@ export async function loadStaffConversation(conversationId: string): Promise<{ e
       phone: data.phone,
       contactName: data.contact_name,
       lastCustomerMessageAt: data.last_customer_message_at,
+      customerWaitingSince: data.customer_waiting_since,
     },
   };
 }

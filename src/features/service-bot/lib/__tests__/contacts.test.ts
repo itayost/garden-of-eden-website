@@ -2,29 +2,45 @@ import { describe, expect, it } from "vitest";
 import { contactLabel, type PhoneMatches } from "../contacts";
 import { staffReplyGreeting, staffReplyText } from "../staff-reply";
 
-const none: PhoneMatches = { trainees: [], children: [], leads: [] };
+const none: PhoneMatches = { trainees: [], children: [], leads: [], branchesByProfile: new Map() };
 const PHONE = "972501234567";
 
 describe("contactLabel", () => {
   it("names a trainee by the login phone first", () => {
-    const matches = { ...none, trainees: [{ phone: "+972501234567", full_name: "דני כהן" }], leads: [{ phone: PHONE, name: "ליד" }] };
-    expect(contactLabel(PHONE, "Dani", matches)).toEqual({ name: "דני כהן", kind: "trainee", localPhone: "0501234567" });
+    const matches = {
+      ...none,
+      trainees: [{ id: "t1", phone: "+972501234567", full_name: "דני כהן" }],
+      leads: [{ phone: PHONE, name: "ליד" }],
+      branchesByProfile: new Map([["t1", ["b1"]]]),
+    };
+    expect(contactLabel(PHONE, "Dani", matches)).toEqual({
+      name: "דני כהן",
+      kind: "trainee",
+      localPhone: "0501234567",
+      branchIds: ["b1"],
+    });
   });
 
-  it("names a parent by the children's first names", () => {
+  it("names a parent by the children's first names, with all their branches", () => {
     const matches = {
       ...none,
       children: [
-        { guardian_phone: "+972501234567", full_name: "יעל לוי" },
-        { guardian_phone: "+972501234567", full_name: "נועם לוי" },
+        { id: "c1", guardian_phone: "+972501234567", full_name: "יעל לוי" },
+        { id: "c2", guardian_phone: "+972501234567", full_name: "נועם לוי" },
       ],
+      branchesByProfile: new Map([
+        ["c1", ["b1"]],
+        ["c2", ["b1", "b2"]],
+      ]),
     };
-    expect(contactLabel(PHONE, null, matches).name).toBe("הורה של יעל ונועם");
+    const label = contactLabel(PHONE, null, matches);
+    expect(label.name).toBe("הורה של יעל ונועם");
+    expect(label.branchIds).toEqual(["b1", "b2"]);
   });
 
   it("falls back to a lead, the WhatsApp name, then the number", () => {
     expect(contactLabel(PHONE, null, { ...none, leads: [{ phone: PHONE, name: "משה" }] }).kind).toBe("lead");
-    expect(contactLabel(PHONE, "Moshe", none)).toEqual({ name: "Moshe", kind: "unknown", localPhone: "0501234567" });
+    expect(contactLabel(PHONE, "Moshe", none)).toEqual({ name: "Moshe", kind: "unknown", localPhone: "0501234567", branchIds: [] });
     expect(contactLabel(PHONE, null, none).name).toBe("0501234567");
   });
 });

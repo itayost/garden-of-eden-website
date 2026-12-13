@@ -6,6 +6,7 @@
  * who wrote it and puts the conversation in staff mode, so the bot stays
  * silent until someone marks it handled.
  */
+import { checkRateLimit } from "@/lib/rate-limit";
 import { sendTextMessage } from "@/lib/whatsapp/client";
 import { callWhatsAppAPI, getConfig, type WhatsAppResult } from "@/lib/whatsapp/api";
 import { templateMessage } from "@/lib/whatsapp/template-message";
@@ -26,6 +27,12 @@ async function send(work: () => Promise<WhatsAppResult>): Promise<WhatsAppResult
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : String(error) };
   }
+}
+
+/** Staff sends are capped per person: 60 an hour. */
+async function overLimit(context: StaffContext): Promise<boolean> {
+  const limit = await checkRateLimit(`staff-whatsapp:${context.staff.userId}`, "staff_whatsapp");
+  return limit.rateLimited;
 }
 
 /** Stores what went out and hands the conversation to staff. */
@@ -70,6 +77,7 @@ export async function sendStaffReplyAction(conversationId: string, text: string)
   if (!inServiceWindow(context.conversation.lastCustomerMessageAt, new Date())) {
     return { error: INBOX_MESSAGES.windowClosed };
   }
+  if (await overLimit(context)) return { error: INBOX_MESSAGES.tooMany };
 
   const body = text.trim();
   const sent = await send(() => sendTextMessage(context.conversation.phone, body));
@@ -84,6 +92,7 @@ export async function sendStaffCallbackAction(conversationId: string): Promise<A
   }
   const templateName = process.env.WHATSAPP_STAFF_REPLY_TEMPLATE_NAME?.trim();
   if (!templateName) return { error: INBOX_MESSAGES.templateMissing };
+  if (await overLimit(context)) return { error: INBOX_MESSAGES.tooMany };
 
   const greeting = staffReplyGreeting(context.conversation.contactName);
   const sent = await send(() => {

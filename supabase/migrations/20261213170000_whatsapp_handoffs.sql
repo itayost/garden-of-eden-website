@@ -1,8 +1,8 @@
 -- WhatsApp inbox, stage 2: the staff chat screen (/admin/whatsapp).
 --
 -- 1. Each conversation points at its latest message, so the screen lists
---    conversations with their last message in one read, and knows when staff
---    marked it handled ("טופל").
+--    conversations with their last message in one read, and carries since
+--    when a customer message waits for an answer.
 -- 2. wa_handoffs: a conversation passed to staff (by the bot, from stage 3),
 --    open until staff mark it handled. At most one open per conversation.
 --
@@ -12,19 +12,22 @@
 ALTER TABLE public.wa_conversations
   ADD COLUMN IF NOT EXISTS last_message_id uuid REFERENCES public.wa_messages(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS last_message_at timestamptz,
-  -- When staff last marked the conversation handled: a customer message
-  -- after it makes the conversation wait for staff again.
-  ADD COLUMN IF NOT EXISTS handled_at timestamptz;
+  -- When we received the first customer message nobody answered yet: set by
+  -- a customer message, cleared by a bot or staff message and by "טופל".
+  -- By receipt time, so a message Meta delivers late still waits.
+  ADD COLUMN IF NOT EXISTS customer_waiting_since timestamptz;
 
 CREATE INDEX IF NOT EXISTS wa_conversations_last_message_idx
   ON public.wa_conversations (last_message_at DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS wa_conversations_waiting_idx
+  ON public.wa_conversations (customer_waiting_since) WHERE customer_waiting_since IS NOT NULL;
 
 -- The last message time now orders the list; the customer-only index is not needed.
 DROP INDEX IF EXISTS public.wa_conversations_last_customer_idx;
 
 -- Each new message moves its conversation forward: the last message, and the
 -- last customer or staff message time (a message delivered late never moves
--- either back).
+-- either back); a customer message starts the wait, any answer ends it.
 CREATE OR REPLACE FUNCTION public.wa_messages_stamp_conversation()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -45,6 +48,10 @@ BEGIN
     last_staff_message_at = CASE
       WHEN NEW.author = 'staff' THEN GREATEST(last_staff_message_at, NEW.sent_at)
       ELSE last_staff_message_at
+    END,
+    customer_waiting_since = CASE
+      WHEN NEW.author = 'customer' THEN COALESCE(customer_waiting_since, NEW.created_at)
+      ELSE NULL
     END
   WHERE id = NEW.conversation_id;
   RETURN NULL;
@@ -53,11 +60,15 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION public.wa_messages_stamp_conversation() FROM PUBLIC, anon, authenticated;
 
--- Messages stored before this migration.
+-- Messages stored before this migration: a conversation whose last message
+-- is the customer's waits since that message.
 UPDATE public.wa_conversations c
-SET last_message_id = m.id, last_message_at = m.sent_at
+SET
+  last_message_id = m.id,
+  last_message_at = m.sent_at,
+  customer_waiting_since = CASE WHEN m.author = 'customer' THEN m.created_at END
 FROM (
-  SELECT DISTINCT ON (conversation_id) conversation_id, id, sent_at
+  SELECT DISTINCT ON (conversation_id) conversation_id, id, sent_at, author, created_at
   FROM public.wa_messages
   ORDER BY conversation_id, sent_at DESC, created_at DESC
 ) m

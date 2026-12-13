@@ -5,14 +5,15 @@ import { SIGNAL_SPECS, waiting, type BranchSignal } from "./branch-signals";
 
 /**
  * WhatsApp conversations waiting for staff on the system's number. One with
- * a branch is a branch signal (its manager's task, a cell of the admin's
+ * branches is a signal of each (its managers' task, a cell of the admin's
  * table); one with no branch yet goes to the admins as their own task. Pure.
  */
 
 export interface WaitingConversation {
   readonly id: string;
   readonly name: string;
-  readonly branchId: string | null;
+  /** Empty while no branch is known (a new lead, an unknown number). */
+  readonly branchIds: readonly string[];
   /** The last message, as the list shows it. */
   readonly preview: string;
   /** The Israel day it waits since, YYYY-MM-DD. */
@@ -35,7 +36,7 @@ const entryOf = (c: WaitingConversation) => ({
 });
 
 export function whatsappSignals(conversations: readonly WaitingConversation[]): BranchSignal[] {
-  const withBranch = conversations.flatMap((c) => (c.branchId === null ? [] : [{ ...c, branchId: c.branchId }]));
+  const withBranch = conversations.flatMap((c) => c.branchIds.map((branchId) => ({ ...c, branchId })));
   return [...groupBy(withBranch, (c) => c.branchId)].map(([branchId, group]) => ({
     key: "whatsapp_waiting",
     branchId,
@@ -46,7 +47,7 @@ export function whatsappSignals(conversations: readonly WaitingConversation[]): 
 /** The admins' task for waiting conversations no branch is known for yet (new leads). */
 export function unassignedWhatsappTask(conversations: readonly WaitingConversation[], today: string): StaffTask[] {
   const entries = conversations
-    .filter((c) => c.branchId === null)
+    .filter((c) => c.branchIds.length === 0)
     .map(entryOf)
     .sort((a, b) => a.date.localeCompare(b.date));
   if (entries.length === 0) return [];

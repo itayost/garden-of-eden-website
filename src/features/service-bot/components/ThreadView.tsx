@@ -29,7 +29,7 @@ export function ThreadView({ thread, now, callbackReady }: { thread: Thread; now
         </div>
         <div className="flex items-center gap-2">
           <StateBadge state={thread.state} />
-          {thread.state !== "quiet" && thread.state !== "bot" && <HandledButton conversationId={thread.id} />}
+          {thread.state !== "quiet" && thread.state !== "bot" && <HandledButton conversationId={thread.id} shownWaitingSince={thread.customerWaitingSince} />}
         </div>
       </header>
 
@@ -40,7 +40,8 @@ export function ThreadView({ thread, now, callbackReady }: { thread: Thread; now
         </div>
       )}
 
-      <ol className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto px-4 py-4">
+      {/* Newest first, laid out bottom up: the thread opens at the latest message. */}
+      <ol className="flex max-h-[60vh] flex-col-reverse gap-2 overflow-y-auto px-4 py-4">
         {thread.messages.map((message) => {
           const ours = message.author !== "customer";
           const who = message.author === "staff" ? (message.staffName ?? AUTHOR_NAMES.staff) : AUTHOR_NAMES[message.author];

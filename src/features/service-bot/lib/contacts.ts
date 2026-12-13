@@ -13,6 +13,8 @@ export interface ContactLabel {
   readonly kind: ContactKind;
   /** The number as staff dial it: 05X-... */
   readonly localPhone: string;
+  /** The branches of the trainees behind the number: the trainee, or a parent's children. */
+  readonly branchIds: readonly string[];
 }
 
 export const CONTACT_KIND_LABELS: Record<ContactKind, string | null> = {
@@ -24,27 +26,32 @@ export const CONTACT_KIND_LABELS: Record<ContactKind, string | null> = {
 
 /** The matches of a set of numbers. Profiles store +972..., leads 972... as WhatsApp does. */
 export interface PhoneMatches {
-  readonly trainees: readonly { phone: string; full_name: string | null }[];
-  readonly children: readonly { guardian_phone: string; full_name: string | null }[];
+  readonly trainees: readonly { id: string; phone: string; full_name: string | null }[];
+  readonly children: readonly { id: string; guardian_phone: string; full_name: string | null }[];
   readonly leads: readonly { phone: string; name: string | null }[];
+  /** profile_branches of the trainees and children above. */
+  readonly branchesByProfile: ReadonlyMap<string, readonly string[]>;
 }
 
 /** The numbers to look up for a WhatsApp id: as profiles store them, and as leads do. */
 export const profilePhone = (waPhone: string) => `+${waPhone}`;
 
 export function contactLabel(waPhone: string, contactName: string | null, matches: PhoneMatches): ContactLabel {
-  const localPhone = formatPhoneToLocal(profilePhone(waPhone));
-  const trainee = matches.trainees.find((row) => row.phone === profilePhone(waPhone) && row.full_name?.trim());
-  if (trainee) return { name: trainee.full_name!.trim(), kind: "trainee", localPhone };
+  const plus = profilePhone(waPhone);
+  const localPhone = formatPhoneToLocal(plus);
+  const trainees = matches.trainees.filter((row) => row.phone === plus);
+  const children = matches.children.filter((row) => row.guardian_phone === plus);
+  const branchIds = [...new Set([...trainees, ...children].flatMap((row) => matches.branchesByProfile.get(row.id) ?? []))];
+  const base = { localPhone, branchIds };
 
-  const children = matches.children
-    .filter((row) => row.guardian_phone === profilePhone(waPhone))
-    .map((row) => firstWord(row.full_name))
-    .filter((name) => name !== "");
-  if (children.length > 0) return { name: `הורה של ${children.join(" ו")}`, kind: "parent", localPhone };
+  const trainee = trainees.find((row) => row.full_name?.trim());
+  if (trainee) return { ...base, name: trainee.full_name!.trim(), kind: "trainee" };
+
+  const childNames = children.map((row) => firstWord(row.full_name)).filter((name) => name !== "");
+  if (childNames.length > 0) return { ...base, name: `הורה של ${childNames.join(" ו")}`, kind: "parent" };
 
   const lead = matches.leads.find((row) => row.phone === waPhone && row.name?.trim());
-  if (lead) return { name: lead.name!.trim(), kind: "lead", localPhone };
+  if (lead) return { ...base, name: lead.name!.trim(), kind: "lead" };
 
-  return { name: contactName?.trim() || localPhone, kind: "unknown", localPhone };
+  return { ...base, name: contactName?.trim() || localPhone, kind: "unknown" };
 }

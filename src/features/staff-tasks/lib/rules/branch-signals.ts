@@ -72,7 +72,8 @@ export const SIGNAL_SPECS: Record<BranchSignalKey, SignalSpec> = {
     section: "branch",
     title: (n) => plural(n, "שיחת וואטסאפ אחת מחכה לתשובה", (c) => `${c} שיחות וואטסאפ מחכות לתשובה`),
     detail: () => "לקוחות כתבו למספר המערכת ומחכים לצוות. עונים ממסך השיחות ומסמנים טופל.",
-    tone: (d) => (d >= 1 ? "late" : "today"),
+    // Late from the second day: a message that came in last night is today's work.
+    tone: (d) => (d >= 2 ? "late" : "today"),
     dueLabel: (d) => waiting(d),
     itemAction: "לשיחה",
     listHref: "/admin/whatsapp",

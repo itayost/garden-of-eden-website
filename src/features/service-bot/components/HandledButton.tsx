@@ -7,12 +7,18 @@ import { Check, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { markHandledAction } from "../lib/actions/handled";
 
-export function HandledButton({ conversationId }: { conversationId: string }) {
+export function HandledButton({
+  conversationId,
+  shownWaitingSince,
+}: {
+  conversationId: string;
+  shownWaitingSince: string | null;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const markHandled = () =>
     startTransition(async () => {
-      const result = await markHandledAction(conversationId);
+      const result = await markHandledAction(conversationId, shownWaitingSince);
       if ("error" in result) {
         toast.error(result.error);
         return;
