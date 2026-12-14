@@ -61,6 +61,7 @@ export async function POST(request: NextRequest) {
       club,
       birth_year,
       additional_info,
+      preferred_location,
     } = parseResult.data;
     const supabase = createAdminClient();
 
@@ -142,6 +143,9 @@ export async function POST(request: NextRequest) {
         club: club || null,
         birth_year: birth_year ?? null,
         additional_info: additional_info || null,
+        // Sent only when the sheet has the column, so a lead without it never
+        // depends on the column existing.
+        ...(preferred_location ? { preferred_location } : {}),
       })
       .select("id")
       .single();

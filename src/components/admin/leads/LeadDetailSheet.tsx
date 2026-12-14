@@ -294,6 +294,9 @@ export function LeadDetailSheet({ lead, open, onOpenChange, trainers, tabs }: Le
                 חיפה
               </Badge>
             )}
+            {lead.preferred_location && (
+              <Badge variant="outline">נוח להתאמן: {lead.preferred_location}</Badge>
+            )}
           </SheetTitle>
           <SheetDescription>
             <CallLink

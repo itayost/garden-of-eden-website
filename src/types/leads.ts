@@ -78,6 +78,8 @@ export interface Lead {
   club: string | null;
   birth_year: number | null;
   additional_info: string | null;
+  /** Where the lead finds it more convenient to train, from the sheet's form. */
+  preferred_location: string | null;
   assigned_trainer_id: string | null;
   assigned_trainer?: { id: string; full_name: string | null } | null;
   tab_id: string;

@@ -73,6 +73,12 @@ export function getLeadColumns({ showPaidIndicator }: GetLeadColumnsOptions): Co
       enableSorting: false,
     },
     {
+      accessorKey: "preferred_location",
+      header: "איפה נוח",
+      cell: ({ row }) => row.original.preferred_location || "—",
+      enableSorting: false,
+    },
+    {
       accessorKey: "club",
       header: "מועדון",
       cell: ({ row }) => row.original.club || "—",
