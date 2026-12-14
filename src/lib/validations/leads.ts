@@ -180,4 +180,6 @@ export const leadWebhookSchema = z.object({
   club: z.string().max(100).optional(),
   birth_year: z.number().int().min(1990).max(2030).optional(),
   additional_info: z.string().max(2000).optional(),
+  /** Where the lead finds it more convenient to train, as the form answered it ("חיפה", "קריית אתא"). */
+  preferred_location: z.string().trim().max(50).optional(),
 });
