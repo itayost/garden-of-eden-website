@@ -1,7 +1,7 @@
 /**
  * The service bot's fixed messages on the system's WhatsApp number (054).
  * The bot writes every other answer itself; these go out word for word.
- * Drafts for the owner's approval in the PR.
+ * Approved by the owner on 2026-12-14; change them only with his OK.
  */
 
 /** Before the bot's first answer in a conversation. */
