@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deliveryStatus, type DeliveryRow } from "../delivery-status";
+import { deliveryStatus, hasLeftQueue, type DeliveryRow } from "../delivery-status";
 
 const SENT: DeliveryRow = {
   kind: "report",
@@ -29,7 +29,7 @@ describe("deliveryStatus", () => {
     expect(deliveryStatus({ ...SENT, status: "not_sent" })).toMatchObject({
       overall: "not_sent",
       headline: "לא נשלח",
-      detail: "השבוע נסגר לפני שהדוח אושר",
+      detail: "השבוע נסגר לפני שהדוח נשלח",
       failed: true,
     });
   });
@@ -73,7 +73,7 @@ describe("deliveryStatus", () => {
   it("does not count a skip that is not needed as a failure", () => {
     const adult = deliveryStatus({ ...SENT, parentMessageId: null, parentSkipReason: "adult" });
     expect(adult).toMatchObject({ overall: "sent", failed: false });
-    expect(adult?.messages[0]).toMatchObject({ state: "not_needed", text: "להורה: לא נדרש, מעל גיל 18" });
+    expect(adult?.messages[0]).toMatchObject({ state: "not_needed", text: "להורה: לא נדרש" });
 
     const samePhone = deliveryStatus({ ...SENT, playerMessageId: null, playerSkipReason: "same_phone" });
     expect(samePhone).toMatchObject({ overall: "sent", failed: false });
@@ -110,6 +110,22 @@ describe("deliveryStatus", () => {
     const status = deliveryStatus({ ...SENT, playerMessageId: null });
     expect(status?.messages.map((m) => m.who)).toEqual(["parent"]);
     expect(status?.overall).toBe("sent");
+
+    const read = deliveryStatus({ ...SENT, playerMessageId: null, playerOpened: true });
+    expect(read?.messages[1]).toMatchObject({ state: "not_needed", openedText: "השחקן קרא את הדוח" });
+    expect(read?.overall).toBe("sent");
+  });
+
+  it("names an unknown skip reason as unknown", () => {
+    const status = deliveryStatus({ ...SENT, parentMessageId: null, parentSkipReason: "strange" });
+    expect(status?.messages[0].text).toBe("להורה: לא נשלח, סיבה לא ידועה");
+  });
+
+  it("says a row left the queue once it was sent or its week closed", () => {
+    expect(hasLeftQueue(deliveryStatus(SENT))).toBe(true);
+    expect(hasLeftQueue(deliveryStatus({ ...SENT, status: "not_sent" }))).toBe(true);
+    expect(hasLeftQueue(deliveryStatus({ ...SENT, status: "approved" }))).toBe(false);
+    expect(hasLeftQueue(null)).toBe(false);
   });
 
   it("says unknown when nothing was recorded about the parent's message", () => {

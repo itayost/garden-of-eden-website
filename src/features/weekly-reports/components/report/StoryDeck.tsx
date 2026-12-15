@@ -62,7 +62,7 @@ function useHidden(): boolean {
  * arrow keys move one card. With reduced motion the tick does not run, so
  * the story moves only when the reader moves it. The last card stays.
  */
-export function StoryDeck({ cards, label }: { cards: StoryCard[]; label: string }) {
+export function StoryDeck({ cards, label, className }: { cards: StoryCard[]; label: string; className?: string }) {
   const [index, setIndex] = useState(0);
   // Bumped on every move, so the tick of a card shown again starts from empty.
   const [run, setRun] = useState(0);
@@ -168,6 +168,7 @@ export function StoryDeck({ cards, label }: { cards: StoryCard[]; label: string 
       className={cn(
         "group/deck relative mx-auto h-[100svh] w-full select-none overflow-hidden outline-none [-webkit-touch-callout:none] sm:h-[min(100svh-3rem,880px)] sm:max-w-[430px] sm:rounded-[28px] sm:shadow-[0_24px_60px_-28px_rgb(10_31_10/0.55)]",
         CHROME[current.tone],
+        className,
       )}
     >
       <div

@@ -7,6 +7,7 @@ import { ArrowRight, Check, ExternalLink, Loader2, Pencil, RefreshCw, Save, Smar
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { approveRefusal } from "../../lib/approval";
+import { hasLeftQueue } from "../../lib/delivery-status";
 import { PARENT_TARGET_WORDS, PLAYER_TARGET_WORDS } from "../../lib/guardrails";
 import type { ReportDetail } from "../../lib/queries/queue";
 import { queueHref, storyHref, type QueueLocation } from "../../lib/queue-view";
@@ -176,7 +177,7 @@ export function ReportReader({ report, location, nextId, position }: ReportReade
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="truncate text-lg font-bold">{report.fullName}</h2>
-            {report.delivery && report.delivery.overall !== "waiting" ? (
+            {hasLeftQueue(report.delivery) ? (
               <DeliveryChip delivery={report.delivery} />
             ) : (
               <StatusChip status={report.status} />

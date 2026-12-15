@@ -358,10 +358,10 @@ function cardsOf(view: ReportPageView): StoryCard[] {
   }));
 }
 
-/** The story's cards in their deck: the report page's body, and the staff preview's. */
-export function ReportStoryDeck({ view }: { view: ReportPageView }) {
+/** The story's cards in their deck: the report page's body, and the staff preview's (which sets its own height). */
+export function ReportStoryDeck({ view, className }: { view: ReportPageView; className?: string }) {
   const label = view.audience === "player" ? "הדוח השבועי שלך" : `הדוח השבועי של ${view.firstName}`;
-  return <StoryDeck cards={cardsOf(view)} label={label} />;
+  return <StoryDeck cards={cardsOf(view)} label={label} className={className} />;
 }
 
 /**

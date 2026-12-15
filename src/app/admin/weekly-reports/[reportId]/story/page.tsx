@@ -108,7 +108,8 @@ export default async function WeeklyReportStoryPage({ params, searchParams }: Pa
         </div>
         {view ? (
           <div className="overflow-hidden rounded-xl bg-paper sm:bg-[#e8e8e0] sm:py-6">
-            <ReportStoryDeck key={audience} view={view} />
+            {/* Under the admin bar and this header, a phone gets the screen that is left, not a full one. */}
+            <ReportStoryDeck key={audience} view={view} className="h-[calc(100svh-11rem)] min-h-[32rem]" />
           </div>
         ) : (
           <p className="rounded-lg border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
