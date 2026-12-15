@@ -32,4 +32,4 @@ export function messageTime(sentAt: string, now: Date): string {
 }
 
 /** Who wrote an outgoing message; a customer's needs no name. */
-export const AUTHOR_LABELS = { customer: null, bot: "הבוט", staff: "צוות" } as const;
+export const AUTHOR_LABELS = { customer: null, bot: "הבוט", staff: "צוות", system: "אוטומטי" } as const;

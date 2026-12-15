@@ -1,8 +1,9 @@
 /**
  * The WhatsApp inbox tables as the server code reads and writes them. The
- * tables come from migrations 20261213160000_whatsapp_inbox.sql and
- * 20261213170000_whatsapp_handoffs.sql; until `npm run db:types` runs after
- * them, every read goes through `typedFrom()`.
+ * tables come from migrations 20261213160000_whatsapp_inbox.sql,
+ * 20261213170000_whatsapp_handoffs.sql and
+ * 20261215140000_whatsapp_system_messages.sql (author 'system'); until
+ * `npm run db:types` runs after them, every read goes through `typedFrom()`.
  * Server-only: the tables have no grants for the browser.
  */
 import "server-only";

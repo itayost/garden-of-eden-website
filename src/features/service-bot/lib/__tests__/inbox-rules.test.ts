@@ -30,6 +30,8 @@ describe("conversationState", () => {
   it("names the rest by who handles the conversation", () => {
     expect(conversationState(conversation({ mode: "staff", lastMessageAuthor: "staff" }))).toBe("staff");
     expect(conversationState(conversation({ lastMessageAuthor: "bot" }))).toBe("bot");
+    expect(conversationState(conversation({ lastMessageAuthor: "system" }))).toBe("sent");
+    expect(conversationState(conversation({ mode: "staff", lastMessageAuthor: "system" }))).toBe("staff");
     expect(conversationState(conversation())).toBe("quiet");
   });
 });

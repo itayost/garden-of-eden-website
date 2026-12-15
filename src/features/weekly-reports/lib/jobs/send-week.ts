@@ -19,6 +19,8 @@ import {
 } from "../delivery";
 import { firstNameOf } from "../fill-name";
 import { buildReportUrl, reportLinkCode } from "../report-link";
+import { inboxNote } from "../inbox-note";
+import { recordSystemMessage } from "@/features/service-bot/lib/record-system";
 import type { HoldReason } from "../fact-sheet/types";
 import type { Db } from "../queries/read";
 import { holdLateSensitive } from "../queries/sensitive-recheck";
@@ -249,7 +251,18 @@ async function deliverParent(db: Db, row: ApprovedRow, childName: string, delive
     await stampRow(db, row.id, { parent_skip_reason: `whatsapp_failed: ${detail}` });
     return { sent: false, reason: "whatsapp_failed" };
   }
-  await stampRow(db, row.id, { parent_message_id: result.messageId ?? null });
+  await Promise.all([
+    stampRow(db, row.id, { parent_message_id: result.messageId ?? null }),
+    recordSystemMessage(
+      db,
+      {
+        phone: delivery.phone,
+        sent: result,
+        body: inboxNote({ kind: delivery.message.kind, to: "parent", firstName: childName }),
+      },
+      `${LOG} report ${row.id}:`,
+    ),
+  ]);
   return { sent: true };
 }
 
@@ -274,7 +287,14 @@ async function deliverPlayer(db: Db, row: ApprovedRow, firstName: string, plan: 
     await stampRow(db, row.id, { player_skip_reason: `whatsapp_failed: ${detail}` });
     return { sent: false, reason: "whatsapp_failed" };
   }
-  await stampRow(db, row.id, { player_message_id: result.messageId ?? null });
+  await Promise.all([
+    stampRow(db, row.id, { player_message_id: result.messageId ?? null }),
+    recordSystemMessage(
+      db,
+      { phone: plan.phone, sent: result, body: inboxNote({ kind: "report", to: "player", firstName }) },
+      `${LOG} report ${row.id}:`,
+    ),
+  ]);
   return { sent: true };
 }
 
