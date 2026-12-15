@@ -2,9 +2,9 @@
  * Stores a message the system sent by itself (a Weekly report or
  * "התגעגענו" template) in the conversation of the number it went to, so staff
  * see it on /admin/whatsapp. The conversation is made when the number has
- * none; its name is never touched. As author 'system' it moves the
- * conversation's last message but never its wait or mode (migration
- * 20261215140000_whatsapp_system_messages.sql).
+ * none; its name is never touched. As author 'system' it moves only the
+ * conversation's last system message, never its last message, wait or mode
+ * (migration 20261215140000_whatsapp_system_messages.sql).
  *
  * Best effort: the message already went out, so a failure is logged and
  * returned, never thrown. Server-only.

@@ -46,12 +46,22 @@ interface ConversationRecord {
   readonly last_customer_message_at: string | null;
   readonly waiting_since: string | null;
   readonly last_message_id: string | null;
-  readonly last_message: { author: MessageAuthor; kind: string; body: string | null; sent_at: string } | null;
+  readonly last_message: StoredLastMessage | null;
+  /** The latest message the system sent by itself (a Weekly report); kept apart from last_message. */
+  readonly last_system: StoredLastMessage | null;
+}
+
+interface StoredLastMessage {
+  readonly author: MessageAuthor;
+  readonly kind: string;
+  readonly body: string | null;
+  readonly sent_at: string;
 }
 
 const CONVERSATION_COLUMNS =
   "id, phone, contact_name, mode, branch_id, last_customer_message_at, waiting_since, last_message_id, " +
-  "last_message:wa_messages!wa_conversations_last_message_id_fkey(author, kind, body, sent_at)";
+  "last_message:wa_messages!wa_conversations_last_message_id_fkey(author, kind, body, sent_at), " +
+  "last_system:wa_messages!wa_conversations_last_system_message_id_fkey(author, kind, body, sent_at)";
 
 export interface LastMessage {
   readonly author: MessageAuthor;
@@ -97,8 +107,15 @@ async function loadPhoneMatches(db: Db, waPhones: readonly string[]): Promise<Ph
   return { trainees: traineeRows, children: childRows, leads: leadRows, branchesByProfile };
 }
 
+/** The newer of the conversation's last message and its last system message. */
+function shownMessage(record: ConversationRecord): StoredLastMessage | null {
+  const { last_message: last, last_system: system } = record;
+  if (!system) return last;
+  return last && last.sent_at >= system.sent_at ? last : system;
+}
+
 function toRow(record: ConversationRecord, matches: PhoneMatches): InboxRow {
-  const message = record.last_message;
+  const message = shownMessage(record);
   return {
     id: record.id,
     contact: contactLabel(record.phone, record.contact_name, matches),
@@ -125,26 +142,33 @@ function byInboxOrder(a: InboxRow, b: InboxRow): number {
 /**
  * The conversations the viewer may see, waiting ones on top. Every waiting
  * conversation is read, however old; `waitingOnly` (the staff board) reads
- * nothing else.
+ * nothing else. The newest conversations and those the system wrote to
+ * lately are read apart, so a Friday of Weekly reports never pushes a
+ * conversation with the customer out of the list.
  */
 export async function loadInbox(
   db: Db,
   viewer: InboxViewer,
   options: { waitingOnly?: boolean } = {},
 ): Promise<InboxRow[]> {
-  const [waiting, newest] = await Promise.all([
-    conversationsTable(db).select(CONVERSATION_COLUMNS).not("waiting_since", "is", null),
+  const newestBy = (column: "last_message_at" | "last_system_message_at") =>
     options.waitingOnly
       ? { data: [], error: null }
       : conversationsTable(db)
           .select(CONVERSATION_COLUMNS)
-          .order("last_message_at", { ascending: false, nullsFirst: false })
-          .limit(INBOX_LIMIT),
+          .not(column, "is", null)
+          .order(column, { ascending: false })
+          .limit(INBOX_LIMIT);
+  const [waiting, newest, newestSystem] = await Promise.all([
+    conversationsTable(db).select(CONVERSATION_COLUMNS).not("waiting_since", "is", null),
+    newestBy("last_message_at"),
+    newestBy("last_system_message_at"),
   ]);
   const byId = new Map<string, ConversationRecord>(
     [
       ...must<ConversationRecord[]>("wa_conversations waiting", waiting),
       ...must<ConversationRecord[]>("wa_conversations newest", newest),
+      ...must<ConversationRecord[]>("wa_conversations newest system", newestSystem),
     ].map((record) => [record.id, record]),
   );
   const records = [...byId.values()];

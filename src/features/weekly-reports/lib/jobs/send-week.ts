@@ -261,8 +261,10 @@ async function deliverParent(db: Db, row: ApprovedRow, childName: string, delive
     await stampRow(db, row.id, { parent_skip_reason: `whatsapp_failed: ${detail}` });
     return { sent: false, reason: "whatsapp_failed" };
   }
-  await stampRow(db, row.id, { parent_message_id: result.messageId ?? null });
-  await showInInbox(db, row.id, delivery.phone, result, { kind: delivery.message.kind, to: "parent", firstName: childName });
+  await Promise.all([
+    stampRow(db, row.id, { parent_message_id: result.messageId ?? null }),
+    showInInbox(db, row.id, delivery.phone, result, { kind: delivery.message.kind, to: "parent", firstName: childName }),
+  ]);
   return { sent: true };
 }
 
@@ -287,8 +289,10 @@ async function deliverPlayer(db: Db, row: ApprovedRow, firstName: string, plan: 
     await stampRow(db, row.id, { player_skip_reason: `whatsapp_failed: ${detail}` });
     return { sent: false, reason: "whatsapp_failed" };
   }
-  await stampRow(db, row.id, { player_message_id: result.messageId ?? null });
-  await showInInbox(db, row.id, plan.phone, result, { kind: "report", to: "player", firstName });
+  await Promise.all([
+    stampRow(db, row.id, { player_message_id: result.messageId ?? null }),
+    showInInbox(db, row.id, plan.phone, result, { kind: "report", to: "player", firstName }),
+  ]);
   return { sent: true };
 }
 
