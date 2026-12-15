@@ -22,7 +22,7 @@ ALTER TABLE public.wa_conversations
 
 -- The staff list also reads the conversations that got a system message lately.
 CREATE INDEX IF NOT EXISTS wa_conversations_last_system_message_idx
-  ON public.wa_conversations (last_system_message_at DESC) WHERE last_system_message_at IS NOT NULL;
+  ON public.wa_conversations (last_system_message_at DESC NULLS LAST) WHERE last_system_message_at IS NOT NULL;
 
 CREATE OR REPLACE FUNCTION public.wa_messages_stamp_conversation()
 RETURNS trigger
@@ -30,16 +30,11 @@ LANGUAGE plpgsql
 SET search_path = ''
 AS $$
 BEGIN
+  -- The server stamps a system message when it sends it, so it is always the newest.
   IF NEW.author = 'system' THEN
-    UPDATE public.wa_conversations c
-    SET
-      last_system_message_id = CASE
-        WHEN c.last_system_message_at IS NULL OR NEW.sent_at >= c.last_system_message_at THEN NEW.id
-        ELSE c.last_system_message_id
-      END,
-      last_system_message_at = GREATEST(c.last_system_message_at, NEW.sent_at),
-      updated_at = now()
-    WHERE c.id = NEW.conversation_id;
+    UPDATE public.wa_conversations
+    SET last_system_message_id = NEW.id, last_system_message_at = NEW.sent_at, updated_at = now()
+    WHERE id = NEW.conversation_id;
     RETURN NULL;
   END IF;
 

@@ -19,7 +19,7 @@ import {
 } from "../delivery";
 import { firstNameOf } from "../fill-name";
 import { buildReportUrl, reportLinkCode } from "../report-link";
-import { inboxNote, type InboxNoteInput } from "../inbox-note";
+import { inboxNote } from "../inbox-note";
 import { recordSystemMessage } from "@/features/service-bot/lib/record-system";
 import type { HoldReason } from "../fact-sheet/types";
 import type { Db } from "../queries/read";
@@ -180,16 +180,6 @@ async function stampRow(
   if (error) console.error(`${LOG} stamp failed for report ${reportId}:`, error.message);
 }
 
-/** Shows a message that went out in the staff WhatsApp screen; a failure is logged, never thrown. */
-async function showInInbox(db: Db, reportId: string, phone: string, sent: WhatsAppResult, note: InboxNoteInput) {
-  const problem = await recordSystemMessage(db, {
-    phone,
-    waMessageId: sent.messageId ?? null,
-    body: inboxNote(note),
-  });
-  if (problem) console.error(`${LOG} inbox copy failed for report ${reportId}:`, problem);
-}
-
 async function sendToParent(phone: string, childName: string, message: ParentMessage): Promise<WhatsAppResult> {
   try {
     return message.kind === "report"
@@ -263,7 +253,15 @@ async function deliverParent(db: Db, row: ApprovedRow, childName: string, delive
   }
   await Promise.all([
     stampRow(db, row.id, { parent_message_id: result.messageId ?? null }),
-    showInInbox(db, row.id, delivery.phone, result, { kind: delivery.message.kind, to: "parent", firstName: childName }),
+    recordSystemMessage(
+      db,
+      {
+        phone: delivery.phone,
+        sent: result,
+        body: inboxNote({ kind: delivery.message.kind, to: "parent", firstName: childName }),
+      },
+      `${LOG} report ${row.id}:`,
+    ),
   ]);
   return { sent: true };
 }
@@ -291,7 +289,11 @@ async function deliverPlayer(db: Db, row: ApprovedRow, firstName: string, plan: 
   }
   await Promise.all([
     stampRow(db, row.id, { player_message_id: result.messageId ?? null }),
-    showInInbox(db, row.id, plan.phone, result, { kind: "report", to: "player", firstName }),
+    recordSystemMessage(
+      db,
+      { phone: plan.phone, sent: result, body: inboxNote({ kind: "report", to: "player", firstName }) },
+      `${LOG} report ${row.id}:`,
+    ),
   ]);
   return { sent: true };
 }

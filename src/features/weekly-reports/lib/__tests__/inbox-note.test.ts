@@ -10,9 +10,4 @@ describe("inboxNote", () => {
   it("names התגעגענו", () => {
     expect(inboxNote({ kind: "missed_you", to: "parent", firstName: "נועם" })).toBe('נשלח להורה: "התגעגענו" על נועם');
   });
-
-  it("leaves the name out when there is none", () => {
-    expect(inboxNote({ kind: "missed_you", to: "parent", firstName: "" })).toBe('נשלח להורה: "התגעגענו"');
-    expect(inboxNote({ kind: "report", to: "player", firstName: " " })).toBe("נשלח לשחקן: הדוח השבועי");
-  });
 });

@@ -16,7 +16,8 @@ export const HISTORY_HOURS = 24;
 export const HISTORY_LIMIT = 20;
 
 export interface StoredMessage {
-  readonly author: MessageAuthor;
+  /** The bot never reads the system's own messages (bot/respond.ts leaves them out). */
+  readonly author: Exclude<MessageAuthor, "system">;
   readonly kind: string;
   readonly body: string | null;
   readonly sentAt: string;

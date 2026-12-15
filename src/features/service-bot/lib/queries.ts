@@ -151,25 +151,20 @@ export async function loadInbox(
   viewer: InboxViewer,
   options: { waitingOnly?: boolean } = {},
 ): Promise<InboxRow[]> {
+  const waitingRead = conversationsTable(db).select(CONVERSATION_COLUMNS).not("waiting_since", "is", null);
+  // Both orders match their indexes (DESC NULLS LAST).
   const newestBy = (column: "last_message_at" | "last_system_message_at") =>
-    options.waitingOnly
-      ? { data: [], error: null }
-      : conversationsTable(db)
-          .select(CONVERSATION_COLUMNS)
-          .not(column, "is", null)
-          .order(column, { ascending: false })
-          .limit(INBOX_LIMIT);
-  const [waiting, newest, newestSystem] = await Promise.all([
-    conversationsTable(db).select(CONVERSATION_COLUMNS).not("waiting_since", "is", null),
-    newestBy("last_message_at"),
-    newestBy("last_system_message_at"),
-  ]);
+    conversationsTable(db)
+      .select(CONVERSATION_COLUMNS)
+      .not(column, "is", null)
+      .order(column, { ascending: false, nullsFirst: false })
+      .limit(INBOX_LIMIT);
+  const reads = options.waitingOnly
+    ? [waitingRead]
+    : [waitingRead, newestBy("last_message_at"), newestBy("last_system_message_at")];
+  const results = await Promise.all(reads);
   const byId = new Map<string, ConversationRecord>(
-    [
-      ...must<ConversationRecord[]>("wa_conversations waiting", waiting),
-      ...must<ConversationRecord[]>("wa_conversations newest", newest),
-      ...must<ConversationRecord[]>("wa_conversations newest system", newestSystem),
-    ].map((record) => [record.id, record]),
+    results.flatMap((result) => must<ConversationRecord[]>("wa_conversations inbox", result)).map((record) => [record.id, record]),
   );
   const records = [...byId.values()];
   const matches = await loadPhoneMatches(db, records.map((r) => r.phone));

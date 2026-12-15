@@ -13,11 +13,8 @@ export interface InboxNoteInput {
 
 const RECIPIENT = { parent: "להורה", player: "לשחקן" } as const;
 
+/** `firstName` as `firstNameOf()` gives it, never empty. */
 export function inboxNote(input: InboxNoteInput): string {
-  const name = input.firstName.trim();
-  const what =
-    input.kind === "report"
-      ? `הדוח השבועי${name ? ` של ${name}` : ""}`
-      : `"התגעגענו"${name ? ` על ${name}` : ""}`;
+  const what = input.kind === "report" ? `הדוח השבועי של ${input.firstName}` : `"התגעגענו" על ${input.firstName}`;
   return `נשלח ${RECIPIENT[input.to]}: ${what}`;
 }

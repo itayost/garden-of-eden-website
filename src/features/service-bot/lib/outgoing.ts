@@ -21,7 +21,7 @@ export async function sendSafely(work: () => Promise<WhatsAppResult>): Promise<W
 export interface OutgoingMessage {
   readonly conversationId: string;
   readonly sent: WhatsAppResult;
-  readonly author: "bot" | "staff";
+  readonly author: "bot" | "staff" | "system";
   readonly staffId: string | null;
   readonly kind: "text" | "template";
   readonly body: string;
