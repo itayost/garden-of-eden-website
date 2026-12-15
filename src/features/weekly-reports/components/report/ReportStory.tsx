@@ -358,6 +358,12 @@ function cardsOf(view: ReportPageView): StoryCard[] {
   }));
 }
 
+/** The story's cards in their deck: the report page's body, and the staff preview's. */
+export function ReportStoryDeck({ view }: { view: ReportPageView }) {
+  const label = view.audience === "player" ? "הדוח השבועי שלך" : `הדוח השבועי של ${view.firstName}`;
+  return <StoryDeck cards={cardsOf(view)} label={label} />;
+}
+
 /**
  * The Weekly report page, for the parent or the player: the week told as a
  * story. The approved text runs in parts, each beside the picture of what it
@@ -365,11 +371,9 @@ function cardsOf(view: ReportPageView): StoryCard[] {
  * the Plan queue), and the only words from the model are the approved text.
  */
 export function ReportStory({ view }: { view: ReportPageView }) {
-  const cards = cardsOf(view);
-  const label = view.audience === "player" ? "הדוח השבועי שלך" : `הדוח השבועי של ${view.firstName}`;
   return (
     <main id="main-content" className="min-h-[100svh] bg-paper sm:bg-[#e8e8e0] sm:py-6">
-      <StoryDeck cards={cards} label={label} />
+      <ReportStoryDeck view={view} />
     </main>
   );
 }

@@ -9,6 +9,7 @@
  * from the stored Fact sheet, the drills from the Development book by the
  * report's chosen ids, the cover photo from the profile, and the parent's plan
  * box from the Plan queue, read now. Only the approved text is the model's.
+ * Staff see the same story before it is sent through `loadReportPreview()`.
  */
 import "server-only";
 
@@ -102,27 +103,28 @@ async function recordOpen(db: Db, reportId: string, audience: ReportAudience): P
   if (error) console.error(`${LOG}: ${audience} open stamp failed:`, error.message);
 }
 
-/**
- * The sent report behind a verified token, as its audience reads it, or
- * null. `recordOpen` is false for a link preview, which is not a person
- * reading it.
- */
-export async function loadReportPageView(
+interface ReadOptions {
+  /** The public page shows only a sent report; the staff preview shows any written one. */
+  sentOnly: boolean;
+  /** Stamp the reader's first open; never for a link preview or a staff preview. */
+  stampOpen: boolean;
+}
+
+async function readView(
   db: Db,
   reportId: string,
   audience: ReportAudience,
   today: string,
-  { recordOpen: stampOpen = true }: { recordOpen?: boolean } = {},
+  { sentOnly, stampOpen }: ReadOptions,
 ): Promise<ReportPageView | null> {
-  const { data: row, error } = await db
+  const query = db
     .from("weekly_reports")
     .select(
       "id, trainee_id, week_start, parent_text, player_text, fact_sheet, drill_ids, parent_first_opened_at, player_first_opened_at, trainee:profiles!weekly_reports_trainee_id_fkey(full_name, avatar_url, processed_avatar_url)",
     )
     .eq("id", reportId)
-    .eq("kind", "report")
-    .eq("status", "sent")
-    .maybeSingle();
+    .eq("kind", "report");
+  const { data: row, error } = await (sentOnly ? query.eq("status", "sent") : query).maybeSingle();
   if (error) {
     console.error(`${LOG}: weekly_reports read failed:`, error.message);
     return null;
@@ -157,4 +159,34 @@ export async function loadReportPageView(
     plan,
     onlineOnly: track !== null && !isInPerson(track),
   };
+}
+
+/**
+ * The sent report behind a verified token, as its audience reads it, or
+ * null. `recordOpen` is false for a link preview, which is not a person
+ * reading it.
+ */
+export async function loadReportPageView(
+  db: Db,
+  reportId: string,
+  audience: ReportAudience,
+  today: string,
+  { recordOpen: stampOpen = true }: { recordOpen?: boolean } = {},
+): Promise<ReportPageView | null> {
+  return readView(db, reportId, audience, today, { sentOnly: true, stampOpen });
+}
+
+/**
+ * The staff preview of a Weekly report, before or after it was sent, built
+ * exactly as its reader will get it from the saved text. Never stamps an
+ * open. The caller checks that the report is in the staff member's scope
+ * first. Null before the audience's text is written.
+ */
+export async function loadReportPreview(
+  db: Db,
+  reportId: string,
+  audience: ReportAudience,
+  today: string,
+): Promise<ReportPageView | null> {
+  return readView(db, reportId, audience, today, { sentOnly: false, stampOpen: false });
 }

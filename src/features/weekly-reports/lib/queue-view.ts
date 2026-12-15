@@ -1,10 +1,9 @@
 /**
  * The approval queue's words and choices: which tab a row is in, the counts
- * line, the status chips, the parent outcome, "נוספו נתונים", and the week and
+ * line, the status chips, "נוספו נתונים", and the week and
  * tab the URL asks for. Pure: the loaders and the page put them together.
  */
 import { isValidDateString } from "@/lib/validations/common";
-import { playerSkipLabel, skipLabel } from "./delivery";
 import { reportWeekStart } from "./report-week";
 
 /**
@@ -144,28 +143,6 @@ export function statusLabel(status: string): string {
   return Object.hasOwn(STATUS_LABELS, status) ? STATUS_LABELS[status] : status;
 }
 
-/** What happened to the parent's message of a sent row, or null when nothing is known. */
-export function parentOutcome(row: {
-  status: string;
-  parentMessageId: string | null;
-  parentSkipReason: string | null;
-}): string | null {
-  if (row.status !== "sent") return null;
-  if (row.parentMessageId) return "נשלח להורה";
-  return skipLabel(row.parentSkipReason);
-}
-
-/** What happened to the player's message of a sent Weekly report, or null when nothing is known. */
-export function playerOutcome(row: {
-  status: string;
-  playerMessageId: string | null;
-  playerSkipReason: string | null;
-}): string | null {
-  if (row.status !== "sent") return null;
-  if (row.playerMessageId) return "נשלח לשחקן";
-  return playerSkipLabel(row.playerSkipReason);
-}
-
 /**
  * "נוספו נתונים": a Shift report naming the Trainee arrived after the text
  * was written. Compares instants, so offsets do not matter.
@@ -206,4 +183,31 @@ export function queueHref(location: QueueLocation): string {
   if (location.tab) query.set("tab", location.tab);
   if (location.report) query.set("report", location.report);
   return `/admin/weekly-reports?${query.toString()}`;
+}
+
+export type StoryAudience = "player" | "parent";
+
+/** The reader named in ?for=, the player when none or another is named. */
+export function pickAudience(requested: string | undefined): StoryAudience {
+  return requested === "parent" ? "parent" : "player";
+}
+
+/** A filter named in a URL, or undefined for none or an unknown one. */
+export function knownFilter(requested: string | undefined): QueueFilter | undefined {
+  return QUEUE_FILTERS.find((f) => f.filter === requested)?.filter;
+}
+
+/**
+ * The staff story preview of a report for one reader. It keeps the queue's
+ * branch and filter, so its way back opens the report where it was.
+ */
+export function storyHref(
+  reportId: string,
+  audience: StoryAudience,
+  location: { branch?: string; tab?: QueueFilter },
+): string {
+  const query = new URLSearchParams({ for: audience });
+  if (location.branch) query.set("branch", location.branch);
+  if (location.tab) query.set("tab", location.tab);
+  return `/admin/weekly-reports/${reportId}/story?${query.toString()}`;
 }
