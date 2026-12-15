@@ -2,12 +2,12 @@
 
 import { m } from "framer-motion";
 import { MessageCircle, Phone, MapPin, Clock, Bus } from "lucide-react";
+import { STAFF_PHONE, siteWhatsAppUrl } from "@/lib/whatsapp/site-numbers";
 
 export interface ContactLocation {
   address: string | null;
   mapEmbedUrl: string | null;
   hours: string | null;
-  whatsapp: string;
   phoneDisplay: string;
   transport: readonly { origin: string; route: string }[];
   moovitUrl: string | null;
@@ -25,7 +25,6 @@ const HAIFA: ContactLocation = {
   mapEmbedUrl:
     "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3353.273065290644!2d34.95703687613971!3d32.81152907364922!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x151dbb7b675e66cb%3A0x7a93f87c703bd9f7!2z15LXkNeo15PXnyDXkNeV16Ig16LXk9efIEdhcmRlbiBPZiBFZGVu!5e0!3m2!1sen!2sus!4v1769599490398!5m2!1sen!2sus",
   hours: "א׳-ה׳ 08:00-21:00",
-  whatsapp: "972525779446",
   phoneDisplay: "052-577-9446",
   transport: transportRoutes,
   moovitUrl:
@@ -74,7 +73,7 @@ export function Contact({ location = HAIFA }: { location?: ContactLocation } = {
             {/* Contact info */}
             <div className="grid grid-cols-2 gap-4">
               <a
-                href={`https://wa.me/${location.whatsapp}`}
+                href={siteWhatsAppUrl()}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-3 p-4 bg-white rounded-2xl border border-black/10 hover:border-brand-lime/50 transition-colors group"
@@ -89,7 +88,7 @@ export function Contact({ location = HAIFA }: { location?: ContactLocation } = {
               </a>
 
               <a
-                href={`tel:+${location.whatsapp}`}
+                href={`tel:+${STAFF_PHONE}`}
                 className="flex items-center gap-3 p-4 bg-white rounded-2xl border border-black/10 hover:border-brand-lime/50 transition-colors group"
               >
                 <div className="w-10 h-10 rounded-xl bg-brand-lime/10 flex items-center justify-center">

@@ -69,7 +69,6 @@ export default async function KiryatAtaPage() {
             intro: services.subtitle,
             highlightedSlug: services.highlightedSlug,
             address: location.address,
-            whatsapp: location.whatsapp,
             phoneDisplay: location.phoneDisplay,
           }}
         />
@@ -81,7 +80,6 @@ export default async function KiryatAtaPage() {
             address: location.address,
             mapEmbedUrl: location.mapEmbedUrl,
             hours: location.hours,
-            whatsapp: location.whatsapp,
             phoneDisplay: location.phoneDisplay,
             transport: [],
             moovitUrl: null,

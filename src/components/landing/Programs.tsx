@@ -6,6 +6,7 @@ import { Dumbbell, Zap, Activity, Target, ArrowLeft, X, Clock, Users, Calendar, 
 import { useState, useEffect, useCallback } from "react";
 import { FocusScope } from "radix-ui/internal";
 import { Button } from "@/components/ui/button";
+import { siteWhatsAppUrl } from "@/lib/whatsapp/site-numbers";
 
 const programs = [
   {
@@ -91,8 +92,7 @@ export function Programs() {
   const [hoveredProgram, setHoveredProgram] = useState<number | null>(null);
 
   const getWhatsAppMessage = (programTitle: string) => {
-    const message = encodeURIComponent(`היי, אני מעוניין/ת בתוכנית ${programTitle}. אשמח לקבל פרטים נוספים!`);
-    return `https://wa.me/972525779446?text=${message}`;
+    return siteWhatsAppUrl(`היי, אני מעוניין/ת בתוכנית ${programTitle}. אשמח לקבל פרטים נוספים!`);
   };
 
   const currentProgram = selectedProgram !== null ? programs[selectedProgram] : null;

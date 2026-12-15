@@ -23,7 +23,6 @@ export const HAIFA_LANDING = {
   },
   location: {
     address: "רחוב המלך שלמה 57, חיפה",
-    whatsapp: "972525779446",
     phoneDisplay: "052-5779446",
   },
 } as const;
