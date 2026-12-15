@@ -4,6 +4,7 @@
  * tab the URL asks for. Pure: the loaders and the page put them together.
  */
 import { isValidDateString } from "@/lib/validations/common";
+import type { ReportAudience } from "./report-token";
 import { reportWeekStart } from "./report-week";
 
 /**
@@ -86,8 +87,8 @@ export function filterCount(filter: QueueFilter, counts: TabCounts): number {
 /** The requested filter (an old held or pending link is לטיפול), else the first with rows, else לטיפול. */
 export function pickFilter(requested: string | undefined, counts: TabCounts): QueueFilter {
   if (requested === "held" || requested === "pending") return "todo";
-  const asked = QUEUE_FILTERS.find((f) => f.filter === requested);
-  if (asked) return asked.filter;
+  const asked = knownFilter(requested);
+  if (asked) return asked;
   return QUEUE_FILTERS.find((f) => filterCount(f.filter, counts) > 0)?.filter ?? "todo";
 }
 
@@ -185,10 +186,8 @@ export function queueHref(location: QueueLocation): string {
   return `/admin/weekly-reports?${query.toString()}`;
 }
 
-export type StoryAudience = "player" | "parent";
-
 /** The reader named in ?for=, the player when none or another is named. */
-export function pickAudience(requested: string | undefined): StoryAudience {
+export function pickAudience(requested: string | undefined): ReportAudience {
   return requested === "parent" ? "parent" : "player";
 }
 
@@ -203,7 +202,7 @@ export function knownFilter(requested: string | undefined): QueueFilter | undefi
  */
 export function storyHref(
   reportId: string,
-  audience: StoryAudience,
+  audience: ReportAudience,
   location: { branch?: string; tab?: QueueFilter },
 ): string {
   const query = new URLSearchParams({ for: audience });

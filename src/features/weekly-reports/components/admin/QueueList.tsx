@@ -6,8 +6,7 @@ import { hasLeftQueue } from "../../lib/delivery-status";
 import type { QueueRow } from "../../lib/queries/queue";
 import { queueHref, type QueueLocation } from "../../lib/queue-view";
 import { reportWeekLabel } from "../../lib/report-week";
-import { DeliveryChip, DeliveryLine } from "./Delivery";
-import { StatusChip } from "./StatusChip";
+import { DeliveryLine, ReportChip } from "./Delivery";
 
 interface QueueListProps {
   rows: readonly QueueRow[];
@@ -71,11 +70,7 @@ export function QueueList({ rows, location, selectedId, emptyText }: QueueListPr
             >
               <span className="flex min-w-0 items-center gap-2">
                 <span className="truncate font-semibold">{row.fullName}</span>
-                {hasLeftQueue(row.delivery) ? (
-                  <DeliveryChip delivery={row.delivery} className="shrink-0" />
-                ) : (
-                  <StatusChip status={row.status} className="shrink-0" />
-                )}
+                <ReportChip status={row.status} delivery={row.delivery} className="shrink-0" />
                 {row.newData && <span className="shrink-0 text-[11px] font-medium text-info">נוספו נתונים</span>}
                 {row.editRatio !== null && <span className="shrink-0 text-[11px] text-muted-foreground">נערך</span>}
               </span>

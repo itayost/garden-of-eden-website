@@ -8,7 +8,13 @@
  * A skip that is not a failure (the player is 18 or over, or the parent's
  * message went to the player's own number) is "not needed", never "not sent".
  */
-import { playerSkipLabel, skipLabel } from "./delivery";
+import {
+  PARENT_SKIP_NOT_NEEDED,
+  PLAYER_SKIP_NOT_NEEDED,
+  playerSkipLabel,
+  skipCode,
+  skipLabel,
+} from "./delivery";
 
 export type MessageState = "sent" | "not_needed" | "failed" | "unknown";
 
@@ -17,15 +23,13 @@ export interface MessageOutcome {
   state: MessageState;
   /** "להורה: נשלח בוואטסאפ", "לשחקן: לא נשלח, אין טלפון לשחקן". */
   text: string;
-  /** The reader opened the report's link (the player's stamp is shared with the dashboard card). */
-  opened: boolean;
   /**
-   * "ההורה פתח את הדוח" / "ההורה עוד לא פתח": said for a message that carried
-   * the link, and for a player who read it on the dashboard; null otherwise.
+   * Whether the reader opened the report: true or false for a message that
+   * carried the link, true for a player who read it on the dashboard (the
+   * player's stamp is shared with the dashboard card), null where there is
+   * nothing to say ("התגעגענו" carries no link; a message that did not go).
    */
-  openedText: string | null;
-  /** The list's short form of openedText: "פתח", "לא פתח", "קרא", "לא קרא". */
-  openedShort: string | null;
+  seen: boolean | null;
 }
 
 /**
@@ -67,44 +71,26 @@ const WAITING_DETAIL: Readonly<Record<string, string>> = {
 
 const UNKNOWN_REASON = "סיבה לא ידועה";
 
-/** The code before the colon: a failed send is stored as `whatsapp_failed: <error>`. */
-function codeOf(stored: string): string {
-  return stored.split(":")[0].trim();
+function seenOf(opened: boolean, carriesLink: boolean, state: MessageState): boolean | null {
+  if (opened) return true;
+  return carriesLink && state === "sent" ? false : null;
 }
 
-const OPEN_WORDS = {
-  parent: { yes: ["ההורה פתח את הדוח", "פתח"], no: ["ההורה עוד לא פתח", "לא פתח"] },
-  player: { yes: ["השחקן קרא את הדוח", "קרא"], no: ["השחקן עוד לא קרא", "לא קרא"] },
-} as const;
-
-/**
- * Whether the reader opened it. Only a message with the report's link can be
- * opened: "התגעגענו" carries none. A player whose WhatsApp did not go may
- * still have read it on the dashboard, so "read" is said then too.
- */
-function openedWords(
-  who: "parent" | "player",
-  opened: boolean,
-  carriesLink: boolean,
-  state: MessageState,
-): Pick<MessageOutcome, "openedText" | "openedShort"> {
-  const words = OPEN_WORDS[who];
-  if (opened) return { openedText: words.yes[0], openedShort: words.yes[1] };
-  if (carriesLink && state === "sent") return { openedText: words.no[0], openedShort: words.no[1] };
-  return { openedText: null, openedShort: null };
-}
-
-function withOpened(outcome: Omit<MessageOutcome, "openedText" | "openedShort">, carriesLink: boolean): MessageOutcome {
-  return { ...outcome, ...openedWords(outcome.who, outcome.opened, carriesLink, outcome.state) };
-}
-
-function parentOutcomeOf(row: DeliveryRow): Omit<MessageOutcome, "openedText" | "openedShort"> {
-  const base = { who: "parent" as const, opened: row.parentOpened };
-  if (row.parentMessageId) return { ...base, state: "sent", text: "להורה: נשלח בוואטסאפ" };
-  if (!row.parentSkipReason) return { ...base, state: "unknown", text: "להורה: לא נרשם אם נשלח" };
+function parentOutcomeOf(row: DeliveryRow, carriesLink: boolean): MessageOutcome {
+  const line = (state: MessageState, text: string): MessageOutcome => ({
+    who: "parent",
+    state,
+    text,
+    seen: seenOf(row.parentOpened, carriesLink, state),
+  });
+  if (row.parentMessageId) return line("sent", "להורה: נשלח בוואטסאפ");
+  if (!row.parentSkipReason) return line("unknown", "להורה: לא נרשם אם נשלח");
   // "adult" also covers a minor whose family said no parent is needed, so the line names no age.
-  if (codeOf(row.parentSkipReason) === "adult") return { ...base, state: "not_needed", text: "להורה: לא נדרש" };
-  return { ...base, state: "failed", text: `להורה: לא נשלח, ${skipLabel(row.parentSkipReason) ?? UNKNOWN_REASON}` };
+  const code = skipCode(row.parentSkipReason);
+  if (PARENT_SKIP_NOT_NEEDED.some((reason) => reason === code)) {
+    return line("not_needed", "להורה: לא נדרש");
+  }
+  return line("failed", `להורה: לא נשלח, ${skipLabel(row.parentSkipReason) ?? UNKNOWN_REASON}`);
 }
 
 /**
@@ -112,20 +98,20 @@ function parentOutcomeOf(row: DeliveryRow): Omit<MessageOutcome, "openedText" | 
  * (2026-12-01) has no player stamp: no line, unless the player read it on
  * the dashboard, which is still worth saying.
  */
-function playerOutcomeOf(row: DeliveryRow): Omit<MessageOutcome, "openedText" | "openedShort"> | null {
-  const base = { who: "player" as const, opened: row.playerOpened };
-  if (row.playerMessageId) return { ...base, state: "sent", text: "לשחקן: נשלח בוואטסאפ" };
-  if (!row.playerSkipReason) {
-    return row.playerOpened ? { ...base, state: "not_needed", text: "לשחקן: לא נשלחה הודעה נפרדת" } : null;
+function playerOutcomeOf(row: DeliveryRow): MessageOutcome | null {
+  const line = (state: MessageState, text: string): MessageOutcome => ({
+    who: "player",
+    state,
+    text,
+    seen: seenOf(row.playerOpened, true, state),
+  });
+  if (row.playerMessageId) return line("sent", "לשחקן: נשלח בוואטסאפ");
+  if (!row.playerSkipReason) return row.playerOpened ? line("not_needed", "לשחקן: לא נשלחה הודעה נפרדת") : null;
+  const code = skipCode(row.playerSkipReason);
+  if (PLAYER_SKIP_NOT_NEEDED.some((reason) => reason === code)) {
+    return line("not_needed", "לשחקן: לא נדרש, ההודעה להורה הגיעה לאותו מספר");
   }
-  if (codeOf(row.playerSkipReason) === "same_phone") {
-    return { ...base, state: "not_needed", text: "לשחקן: לא נדרש, ההודעה להורה הגיעה לאותו מספר" };
-  }
-  return {
-    ...base,
-    state: "failed",
-    text: `לשחקן: לא נשלח, ${playerSkipLabel(row.playerSkipReason) ?? UNKNOWN_REASON}`,
-  };
+  return line("failed", `לשחקן: לא נשלח, ${playerSkipLabel(row.playerSkipReason) ?? UNKNOWN_REASON}`);
 }
 
 /** Where the player still sees it when no WhatsApp went out. */
@@ -151,10 +137,11 @@ export function deliveryStatus(row: DeliveryRow): DeliveryStatus | null {
   }
   if (row.status !== "sent") return null;
 
+  // Only a Weekly report carries a link, and only it has a player message.
   const report = row.kind === "report";
-  const parent = withOpened(parentOutcomeOf(row), report);
+  const parent = parentOutcomeOf(row, report);
   const player = report ? playerOutcomeOf(row) : null;
-  const messages = player ? [parent, withOpened(player, true)] : [parent];
+  const messages = player ? [parent, player] : [parent];
   const has = (state: MessageState) => messages.some((m) => m.state === state);
   if (has("sent") && !has("failed")) return { overall: "sent", headline: "נשלח", detail: null, failed: false, messages };
   if (has("sent")) return { overall: "partly", headline: "נשלח חלקית", detail: null, failed: true, messages };

@@ -3,8 +3,6 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { getBranchScopeAction, verifyAdminOrTrainer } from "@/lib/actions/shared";
-import { assertTraineeInScope } from "@/lib/actions/shared/assert-trainee";
-import { isInBranchScope } from "@/lib/branches/branch-scope";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cn } from "@/lib/utils";
 import { israelToday } from "@/lib/utils/tasks";
@@ -12,19 +10,20 @@ import { isValidUUID } from "@/lib/validations/common";
 import { DeliveryPanel } from "@/features/weekly-reports/components/admin/Delivery";
 import { ReportStoryDeck } from "@/features/weekly-reports/components/report/ReportStory";
 import { loadReportHeader } from "@/features/weekly-reports/lib/queries/queue";
+import { reportInScope } from "@/features/weekly-reports/lib/queries/report-scope";
 import { loadReportPreview } from "@/features/weekly-reports/lib/queries/report-page-view";
 import {
   knownFilter,
   pickAudience,
   queueHref,
   storyHref,
-  type StoryAudience,
 } from "@/features/weekly-reports/lib/queue-view";
+import type { ReportAudience } from "@/features/weekly-reports/lib/report-token";
 import { reportWeekLabel } from "@/features/weekly-reports/lib/report-week";
 
 export const metadata: Metadata = { title: "תצוגת הסטורי | דוחות שבועיים" };
 
-const AUDIENCES: readonly { audience: StoryAudience; label: string }[] = [
+const AUDIENCES: readonly { audience: ReportAudience; label: string }[] = [
   { audience: "player", label: "לשחקן" },
   { audience: "parent", label: "להורה" },
 ];
@@ -51,17 +50,20 @@ export default async function WeeklyReportStoryPage({ params, searchParams }: Pa
   if (!isValidUUID(reportId)) notFound();
   const db = createAdminClient();
   const header = await loadReportHeader(db, reportId);
-  if (header === null || header.kind !== "report" || !isInBranchScope(scopeResult.data.scope, header.branchIds)) {
-    notFound();
-  }
-  if ((await assertTraineeInScope(header.traineeId)) !== null) notFound();
+  if (header === null || header.kind !== "report") notFound();
 
+  // The preview writes nothing, so it is read beside the scope check and dropped on a refusal.
   const audience = pickAudience(query.for);
+  const [inScope, view] = await Promise.all([
+    reportInScope(scopeResult.data.scope, header),
+    loadReportPreview(db, reportId, audience, israelToday()),
+  ]);
+  if (!inScope) notFound();
+
   const location = {
     branch: query.branch && isValidUUID(query.branch) ? query.branch : undefined,
     tab: knownFilter(query.tab),
   };
-  const view = await loadReportPreview(db, reportId, audience, israelToday());
   const backHref = queueHref({ week: header.weekStart, ...location, report: reportId });
 
   return (

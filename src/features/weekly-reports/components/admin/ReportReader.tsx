@@ -7,23 +7,21 @@ import { ArrowRight, Check, ExternalLink, Loader2, Pencil, RefreshCw, Save, Smar
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { approveRefusal } from "../../lib/approval";
-import { hasLeftQueue } from "../../lib/delivery-status";
 import { PARENT_TARGET_WORDS, PLAYER_TARGET_WORDS } from "../../lib/guardrails";
 import type { ReportDetail } from "../../lib/queries/queue";
 import { queueHref, storyHref, type QueueLocation } from "../../lib/queue-view";
+import type { ReportAudience } from "../../lib/report-token";
 import { reportWeekLabel } from "../../lib/report-week";
 import { sentenceFacts } from "../../lib/sentence-facts";
 import { ConfirmActionDialog } from "./ConfirmActionDialog";
-import { DeliveryChip, DeliveryPanel } from "./Delivery";
+import { DeliveryPanel, ReportChip } from "./Delivery";
 import { FactSheetView } from "./FactSheetView";
 import { HoldDialog } from "./HoldDialog";
 import { GenderPicker, HoldReasons, MissedYouPreview, TextField, WordCount } from "./ReaderParts";
 import { SentenceText } from "./SentenceText";
-import { StatusChip } from "./StatusChip";
 import { useReportActions } from "./useReportActions";
 
 const HOLDABLE = ["pending", "approved", "held"];
-type Audience = "player" | "parent";
 
 interface ReportReaderProps {
   report: ReportDetail;
@@ -56,7 +54,7 @@ export function ReportReader({ report, location, nextId, position }: ReportReade
   const { busy, locked } = actions;
 
   const [editing, setEditing] = useState(false);
-  const [audience, setAudience] = useState<Audience>("player");
+  const [audience, setAudience] = useState<ReportAudience>("player");
   const [playerText, setPlayerText] = useState(report.playerText ?? "");
   const [parentText, setParentText] = useState(report.parentText ?? "");
 
@@ -177,11 +175,7 @@ export function ReportReader({ report, location, nextId, position }: ReportReade
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="truncate text-lg font-bold">{report.fullName}</h2>
-            {hasLeftQueue(report.delivery) ? (
-              <DeliveryChip delivery={report.delivery} />
-            ) : (
-              <StatusChip status={report.status} />
-            )}
+            <ReportChip status={report.status} delivery={report.delivery} />
             {position && (
               <span className="text-xs tabular-nums text-muted-foreground">
                 {position.index + 1} מתוך {position.total}
