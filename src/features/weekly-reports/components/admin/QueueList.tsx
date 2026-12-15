@@ -2,10 +2,11 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { addDays, shortDate } from "@/lib/utils/iso-date";
 import { cn } from "@/lib/utils";
+import { hasLeftQueue } from "../../lib/delivery-status";
 import type { QueueRow } from "../../lib/queries/queue";
 import { queueHref, type QueueLocation } from "../../lib/queue-view";
 import { reportWeekLabel } from "../../lib/report-week";
-import { StatusChip } from "./StatusChip";
+import { DeliveryLine, ReportChip } from "./Delivery";
 
 interface QueueListProps {
   rows: readonly QueueRow[];
@@ -15,26 +16,13 @@ interface QueueListProps {
   emptyText: string;
 }
 
-/** The second line of a row: why it stopped, else what was sent, else the start of the text. */
+/** The second line of a row: why it stopped, else whether it reached the family, else the start of the text. */
 function RowLine({ row }: { row: QueueRow }) {
   if (row.status === "held" && row.holdReasons.length > 0) {
     return <p className="truncate text-xs font-semibold text-warning-emphasis">{row.holdReasons[0].text}</p>;
   }
+  if (hasLeftQueue(row.delivery)) return <DeliveryLine delivery={row.delivery} />;
   if (row.kind === "missed_you") return <p className="truncate text-xs text-muted-foreground">הודעת התגעגענו קבועה</p>;
-  if (row.status === "sent") {
-    return (
-      <p className="truncate text-xs text-muted-foreground">
-        {[
-          row.parentOutcome,
-          row.playerOutcome,
-          row.parentOpened ? "ההורה פתח" : null,
-          row.playerOpened ? "השחקן קרא" : null,
-        ]
-          .filter((part) => part !== null)
-          .join(" · ") || "נשלח"}
-      </p>
-    );
-  }
   if (row.preview === null) return <p className="text-xs text-muted-foreground">הטקסט עוד לא נכתב</p>;
   return <p className="truncate text-xs text-muted-foreground">{row.preview}</p>;
 }
@@ -82,7 +70,7 @@ export function QueueList({ rows, location, selectedId, emptyText }: QueueListPr
             >
               <span className="flex min-w-0 items-center gap-2">
                 <span className="truncate font-semibold">{row.fullName}</span>
-                <StatusChip status={row.status} className="shrink-0" />
+                <ReportChip status={row.status} delivery={row.delivery} className="shrink-0" />
                 {row.newData && <span className="shrink-0 text-[11px] font-medium text-info">נוספו נתונים</span>}
                 {row.editRatio !== null && <span className="shrink-0 text-[11px] text-muted-foreground">נערך</span>}
               </span>
