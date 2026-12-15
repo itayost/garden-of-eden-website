@@ -70,7 +70,11 @@ const FAILED_TURN: Step = {
   },
 };
 
-/** The last day's messages, newest first, at most as many as the bot reads. */
+/**
+ * The last day's messages, newest first, at most as many as the bot reads.
+ * Without the system's own messages (a Weekly report sent to the number):
+ * the bot answers the customer, not a template that went out in between.
+ */
 async function readRecentMessages(db: Db, conversationId: string): Promise<StoredMessage[]> {
   const since = new Date(Date.now() - HISTORY_HOURS * 60 * 60 * 1000).toISOString();
   const rows = must<{ author: StoredMessage["author"]; kind: string; body: string | null; sent_at: string }[]>(
@@ -78,6 +82,7 @@ async function readRecentMessages(db: Db, conversationId: string): Promise<Store
     await messagesTable(db)
       .select("author, kind, body, sent_at")
       .eq("conversation_id", conversationId)
+      .neq("author", "system")
       .gte("sent_at", since)
       .order("sent_at", { ascending: false })
       .limit(HISTORY_LIMIT),

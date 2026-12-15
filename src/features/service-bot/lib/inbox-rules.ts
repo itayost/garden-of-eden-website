@@ -6,13 +6,15 @@
 import { canManageBranches, isBranchManager } from "@/lib/branches/branch-scope";
 
 export type ConversationMode = "bot" | "staff";
-export type MessageAuthor = "customer" | "bot" | "staff";
-export type ConversationState = "waiting" | "staff" | "bot" | "quiet";
+/** system: sent by the system itself (a Weekly report or "התגעגענו" template). */
+export type MessageAuthor = "customer" | "bot" | "staff" | "system";
+export type ConversationState = "waiting" | "staff" | "bot" | "sent" | "quiet";
 
 export const STATE_LABELS: Record<ConversationState, string> = {
   waiting: "ממתין לצוות",
   staff: "בטיפול צוות",
   bot: "הבוט ענה",
+  sent: "הודעה אוטומטית",
   quiet: "טופל",
 };
 
@@ -31,7 +33,8 @@ export interface InboxConversation {
 export function conversationState(conversation: InboxConversation): ConversationState {
   if (conversation.waitingSince !== null) return "waiting";
   if (conversation.mode === "staff") return "staff";
-  return conversation.lastMessageAuthor === "bot" ? "bot" : "quiet";
+  if (conversation.lastMessageAuthor === "bot") return "bot";
+  return conversation.lastMessageAuthor === "system" ? "sent" : "quiet";
 }
 
 export function inServiceWindow(lastCustomerMessageAt: string | null, now: Date): boolean {
