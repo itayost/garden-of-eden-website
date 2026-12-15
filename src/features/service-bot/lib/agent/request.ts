@@ -29,14 +29,19 @@ export function botModel(): BotModel {
   return BOT_MODELS.find((model) => model === named) ?? DEFAULT_BOT_MODEL;
 }
 
+/** contactNote: who writes from the number (identify.ts), after the cached instructions. */
 export function botRequest(
   model: BotModel,
   messages: readonly Anthropic.Beta.Messages.BetaMessageParam[],
+  contactNote: string,
 ): Anthropic.Beta.Messages.MessageCreateParamsNonStreaming {
   return {
     model,
     max_tokens: MAX_TOKENS,
-    system: [{ type: "text", text: BOT_INSTRUCTIONS, cache_control: { type: "ephemeral" } }],
+    system: [
+      { type: "text", text: BOT_INSTRUCTIONS, cache_control: { type: "ephemeral" } },
+      { type: "text", text: contactNote },
+    ],
     tools: BOT_TOOLS,
     tool_choice: { type: "auto" },
     output_config: { effort: "low" },

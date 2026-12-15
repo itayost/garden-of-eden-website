@@ -12,6 +12,10 @@ const BRANCH = {
   description: LANDING_BRANCHES.map((branch) => `${branch.key} = ${branch.nameHe}`).join(", "),
 };
 const nullable = (schema: Record<string, unknown>) => ({ anyOf: [schema, { type: "null" }] });
+const PLAYER = nullable({
+  type: "string",
+  description: "The player's first name as on this number; null when only one player is on it.",
+});
 
 function tool(
   name: string,
@@ -48,6 +52,26 @@ export const BOT_TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
     },
   ),
   tool(
+    "get_my_plan",
+    "For a player registered on this number (see who writes): the plan's name and state, sessions left, last day, bookings ahead, a plan queued behind it and a freeze. Call it before saying anything about their plan.",
+    { player: PLAYER },
+  ),
+  tool(
+    "get_open_slots",
+    "The Kiryat Ata training hours with free places in the coming 14 days, for a registered Kiryat Ata customer: each day with room, each hour as \"17:00 (3)\" with the places left. A day not listed has no room. Players book them themselves on the site (send_booking_link).",
+    {},
+  ),
+  tool(
+    "send_booking_link",
+    "Adds the link to the site's page where a registered Kiryat Ata player books, cancels and sees their trainings to your answer. You cannot book or cancel yourself.",
+    {},
+  ),
+  tool(
+    "send_renewal_link",
+    "Adds a link for the parent to renew or buy a plan for their child (a player whose parent's number this is) to your answer. Refused for any other number.",
+    { player: PLAYER },
+  ),
+  tool(
     "hand_off",
     "Passes the conversation to staff. The customer gets a fixed message with staff hours, so write nothing else.",
     {
@@ -62,6 +86,10 @@ export type ToolCall =
   | { name: "get_catalog"; branch: LandingBranchKey }
   | { name: "send_join_link"; branch: LandingBranchKey; productId: string | null }
   | { name: "create_lead"; playerName: string; branch: LandingBranchKey; birthYear: number | null; note: string | null }
+  | { name: "get_my_plan"; player: string | null }
+  | { name: "get_open_slots" }
+  | { name: "send_booking_link" }
+  | { name: "send_renewal_link"; player: string | null }
   | { name: "hand_off"; reason: string; summary: string; branch: LandingBranchKey | null };
 
 type Json = Record<string, unknown>;
@@ -83,6 +111,8 @@ export function parseToolCall(name: string, input: unknown): ToolCall | null {
     if (!playerName || !branch) return null;
     return { name, playerName: playerName.slice(0, 100), branch, birthYear, note: textOf(args.note)?.slice(0, 500) ?? null };
   }
+  if (name === "get_my_plan" || name === "send_renewal_link") return { name, player: textOf(args.player)?.slice(0, 60) ?? null };
+  if (name === "get_open_slots" || name === "send_booking_link") return { name };
   if (name === "hand_off") {
     return {
       name,

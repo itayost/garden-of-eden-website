@@ -11,7 +11,6 @@ import { readInChunks } from "@/lib/supabase/in-chunks";
 import { readBranchIdsByProfile } from "@/features/branches/lib/memberships";
 import {
   contactLabel,
-  isKnownCustomer,
   matchedBranches,
   profilePhone,
   type ContactLabel,
@@ -28,6 +27,7 @@ import {
   type MessageAuthor,
 } from "./inbox-rules";
 import type { BotSwitch } from "./bot/gate";
+import { peopleBehind, type PersonBehind } from "./identify";
 import { botSettingsTable, conversationsTable, handoffsTable, messagesTable } from "./tables";
 
 const must = mustRead("whatsapp inbox");
@@ -80,7 +80,7 @@ async function loadPhoneMatches(db: Db, waPhones: readonly string[]): Promise<Ph
       db.from("profiles").select("id, phone, full_name").eq("role", "trainee").is("deleted_at", null).order("id"),
     ),
     readInChunks(plus, "guardian_phone", () =>
-      db.from("profiles").select("id, guardian_phone, full_name").is("deleted_at", null).order("id"),
+      db.from("profiles").select("id, guardian_phone, full_name").eq("role", "trainee").is("deleted_at", null).order("id"),
     ),
     readInChunks([...waPhones], "phone", () => db.from("leads").select("id, phone, name").order("id")),
   ]);
@@ -235,15 +235,18 @@ export async function loadBotConversation(db: Db, conversationId: string): Promi
     : null;
 }
 
-/** Who writes from a number: the conversation's branches (the trainees', else the stored one) and whether it is a customer. */
+/** Who writes from a number: the conversation's branches (the trainees', else the stored one) and the trainees behind it. */
 export async function loadBotContact(
   db: Db,
   conversation: BotConversationRead,
-): Promise<{ branchIds: string[]; knownCustomer: boolean }> {
-  const matches = await loadPhoneMatches(db, [conversation.phone]);
+): Promise<{ branchIds: string[]; people: PersonBehind[] }> {
+  const people = peopleBehind(conversation.phone, await loadPhoneMatches(db, [conversation.phone]));
   return {
-    branchIds: conversationBranches(matchedBranches(conversation.phone, matches), conversation.storedBranchId),
-    knownCustomer: isKnownCustomer(conversation.phone, matches),
+    branchIds: conversationBranches(
+      people.flatMap((person) => person.branchIds),
+      conversation.storedBranchId,
+    ),
+    people,
   };
 }
 

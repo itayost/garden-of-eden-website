@@ -1,12 +1,12 @@
 /**
  * Runs the service bot's tools on the server. Each answer goes back to the
  * model as JSON; a refusal is an error result in words the model can pass
- * on. hand_off is not run here: it ends the turn (agent/run.ts).
+ * on. hand_off is not run here: it ends the turn (agent/run.ts). The tools
+ * of a registered customer are in customer-tools.ts.
  */
 import "server-only";
 
 import { revalidatePath } from "next/cache";
-import type { Db } from "@/lib/supabase/must-read";
 import { typedFrom } from "@/lib/supabase/helpers";
 import { joinHref, type LandingBranchKey } from "@/lib/branches/landing-branches";
 import { webhookLeadVerdict, type ExistingLead } from "@/lib/leads/webhook-duplicates";
@@ -14,43 +14,13 @@ import { tabByName } from "@/lib/leads/webhook-tab";
 import { onlinePaymentsOpen } from "@/lib/payments/online-payments";
 import { shownBlurb } from "@/lib/plans/blurb";
 import { validityLabel } from "@/lib/plans/validity";
-import type { JoinCatalog } from "@/features/enrollment/lib/catalog";
-import type { BotConversationRead } from "../queries";
 import { conversationsTable } from "../tables";
 import type { ToolCall } from "./tools-schema";
+import { runCustomerTool } from "./customer-tools";
+import { branchIdOf, ok, refused, siteUrl, type BotContext, type ToolResult } from "./tool-result";
 
 /** The leads tab the bot's leads go to, made the first time. */
 const BOT_LEAD_TAB_NAME = "וואטסאפ";
-
-export interface BotContext {
-  readonly db: Db;
-  /** The phone is the WhatsApp id, 972XXXXXXXXX, as leads store it. */
-  readonly conversation: Pick<BotConversationRead, "id" | "phone" | "storedBranchId"> & { readonly knownCustomer: boolean };
-  readonly catalog: JoinCatalog;
-}
-
-export interface ToolResult {
-  readonly content: string;
-  readonly isError: boolean;
-  /** A signup link to add to the answer. */
-  readonly link: string | null;
-}
-
-const ok = (value: unknown, link: string | null = null): ToolResult => ({
-  content: JSON.stringify(value),
-  isError: false,
-  link,
-});
-const refused = (message: string): ToolResult => ({ content: message, isError: true, link: null });
-
-function siteUrl(): string {
-  return (process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://www.edengarden.co.il").replace(/\/+$/, "");
-}
-
-/** A landing branch's row id, from the catalog the turn read. */
-export function branchIdOf(catalog: JoinCatalog, key: LandingBranchKey | null): string | null {
-  return key ? (catalog.branches.find((branch) => branch.key === key)?.id ?? null) : null;
-}
 
 const productsOf = (context: BotContext, key: LandingBranchKey) => {
   const branchId = branchIdOf(context.catalog, key);
@@ -87,7 +57,7 @@ function sendJoinLink(context: BotContext, branch: LandingBranchKey, productId: 
 
 async function createLead(context: BotContext, call: Extract<ToolCall, { name: "create_lead" }>): Promise<ToolResult> {
   const { db, conversation } = context;
-  if (conversation.knownCustomer) return refused("המספר הזה כבר רשום אצלנו כמתאמן או הורה, אין צורך בליד.");
+  if (context.people.length > 0) return refused("המספר הזה כבר רשום אצלנו כמתאמן או הורה, אין צורך בליד.");
 
   const tab = await tabByName(db, BOT_LEAD_TAB_NAME);
   if ("error" in tab) throw new Error(`lead tab: ${tab.error}`);
@@ -125,5 +95,6 @@ async function createLead(context: BotContext, call: Extract<ToolCall, { name: "
 export async function runTool(context: BotContext, call: Exclude<ToolCall, { name: "hand_off" }>): Promise<ToolResult> {
   if (call.name === "get_catalog") return getCatalog(context, call.branch);
   if (call.name === "send_join_link") return sendJoinLink(context, call.branch, call.productId);
-  return createLead(context, call);
+  if (call.name === "create_lead") return createLead(context, call);
+  return runCustomerTool(context, call);
 }

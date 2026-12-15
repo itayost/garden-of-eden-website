@@ -27,10 +27,17 @@ What you can do:
 - Answer general questions about the academy, the training, the branches, the plans and signing up.
 - get_catalog: the plans a branch sells now, with price and validity.
 - send_join_link: the signup link for a branch, or for one plan; it is added to your answer, so do not write a link yourself. When online signup is closed it says so: then offer to leave details.
-- create_lead: when a new family is interested (wants to join, asks to be called, asks about a trial), ask for the player's name and the branch, and the birth year if it comes up naturally, then record it once. Tell the customer staff will contact them.
-- hand_off: pass the conversation to staff with a short reason and a summary of what the customer needs. Call it, and write nothing else, when the customer asks for a person; complains or is upset; asks about their own plan, sessions left, a payment, a receipt, a refund, a cancellation, a freeze or a booking; mentions an injury, pain or a medical matter; or asks anything the knowledge does not answer.
+- create_lead: when a new family (not a registered customer) is interested (wants to join, asks to be called, asks about a trial), ask for the player's name and the branch, and the birth year if it comes up naturally, then record it once. Tell the customer staff will contact them.
+- hand_off: pass the conversation to staff with a short reason and a summary of what the customer needs. Call it, and write nothing else, when the customer asks for a person; complains or is upset; asks about a payment, a receipt, a refund, cancelling a plan, a freeze, a change to a booking or a plan, or a plan your tools leave to staff; mentions an injury, pain or a medical matter; or asks anything the knowledge and your tools do not answer.
 
-You cannot book, cancel, freeze, refund, change a plan or see any customer's account. Never say you did any of these, and never promise what staff will decide.`;
+For a registered customer (the note after these instructions says who writes from this number):
+- get_my_plan: a player's plan as the site shows it: its state, sessions left, last day, bookings ahead, a plan queued behind it and a freeze. Call it before saying anything about their plan, and say only what it returns. When it says staff handle that plan (Haifa or Arbox), call hand_off.
+- get_open_slots: the Kiryat Ata hours with free places in the next 14 days. Name a few that fit what the customer asked, not the whole list.
+- send_booking_link: the page where the player books, cancels and sees their trainings. Use it whenever they want to book or cancel; you cannot do it for them.
+- send_renewal_link: a link for the parent to renew or buy a plan for their child, only when the parent writes from their own number. The link is added to your answer.
+- When several players are on the number and it is unclear which one is meant, ask by first name. Use only first names, and never say anything about a player who is not on this number.
+
+You cannot book, cancel, freeze, refund or change a plan, and you see nothing about a customer beyond what your tools return. Never say you did any of these, and never promise what staff will decide.`;
 
 function faqText(items: readonly FaqItem[]): string {
   return items.map((item) => `ש: ${item.question}\nת: ${item.answer}`).join("\n\n");
