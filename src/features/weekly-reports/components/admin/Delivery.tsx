@@ -39,7 +39,6 @@ const MESSAGE_ICON: Record<MessageState, { icon: typeof Check; tone: string }> =
 };
 
 const WHO: Record<MessageOutcome["who"], string> = { parent: "הורה", player: "שחקן" };
-const OPENED: Record<MessageOutcome["who"], string> = { parent: "ההורה פתח", player: "השחקן קרא" };
 
 function MessageIcon({ state, className }: { state: MessageState; className?: string }) {
   const { icon: Icon, tone } = MESSAGE_ICON[state];
@@ -61,7 +60,9 @@ export function DeliveryLine({ delivery }: { delivery: DeliveryStatus }) {
         <span key={m.who} className="inline-flex shrink-0 items-center gap-0.5" title={m.text}>
           <MessageIcon state={m.state} className="size-3.5" />
           {WHO[m.who]}
-          {m.opened && <span className="text-success">, {m.who === "parent" ? "פתח" : "קרא"}</span>}
+          {m.openedShort && (
+            <span className={m.opened ? "text-success" : undefined}>, {m.openedShort}</span>
+          )}
         </span>
       ))}
       {why && <span className="truncate">{why.text}</span>}
@@ -106,7 +107,12 @@ export function DeliveryPanel({ delivery, sentAt }: { delivery: DeliveryStatus; 
               <MessageIcon state={m.state} className="mt-px size-3.5" />
               <span>
                 {m.text}
-                {m.opened && <span className="font-semibold text-success"> · {OPENED[m.who]}</span>}
+                {m.openedText && (
+                  <span className={cn("font-semibold", m.opened ? "text-success" : "text-muted-foreground")}>
+                    {" "}
+                    · {m.openedText}
+                  </span>
+                )}
               </span>
             </li>
           ))}

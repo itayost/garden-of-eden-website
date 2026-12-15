@@ -19,6 +19,13 @@ export interface MessageOutcome {
   text: string;
   /** The reader opened the report's link (the player's stamp is shared with the dashboard card). */
   opened: boolean;
+  /**
+   * "ההורה פתח את הדוח" / "ההורה עוד לא פתח": said for a message that carried
+   * the link, and for a player who read it on the dashboard; null otherwise.
+   */
+  openedText: string | null;
+  /** The list's short form of openedText: "פתח", "לא פתח", "קרא", "לא קרא". */
+  openedShort: string | null;
 }
 
 /**
@@ -61,11 +68,37 @@ const WAITING_DETAIL: Readonly<Record<string, string>> = {
 const NOT_NEEDED_PARENT: readonly SkipReason[] = ["adult"];
 const NOT_NEEDED_PLAYER: readonly PlayerSkipReason[] = ["same_phone"];
 
+const OPEN_WORDS = {
+  parent: { yes: ["ההורה פתח את הדוח", "פתח"], no: ["ההורה עוד לא פתח", "לא פתח"] },
+  player: { yes: ["השחקן קרא את הדוח", "קרא"], no: ["השחקן עוד לא קרא", "לא קרא"] },
+} as const;
+
+/**
+ * Whether the reader opened it. Only a message with the report's link can be
+ * opened: "התגעגענו" carries none. A player whose WhatsApp did not go may
+ * still have read it on the dashboard, so "read" is said then too.
+ */
+function openedWords(
+  who: "parent" | "player",
+  opened: boolean,
+  carriesLink: boolean,
+  state: MessageState,
+): Pick<MessageOutcome, "openedText" | "openedShort"> {
+  const words = OPEN_WORDS[who];
+  if (opened) return { openedText: words.yes[0], openedShort: words.yes[1] };
+  if (carriesLink && state === "sent") return { openedText: words.no[0], openedShort: words.no[1] };
+  return { openedText: null, openedShort: null };
+}
+
+function withOpened(outcome: Omit<MessageOutcome, "openedText" | "openedShort">, carriesLink: boolean): MessageOutcome {
+  return { ...outcome, ...openedWords(outcome.who, outcome.opened, carriesLink, outcome.state) };
+}
+
 function codeOf(stored: string): string {
   return stored.split(":")[0].trim();
 }
 
-function parentOutcomeOf(row: DeliveryRow): MessageOutcome {
+function parentOutcomeOf(row: DeliveryRow): Omit<MessageOutcome, "openedText" | "openedShort"> {
   const base = { who: "parent" as const, opened: row.parentOpened };
   if (row.parentMessageId) return { ...base, state: "sent", text: "להורה: נשלח בוואטסאפ" };
   if (!row.parentSkipReason) return { ...base, state: "unknown", text: "להורה: לא נרשם אם נשלח" };
@@ -81,7 +114,7 @@ function parentOutcomeOf(row: DeliveryRow): MessageOutcome {
  * The player's message, or null when nothing was recorded: a report sent
  * before players got their own message (2026-12-01) has no player stamp.
  */
-function playerOutcomeOf(row: DeliveryRow): MessageOutcome | null {
+function playerOutcomeOf(row: DeliveryRow): Omit<MessageOutcome, "openedText" | "openedShort"> | null {
   const base = { who: "player" as const, opened: row.playerOpened };
   if (row.playerMessageId) return { ...base, state: "sent", text: "לשחקן: נשלח בוואטסאפ" };
   if (!row.playerSkipReason) return null;
@@ -117,8 +150,10 @@ export function deliveryStatus(row: DeliveryRow): DeliveryStatus | null {
   }
   if (row.status !== "sent") return null;
 
-  const player = row.kind === "report" ? playerOutcomeOf(row) : null;
-  const messages = player ? [parentOutcomeOf(row), player] : [parentOutcomeOf(row)];
+  const report = row.kind === "report";
+  const parent = withOpened(parentOutcomeOf(row), report);
+  const player = report ? playerOutcomeOf(row) : null;
+  const messages = player ? [parent, withOpened(player, true)] : [parent];
   const has = (state: MessageState) => messages.some((m) => m.state === state);
   if (has("sent") && !has("failed")) return { overall: "sent", headline: "נשלח", detail: null, failed: false, messages };
   if (has("sent")) return { overall: "partly", headline: "נשלח חלקית", detail: null, failed: true, messages };

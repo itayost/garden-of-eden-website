@@ -38,9 +38,36 @@ describe("deliveryStatus", () => {
     const status = deliveryStatus({ ...SENT, parentOpened: true });
     expect(status).toMatchObject({ overall: "sent", headline: "נשלח", failed: false });
     expect(status?.messages).toEqual([
-      { who: "parent", state: "sent", text: "להורה: נשלח בוואטסאפ", opened: true },
-      { who: "player", state: "sent", text: "לשחקן: נשלח בוואטסאפ", opened: false },
+      {
+        who: "parent",
+        state: "sent",
+        text: "להורה: נשלח בוואטסאפ",
+        opened: true,
+        openedText: "ההורה פתח את הדוח",
+        openedShort: "פתח",
+      },
+      {
+        who: "player",
+        state: "sent",
+        text: "לשחקן: נשלח בוואטסאפ",
+        opened: false,
+        openedText: "השחקן עוד לא קרא",
+        openedShort: "לא קרא",
+      },
     ]);
+  });
+
+  it("says whether the link was opened only where there was a link to open", () => {
+    // A message that did not go has nothing to open...
+    const noPhone = deliveryStatus({ ...SENT, parentMessageId: null, parentSkipReason: "no_phone" });
+    expect(noPhone?.messages[0]).toMatchObject({ openedText: null, openedShort: null });
+    // ...but a player may have read it on the dashboard.
+    const read = deliveryStatus({ ...SENT, playerMessageId: null, playerSkipReason: "same_phone", playerOpened: true });
+    expect(read?.messages[1]).toMatchObject({ openedText: "השחקן קרא את הדוח", openedShort: "קרא" });
+    // התגעגענו carries no link.
+    const missed = deliveryStatus({ ...SENT, kind: "missed_you" });
+    expect(missed?.messages[0]).toMatchObject({ openedText: null, openedShort: null });
+    expect(deliveryStatus(SENT)?.messages[0]).toMatchObject({ openedText: "ההורה עוד לא פתח", openedShort: "לא פתח" });
   });
 
   it("does not count a skip that is not needed as a failure", () => {
