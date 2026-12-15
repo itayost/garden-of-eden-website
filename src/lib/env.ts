@@ -60,6 +60,10 @@ const optionalServerVars = [
   // the model falls back to claude-opus-5-5 for any value it does not know.
   "ANTHROPIC_API_KEY",
   "WEEKLY_REPORT_MODEL",
+  // The WhatsApp service bot: claude-sonnet-5-5 unless set to claude-haiku-5-5;
+  // while the test list is set, the bot answers only those numbers.
+  "SERVICE_BOT_MODEL",
+  "WHATSAPP_BOT_TEST_PHONES",
 ] as const;
 
 /**

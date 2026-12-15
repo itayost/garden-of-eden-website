@@ -168,6 +168,20 @@ const staffWhatsAppLimiter = redis
   : null;
 
 /**
+ * Customer messages the WhatsApp service bot answers: 30 per hour per phone,
+ * so one number cannot run up model costs; past it the conversation goes to
+ * staff. Fails open: a Redis outage must not silence the bot.
+ */
+const serviceBotLimiter = redis
+  ? new Ratelimit({
+      redis,
+      limiter: Ratelimit.slidingWindow(30, "1 h"),
+      prefix: "goe:service-bot",
+      analytics: true,
+    })
+  : null;
+
+/**
  * General rate limiter: 100 requests per minute
  * Used for standard API endpoints
  */
@@ -211,6 +225,7 @@ const LIMITERS = {
   arbox_sync: arboxSyncLimiter,
   weekly_rewrite: weeklyRewriteLimiter,
   staff_whatsapp: staffWhatsAppLimiter,
+  service_bot: serviceBotLimiter,
   general: generalLimiter,
 } as const;
 

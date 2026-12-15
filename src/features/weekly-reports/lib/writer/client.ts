@@ -24,22 +24,27 @@ export const JOB_LIMITS: ClientLimits = { timeoutMs: 120_000, maxRetries: 1 };
  */
 export const QUEUE_LIMITS: ClientLimits = { timeoutMs: 90_000, maxRetries: 0 };
 
-export function anthropicClient(limits: ClientLimits = JOB_LIMITS): Anthropic | null {
-  const apiKey = (process.env.ANTHROPIC_API_KEY ?? "").trim();
-  if (apiKey === "") return null;
-  return new Anthropic({ apiKey, timeout: limits.timeoutMs, maxRetries: limits.maxRetries });
+const apiKey = () => (process.env.ANTHROPIC_API_KEY ?? "").trim();
+
+/** Whether the key is set; the WhatsApp screen says so when it is not. */
+export function anthropicConfigured(): boolean {
+  return apiKey() !== "";
 }
 
-/**
- * A failed API call as a log line and an Error naming only the HTTP status and
- * the error type: never the request, which holds a Fact sheet.
- */
+export function anthropicClient(limits: ClientLimits = JOB_LIMITS): Anthropic | null {
+  if (!anthropicConfigured()) return null;
+  return new Anthropic({ apiKey: apiKey(), timeout: limits.timeoutMs, maxRetries: limits.maxRetries });
+}
+
+/** A failed API call named by its HTTP status and error type only: never the request, which holds private data. */
+export function apiErrorLabel(error: unknown): string {
+  if (error instanceof Anthropic.APIError) return `${error.status ?? "no status"} ${error.type ?? "no type"}`;
+  return error instanceof Error ? error.name : typeof error;
+}
+
+/** A failed API call as a log line and an Error, named by apiErrorLabel(). */
 export function apiFailure(what: string, error: unknown): Error {
-  if (error instanceof Anthropic.APIError) {
-    console.error(`[weekly-reports] ${what} failed:`, error.status ?? "no status", error.type ?? "no type");
-    return new Error(`Weekly reports: ${what} failed (${error.status ?? "no status"} ${error.type ?? "no type"})`);
-  }
-  const name = error instanceof Error ? error.name : typeof error;
-  console.error(`[weekly-reports] ${what} failed:`, name);
-  return new Error(`Weekly reports: ${what} failed (${name})`);
+  const label = apiErrorLabel(error);
+  console.error(`[weekly-reports] ${what} failed:`, label);
+  return new Error(`Weekly reports: ${what} failed (${label})`);
 }

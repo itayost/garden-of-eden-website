@@ -7,6 +7,8 @@
 --    open until staff mark it handled. At most one open per conversation.
 -- 3. wa_mark_handled: "טופל" in one transaction, refused if a message
 --    arrived since the screen was shown.
+-- 4. wa_open_handoff: the bot's handoff in one transaction (staff mode, the
+--    branch, the open handoff), refused if a message arrived since.
 --
 -- Read and written only by server code with the service role: RLS is on with
 -- no policies, and anon and authenticated have no grants. Safe to rerun.
@@ -159,3 +161,39 @@ $$;
 
 REVOKE ALL ON FUNCTION public.wa_mark_handled(uuid, uuid, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.wa_mark_handled(uuid, uuid, uuid) TO service_role;
+
+-- The bot passes a conversation to staff: staff mode, the branch the bot
+-- learned when none is stored, and an open handoff (one already open does the
+-- job), in one transaction. Only while the conversation is still the bot's and
+-- its last message is the one the bot answered; false (nothing changed) when
+-- another message came in or staff took over.
+CREATE OR REPLACE FUNCTION public.wa_open_handoff(
+  p_conversation_id uuid,
+  p_answered_message_id uuid,
+  p_reason text,
+  p_summary text,
+  p_branch_id uuid
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  UPDATE public.wa_conversations
+  SET mode = 'staff', branch_id = COALESCE(branch_id, p_branch_id), updated_at = now()
+  WHERE id = p_conversation_id
+    AND mode = 'bot'
+    AND last_message_id IS NOT DISTINCT FROM p_answered_message_id;
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
+
+  INSERT INTO public.wa_handoffs (conversation_id, reason, summary)
+  VALUES (p_conversation_id, p_reason, NULLIF(p_summary, ''))
+  ON CONFLICT (conversation_id) WHERE closed_at IS NULL DO NOTHING;
+  RETURN true;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.wa_open_handoff(uuid, uuid, text, text, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.wa_open_handoff(uuid, uuid, text, text, uuid) TO service_role;

@@ -74,14 +74,19 @@ export interface JoinCatalog {
   catalogs: Map<string, PlanProduct[]>;
 }
 
+/** Every landing branch with its catalog. Throws on a failed read, for a caller that must not take it as nothing on sale. */
+export async function readJoinCatalog(): Promise<JoinCatalog> {
+  const db = createAdminClient();
+  const rows = await loadLandingBranchRows(db);
+  const catalogs = await loadCatalogs(db, rows.map((r) => r.id));
+  const branches = rows.map((r) => ({ ...r, sells: (catalogs.get(r.id)?.length ?? 0) > 0 }));
+  return { branches, catalogs };
+}
+
 /** Every landing branch with its catalog, for /join to pick from. Empty on any failure. */
 export async function loadJoinCatalog(): Promise<JoinCatalog> {
   try {
-    const db = createAdminClient();
-    const rows = await loadLandingBranchRows(db);
-    const catalogs = await loadCatalogs(db, rows.map((r) => r.id));
-    const branches = rows.map((r) => ({ ...r, sells: (catalogs.get(r.id)?.length ?? 0) > 0 }));
-    return { branches, catalogs };
+    return await readJoinCatalog();
   } catch (error) {
     console.error("[catalog] join catalog failed:", error);
     return { branches: [], catalogs: new Map() };

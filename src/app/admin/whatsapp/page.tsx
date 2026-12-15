@@ -1,11 +1,21 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { Db } from "@/lib/supabase/must-read";
+import { anthropicConfigured } from "@/features/weekly-reports/lib/writer/client";
 import { cn } from "@/lib/utils";
 import { isValidUUID } from "@/lib/validations/common";
 import { staffReplyTemplateConfigured } from "@/lib/whatsapp/plan-templates";
 import { requireInboxStaff } from "@/features/service-bot/lib/access";
-import { loadInbox, loadInboxVersion, loadThread } from "@/features/service-bot/lib/queries";
+import {
+  loadActiveBranches,
+  loadBotSwitches,
+  loadInbox,
+  loadInboxVersion,
+  loadThread,
+} from "@/features/service-bot/lib/queries";
+import { switchRows, testPhonesFrom } from "@/features/service-bot/lib/bot/gate";
+import { BotSwitches } from "@/features/service-bot/components/BotSwitches";
 import { AutoRefresh } from "@/features/service-bot/components/AutoRefresh";
 import { InboxList } from "@/features/service-bot/components/InboxList";
 import { ThreadView } from "@/features/service-bot/components/ThreadView";
@@ -30,9 +40,10 @@ export default async function WhatsAppInboxPage({ searchParams }: PageProps) {
   const now = new Date();
   // Read before the data, so a change while the page reads is caught by the next poll.
   const version = await loadInboxVersion(db);
-  const [rows, thread] = await Promise.all([
+  const [rows, thread, switches] = await Promise.all([
     loadInbox(db, staff),
     conversationId ? loadThread(db, staff, conversationId, now) : Promise.resolve(null),
+    staff.role === "admin" ? botSwitchCard(db) : Promise.resolve(null),
   ]);
   const callbackReady = staffReplyTemplateConfigured();
 
@@ -43,6 +54,7 @@ export default async function WhatsAppInboxPage({ searchParams }: PageProps) {
         <h1 className="mb-1 text-3xl font-bold">שיחות וואטסאפ</h1>
         <p className="text-muted-foreground">ההודעות שמגיעות למספר המערכת 054-932-1945</p>
       </header>
+      {switches}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className={cn(thread && "hidden lg:block")}>
           <InboxList rows={rows} activeId={thread?.id ?? null} now={now} />
@@ -56,5 +68,18 @@ export default async function WhatsAppInboxPage({ searchParams }: PageProps) {
         )}
       </div>
     </div>
+  );
+}
+
+/** The bot's switches for Admins, with what keeps it silent besides them. */
+async function botSwitchCard(db: Db) {
+  const [switches, branches] = await Promise.all([loadBotSwitches(db), loadActiveBranches(db)]);
+  const notes = [
+    ...(anthropicConfigured() ? [] : ["חסר ANTHROPIC_API_KEY, ולכן הבוט לא עונה לאף אחד."]),
+    ...(testPhonesFrom(process.env.WHATSAPP_BOT_TEST_PHONES) ? ["מצב בדיקה: הבוט עונה רק למספרים שב-WHATSAPP_BOT_TEST_PHONES."] : []),
+    "שיחה של סניף עונה רק כשגם המתג הכללי וגם מתג הסניף דלוקים.",
+  ];
+  return (
+    <BotSwitches rows={switchRows(switches, branches)} notes={notes} />
   );
 }

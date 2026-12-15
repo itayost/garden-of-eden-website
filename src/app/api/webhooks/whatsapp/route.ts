@@ -1,8 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { safeEqualUtf8 } from "@/lib/security/safe-equal";
 import { parseInboundMessages, verifyMetaSignature } from "@/lib/whatsapp/inbound";
 import { recordInbound } from "@/features/service-bot/lib/record-inbound";
+import { answerConversation } from "@/features/service-bot/lib/bot/respond";
 
 /**
  * WhatsApp webhooks from Meta (our app > WhatsApp > Configuration, field
@@ -14,8 +15,12 @@ import { recordInbound } from "@/features/service-bot/lib/record-inbound";
  * POST carries customer messages and status updates. The body must be signed
  * with WHATSAPP_APP_SECRET. Customer messages are stored before the answer,
  * and a failed write answers 500 so Meta delivers the webhook again; Meta's
- * message id is unique, so a second delivery adds nothing.
+ * message id is unique, so a second delivery adds nothing. After the answer,
+ * the service bot replies to each conversation that got a new message
+ * (features/service-bot/lib/bot/respond.ts), inside this function's time.
  */
+
+export const maxDuration = 120;
 
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
@@ -46,11 +51,13 @@ export async function POST(request: NextRequest) {
   const messages = parseInboundMessages(payload, process.env.WHATSAPP_PHONE_NUMBER_ID?.trim() ?? "");
   if (messages.length === 0) return NextResponse.json({ ok: true });
 
+  let fresh: string[];
   try {
-    await recordInbound(createAdminClient(), messages);
+    fresh = await recordInbound(createAdminClient(), messages);
   } catch (error) {
     console.error("[WhatsApp Webhook] storing messages failed:", error);
     return NextResponse.json({ error: "Storing failed" }, { status: 500 });
   }
+  after(() => Promise.all(fresh.map(answerConversation)));
   return NextResponse.json({ ok: true });
 }

@@ -9,7 +9,14 @@ import "server-only";
 import { mustRead, type Db } from "@/lib/supabase/must-read";
 import { readInChunks } from "@/lib/supabase/in-chunks";
 import { readBranchIdsByProfile } from "@/features/branches/lib/memberships";
-import { contactLabel, matchedBranches, profilePhone, type ContactLabel, type PhoneMatches } from "./contacts";
+import {
+  contactLabel,
+  isKnownCustomer,
+  matchedBranches,
+  profilePhone,
+  type ContactLabel,
+  type PhoneMatches,
+} from "./contacts";
 import {
   canSeeConversation,
   conversationBranches,
@@ -20,7 +27,8 @@ import {
   type InboxViewer,
   type MessageAuthor,
 } from "./inbox-rules";
-import { conversationsTable, handoffsTable, messagesTable } from "./tables";
+import type { BotSwitch } from "./bot/gate";
+import { botSettingsTable, conversationsTable, handoffsTable, messagesTable } from "./tables";
 
 const must = mustRead("whatsapp inbox");
 
@@ -184,6 +192,58 @@ export async function loadVisibleConversation(
     contactName: record.contact_name,
     lastCustomerMessageAt: record.last_customer_message_at,
     lastMessageId: record.last_message_id,
+  };
+}
+
+/** The active branches in display order: the ones with a bot switch. */
+export async function loadActiveBranches(db: Db): Promise<{ id: string; name: string }[]> {
+  const rows = must("branches", await db.from("branches").select("id, name_he").eq("is_active", true).order("order_index"));
+  return (rows ?? []).map((row) => ({ id: row.id, name: row.name_he }));
+}
+
+/** The bot's switches as stored; a missing row is off. */
+export async function loadBotSwitches(db: Db): Promise<BotSwitch[]> {
+  const rows = must<{ branch_id: string | null; enabled: boolean }[]>(
+    "wa_bot_settings",
+    await botSettingsTable(db).select("branch_id, enabled"),
+  );
+  return rows.map((row) => ({ branchId: row.branch_id, enabled: row.enabled }));
+}
+
+export interface BotConversationRead {
+  readonly id: string;
+  readonly phone: string;
+  readonly mode: ConversationMode;
+  readonly storedBranchId: string | null;
+  readonly lastMessageId: string | null;
+}
+
+/** One conversation's row as the bot needs it, or null when it is gone. */
+export async function loadBotConversation(db: Db, conversationId: string): Promise<BotConversationRead | null> {
+  const record = must<Pick<ConversationRecord, "id" | "phone" | "mode" | "branch_id" | "last_message_id"> | null>(
+    "wa_conversations",
+    await conversationsTable(db).select("id, phone, mode, branch_id, last_message_id").eq("id", conversationId).maybeSingle(),
+  );
+  return record
+    ? {
+        id: record.id,
+        phone: record.phone,
+        mode: record.mode,
+        storedBranchId: record.branch_id,
+        lastMessageId: record.last_message_id,
+      }
+    : null;
+}
+
+/** Who writes from a number: the conversation's branches (the trainees', else the stored one) and whether it is a customer. */
+export async function loadBotContact(
+  db: Db,
+  conversation: BotConversationRead,
+): Promise<{ branchIds: string[]; knownCustomer: boolean }> {
+  const matches = await loadPhoneMatches(db, [conversation.phone]);
+  return {
+    branchIds: conversationBranches(matchedBranches(conversation.phone, matches), conversation.storedBranchId),
+    knownCustomer: isKnownCustomer(conversation.phone, matches),
   };
 }
 

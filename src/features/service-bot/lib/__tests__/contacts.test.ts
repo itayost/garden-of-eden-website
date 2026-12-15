@@ -1,9 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { contactLabel, matchedBranches, type PhoneMatches } from "../contacts";
+import { contactLabel, isKnownCustomer, matchedBranches, type PhoneMatches } from "../contacts";
 import { staffReplyGreeting, staffReplyText } from "../staff-reply";
 
 const none: PhoneMatches = { trainees: [], children: [], leads: [], branchesByProfile: new Map() };
 const PHONE = "972501234567";
+
+describe("isKnownCustomer", () => {
+  it("is a trainee's or a parent's number, never a lead's", () => {
+    expect(isKnownCustomer(PHONE, { ...none, trainees: [{ id: "t1", phone: "+972501234567", full_name: null }] })).toBe(true);
+    expect(isKnownCustomer(PHONE, { ...none, children: [{ id: "c1", guardian_phone: "+972501234567", full_name: null }] })).toBe(
+      true,
+    );
+    expect(isKnownCustomer(PHONE, { ...none, leads: [{ phone: PHONE, name: "ליד" }] })).toBe(false);
+  });
+});
 
 describe("contactLabel", () => {
   it("names a trainee by the login phone first", () => {

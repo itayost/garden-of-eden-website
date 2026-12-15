@@ -16,6 +16,19 @@ export function hasSessionPrice(text: string): boolean {
 }
 
 /**
+ * Every amount in shekels the text names, as numbers: "1,200 ₪" is 1200 (a
+ * comma groups thousands), "₪ 99.5" is 99.5. The service bot checks each one
+ * against the catalog's prices.
+ */
+export function shekelAmounts(text: string): number[] {
+  return [...text.matchAll(new RegExp(PRICE, "g"))].flatMap((match) => {
+    const digits = /\d[\d,.]*/.exec(match[0])?.[0] ?? "";
+    const amount = Number.parseFloat(digits.replace(/,/g, ""));
+    return Number.isFinite(amount) ? [amount] : [];
+  });
+}
+
+/**
  * A sentence that names the validity, such as "תוקף: 14 שבועות". The product's
  * validity is its own field (validityLabel()), shown beside the price, so a
  * typed one could only repeat it or, once the field changes, contradict it.

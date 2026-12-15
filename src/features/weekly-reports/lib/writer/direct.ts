@@ -13,18 +13,21 @@ import { apiFailure } from "./client";
 import { replyOutcome, type WriteOutcome, type WriterReply } from "./output";
 import { writerParams, type WriterModel } from "./request";
 
-/** The beta that lets a direct request fall back to the model's default fallback. */
-const FALLBACK_BETA = "server-side-fallback-2026-07-01";
+/** The beta that lets a direct request fall back to the model's default fallback. The service bot sends it too. */
+export const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
-/**
- * The answer's text: the first text block after the last fallback switch, so
- * a declined model's partial text is never read as the answer.
- */
+/** The blocks after the last fallback switch: what the model that answered wrote, never a declined model's partial. */
+export function servedBlocks(
+  content: readonly Anthropic.Beta.Messages.BetaContentBlock[],
+): Anthropic.Beta.Messages.BetaContentBlock[] {
+  return content.slice(content.findLastIndex((block) => block.type === "fallback") + 1);
+}
+
+/** The answer's text: the first text block the answering model wrote. */
 function replyOf(message: Anthropic.Beta.Messages.BetaMessage): WriterReply {
-  const lastSwitch = message.content.findLastIndex((block) => block.type === "fallback");
-  const text = message.content
-    .slice(lastSwitch + 1)
-    .find((block): block is Anthropic.Beta.Messages.BetaTextBlock => block.type === "text");
+  const text = servedBlocks(message.content).find(
+    (block): block is Anthropic.Beta.Messages.BetaTextBlock => block.type === "text",
+  );
   return { stopReason: message.stop_reason, text: text?.text ?? null, usage: message.usage, model: message.model };
 }
 
