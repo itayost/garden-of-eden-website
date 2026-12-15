@@ -3,6 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { typedFrom } from "@/lib/supabase/helpers";
 import { readInChunks } from "@/lib/supabase/in-chunks";
+import { groupBy } from "@/lib/utils/collections";
 import { isValidUUID, normalizePhoneIL } from "@/lib/validations/common";
 import { isInBranchScope, type BranchScope } from "@/lib/branches/branch-scope";
 import type { Branch, BranchOption } from "@/types/branches";
@@ -24,12 +25,14 @@ interface MembershipRow {
   branch_id: string;
 }
 
-export async function loadBranchIdsByProfile(
+/**
+ * Each profile's branch ids, or the read error. For a caller that must not
+ * treat a failed read as "no branches" (an access check).
+ */
+export async function readBranchIdsByProfile(
   db: SupabaseClient,
   profileIds: readonly string[],
-): Promise<Map<string, string[]>> {
-  const result = new Map<string, string[]>();
-
+): Promise<{ data: Map<string, string[]>; error: { message: string } | null }> {
   // The users list asks for every user at once: a slice of ids per request.
   const { data, error } = await readInChunks<MembershipRow>(profileIds, "profile_id", () =>
     typedFrom(db, "profile_branches")
@@ -37,17 +40,19 @@ export async function loadBranchIdsByProfile(
       .order("profile_id")
       .order("branch_id"),
   );
+  if (error) return { data: new Map(), error };
+  const grouped = groupBy(data, (row) => row.profile_id);
+  return { data: new Map([...grouped].map(([id, rows]) => [id, rows.map((row) => row.branch_id)])), error: null };
+}
 
-  if (error) {
-    console.error("loadBranchIdsByProfile error:", error);
-    return result;
-  }
-
-  for (const row of data) {
-    const existing = result.get(row.profile_id) ?? [];
-    result.set(row.profile_id, [...existing, row.branch_id]);
-  }
-  return result;
+/** Each profile's branch ids; a failed read is logged and answers none. */
+export async function loadBranchIdsByProfile(
+  db: SupabaseClient,
+  profileIds: readonly string[],
+): Promise<Map<string, string[]>> {
+  const { data, error } = await readBranchIdsByProfile(db, profileIds);
+  if (error) console.error("loadBranchIdsByProfile error:", error);
+  return data;
 }
 
 /**

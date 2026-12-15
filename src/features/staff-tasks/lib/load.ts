@@ -19,6 +19,8 @@ import { myAssignedTasks, myRetentionCalls, myUndocumentedCalls, pendingWeeklyRe
 import { chargingOrders, doneTasksForReview, pendingShiftRequests } from "./sources/review";
 import { myShiftTasks, teamReports } from "./sources/shifts";
 import { trainingWork } from "./sources/training";
+import { waitingConversations } from "./sources/whatsapp";
+import { unassignedWhatsappTask, whatsappSignals } from "./rules/whatsapp";
 
 /**
  * The /admin board: every task source the viewer's role reads, run at once.
@@ -122,22 +124,35 @@ export async function loadStaffBoard(): Promise<StaffBoard | { error: string }> 
     return onlineWork(db, read.value.filter((b) => b.isOnline).map((b) => b.id), reportScope, today);
   });
   const teamRead = signalBranches === undefined ? null : settle("דוחות הצוות", () => teamReports(db, signalBranches, today));
+  // Waiting WhatsApp conversations: a branch's are its signal; those with no
+  // branch yet are the admins' own task.
+  const whatsappRead =
+    signalBranches === undefined ? null : settle("שיחות וואטסאפ", () => waitingConversations(db, signalBranches));
 
-  const [branches, tasksSettled, training, signalsSettled, scopeSignals, team] = await Promise.all([
+  const [branches, tasksSettled, training, signalsSettled, scopeSignals, team, whatsapp] = await Promise.all([
     branchesRead,
     Promise.all(taskReads),
     trainingRead,
     Promise.all(signalReads),
     Promise.all([absenceRead, onlineRead]),
     teamRead,
+    whatsappRead,
   ]);
 
-  const failed = [branches, ...tasksSettled, training, ...signalsSettled, ...scopeSignals, ...(team ? [team] : [])].flatMap(
-    (s) => (s.ok ? [] : [s.label]),
-  );
+  const failed = [
+    branches,
+    ...tasksSettled,
+    training,
+    ...signalsSettled,
+    ...scopeSignals,
+    ...(team ? [team] : []),
+    ...(whatsapp ? [whatsapp] : []),
+  ].flatMap((s) => (s.ok ? [] : [s.label]));
+  const waitingChats = whatsapp?.ok ? whatsapp.value : [];
   const signals = [
     ...(training.ok ? training.value.signals : []),
     ...[...signalsSettled, ...scopeSignals].flatMap((s) => (s.ok ? s.value : [])),
+    ...whatsappSignals(waitingChats),
   ];
   const branchList = branches.ok ? branches.value : [];
   const nameOf = (id: string) => branchList.find((b) => b.id === id)?.name ?? "";
@@ -149,7 +164,7 @@ export async function loadStaffBoard(): Promise<StaffBoard | { error: string }> 
   const tasks: StaffTask[] = [
     ...tasksSettled.flatMap((s) => (s.ok ? s.value : [])),
     ...(training.ok ? training.value.personal : []),
-    ...(kind === "admin" ? [] : branchSignalTasks(signals, ownBranches, today)),
+    ...(kind === "admin" ? unassignedWhatsappTask(waitingChats, today) : branchSignalTasks(signals, ownBranches, today)),
   ];
 
   const managedNames = managed.map(nameOf).filter((n) => n !== "");

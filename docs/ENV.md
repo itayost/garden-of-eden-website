@@ -42,6 +42,7 @@ Warnings logged in development if missing. Features degrade gracefully.
 | `WHATSAPP_FLOW_PRIVATE_KEY` | WhatsApp flow encryption key | WhatsApp flows |
 | `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | Token Meta sends when it checks the callback URL of `/api/webhooks/whatsapp`; unset, the check is refused | WhatsApp inbox |
 | `WHATSAPP_APP_SECRET` | Meta app secret (Settings > Basic); every incoming WhatsApp webhook must be signed with it, unset, all are refused | WhatsApp inbox |
+| `WHATSAPP_STAFF_REPLY_TEMPLATE_NAME` | Meta-approved Utility template, body `{{1}}` first name, text in `src/features/service-bot/lib/staff-reply.ts`; staff send it from `/admin/whatsapp` once 24 hours passed since the customer wrote; unset, the button is off | WhatsApp inbox |
 | `LEADS_WEBHOOK_API_KEY` | API key for leads webhook | Lead capture |
 | `ANTHROPIC_API_KEY` | Anthropic API key (server only); unset, the weekly report write job logs and writes nothing | Weekly report writer |
 | `WEEKLY_REPORT_MODEL` | `claude-opus-5-5` (default) or `claude-sonnet-5-5`; any other value falls back to the default | Weekly report writer |

@@ -1,7 +1,8 @@
 /**
  * The WhatsApp inbox tables as the server code reads and writes them. The
- * tables come from migration 20261213160000_whatsapp_inbox.sql; until
- * `npm run db:types` runs after it, every read goes through `typedFrom()`.
+ * tables come from migrations 20261213160000_whatsapp_inbox.sql and
+ * 20261213170000_whatsapp_handoffs.sql; until `npm run db:types` runs after
+ * them, every read goes through `typedFrom()`.
  * Server-only: the tables have no grants for the browser.
  */
 import "server-only";
@@ -11,3 +12,14 @@ import { typedFrom } from "@/lib/supabase/helpers";
 
 export const conversationsTable = (db: Db) => typedFrom(db, "wa_conversations");
 export const messagesTable = (db: Db) => typedFrom(db, "wa_messages");
+export const handoffsTable = (db: Db) => typedFrom(db, "wa_handoffs");
+
+/** wa_mark_handled (migration 20261213170000): true when it applied, false when a message came in since. */
+export function markHandledRpc(
+  db: Db,
+  args: { p_conversation_id: string; p_shown_last_message_id: string | null; p_staff_id: string },
+): PromiseLike<{ data: boolean | null; error: { message: string } | null }> {
+  // Not in the generated types until `npm run db:types` runs after the migration.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (db as any).rpc("wa_mark_handled", args);
+}
