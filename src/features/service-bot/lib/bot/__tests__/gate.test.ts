@@ -22,15 +22,19 @@ describe("botSilence", () => {
     expect(botSilence({ ...base, mode: "staff" })).toBe("staff_mode");
   });
 
-  it("stays silent with the global switch off or missing", () => {
+  it("stays silent with the global switch turned off", () => {
     expect(botSilence({ ...base, switches: [{ branchId: null, enabled: false }] })).toBe("switched_off");
-    expect(botSilence({ ...base, switches: [] })).toBe("switched_off");
   });
 
-  it("needs the switch of every branch of the conversation", () => {
+  it("answers while no switch was ever turned (a missing row is on)", () => {
+    expect(botSilence({ ...base, switches: [] })).toBeNull();
+    expect(botSilence({ ...base, switches: [], branchIds: [BRANCH_A, BRANCH_B] })).toBeNull();
+  });
+
+  it("stays silent when any branch of the conversation is turned off", () => {
     const switches = [
       { branchId: null, enabled: true },
-      { branchId: BRANCH_A, enabled: true },
+      { branchId: BRANCH_B, enabled: false },
     ];
     expect(botSilence({ ...base, switches, branchIds: [BRANCH_A] })).toBeNull();
     expect(botSilence({ ...base, switches, branchIds: [BRANCH_A, BRANCH_B] })).toBe("switched_off");
@@ -39,7 +43,7 @@ describe("botSilence", () => {
   it("does not check an inactive branch, which has no switch", () => {
     const switches = [
       { branchId: null, enabled: true },
-      { branchId: BRANCH_A, enabled: true },
+      { branchId: BRANCH_B, enabled: false },
     ];
     expect(botSilence({ ...base, switches, branchIds: [BRANCH_A, BRANCH_B], activeBranchIds: [BRANCH_A] })).toBeNull();
   });
@@ -70,16 +74,16 @@ describe("testPhonesFrom", () => {
 });
 
 describe("switchRows", () => {
-  it("lists the global switch first, a missing row as off", () => {
+  it("lists the global switch first, a missing row as on", () => {
     expect(
-      switchRows([{ branchId: BRANCH_A, enabled: true }], [
+      switchRows([{ branchId: BRANCH_A, enabled: false }], [
         { id: BRANCH_A, name: "חיפה" },
         { id: BRANCH_B, name: "קריית אתא" },
       ]),
     ).toEqual([
-      { branchId: null, label: "כל הבוט", enabled: false },
-      { branchId: BRANCH_A, label: "חיפה", enabled: true },
-      { branchId: BRANCH_B, label: "קריית אתא", enabled: false },
+      { branchId: null, label: "כל הבוט", enabled: true },
+      { branchId: BRANCH_A, label: "חיפה", enabled: false },
+      { branchId: BRANCH_B, label: "קריית אתא", enabled: true },
     ]);
   });
 });
