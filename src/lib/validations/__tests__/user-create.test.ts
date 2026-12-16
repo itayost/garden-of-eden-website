@@ -58,3 +58,26 @@ describe("userCreateSchema branch membership", () => {
     expect(userCreateSchema.safeParse(both).success).toBe(true);
   });
 });
+
+describe("userCreateSchema parent phone", () => {
+  const withPhone = { ...BASE, phone: "0501234567" };
+
+  it("leaves the parent phone empty when none is typed", () => {
+    const blank = userCreateSchema.parse({ ...withPhone, guardian_phone: "" });
+    expect(blank.guardian_phone).toBe("");
+    expect(userCreateSchema.parse(withPhone).guardian_phone).toBeUndefined();
+  });
+
+  it("stores a typed parent phone as canonical E.164", () => {
+    const result = userCreateSchema.parse({ ...withPhone, guardian_phone: "052-765-4321" });
+    expect(result.guardian_phone).toBe("+972527654321");
+  });
+
+  it("refuses a parent phone that is not an Israeli number", () => {
+    const result = userCreateSchema.safeParse({ ...withPhone, guardian_phone: "12345" });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.flatten().fieldErrors.guardian_phone).toBeDefined();
+    }
+  });
+});
