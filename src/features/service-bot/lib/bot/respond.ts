@@ -14,7 +14,8 @@
  * conversation is as the run found it) opens a wa_handoffs row and puts the
  * conversation in staff mode; the fixed handoff text is then sent, and the
  * conversation waits on the staff screen and board until someone marks it
- * handled.
+ * handled. A turn that recorded a new lead hands off the same way, with the
+ * model's own answer as the text (bot/lead-handoff.ts).
  */
 import "server-only";
 
@@ -26,6 +27,7 @@ import { readJoinCatalog, type JoinCatalog } from "@/features/enrollment/lib/cat
 import { anthropicClient, type ClientLimits } from "@/features/weekly-reports/lib/writer/client";
 import { BOT_FAILURE_TEXT, BOT_HANDOFF_TEXT, BOT_NON_TEXT_TEXT, BOT_OPENING_TEXT } from "../../../../../content/service-bot";
 import { recordOutgoing, sendSafely } from "../outgoing";
+import { LEAD_HANDOFF_REASON, leadHandoffSummary } from "./lead-handoff";
 import {
   loadActiveBranches,
   loadBotContact,
@@ -142,7 +144,17 @@ async function take(db: Db, conversation: BotConversationRead, step: Step): Prom
 
 function stepOf(outcome: AgentOutcome, catalog: JoinCatalog, greeted: boolean): Step {
   if (outcome.kind === "answer") {
-    return { send: greeted ? outcome.text : `${BOT_OPENING_TEXT}\n\n${outcome.text}` };
+    const text = greeted ? outcome.text : `${BOT_OPENING_TEXT}\n\n${outcome.text}`;
+    if (!outcome.lead) return { send: text };
+    // A new lead waits for staff: the answer goes out once the handoff applied.
+    return {
+      handoff: {
+        reason: LEAD_HANDOFF_REASON,
+        summary: leadHandoffSummary(outcome.lead),
+        branchId: branchIdOf(catalog, outcome.lead.branch),
+        text,
+      },
+    };
   }
   if (outcome.kind === "handoff") {
     return {

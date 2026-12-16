@@ -6,6 +6,7 @@
 import type { Db } from "@/lib/supabase/must-read";
 import type { LandingBranchKey } from "@/lib/branches/landing-branches";
 import type { JoinCatalog } from "@/features/enrollment/lib/catalog";
+import type { NewLead } from "../bot/lead-handoff";
 import type { PersonBehind } from "../identify";
 import type { BotConversationRead } from "../queries";
 
@@ -23,6 +24,8 @@ export interface ToolResult {
   readonly isError: boolean;
   /** A link to add to the answer. */
   readonly link: string | null;
+  /** A lead create_lead added in this call; the turn then hands off (bot/lead-handoff.ts). */
+  readonly lead?: NewLead;
 }
 
 export const ok = (value: unknown, link: string | null = null): ToolResult => ({
