@@ -1,8 +1,10 @@
 import "server-only";
 
+import { loadBranchOptions } from "@/features/branches/lib/memberships";
 import { getBranchScopeAction, verifyAdminOrTrainer } from "@/lib/actions/shared";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { israelToday } from "@/lib/utils/tasks";
+import type { BranchOption } from "@/types/branches";
 import { loadAbsentPlayers, loadRecentIndex } from "./load";
 import { inBranches, type AbsentPlayer } from "./rules";
 
@@ -12,6 +14,8 @@ export interface CallerAbsence {
   /** Last training day by trainee profile id; a trainee missing here did not train in the window. */
   readonly lastTrained: Readonly<Record<string, string>>;
   readonly arboxFailed: boolean;
+  /** The active branches the caller sees, in display order, to name and split the players by. */
+  readonly branches: readonly BranchOption[];
   /** The Israel day the page was read on, so the client counts days the way the server did. */
   readonly today: string;
 }
@@ -27,11 +31,16 @@ export async function loadAbsenceForCaller(): Promise<CallerAbsenceResult> {
   const { error } = await verifyAdminOrTrainer();
   if (error) return { success: false, error };
   try {
-    const [scopeResult, index] = await Promise.all([getBranchScopeAction(), loadRecentIndex()]);
+    const db = createAdminClient();
+    const [scopeResult, index, branches] = await Promise.all([
+      getBranchScopeAction(),
+      loadRecentIndex(),
+      loadBranchOptions(db),
+    ]);
     if ("error" in scopeResult) return { success: false, error: "לא הצלחנו לטעון את הסניפים שלך" };
     const { scope } = scopeResult.data;
     const branchIds = scope.kind === "all" ? null : [...scope.ids];
-    const players = await loadAbsentPlayers(createAdminClient(), index, branchIds);
+    const players = await loadAbsentPlayers(db, index, branchIds);
     return {
       success: true,
       data: {
@@ -40,6 +49,7 @@ export async function loadAbsenceForCaller(): Promise<CallerAbsenceResult> {
           index.trainees.filter((t) => inBranches(t, branchIds)).map((t) => [t.profileId, t.lastTrainedOn]),
         ),
         arboxFailed: index.arboxFailed,
+        branches: branches.filter((b) => branchIds === null || branchIds.includes(b.id)),
         today: israelToday(),
       },
     };
