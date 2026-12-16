@@ -8,6 +8,7 @@ import {
   Check,
   ChevronLeft,
   ClipboardCheck,
+  ClipboardList,
   Salad,
   Video,
 } from "lucide-react";
@@ -23,6 +24,7 @@ const ICONS = {
   activity: Activity,
   brain: Brain,
   "clipboard-check": ClipboardCheck,
+  "clipboard-list": ClipboardList,
   salad: Salad,
   video: Video,
 } satisfies Record<string, LucideIcon>;

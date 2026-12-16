@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 
 import { ActionTile, type ActionTileIcon } from "@/components/dashboard/ActionTile";
+import { ownIntakeStatus } from "@/features/online-intake/lib/queries";
+import type { IntakeStatus } from "@/features/online-intake/lib/status";
 import { requireSubject } from "@/features/view-as/lib/subject";
 
 export const metadata: Metadata = {
@@ -12,11 +14,11 @@ export default async function FormsPage() {
   const { db: supabase } = subject;
   const user = { id: subject.userId };
 
-  const { data: nutritionForm } = await supabase
-    .from("nutrition_forms")
-    .select("id")
-    .eq("user_id", user?.id || "")
-    .maybeSingle();
+  const [{ data: nutritionForm }, intakeStatus] = await Promise.all([
+    supabase.from("nutrition_forms").select("id").eq("user_id", user?.id || "").maybeSingle(),
+    // Null for anyone who is not an online or hybrid trainee: no intake tile.
+    ownIntakeStatus(user.id, subject.profile?.role),
+  ]);
 
   const hasCompletedNutrition = !!nutritionForm;
 
@@ -27,6 +29,7 @@ export default async function FormsPage() {
     href: string;
     completed?: boolean;
   }> = [
+    ...(intakeStatus ? [intakeTile(intakeStatus)] : []),
     {
       title: "שאלון לפני אימון",
       subtitle: "למילוי לפני כל אימון",
@@ -78,4 +81,21 @@ export default async function FormsPage() {
       </div>
     </div>
   );
+}
+
+const INTAKE_SUBTITLE: Record<IntakeStatus, string> = {
+  not_sent: "חובה לפני שמתחילים",
+  waiting_doctor: "מחכים לאישור רופא",
+  ready: "נשלח",
+};
+
+/** The online intake's tile, first in the list for an online or hybrid trainee. */
+function intakeTile(status: IntakeStatus) {
+  return {
+    title: "שאלון קליטה",
+    subtitle: INTAKE_SUBTITLE[status],
+    icon: "clipboard-list" as const,
+    href: "/dashboard/forms/online-intake",
+    completed: status !== "not_sent",
+  };
 }
