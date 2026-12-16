@@ -2,6 +2,7 @@
 # Prepares a Claude Code cloud session: dependencies, and the same placeholder env CI uses
 # (.github/workflows/ci.yml) so tests and next build run. No secrets: nothing here reaches a real
 # Supabase project or Grow.
+# Project threads on claude.ai do not run this hook: they use .claude/cloud-setup.sh.
 set -euo pipefail
 
 if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
@@ -9,7 +10,8 @@ if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
 fi
 
 cd "$CLAUDE_PROJECT_DIR"
-npm ci --no-audit --no-fund
+# onnxruntime-node fetches a CUDA build on Linux whose download 404s; nothing here uses a GPU.
+ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci --no-audit --no-fund
 
 if [ -n "${CLAUDE_ENV_FILE:-}" ] && [ ! -f .env.local ]; then
   cat >> "$CLAUDE_ENV_FILE" <<'ENV'
