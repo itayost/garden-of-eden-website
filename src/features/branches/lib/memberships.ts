@@ -9,6 +9,8 @@ import { isInBranchScope, type BranchScope } from "@/lib/branches/branch-scope";
 import type { Branch, BranchOption } from "@/types/branches";
 import { toBranchOption } from "@/types/branches";
 
+export { branchNamesFor } from "./branch-names";
+
 /**
  * Membership reads and writes that need the service role.
  *
@@ -257,16 +259,4 @@ export async function loadMemberBranchOptions(
   ]);
   const ids = memberships.get(profileId) ?? [];
   return options.filter((option) => ids.includes(option.id));
-}
-
-/** Resolves ids to Hebrew names in the order given; unknown ids are dropped. */
-export function branchNamesFor(
-  branchIds: readonly string[],
-  branches: readonly BranchOption[],
-): string[] {
-  const byId = new Map(branches.map((b) => [b.id, b.nameHe]));
-  return branchIds.flatMap((id) => {
-    const name = byId.get(id);
-    return name ? [name] : [];
-  });
 }
