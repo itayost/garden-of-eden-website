@@ -13,6 +13,8 @@ interface ReportSummarySectionProps {
   userId: string;
   initialSummary: string;
   initialUpdatedAt?: string | null;
+  /** The starting text is the sent Weekly reports, not a saved summary. */
+  fromWeeklyReports?: boolean;
   onSummaryChange: (summary: string) => void;
 }
 
@@ -20,6 +22,7 @@ export function ReportSummarySection({
   userId,
   initialSummary,
   initialUpdatedAt = null,
+  fromWeeklyReports = false,
   onSummaryChange,
 }: ReportSummarySectionProps) {
   const [summary, setSummary] = useState(initialSummary);
@@ -58,6 +61,14 @@ export function ReportSummarySection({
               data-testid="summary-updated-at"
             >
               עודכן: {formatDateTime(updatedAt)}
+            </p>
+          )}
+          {!updatedAt && fromWeeklyReports && (
+            <p
+              className="text-xs text-muted-foreground mt-1"
+              data-testid="summary-from-weekly-reports"
+            >
+              מולא מהדוחות השבועיים שנשלחו בתאריכים האלה. אפשר לערוך ולשמור.
             </p>
           )}
         </div>
