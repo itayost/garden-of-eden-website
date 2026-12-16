@@ -16,6 +16,7 @@ import { shekelAmounts, shownBlurb } from "@/lib/plans/blurb";
 import { apiErrorLabel } from "@/features/weekly-reports/lib/writer/client";
 import { servedBlocks } from "@/features/weekly-reports/lib/writer/direct";
 import { answerProblems, withLinks } from "../bot/answer-check";
+import type { NewLead } from "../bot/lead-handoff";
 import { BOT_INSTRUCTIONS } from "./instructions";
 import { botRequest, type BotModel } from "./request";
 import { runTool } from "./tools";
@@ -25,7 +26,8 @@ import { parseToolCall, type ToolCall } from "./tools-schema";
 type Message = Anthropic.Beta.Messages.BetaMessageParam;
 
 export type AgentOutcome =
-  | { readonly kind: "answer"; readonly text: string }
+  /** lead: a new lead create_lead added in this turn, so the answer goes out with a handoff. */
+  | { readonly kind: "answer"; readonly text: string; readonly lead: NewLead | null }
   | { readonly kind: "handoff"; readonly reason: string; readonly summary: string; readonly branch: LandingBranchKey | null }
   | { readonly kind: "failed"; readonly why: string };
 
@@ -117,7 +119,9 @@ export async function runAgent(input: AgentInput): Promise<AgentOutcome> {
       .trim();
     const text = withLinks(written, [...done.values()].flatMap((result) => result.link ?? []));
     const problems = answerProblems(text, amounts);
-    if (problems.length === 0) return { kind: "answer", text };
+    if (problems.length === 0) {
+      return { kind: "answer", text, lead: [...done.values()].find((result) => result.lead)?.lead ?? null };
+    }
     if (rewritten) {
       return { kind: "handoff", reason: "תשובת הבוט לא עברה בדיקה", summary: problems.join("; "), branch: null };
     }

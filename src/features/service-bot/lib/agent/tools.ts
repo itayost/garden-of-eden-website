@@ -89,7 +89,7 @@ async function createLead(context: BotContext, call: Extract<ToolCall, { name: "
     if (branchError) console.error("[service bot] storing the lead's branch failed:", branchError.message);
   }
   revalidatePath("/admin/leads");
-  return ok({ recorded: true });
+  return { ...ok({ recorded: true }), lead: { name: call.playerName, branch: call.branch, birthYear: call.birthYear } };
 }
 
 export async function runTool(context: BotContext, call: Exclude<ToolCall, { name: "hand_off" }>): Promise<ToolResult> {
