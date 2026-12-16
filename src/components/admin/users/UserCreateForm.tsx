@@ -48,6 +48,7 @@ export function UserCreateForm({ isAdmin = true, branches }: UserCreateFormProps
       phone: "",
       role: "trainee",
       branch_ids: [],
+      guardian_phone: "",
     },
   });
 
@@ -126,6 +127,33 @@ export function UserCreateForm({ isAdmin = true, branches }: UserCreateFormProps
             </FormItem>
           )}
         />
+
+        {/* Parent phone: the weekly report and the plan reminders reach it */}
+        {form.watch("role") === "trainee" && (
+          <FormField
+            control={form.control}
+            name="guardian_phone"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>טלפון הורה</FormLabel>
+                <FormControl>
+                  <Input
+                    type="tel"
+                    inputMode="tel"
+                    placeholder="0501234567"
+                    dir="ltr"
+                    className="text-right"
+                    {...field}
+                    value={field.value || ""}
+                    disabled={loading}
+                  />
+                </FormControl>
+                <FormDescription>לא חובה. אליו נשלחים הדוח השבועי ותזכורות המנוי.</FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
 
         {/* Branches */}
         <FormField

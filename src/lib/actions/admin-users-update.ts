@@ -51,7 +51,7 @@ export async function updateUserAction(
     };
   }
 
-  const { full_name, phone, birthdate, club, gender, role, is_active, branch_ids, managed_branch_ids } = validated.data;
+  const { full_name, phone, birthdate, club, gender, guardian_phone, role, is_active, branch_ids, managed_branch_ids } = validated.data;
   const adminClient = createAdminClient();
 
   try {
@@ -167,6 +167,7 @@ export async function updateUserAction(
         birthdate: birthdate || null,
         club: club || null,
         ...(gender !== undefined ? { gender: gender || null } : {}),
+        ...(guardian_phone !== undefined ? { guardian_phone: guardian_phone || null } : {}),
         role,
         is_active,
         updated_at: new Date().toISOString(),

@@ -66,13 +66,21 @@ export function UserEditForm({
     setLoading(true);
 
     try {
-      const result = await updateUserAction(user.id, data);
+      // The health card edits the same column, so an untouched parent phone
+      // is left out and cannot overwrite a newer number with the one this
+      // form loaded.
+      const payload = form.formState.dirtyFields.guardian_phone
+        ? data
+        : { ...data, guardian_phone: undefined };
+      const result = await updateUserAction(user.id, payload);
 
       if ("error" in result) {
         toast.error(result.error);
         return;
       }
 
+      // What was just saved is the new starting point.
+      form.reset(form.getValues());
       if (result.message) {
         toast.info(result.message);
       } else {
@@ -183,6 +191,33 @@ export function UserEditForm({
                     idPrefix="user-gender"
                   />
                 </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
+
+        {/* Parent phone: the weekly report and the plan reminders reach it */}
+        {form.watch("role") === "trainee" && (
+          <FormField
+            control={form.control}
+            name="guardian_phone"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>טלפון הורה</FormLabel>
+                <FormControl>
+                  <Input
+                    type="tel"
+                    inputMode="tel"
+                    placeholder="0501234567"
+                    dir="ltr"
+                    className="text-right"
+                    {...field}
+                    value={field.value || ""}
+                    disabled={loading}
+                  />
+                </FormControl>
+                <FormDescription>לא חובה. אליו נשלחים הדוח השבועי ותזכורות המנוי.</FormDescription>
                 <FormMessage />
               </FormItem>
             )}
