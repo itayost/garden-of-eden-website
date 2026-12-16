@@ -14,9 +14,11 @@ interface ReplyBoxProps {
   inWindow: boolean;
   /** The callback template is approved and named in the environment. */
   callbackReady: boolean;
+  /** What the callback template says to this customer, word for word. */
+  callbackText: string;
 }
 
-export function ReplyBox({ conversationId, inWindow, callbackReady }: ReplyBoxProps) {
+export function ReplyBox({ conversationId, inWindow, callbackReady, callbackText }: ReplyBoxProps) {
   const [text, setText] = useState("");
   const [pending, startTransition] = useTransition();
 
@@ -33,16 +35,19 @@ export function ReplyBox({ conversationId, inWindow, callbackReady }: ReplyBoxPr
 
   if (!inWindow) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+      <div className="space-y-3 text-sm">
         <p className="text-muted-foreground">
           {callbackReady
-            ? "עברו 24 שעות מההודעה האחרונה של הלקוח. אפשר לשלוח הודעת חזרה, וכשיענה תוכלו לכתוב חופשי."
-            : "עברו 24 שעות מההודעה האחרונה של הלקוח, ותבנית הודעת החזרה עוד לא אושרה."}
+            ? "עברו 24 שעות מההודעה האחרונה של הלקוח, ולכן וואטסאפ לא מאפשר לכתוב לו חופשי. אפשר לשלוח לו את ההודעה הקבועה הזו, וכשיענה תוכלו לכתוב חופשי:"
+            : "עברו 24 שעות מההודעה האחרונה של הלקוח, ותבנית הודעת החזרה עוד לא אושרה. כשתאושר, זו ההודעה שתישלח:"}
         </p>
-        <Button onClick={() => run(() => sendStaffCallbackAction(conversationId))} disabled={pending || !callbackReady}>
-          {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Send aria-hidden />}
-          שלח הודעת חזרה
-        </Button>
+        <blockquote className="rounded-md border-s-4 border-primary/40 bg-muted px-3 py-2">{callbackText}</blockquote>
+        <div className="flex justify-end">
+          <Button onClick={() => run(() => sendStaffCallbackAction(conversationId))} disabled={pending || !callbackReady}>
+            {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Send aria-hidden />}
+            שלח את ההודעה
+          </Button>
+        </div>
       </div>
     );
   }

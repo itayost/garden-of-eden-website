@@ -77,7 +77,7 @@ async function botSwitchCard(db: Db) {
   const notes = [
     ...(anthropicConfigured() ? [] : ["חסר ANTHROPIC_API_KEY, ולכן הבוט לא עונה לאף אחד."]),
     ...(testPhonesFrom(process.env.WHATSAPP_BOT_TEST_PHONES) ? ["מצב בדיקה: הבוט עונה רק למספרים שב-WHATSAPP_BOT_TEST_PHONES."] : []),
-    "שיחה של סניף עונה רק כשגם המתג הכללי וגם מתג הסניף דלוקים.",
+    "הבוט עונה כברירת מחדל. המתגים נועדו רק לעצור אותו: כבוי במתג הכללי עוצר הכל, וכבוי במתג סניף עוצר את השיחות של אותו סניף.",
   ];
   return (
     <BotSwitches rows={switchRows(switches, branches)} notes={notes} />

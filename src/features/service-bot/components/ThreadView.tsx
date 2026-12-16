@@ -62,7 +62,12 @@ export function ThreadView({ thread, now, callbackReady }: { thread: Thread; now
       </ol>
 
       <div className="border-t px-4 py-3">
-        <ReplyBox conversationId={thread.id} inWindow={thread.inWindow} callbackReady={callbackReady} />
+        <ReplyBox
+          conversationId={thread.id}
+          inWindow={thread.inWindow}
+          callbackReady={callbackReady}
+          callbackText={thread.callbackText}
+        />
       </div>
     </section>
   );

@@ -28,6 +28,7 @@ import {
 } from "./inbox-rules";
 import type { BotSwitch } from "./bot/gate";
 import { peopleBehind, type PersonBehind } from "./identify";
+import { staffReplyGreeting, staffReplyText } from "./staff-reply";
 import { botSettingsTable, conversationsTable, handoffsTable, messagesTable } from "./tables";
 
 const must = mustRead("whatsapp inbox");
@@ -220,7 +221,7 @@ export async function loadActiveBranches(db: Db): Promise<{ id: string; name: st
   return (rows ?? []).map((row) => ({ id: row.id, name: row.name_he }));
 }
 
-/** The bot's switches as stored; a missing row is off. */
+/** The bot's switches as stored; a missing row is on. */
 export async function loadBotSwitches(db: Db): Promise<BotSwitch[]> {
   const rows = must<{ branch_id: string | null; enabled: boolean }[]>(
     "wa_bot_settings",
@@ -283,6 +284,8 @@ export interface Thread extends InboxRow {
   readonly inWindow: boolean;
   readonly handoff: { readonly reason: string; readonly summary: string | null } | null;
   readonly lastMessageId: string | null;
+  /** What the callback template says to this customer, word for word. */
+  readonly callbackText: string;
   /** Newest first: the screen lays them out bottom up. */
   readonly messages: readonly ThreadMessage[];
 }
@@ -315,6 +318,7 @@ export async function loadThread(db: Db, viewer: InboxViewer, conversationId: st
     inWindow: inServiceWindow(conversation.lastCustomerMessageAt, now),
     handoff: open,
     lastMessageId: conversation.lastMessageId,
+    callbackText: staffReplyText(staffReplyGreeting(conversation.contactName)),
     messages: must<MessageRecord[]>("wa_messages", messages).map((m) => ({
       id: m.id,
       author: m.author,

@@ -3,7 +3,8 @@
  *
  * The bot stays silent while staff handle the conversation, while the
  * global switch or the switch of any of the conversation's active branches
- * is off (a missing switch row is off), and, while WHATSAPP_BOT_TEST_PHONES is set,
+ * is turned off (a missing switch row is on: the bot answers until an Admin
+ * turns it off), and, while WHATSAPP_BOT_TEST_PHONES is set,
  * for every number not on that list. A silent bot leaves the customer's
  * message waiting for staff, as the database already marks it.
  */
@@ -21,7 +22,7 @@ export interface BotSwitchRow extends BotSwitch {
   readonly label: string;
 }
 
-/** The global switch, then each branch's, as stored (a missing row is off). */
+/** The global switch, then each branch's, as stored (a missing row is on). */
 export function switchRows(
   switches: readonly BotSwitch[],
   branches: readonly { id: string; name: string }[],
@@ -34,8 +35,9 @@ export function switchRows(
 
 type BotSilence = "staff_mode" | "switched_off" | "not_test_phone";
 
+/** On unless an Admin turned it off: a missing row is on. */
 function switchOn(switches: readonly BotSwitch[], branchId: string | null): boolean {
-  return switches.some((row) => row.branchId === branchId && row.enabled);
+  return !switches.some((row) => row.branchId === branchId && !row.enabled);
 }
 
 /**

@@ -2,8 +2,8 @@
 
 /**
  * The bot's switches on the chat screen, Admins only: the global one
- * (branchId null) and one per branch. A missing row is off, so the first
- * change of a switch creates its row.
+ * (branchId null) and one per branch. A missing row is on, so the first
+ * change of a switch (turning it off) creates its row.
  */
 import { verifyAdmin } from "@/lib/actions/shared";
 import { createAdminClient } from "@/lib/supabase/admin";
