@@ -2,10 +2,8 @@ import { Lock } from "lucide-react";
 import { COURSE_ACCESS_DENIED } from "@/features/course/lib/course-access-rule";
 import type { AskParent } from "@/features/course/lib/load-course";
 import type { Course } from "@/features/course/lib/types";
-import {
-  PurchaseRequestButton,
-  REQUEST_LABELS,
-} from "@/features/plans/components/PurchaseRequestButton";
+import { PurchaseRequestButton } from "@/features/plans/components/PurchaseRequestButton";
+import { REQUEST_LABELS } from "@/features/plans/lib/request-labels";
 import { CourseCover } from "./CourseCover";
 
 interface CourseLockedNoticeProps {

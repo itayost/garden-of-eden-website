@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Card, CardContent } from "@/components/ui/card";
+import { HomeCard, HomeCardHeading, SectionLabel } from "@/components/dashboard/home-card";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Salad } from "lucide-react";
 import type { PlayerGoalRow } from "@/types/database";
@@ -131,10 +131,10 @@ export default async function DashboardPage() {
   const firstName = firstNameOf(profile?.full_name ?? null);
 
   return (
-    <div className="space-y-6 md:space-y-8">
-      {/* Welcome Section — opens like a game's title screen, not a dashboard */}
-      <div data-tour="welcome">
-        <h1 className="font-display text-3xl text-forest sm:text-4xl">
+    <div className="space-y-3">
+      {/* Welcome Section */}
+      <div data-tour="welcome" className="pb-1">
+        <h1 className="text-[28px] font-extrabold leading-tight text-forest">
           היי, {firstName}!
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -142,7 +142,40 @@ export default async function DashboardPage() {
         </p>
       </div>
 
+      {/* Now: what needs doing today */}
       <TraineeNotices notices={notices} />
+      {/* Online intake: fills the nutrition form too, so it replaces that alert until sent */}
+      {intakeStatus && <IntakePromptCard status={intakeStatus} />}
+      {/* Nutrition Alert */}
+      {!hasCompletedNutrition && intakeStatus !== "not_sent" && (
+        <HomeCard tone="attention">
+          <HomeCardHeading
+            icon={Salad}
+            tone="attention"
+            title="טרם מילאתם שאלון תזונה"
+            subtitle="יש למלא את השאלון לפני האימון הראשון"
+          />
+          <Button asChild variant="brand" size="tap" className="self-start">
+            <Link href="/dashboard/forms/nutrition">
+              למילוי השאלון
+              <ArrowLeft className="size-4" aria-hidden="true" />
+            </Link>
+          </Button>
+        </HomeCard>
+      )}
+      {/* Today's training session (renders nothing when none was built) */}
+      <TodayWorkoutCard />
+      {inPerson && (
+        <Suspense fallback={null}>
+          <CheckinSection userId={userId} />
+        </Suspense>
+      )}
+
+      {/* My week */}
+      {canBook && <NextTrainingCard next={nextBooking} />}
+      {ownPlan ? <MyPlanCard planQueue={ownPlan} canAskParent={canAskParent} /> : canAskParent && <BuyPlanCard />}
+
+      {/* Me */}
       {inPerson && (
         <LevelCardBoundary>
           <Suspense fallback={<LevelCardSkeleton />}>
@@ -151,56 +184,53 @@ export default async function DashboardPage() {
         </LevelCardBoundary>
       )}
       <Suspense fallback={null}>
-        <ParentPhoneSection userId={userId} />
-      </Suspense>
-      <Suspense fallback={null}>
         <WeeklyReportSection userId={userId} canBook={canBook} onlineOnly={track === "online"} />
+      </Suspense>
+
+      {/* Short asks */}
+      <Suspense fallback={null}>
+        <ParentPhoneSection userId={userId} />
       </Suspense>
       <Suspense fallback={null}>
         <OpenSurveysSection userId={userId} firstName={firstName} />
       </Suspense>
-      {inPerson && (
-        <Suspense fallback={null}>
-          <CheckinSection userId={userId} />
-        </Suspense>
-      )}
-      {canBook && <NextTrainingCard next={nextBooking} />}
-      {ownPlan ? <MyPlanCard planQueue={ownPlan} canAskParent={canAskParent} /> : canAskParent && <BuyPlanCard />}
-
-      {/* Online intake: fills the nutrition form too, so it replaces that alert until sent */}
-      {intakeStatus && <IntakePromptCard status={intakeStatus} />}
-
-      {/* Nutrition Alert */}
-      {!hasCompletedNutrition && intakeStatus !== "not_sent" && (
-        <Card className="border-orange-500/50 bg-orange-500/5">
-          <CardContent className="flex flex-col sm:flex-row sm:items-center gap-4 py-4">
-            <div className="flex items-center gap-4 flex-1">
-              <div className="bg-orange-500 rounded-full p-2 shrink-0">
-                <Salad className="h-6 w-6 text-white" />
-              </div>
-              <div>
-                <p className="font-semibold">טרם מילאתם שאלון תזונה</p>
-                <p className="text-sm text-muted-foreground">
-                  יש למלא את השאלון לפני האימון הראשון
-                </p>
-              </div>
-            </div>
-            <Button asChild className="shrink-0 self-start sm:self-auto">
-              <Link href="/dashboard/forms/nutrition">
-                למילוי השאלון
-                <ArrowLeft className="mr-2 h-4 w-4" />
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-
       {/* Nutrition Meeting Banner (1 month after registration) */}
       <NutritionMeetingBanner userCreatedAt={profile?.created_at || ""} />
 
-      {/* Today's training session (renders nothing when none was built) */}
-      <TodayWorkoutCard />
+      {/* Progress */}
+      {/* Goals Section */}
+      {goalsWithProgress.length > 0 && (
+        <div className="space-y-3">
+          <SectionLabel>היעדים שלי</SectionLabel>
+          <GoalsList
+            goals={goalsWithProgress}
+            userId={userId}
+            variant="dashboard"
+          />
+        </div>
+      )}
+      {/* Progress zone */}
+      <div className="space-y-3">
+        <SectionLabel>ההתקדמות שלי</SectionLabel>
+        <AchievementsCard achievements={achievementsData || []} />
 
+        <div className="grid grid-cols-3 gap-3">
+          <HomeCard className="items-center gap-0.5 px-3 py-3 text-center">
+            <p className="font-display text-[28px] leading-none tabular-nums">{preWorkoutCount || 0}</p>
+            <p className="text-xs text-muted-foreground">שאלוני לפני</p>
+          </HomeCard>
+          <HomeCard className="items-center gap-0.5 px-3 py-3 text-center">
+            <p className="font-display text-[28px] leading-none tabular-nums">{postWorkoutCount || 0}</p>
+            <p className="text-xs text-muted-foreground">שאלוני אחרי</p>
+          </HomeCard>
+          <HomeCard className="items-center gap-0.5 px-3 py-3 text-center">
+            <p className="font-display text-[28px] leading-none tabular-nums">{videosWatched || 0}</p>
+            <p className="text-xs text-muted-foreground">סרטונים</p>
+          </HomeCard>
+        </div>
+      </div>
+
+      {/* Extras */}
       {/* Next Game */}
       <NextGameCard
         game={
@@ -209,7 +239,6 @@ export default async function DashboardPage() {
             : null
         }
       />
-
       {/* Trainee Clip */}
       {inPerson && (
         <ClipUploadCard
@@ -224,16 +253,12 @@ export default async function DashboardPage() {
           }
         />
       )}
-
       {/* Mental Session Recordings */}
       <MentalRecordingsCard />
-
       {/* Quick Actions — unified ActionTile grid */}
-      <div data-tour="quick-actions">
-        <p className="mb-3 text-[11px] font-bold tracking-widest text-muted-foreground">
-          פעולות מהירות
-        </p>
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div data-tour="quick-actions" className="space-y-3">
+        <SectionLabel>פעולות מהירות</SectionLabel>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {quickActions.map((action) => (
             <ActionTile
               key={action.href}
@@ -247,52 +272,6 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      {/* Progress zone — the kid's pride cards, finally on fire */}
-      <div>
-        <p className="mb-3 text-[11px] font-bold tracking-widest text-muted-foreground">
-          ההתקדמות שלי
-        </p>
-        <AchievementsCard achievements={achievementsData || []} />
-
-        <div className="mt-3 grid grid-cols-3 gap-3">
-          <Card className="rounded-2xl py-0">
-            <CardContent className="px-3 py-2.5 text-center">
-              <p className="text-xl font-extrabold text-forest tabular-nums">
-                {preWorkoutCount || 0}
-              </p>
-              <p className="text-[10px] text-muted-foreground">שאלוני לפני</p>
-            </CardContent>
-          </Card>
-          <Card className="rounded-2xl py-0">
-            <CardContent className="px-3 py-2.5 text-center">
-              <p className="text-xl font-extrabold text-forest tabular-nums">
-                {postWorkoutCount || 0}
-              </p>
-              <p className="text-[10px] text-muted-foreground">שאלוני אחרי</p>
-            </CardContent>
-          </Card>
-          <Card className="rounded-2xl py-0">
-            <CardContent className="px-3 py-2.5 text-center">
-              <p className="text-xl font-extrabold text-forest tabular-nums">
-                {videosWatched || 0}
-              </p>
-              <p className="text-[10px] text-muted-foreground">סרטונים</p>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-
-      {/* Goals Section */}
-      {goalsWithProgress.length > 0 && (
-        <div>
-          <h2 className="text-xl font-semibold mb-4">היעדים שלי</h2>
-          <GoalsList
-            goals={goalsWithProgress}
-            userId={userId}
-            variant="dashboard"
-          />
-        </div>
-      )}
 
       {/* Achievement Celebration (client-side toast) */}
       <AchievementCelebrationClient achievements={achievementsWithDisplay} />

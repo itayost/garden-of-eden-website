@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { BellRing, X } from "lucide-react";
 import { toast } from "sonner";
+import { CardIcon, HomeCard } from "@/components/dashboard/home-card";
 import { dismissNoticeAction, type TraineeNotice } from "../lib/notices";
 
 /** What changed for the Trainee without them doing it, until they close it. */
@@ -22,25 +23,21 @@ export function TraineeNotices({ notices }: { notices: TraineeNotice[] }) {
     });
 
   return (
-    <section aria-label="עדכונים" className="space-y-2">
+    <section aria-label="עדכונים" className="space-y-3">
       {open.map((notice) => (
-        <div
-          key={notice.id}
-          role="status"
-          className="flex items-start gap-3 rounded-2xl border border-warning/40 bg-warning/10 p-4 text-sm"
-        >
-          <BellRing className="mt-0.5 h-4 w-4 shrink-0 text-warning-emphasis" aria-hidden="true" />
-          <p className="flex-1 leading-relaxed">{notice.body}</p>
+        <HomeCard key={notice.id} role="status" tone="attention" className="flex-row items-start">
+          <CardIcon icon={BellRing} tone="attention" />
+          <p className="flex-1 self-center text-sm leading-relaxed">{notice.body}</p>
           <button
             type="button"
             onClick={() => dismiss(notice.id)}
             disabled={pending}
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-black/5 hover:text-foreground"
+            className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl text-attention-ink hover:bg-attention-chip"
             aria-label="סגירת ההודעה"
           >
-            <X className="h-4 w-4" />
+            <X className="size-4" />
           </button>
-        </div>
+        </HomeCard>
       ))}
     </section>
   );

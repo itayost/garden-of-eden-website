@@ -65,6 +65,15 @@
   --color-brand-lime-hover: #BDD85C;
   --color-ink: #1A1A1A;
   --color-paper: #F5F5F0;
+
+  /* Trainee area: icon chips and the two state tones on its cards */
+  --color-chip: #EDF0E6;
+  --color-attention: #FFF7E6;
+  --color-attention-border: #F1D59B;
+  --color-attention-chip: #FBE3B3;
+  --color-attention-ink: #8A4200;
+  --color-done: #E3F1D6;
+  --color-done-ink: #24581B;
 }
 
 :root {
@@ -115,6 +124,11 @@
   --sidebar-accent-foreground: oklch(15% 0.04 145);
   --sidebar-border: oklch(88% 0.02 145);
   --sidebar-ring: oklch(45% 0.15 145);
+}
+
+/* The trainee area sits on paper; its cards stay white (--card). */
+.trainee-area {
+  --background: #F5F5F0;
 }
 
 .dark {

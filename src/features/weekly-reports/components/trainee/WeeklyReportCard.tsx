@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FileText } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { HomeCard, HomeCardHeading } from "@/components/dashboard/home-card";
 import { cn } from "@/lib/utils";
 import { markReportReadAction } from "../../lib/actions/player";
 import type { PlayerReport } from "../../lib/queries/player";
@@ -53,40 +53,30 @@ export function WeeklyReportCard({ report }: { report: SentReport }) {
   }, [report.id, report.opened]);
 
   return (
-    <Card>
-      <CardContent className="space-y-5 py-5">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-forest/10 text-forest">
-            <FileText className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div className="text-sm">
-            <h2 className="font-bold">הדוח השבועי שלך</h2>
-            <p className="text-muted-foreground">{reportWeekLabel(report.weekStart)}</p>
-          </div>
-        </div>
+    <HomeCard className="gap-5">
+      <HomeCardHeading icon={FileText} title="הדוח השבועי שלך" subtitle={reportWeekLabel(report.weekStart)} />
 
-        <div>
-          <p
-            ref={textRef}
-            className={cn("whitespace-pre-line text-[15px] leading-7", !expanded && "line-clamp-4 sm:line-clamp-none")}
+      <div>
+        <p
+          ref={textRef}
+          className={cn("whitespace-pre-line text-[15px] leading-7", !expanded && "line-clamp-4 sm:line-clamp-none")}
+        >
+          {report.text}
+        </p>
+        {clamped && (
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            className="min-h-10 text-sm font-bold text-forest underline underline-offset-4 hover:text-forest/70 sm:hidden"
           >
-            {report.text}
-          </p>
-          {clamped && (
-            <button
-              type="button"
-              onClick={() => setExpanded(true)}
-              className="min-h-10 text-sm font-bold text-forest underline-offset-4 hover:underline sm:hidden"
-            >
-              קרא עוד
-            </button>
-          )}
-        </div>
+            קרא עוד
+          </button>
+        )}
+      </div>
 
-        <GoalProgressList goals={report.goals} title="היעדים שלך" />
-        <DrillList drills={report.drills} linkToBook />
-        {report.body && <BodyBlock body={report.body} />}
-      </CardContent>
-    </Card>
+      <GoalProgressList goals={report.goals} title="היעדים שלך" />
+      <DrillList drills={report.drills} linkToBook />
+      {report.body && <BodyBlock body={report.body} />}
+    </HomeCard>
   );
 }

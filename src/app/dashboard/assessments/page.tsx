@@ -8,10 +8,6 @@ export const metadata: Metadata = {
 };
 import { Calendar, Target, TrendingUp, Activity, BarChart3, GitCompare } from "lucide-react";
 import {
-  AssessmentPlayerPanel,
-  AssessmentPlayerStrip,
-} from "./AssessmentPlayerPanel";
-import {
   ASSESSMENT_LABELS_HE,
   DRIBBLING_TEST_KEYS,
   ASSESSMENT_UNITS,
@@ -20,8 +16,6 @@ import {
   BODY_STRUCTURE_OPTIONS,
   getAssessmentCompleteness,
 } from "@/types/assessment";
-import { getPlayerRatings } from "@/lib/utils/get-player-ratings";
-import { transformToRatingChartData } from "@/features/progress-charts/lib/transforms";
 import type { PlayerAssessment } from "@/types/assessment";
 import dynamic from "next/dynamic";
 
@@ -50,15 +44,6 @@ export default async function DashboardAssessmentsPage() {
 
   // Get age group
   const ageGroup = profile ? resolveAgeGroup(profile) : null;
-
-  // FIFA-style ratings: read latest snapshot + full history for the chart.
-  const hasAssessments = assessments && assessments.length > 0;
-  const calculatedRatings = hasAssessments
-    ? (await getPlayerRatings(supabase, userId)).ratings
-    : null;
-  const ratingHistory = hasAssessments
-    ? await transformToRatingChartData(supabase, userId)
-    : [];
 
   // Helper functions
   const formatValue = (key: string, value: number | null) => {
@@ -154,23 +139,20 @@ export default async function DashboardAssessmentsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl text-forest">המבדקים שלי</h1>
-        <div className="flex items-center gap-2 mt-1">
+        <h1 className="text-[28px] font-extrabold leading-tight text-forest">המבדקים שלי</h1>
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           {ageGroup && (
             <Badge variant="outline">{ageGroup.label}</Badge>
           )}
-          <span className="text-muted-foreground">
-            {assessments.length} מבדקים
-          </span>
+          <span>{assessments.length} מבדקים</span>
+          {latestAssessment && (
+            <span>
+              · מבדק אחרון{" "}
+              {new Date(latestAssessment.assessment_date).toLocaleDateString("he-IL")}
+            </span>
+          )}
         </div>
       </div>
-
-      {/* Phones keep the player identity — the side panel is desktop-only. */}
-      <AssessmentPlayerStrip
-        fullName={profile?.full_name ?? null}
-        ratings={calculatedRatings}
-        latestAssessment={latestAssessment ?? null}
-      />
 
       {/* Main Content with Tabs */}
       <Tabs defaultValue="progress" dir="rtl">
@@ -194,24 +176,7 @@ export default async function DashboardAssessmentsPage() {
 
         {/* Progress Charts Tab */}
         <TabsContent value="progress">
-          <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
-            <AssessmentPlayerPanel
-              fullName={profile?.full_name ?? null}
-              position={profile?.position ?? null}
-              avatarUrl={profile?.processed_avatar_url ?? profile?.avatar_url ?? null}
-              ratings={calculatedRatings}
-              latestAssessment={latestAssessment ?? null}
-              completeness={latestAssessment ? getAssessmentCompleteness(latestAssessment) : null}
-            />
-
-            {/* Right Column - Progress Charts */}
-            <div>
-              <AssessmentChartsWrapper
-                assessments={assessments}
-                ratingHistory={ratingHistory}
-              />
-            </div>
-          </div>
+          <AssessmentChartsWrapper assessments={assessments} />
         </TabsContent>
 
         {/* Comparison Tab */}
@@ -221,16 +186,7 @@ export default async function DashboardAssessmentsPage() {
 
         {/* History Tab */}
         <TabsContent value="history">
-          <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
-            <AssessmentPlayerPanel
-              fullName={profile?.full_name ?? null}
-              position={profile?.position ?? null}
-              avatarUrl={profile?.processed_avatar_url ?? profile?.avatar_url ?? null}
-              ratings={calculatedRatings}
-              latestAssessment={latestAssessment ?? null}
-              completeness={latestAssessment ? getAssessmentCompleteness(latestAssessment) : null}
-            />
-
+          <div>
             {/* Right Column - Assessment History */}
             <div className="space-y-4">
               {assessmentsForHistory.map((assessment) => {
