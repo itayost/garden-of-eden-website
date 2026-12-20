@@ -86,6 +86,10 @@ npm run test:run -- -t "test name pattern"    # By name
 
 Middleware (`src/middleware.ts`) refreshes Supabase sessions and gates routes. Server actions guard access via shared verify functions that return a discriminated union `{ error, user, profile }` — early-return on `error`, then use `user!` for TS narrowing.
 
+### Sign-in flow
+
+`/auth/login` (phone) and `/auth/verify` (code) are one animated stage, `AuthFlow` in `src/features/auth-flow/`, mounted by the shared `src/app/auth/(flow)/layout.tsx` so moving between the two addresses animates instead of loading a page (the pages render nothing; the step comes from the path through `stepForPath()`, back and forward move the stage). GSAP (`gsap`, `@gsap/react`, MotionPath, CustomEase) is imported only there; the timelines are in `lib/timelines.ts` (ported from Itay's handoff mockup, 2026-12-20) and tween one motion object that the pure `stageLayout()` (`lib/stage-geometry.ts`) turns into each frame's inline styles; only transform, opacity and clip-path move. The full logo opening plays once per browser session (`goe_auth_intro_seen`), reduced motion jumps every timeline to its end. After the code is accepted the paper fills the screen and, for a `/dashboard` target, sets the 30-second `goe_arrival` cookie before the full page load: the dashboard layout then renders `DashboardArrival`, whose server-drawn first frame matches the stage's last one (logo at the same spot, page parts hidden by CSS), and brings the top bar, menu and page sections in (GSAP loaded dynamically for that one visit; a CSS fallback shows the page after 4 seconds).
+
 ### Server Actions
 
 All actions use `"use server"` and live in `src/lib/actions/` or `src/features/<name>/lib/actions/`. Input validation uses Zod schemas from `src/lib/validations/`.

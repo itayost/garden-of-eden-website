@@ -21,6 +21,8 @@ import {
 import { getSignedInUser } from "@/lib/supabase/current-user";
 import { getSubject, redirectWithoutSubject } from "@/features/view-as/lib/subject";
 import { ViewAsShell } from "@/features/view-as/components/ViewAsShell";
+import { DashboardArrival } from "@/features/auth-flow/components/DashboardArrival";
+import { ARRIVAL_COOKIE } from "@/features/auth-flow/lib/flow";
 
 export default async function DashboardLayout({
   children,
@@ -107,6 +109,8 @@ export default async function DashboardLayout({
   const firstName = firstNameOf(profile?.full_name ?? null);
   const cookieStore = await cookies();
   const sidebarOpen = cookieStore.get("sidebar_state")?.value !== "false";
+  // Set by the sign-in stage for the page load right after the code is accepted.
+  const arriving = !viewAs && cookieStore.get(ARRIVAL_COOKIE)?.value === "1";
 
   return (
     // MotionConfig(reducedMotion="user") so the workout screen's springs and
@@ -127,6 +131,7 @@ export default async function DashboardLayout({
         </main>
         <DashboardBottomNav tier={tier} capabilities={capabilities} />
       </SidebarInset>
+      {arriving && <DashboardArrival />}
       {/* The tour and the survey popup write as they run: never in a view. */}
       {!viewAs && (
         <Suspense fallback={null}>
