@@ -142,34 +142,10 @@ export default async function DashboardPage() {
         </p>
       </div>
 
+      {/* Now: what needs doing today */}
       <TraineeNotices notices={notices} />
-      {inPerson && (
-        <LevelCardBoundary>
-          <Suspense fallback={<LevelCardSkeleton />}>
-            <LevelCardSection traineeId={userId} now={{ date: israelToday(), minutes: israelMinutesOfDay(new Date()) }} />
-          </Suspense>
-        </LevelCardBoundary>
-      )}
-      <Suspense fallback={null}>
-        <ParentPhoneSection userId={userId} />
-      </Suspense>
-      <Suspense fallback={null}>
-        <WeeklyReportSection userId={userId} canBook={canBook} onlineOnly={track === "online"} />
-      </Suspense>
-      <Suspense fallback={null}>
-        <OpenSurveysSection userId={userId} firstName={firstName} />
-      </Suspense>
-      {inPerson && (
-        <Suspense fallback={null}>
-          <CheckinSection userId={userId} />
-        </Suspense>
-      )}
-      {canBook && <NextTrainingCard next={nextBooking} />}
-      {ownPlan ? <MyPlanCard planQueue={ownPlan} canAskParent={canAskParent} /> : canAskParent && <BuyPlanCard />}
-
       {/* Online intake: fills the nutrition form too, so it replaces that alert until sent */}
       {intakeStatus && <IntakePromptCard status={intakeStatus} />}
-
       {/* Nutrition Alert */}
       {!hasCompletedNutrition && intakeStatus !== "not_sent" && (
         <HomeCard tone="attention">
@@ -187,57 +163,52 @@ export default async function DashboardPage() {
           </Button>
         </HomeCard>
       )}
+      {/* Today's training session (renders nothing when none was built) */}
+      <TodayWorkoutCard />
+      {inPerson && (
+        <Suspense fallback={null}>
+          <CheckinSection userId={userId} />
+        </Suspense>
+      )}
 
+      {/* My week */}
+      {canBook && <NextTrainingCard next={nextBooking} />}
+      {ownPlan ? <MyPlanCard planQueue={ownPlan} canAskParent={canAskParent} /> : canAskParent && <BuyPlanCard />}
+
+      {/* Me */}
+      {inPerson && (
+        <LevelCardBoundary>
+          <Suspense fallback={<LevelCardSkeleton />}>
+            <LevelCardSection traineeId={userId} now={{ date: israelToday(), minutes: israelMinutesOfDay(new Date()) }} />
+          </Suspense>
+        </LevelCardBoundary>
+      )}
+      <Suspense fallback={null}>
+        <WeeklyReportSection userId={userId} canBook={canBook} onlineOnly={track === "online"} />
+      </Suspense>
+
+      {/* Short asks */}
+      <Suspense fallback={null}>
+        <ParentPhoneSection userId={userId} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <OpenSurveysSection userId={userId} firstName={firstName} />
+      </Suspense>
       {/* Nutrition Meeting Banner (1 month after registration) */}
       <NutritionMeetingBanner userCreatedAt={profile?.created_at || ""} />
 
-      {/* Today's training session (renders nothing when none was built) */}
-      <TodayWorkoutCard />
-
-      {/* Next Game */}
-      <NextGameCard
-        game={
-          nextGame
-            ? { game_date: nextGame.game_date, opponent: nextGame.opponent }
-            : null
-        }
-      />
-
-      {/* Trainee Clip */}
-      {inPerson && (
-        <ClipUploadCard
-          clip={
-            ownClipWithUrl
-              ? {
-                  uploaded_at: ownClipWithUrl.clip.uploaded_at,
-                  mime_type: ownClipWithUrl.clip.mime_type,
-                  signedUrl: ownClipWithUrl.signedUrl,
-                }
-              : null
-          }
-        />
-      )}
-
-      {/* Mental Session Recordings */}
-      <MentalRecordingsCard />
-
-      {/* Quick Actions — unified ActionTile grid */}
-      <div data-tour="quick-actions" className="space-y-3">
-        <SectionLabel>פעולות מהירות</SectionLabel>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {quickActions.map((action) => (
-            <ActionTile
-              key={action.href}
-              href={action.href}
-              icon={action.icon}
-              title={action.title}
-              subtitle={action.description}
-              completed={action.completed}
-            />
-          ))}
+      {/* Progress */}
+      {/* Goals Section */}
+      {goalsWithProgress.length > 0 && (
+        <div className="space-y-3">
+          <SectionLabel>היעדים שלי</SectionLabel>
+          <GoalsList
+            goals={goalsWithProgress}
+            userId={userId}
+            variant="dashboard"
+          />
         </div>
-      </div>
-
+      )}
       {/* Progress zone */}
       <div className="space-y-3">
         <SectionLabel>ההתקדמות שלי</SectionLabel>
@@ -259,17 +230,48 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      {/* Goals Section */}
-      {goalsWithProgress.length > 0 && (
-        <div className="space-y-3">
-          <SectionLabel>היעדים שלי</SectionLabel>
-          <GoalsList
-            goals={goalsWithProgress}
-            userId={userId}
-            variant="dashboard"
-          />
-        </div>
+      {/* Extras */}
+      {/* Next Game */}
+      <NextGameCard
+        game={
+          nextGame
+            ? { game_date: nextGame.game_date, opponent: nextGame.opponent }
+            : null
+        }
+      />
+      {/* Trainee Clip */}
+      {inPerson && (
+        <ClipUploadCard
+          clip={
+            ownClipWithUrl
+              ? {
+                  uploaded_at: ownClipWithUrl.clip.uploaded_at,
+                  mime_type: ownClipWithUrl.clip.mime_type,
+                  signedUrl: ownClipWithUrl.signedUrl,
+                }
+              : null
+          }
+        />
       )}
+      {/* Mental Session Recordings */}
+      <MentalRecordingsCard />
+      {/* Quick Actions — unified ActionTile grid */}
+      <div data-tour="quick-actions" className="space-y-3">
+        <SectionLabel>פעולות מהירות</SectionLabel>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {quickActions.map((action) => (
+            <ActionTile
+              key={action.href}
+              href={action.href}
+              icon={action.icon}
+              title={action.title}
+              subtitle={action.description}
+              completed={action.completed}
+            />
+          ))}
+        </div>
+      </div>
+
 
       {/* Achievement Celebration (client-side toast) */}
       <AchievementCelebrationClient achievements={achievementsWithDisplay} />
