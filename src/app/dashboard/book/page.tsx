@@ -6,6 +6,7 @@ import { BookCover } from "@/features/development-book/components/trainee/BookCo
 import { CategoryNav } from "@/features/development-book/components/trainee/CategoryNav";
 import { ParameterAccordionCard } from "@/features/development-book/components/trainee/ParameterAccordionCard";
 import { MyContentToggle } from "@/features/development-book/components/trainee/MyContentToggle";
+import { HubTabs } from "@/components/dashboard/HubTabs";
 
 export const metadata: Metadata = {
   title: "ספר פיתוח שחקן | Garden of Eden",
@@ -28,6 +29,7 @@ export default async function BookPage({ searchParams }: BookPageProps) {
 
   return (
     <div className="space-y-0">
+      <HubTabs className="mb-4" />
       {/* Cover / hero */}
       <BookCover
         categories={categories}

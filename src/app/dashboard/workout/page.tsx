@@ -18,6 +18,7 @@ import { mayLogSession } from "@/lib/schedule/training-week";
 import { israelMinutesOfDay } from "@/lib/utils/israel-time";
 import { israelToday } from "@/lib/utils/tasks";
 import { isValidDateString, isValidUUID } from "@/lib/validations/common";
+import { HubTabs } from "@/components/dashboard/HubTabs";
 
 export const metadata: Metadata = {
   title: "האימון שלי | Garden of Eden",
@@ -116,18 +117,21 @@ export default async function WorkoutPage({ searchParams }: PageProps) {
     previousResult && "success" in previousResult ? previousResult.data : {};
 
   return (
-    <TodayWorkout
-      day={day}
-      lock={lock}
-      weekStrip={weekStrip}
-      sessions={sessions}
-      openId={openId}
-      loadError={loadError}
-      focusId={focusId}
-      equipmentId={equipmentId}
-      equipmentExercises={equipmentExercises}
-      previousLogs={previousLogs}
-      freeLogEquipment={freeLogEquipment}
-    />
+    <div className="space-y-4">
+      <HubTabs />
+      <TodayWorkout
+        day={day}
+        lock={lock}
+        weekStrip={weekStrip}
+        sessions={sessions}
+        openId={openId}
+        loadError={loadError}
+        focusId={focusId}
+        equipmentId={equipmentId}
+        equipmentExercises={equipmentExercises}
+        previousLogs={previousLogs}
+        freeLogEquipment={freeLogEquipment}
+      />
+    </div>
   );
 }

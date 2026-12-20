@@ -11,6 +11,7 @@ import { VideoCard } from "@/components/dashboard/VideoCard";
 import { Clock, Calendar, Dumbbell } from "lucide-react";
 import type { WorkoutVideo, VideoProgress } from "@/types/database";
 import { requireSubject } from "@/features/view-as/lib/subject";
+import { HubTabs } from "@/components/dashboard/HubTabs";
 
 const dayTopics = [
   { day: 1, topic: "גמישות תנועתיות", icon: "🤸" },
@@ -56,6 +57,7 @@ export default async function VideosPage() {
 
   return (
     <div className="space-y-6 md:space-y-8">
+      <HubTabs />
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold mb-2">סרטוני תרגילים לבית</h1>
         <p className="text-muted-foreground">

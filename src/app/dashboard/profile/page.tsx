@@ -7,7 +7,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { UserCog } from "lucide-react";
+import Link from "next/link";
+import { ChevronLeft, ShieldCheck, UserCog } from "lucide-react";
 import { ProfilePersonalForm } from "@/components/dashboard/profile/ProfilePersonalForm";
 import { requireSubject } from "@/features/view-as/lib/subject";
 
@@ -30,8 +31,8 @@ export default async function DashboardProfilePage() {
         </p>
       </div>
 
-      {/* The identity that feeds the player card, made visible: this is what
-          the avatar and position on the FIFA card come from. */}
+      {/* Who the trainee is: name, photo and the position the book's drills
+          and the coaches' goals are picked by. */}
       <div className="flex items-center gap-4 rounded-2xl bg-gradient-to-l from-forest to-forest-light px-4 py-4 text-cream">
         <Avatar className="h-16 w-16 border-2 border-gold/60">
           {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}
@@ -45,8 +46,8 @@ export default async function DashboardProfilePage() {
           </p>
           <p className="text-xs text-cream/70">
             {profile?.position
-              ? `עמדה: ${profile.position} · מזין את כרטיס השחקן שלך`
-              : "הפרטים כאן מזינים את כרטיס השחקן שלך"}
+              ? `עמדה: ${profile.position}`
+              : "עוד לא בחרתם עמדה מועדפת"}
           </p>
         </div>
       </div>
@@ -70,6 +71,21 @@ export default async function DashboardProfilePage() {
           />
         </CardContent>
       </Card>
+
+      {/* The security page had no way in from the trainee menu. */}
+      <Link
+        href="/dashboard/settings/security"
+        className="flex items-center gap-3 rounded-2xl border border-forest/10 bg-white px-4 py-3 transition-colors hover:bg-forest/5"
+      >
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-chip">
+          <ShieldCheck className="size-5 text-forest" aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-bold text-forest">אבטחה והתחברות</span>
+          <span className="block text-xs text-muted-foreground">אימות הכניסה לחשבון</span>
+        </span>
+        <ChevronLeft className="size-4 text-muted-foreground" aria-hidden="true" />
+      </Link>
     </div>
   );
 }
