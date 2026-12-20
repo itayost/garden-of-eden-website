@@ -31,8 +31,8 @@ export default async function DashboardProfilePage() {
         </p>
       </div>
 
-      {/* The identity that feeds the player card, made visible: this is what
-          the avatar and position on the FIFA card come from. */}
+      {/* Who the trainee is: name, photo and the position the book's drills
+          and the coaches' goals are picked by. */}
       <div className="flex items-center gap-4 rounded-2xl bg-gradient-to-l from-forest to-forest-light px-4 py-4 text-cream">
         <Avatar className="h-16 w-16 border-2 border-gold/60">
           {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}
@@ -46,8 +46,8 @@ export default async function DashboardProfilePage() {
           </p>
           <p className="text-xs text-cream/70">
             {profile?.position
-              ? `עמדה: ${profile.position} · מזין את כרטיס השחקן שלך`
-              : "הפרטים כאן מזינים את כרטיס השחקן שלך"}
+              ? `עמדה: ${profile.position}`
+              : "עוד לא בחרתם עמדה מועדפת"}
           </p>
         </div>
       </div>
