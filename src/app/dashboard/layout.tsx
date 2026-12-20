@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { DashboardBottomNav } from "@/components/dashboard/DashboardBottomNav";
+import { TraineeNavProvider } from "@/components/dashboard/trainee-nav-context";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DASHBOARD_PAGE_TITLES } from "@/lib/navigation/dashboard-nav";
 import { canBookForUser } from "@/features/booking/lib/can-book";
@@ -105,6 +106,7 @@ export default async function DashboardLayout({
     booking: canBook,
     courses: publishedCourse !== null,
     inPerson: isInPerson(track),
+    online: track === "online" || track === "hybrid",
   };
   const firstName = firstNameOf(profile?.full_name ?? null);
   const cookieStore = await cookies();
@@ -127,7 +129,7 @@ export default async function DashboardLayout({
           fallbackTitle="ראשי"
         />
         <main id="main-content" tabIndex={-1} className="outline-none container mx-auto px-4 pt-6 pb-20 md:pb-8">
-          {children}
+          <TraineeNavProvider value={{ tier, capabilities }}>{children}</TraineeNavProvider>
         </main>
         <DashboardBottomNav tier={tier} capabilities={capabilities} />
       </SidebarInset>

@@ -11,6 +11,8 @@ export interface BottomNavItem {
   icon: LucideIcon;
   /** If true, exact path match is required for active state */
   exact?: boolean;
+  /** Other paths (and their children) that light this item. */
+  activeOn?: string[];
 }
 
 interface BottomNavProps {
@@ -23,9 +25,10 @@ interface BottomNavProps {
 export function BottomNav({ items, trailing, className }: BottomNavProps) {
   const pathname = usePathname();
 
+  const isUnder = (href: string) => pathname === href || pathname.startsWith(href + "/");
   const isActive = (item: BottomNavItem) => {
     if (item.exact) return pathname === item.href;
-    return pathname === item.href || pathname.startsWith(item.href + "/");
+    return isUnder(item.href) || (item.activeOn ?? []).some(isUnder);
   };
 
   return (

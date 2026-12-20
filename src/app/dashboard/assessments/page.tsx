@@ -27,6 +27,7 @@ import { resolveAgeGroup } from "@/lib/age-group-override";
 import { requireSubject } from "@/features/view-as/lib/subject";
 import { isOnlineOnly } from "@/features/branches/lib/track";
 import { redirect } from "next/navigation";
+import { HubTabs } from "@/components/dashboard/HubTabs";
 
 export default async function DashboardAssessmentsPage() {
   const subject = await requireSubject("/dashboard/assessments");
@@ -72,6 +73,7 @@ export default async function DashboardAssessmentsPage() {
   if (!assessments || assessments.length === 0) {
     return (
       <div className="space-y-6">
+        <HubTabs />
         <div>
           <h1 className="text-2xl font-bold">המבדקים שלי</h1>
           <p className="text-muted-foreground">צפייה בהיסטוריית המבדקים שלך</p>
@@ -138,6 +140,7 @@ export default async function DashboardAssessmentsPage() {
 
   return (
     <div className="space-y-6">
+      <HubTabs />
       <div>
         <h1 className="text-[28px] font-extrabold leading-tight text-forest">המבדקים שלי</h1>
         <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">

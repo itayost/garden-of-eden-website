@@ -8,6 +8,7 @@ import { resolveAgeGroup } from "@/lib/age-group-override";
 import { requireSubject } from "@/features/view-as/lib/subject";
 import { isOnlineOnly } from "@/features/branches/lib/track";
 import { redirect } from "next/navigation";
+import { HubTabs } from "@/components/dashboard/HubTabs";
 
 const RankingsView = dynamic(
   () => import("@/features/rankings").then(m => ({ default: m.RankingsView }))
@@ -67,14 +68,17 @@ export default async function RankingsPage() {
   const initialData = await getRankingsData(initialAgeGroup, "sprint", initialBranch);
 
   return (
-    <RankingsView
-      initialData={initialData}
-      currentUserId={user.id}
-      isTrainee={isTrainee}
-      userAgeGroupId={userAgeGroupId}
-      userAgeGroupLabel={userAgeGroupLabel}
-      branchOptions={branchOptions}
-      showAllBranchesOption={!isTrainee}
-    />
+    <div className="space-y-4">
+      <HubTabs />
+      <RankingsView
+        initialData={initialData}
+        currentUserId={user.id}
+        isTrainee={isTrainee}
+        userAgeGroupId={userAgeGroupId}
+        userAgeGroupLabel={userAgeGroupLabel}
+        branchOptions={branchOptions}
+        showAllBranchesOption={!isTrainee}
+      />
+    </div>
   );
 }
