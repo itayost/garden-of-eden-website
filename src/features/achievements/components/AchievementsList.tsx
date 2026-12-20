@@ -2,6 +2,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Trophy } from "lucide-react";
+import { HomeCard, HomeCardHeading } from "@/components/dashboard/home-card";
 import { progressPercent } from "@/lib/utils/math";
 import type { AchievementsListProps } from "../types";
 import { AchievementBadge, LockedBadge } from "./AchievementBadge";
@@ -164,41 +165,25 @@ export function AchievementsCard({
 }) {
   const hasAchievements = achievements.length > 0;
 
-  // A pride card: gold gradient with a glow once
-  // the first badge lands; quiet dashed invitation before that.
+  // A light card like the rest of the home; the count is the one big number.
   return (
-    <Card
-      className={
-        hasAchievements
-          ? "h-full rounded-2xl border-0 bg-gradient-to-bl from-yellow-900 via-amber-600 to-gold py-0 text-white shadow-[0_0_18px_rgba(245,158,11,0.35)]"
-          : "h-full rounded-2xl border border-dashed bg-muted/30 py-0"
-      }
-    >
-      <CardContent className="flex h-full flex-col justify-between gap-2 px-4 py-3.5">
-        <p
-          className={
-            hasAchievements
-              ? "flex items-center gap-1 text-xs font-semibold text-amber-100"
-              : "flex items-center gap-1 text-xs font-semibold text-muted-foreground"
-          }
-        >
-          <Trophy className={hasAchievements ? "h-4 w-4 text-yellow-300" : "h-4 w-4"} />
-          הישגים
-        </p>
-        {hasAchievements ? (
-          <>
-            <p className="font-display text-4xl leading-none">
-              {achievements.length} <span className="text-2xl">🏆</span>
-            </p>
-            <p className="text-xs text-amber-100/90">תגים שהשגת</p>
-          </>
-        ) : (
-          <>
-            <p className="text-3xl font-extrabold text-muted-foreground">0</p>
-            <p className="text-xs text-muted-foreground">ההישג הראשון מחכה לך</p>
-          </>
-        )}
-      </CardContent>
-    </Card>
+    <HomeCard>
+      <HomeCardHeading
+        icon={Trophy}
+        title="הישגים"
+        subtitle={hasAchievements ? "תגים שהשגת" : "ההישג הראשון מחכה לך"}
+        end={
+          <p
+            className={
+              hasAchievements
+                ? "font-display text-[40px] leading-none tabular-nums"
+                : "font-display text-[40px] leading-none text-muted-foreground"
+            }
+          >
+            {achievements.length}
+          </p>
+        }
+      />
+    </HomeCard>
   );
 }

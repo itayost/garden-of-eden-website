@@ -21,6 +21,9 @@ const buttonVariants = cva(
         ghost:
           "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
         link: "text-primary underline-offset-4 hover:underline",
+        // Trainee area: lime for the one main action, white with a hairline for the rest.
+        brand: "bg-brand-lime font-bold text-forest hover:bg-brand-lime-hover",
+        soft: "border border-forest/15 bg-white font-bold text-forest hover:bg-forest/5",
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",
@@ -29,6 +32,7 @@ const buttonVariants = cva(
         icon: "size-9",
         "icon-sm": "size-8 pointer-coarse:after:-inset-1.5",
         "icon-lg": "size-10",
+        tap: "h-11 rounded-xl px-4 has-[>svg]:px-3.5",
       },
     },
     defaultVariants: {

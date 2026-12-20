@@ -38,29 +38,29 @@ export function GoalCard({ goal, compact = false }: GoalCardProps) {
   const StatusIcon = config.icon;
 
   if (compact) {
+    // The trainee home: state tones only (done green, under way forest, not started muted).
+    const achieved = goal.status === "achieved";
     return (
       <div
         className={cn(
-          "flex items-center justify-between rounded-lg border p-3",
-          config.bgColor,
-          config.borderColor
+          "flex items-center justify-between gap-3 rounded-xl p-3",
+          achieved ? "bg-done text-done-ink" : "bg-paper text-forest"
         )}
       >
-        <div className="flex items-center gap-2">
-          <StatusIcon className={cn("h-4 w-4", config.color)} />
-          <span className="text-sm font-medium">{goal.metric_label_he}</span>
+        <div className="flex min-w-0 items-center gap-2">
+          <StatusIcon
+            className={cn("size-4 shrink-0", goal.status === "not_started" && "text-muted-foreground")}
+            aria-hidden="true"
+          />
+          <span className="truncate text-sm font-bold">{goal.metric_label_he}</span>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="text-sm text-muted-foreground">
-            {goal.progress_text}
-          </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <div className={cn("text-sm", !achieved && "text-muted-foreground")}>{goal.progress_text}</div>
           {goal.status !== "not_started" && (
             <div
               className={cn(
-                "text-xs font-medium px-2 py-0.5 rounded-full",
-                goal.status === "achieved"
-                  ? "bg-green-100 text-green-700"
-                  : "bg-blue-100 text-blue-700"
+                "rounded-full px-2 py-0.5 text-xs font-bold tabular-nums",
+                achieved ? "bg-white/70" : "bg-chip"
               )}
             >
               {goal.progress_percentage}%

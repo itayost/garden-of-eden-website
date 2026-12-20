@@ -113,7 +113,7 @@ export default async function DashboardLayout({
     // celebration respect prefers-reduced-motion.
     <ViewAsShell viewAs={viewAs}>
     <MotionProvider>
-    <SidebarProvider defaultOpen={sidebarOpen}>
+    <SidebarProvider defaultOpen={sidebarOpen} className="trainee-area">
       <DashboardSidebar user={shownUser} profile={navProfile} tier={tier} capabilities={capabilities} />
       <SidebarInset>
         <AppTopBar

@@ -1,21 +1,9 @@
 "use client";
 
 import type { PlayerAssessment } from "@/types/assessment";
-import { AssessmentProgressCharts, type RatingDataPoint } from "@/features/progress-charts";
+import { AssessmentProgressCharts } from "@/features/progress-charts";
 
-interface AssessmentChartsWrapperProps {
-  assessments: PlayerAssessment[];
-  ratingHistory: RatingDataPoint[];
-}
-
-export function AssessmentChartsWrapper({
-  assessments,
-  ratingHistory,
-}: AssessmentChartsWrapperProps) {
-  return (
-    <AssessmentProgressCharts
-      assessments={assessments}
-      ratingHistory={ratingHistory}
-    />
-  );
+/** The trainee's metric charts; the card rating trend is staff-only. */
+export function AssessmentChartsWrapper({ assessments }: { assessments: PlayerAssessment[] }) {
+  return <AssessmentProgressCharts assessments={assessments} />;
 }

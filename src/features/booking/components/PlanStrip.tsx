@@ -2,7 +2,8 @@ import { CalendarClock, Ticket } from "lucide-react";
 import { shortDate } from "@/lib/utils/iso-date";
 import { BOOKING_BLOCK_LABELS_HE } from "@/lib/schedule/booking-rules";
 import { PlanStatusBadge } from "@/features/plans/components/PlanStatusBadge";
-import { PurchaseRequestButton, REQUEST_LABELS } from "@/features/plans/components/PurchaseRequestButton";
+import { PurchaseRequestButton } from "@/features/plans/components/PurchaseRequestButton";
+import { REQUEST_LABELS } from "@/features/plans/lib/request-labels";
 import type { TraineeScheduleView } from "../lib/actions/schedule";
 
 /** The plan at the top of the schedule: what is left, and the way out when it blocks. */
