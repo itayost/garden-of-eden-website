@@ -31,6 +31,7 @@ export function BottomNav({ items, trailing, className }: BottomNavProps) {
   return (
     <nav
       aria-label="ניווט תחתון"
+      data-bottom-nav=""
       className={cn(
         "fixed bottom-0 left-0 right-0 z-50 md:hidden",
         "bg-background/80 backdrop-blur-lg border-t",

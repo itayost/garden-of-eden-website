@@ -95,6 +95,7 @@ export function AppTopBar({
 
   return (
     <header
+      data-app-top-bar=""
       className={cn(
         "sticky top-0 z-40 flex h-14 items-center border-b border-border bg-background px-4",
         isBrand ? "gap-3" : "gap-2",
