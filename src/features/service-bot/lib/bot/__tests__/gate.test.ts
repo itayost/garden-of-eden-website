@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { botSilence, switchRows, testPhonesFrom, type GateInput } from "../gate";
+import { botSilence, heldForStaff, switchRows, testPhonesFrom, type GateInput } from "../gate";
 
 const BRANCH_A = "11111111-1111-4111-8111-111111111111";
 const BRANCH_B = "22222222-2222-4222-8222-222222222222";
@@ -85,5 +85,36 @@ describe("switchRows", () => {
       { branchId: BRANCH_A, label: "חיפה", enabled: false },
       { branchId: BRANCH_B, label: "קריית אתא", enabled: true },
     ]);
+  });
+});
+
+describe("heldForStaff", () => {
+  const NOW = new Date("2026-12-20T17:46:00Z");
+  const hoursAgo = (hours: number) => new Date(NOW.getTime() - hours * 60 * 60 * 1000).toISOString();
+
+  it("keeps a conversation staff wrote in today with staff, even after it was marked handled", () => {
+    // 20.12: the bot handed off at 11:12, staff wrote at 11:14, a photo came at 19:46.
+    expect(heldForStaff({ lastStaffMessageAt: hoursAgo(8.5), lastHandoffAt: hoursAgo(8.5), now: NOW })).toBe(true);
+  });
+
+  it("keeps a conversation the bot handed off today with staff, even with no staff message", () => {
+    expect(heldForStaff({ lastStaffMessageAt: null, lastHandoffAt: hoursAgo(3), now: NOW })).toBe(true);
+  });
+
+  it("gives the conversation back to the bot a day after staff last took part", () => {
+    expect(heldForStaff({ lastStaffMessageAt: hoursAgo(25), lastHandoffAt: hoursAgo(26), now: NOW })).toBe(false);
+  });
+
+  it("holds while either one is within the day", () => {
+    expect(heldForStaff({ lastStaffMessageAt: hoursAgo(2), lastHandoffAt: hoursAgo(30), now: NOW })).toBe(true);
+    expect(heldForStaff({ lastStaffMessageAt: hoursAgo(30), lastHandoffAt: hoursAgo(23.9), now: NOW })).toBe(true);
+  });
+
+  it("leaves a conversation staff never took part in to the bot", () => {
+    expect(heldForStaff({ lastStaffMessageAt: null, lastHandoffAt: null, now: NOW })).toBe(false);
+  });
+
+  it("never holds on a time it cannot read", () => {
+    expect(heldForStaff({ lastStaffMessageAt: "not a time", lastHandoffAt: null, now: NOW })).toBe(false);
   });
 });

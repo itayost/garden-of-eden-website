@@ -7,6 +7,11 @@
  * turns it off), and, while WHATSAPP_BOT_TEST_PHONES is set,
  * for every number not on that list. A silent bot leaves the customer's
  * message waiting for staff, as the database already marks it.
+ *
+ * It also stays silent for a day after staff took part in the conversation
+ * (heldForStaff), whether or not they marked it handled: a customer who
+ * answers staff, or sends the photo staff asked for, keeps talking to staff,
+ * and the bot never sends its handoff text a second time.
  */
 import { normalizeLeadPhone } from "@/lib/validations/leads";
 import type { ConversationMode } from "../inbox-rules";
@@ -70,4 +75,27 @@ export function botSilence(input: GateInput): BotSilence | null {
   if (!switchable.every((branchId) => switchOn(input.switches, branchId))) return "switched_off";
   if (input.testPhones && !input.testPhones.has(input.phone)) return "not_test_phone";
   return null;
+}
+
+/**
+ * How long a conversation stays with staff after their last message there or
+ * the bot's last handoff, "טופל" or not: the same day the bot reads back.
+ */
+export const STAFF_HOLD_HOURS = 24;
+
+export interface StaffHoldInput {
+  /** The newest staff message in the conversation, null with none. */
+  readonly lastStaffMessageAt: string | null;
+  /** The newest handoff the bot opened in it, null with none. */
+  readonly lastHandoffAt: string | null;
+  readonly now: Date;
+}
+
+/** Whether staff took part in the conversation within STAFF_HOLD_HOURS, so the bot stays silent. */
+export function heldForStaff(input: StaffHoldInput): boolean {
+  const since = input.now.getTime() - STAFF_HOLD_HOURS * 60 * 60 * 1000;
+  return [input.lastStaffMessageAt, input.lastHandoffAt].some((at) => {
+    const time = at === null ? Number.NaN : Date.parse(at);
+    return Number.isFinite(time) && time > since;
+  });
 }
