@@ -9,10 +9,10 @@ const AGE_GROUP_LABELS: Record<AgeGroup, string> = {
 };
 
 const AGE_GROUP_COLORS: Record<AgeGroup, string> = {
-  "U10-12": "bg-sky-400 text-black",
-  "U13-14": "bg-primary text-primary-foreground",
-  "U15-16": "bg-yellow-400 text-black",
-  "U17+": "bg-purple-400 text-black",
+  "U10-12": "bg-chip text-forest",
+  "U13-14": "bg-chip text-forest",
+  "U15-16": "bg-chip text-forest",
+  "U17+": "bg-chip text-forest",
 };
 
 interface AgeTableProps {
@@ -31,10 +31,10 @@ export function AgeTable({ rows, traineeAgeGroup, ageMetricLabel }: AgeTableProp
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
+    <div className="overflow-x-auto rounded-2xl border border-forest/10 bg-card">
       <table className="w-full text-sm border-collapse">
         <thead>
-          <tr className="bg-primary/8 text-primary text-xs">
+          <tr className="bg-chip text-forest text-xs">
             <th className="px-3 py-2 text-start font-bold tracking-wide">גיל</th>
             <th className="px-3 py-2 text-start font-bold tracking-wide">
               {ageMetricLabel ?? "מה נדרש"}
@@ -52,7 +52,7 @@ export function AgeTable({ rows, traineeAgeGroup, ageMetricLabel }: AgeTableProp
                 className={cn(
                   "border-t border-border transition-colors",
                   isHighlighted
-                    ? "bg-primary/10 font-semibold"
+                    ? "bg-chip font-semibold"
                     : "hover:bg-muted/40"
                 )}
                 aria-current={isHighlighted ? "true" : undefined}

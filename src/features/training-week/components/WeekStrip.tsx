@@ -58,15 +58,15 @@ export function WeekStrip({ selected, today, sessions, context, hrefFor }: WeekS
                 aria-current={day.date === selected ? "date" : undefined}
                 aria-label={`${WEEK_DAYS_HE[i]} ${shortDate(day.date)}${day.built > 0 ? `, ${day.built} אימונים` : ""}${team ? `, קבוצה: ${team}` : ""}`}
                 className={cn(
-                  "flex min-h-20 flex-col items-center gap-0.5 rounded-xl border px-0.5 py-1.5 text-center transition-colors hover:bg-muted/60",
-                  day.date === selected && "border-forest bg-forest/5 ring-2 ring-forest/30",
+                  "flex min-h-20 flex-col items-center gap-0.5 rounded-xl border border-forest/10 bg-card px-0.5 py-1.5 text-center text-forest transition-colors hover:bg-forest/5",
+                  day.date === selected && "border-forest bg-chip ring-2 ring-forest/20",
                   day.date === today && "font-bold",
                 )}
               >
                 <span className="text-xs text-muted-foreground">{WEEKDAY_LETTERS[i]}</span>
                 <span className="text-sm tabular-nums">{shortDate(day.date)}</span>
                 {done ? (
-                  <Check className="h-4 w-4 text-grass" strokeWidth={3} aria-hidden="true" />
+                  <Check className="h-4 w-4 text-done-ink" strokeWidth={3} aria-hidden="true" />
                 ) : day.built > 0 ? (
                   <span className="mt-1 h-2 w-2 rounded-full bg-forest" aria-hidden="true" />
                 ) : (

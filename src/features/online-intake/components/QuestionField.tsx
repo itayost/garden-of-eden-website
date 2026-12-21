@@ -18,7 +18,7 @@ interface QuestionFieldProps {
 
 const CHIP = "inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors";
 const chipState = (on: boolean) =>
-  on ? "border-forest bg-forest text-gold-light" : "border-input bg-background hover:bg-muted";
+  on ? "border-forest bg-forest text-brand-lime" : "border-input bg-background hover:bg-muted";
 
 /** A tappable option chip; radio for single choices, checkbox for many. */
 export function Chip({

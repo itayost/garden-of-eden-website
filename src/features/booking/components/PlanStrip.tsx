@@ -10,7 +10,7 @@ import type { TraineeScheduleView } from "../lib/actions/schedule";
 export function PlanStrip({ plan, block, canAskParent }: Pick<TraineeScheduleView, "plan" | "block" | "canAskParent">) {
   if (!plan) {
     return (
-      <div className="rounded-2xl border border-dashed p-4 text-sm">
+      <div className="rounded-2xl border border-dashed border-forest/15 p-4 text-sm text-forest">
         <p className="font-medium">{BOOKING_BLOCK_LABELS_HE.no_plan}</p>
         {canAskParent && (
           <div className="mt-3">
@@ -21,7 +21,7 @@ export function PlanStrip({ plan, block, canAskParent }: Pick<TraineeScheduleVie
     );
   }
   return (
-    <div className="space-y-2 rounded-2xl border bg-white p-4 text-sm">
+    <div className="space-y-2 rounded-2xl border border-forest/10 bg-card p-4 text-sm text-forest">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-bold">{plan.name}</span>
         <PlanStatusBadge status={plan.status} />

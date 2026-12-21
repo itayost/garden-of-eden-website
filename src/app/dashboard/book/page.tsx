@@ -40,8 +40,8 @@ export default async function BookPage({ searchParams }: BookPageProps) {
       />
 
       {/* Top controls */}
-      <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
-        <h2 className="text-lg font-bold">תכנים</h2>
+      <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
+        <h2 className="text-[13px] font-bold text-muted-foreground">תכנים</h2>
         <Suspense fallback={null}>
           <MyContentToggle showAll={showAll} />
         </Suspense>
@@ -52,7 +52,7 @@ export default async function BookPage({ searchParams }: BookPageProps) {
 
       {/* Empty state */}
       {!hasContent && (
-        <div className="rounded-xl border border-dashed border-border bg-card/50 py-16 text-center">
+        <div className="rounded-2xl border border-dashed border-forest/15 py-16 text-center">
           <p className="text-muted-foreground text-sm">
             {showAll
               ? "אין פרמטרים בספר עדיין"
@@ -62,20 +62,20 @@ export default async function BookPage({ searchParams }: BookPageProps) {
       )}
 
       {/* Categories + parameters */}
-      <div className="space-y-10">
+      <div className="space-y-8">
         {categories.map((category) => (
           <section key={category.id} id={`cat-${category.slug}`}>
             {/* Category divider */}
-            <div className="flex items-center gap-3 border-b border-primary/15 pb-3 mb-5">
+            <div className="flex items-center gap-3 border-b border-forest/10 pb-3 mb-4 text-forest">
               {category.icon && (
                 <span className="text-2xl" aria-hidden="true">
                   {category.icon}
                 </span>
               )}
-              <h3 className="text-xl font-extrabold tracking-tight">
+              <h3 className="text-lg font-extrabold">
                 {category.nameHe}
               </h3>
-              <span className="text-xs text-muted-foreground tracking-widest ms-auto">
+              <span className="text-xs text-muted-foreground ms-auto">
                 {category.parameters.length} פרמטרים
               </span>
             </div>

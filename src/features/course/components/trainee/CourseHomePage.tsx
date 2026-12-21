@@ -49,10 +49,10 @@ export async function CourseHomePage({ slug, basePath }: CourseHomePageProps) {
       {chapters.length === 0 ? (
         <CourseNotice message="עוד לא פורסמו שיעורים בקורס." />
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-3">
           {resume && <ResumeCard point={resume} basePath={basePath} />}
 
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-border p-4">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-forest/10 bg-card p-4 text-forest">
             <div>
               <p className="font-bold">ההתקדמות שלך</p>
               <p className="text-xs text-muted-foreground tabular-nums">
@@ -63,7 +63,7 @@ export async function CourseHomePage({ slug, basePath }: CourseHomePageProps) {
           </div>
 
           <section aria-labelledby="chapters-heading" className="space-y-3">
-            <h2 id="chapters-heading" className="text-lg font-bold">
+            <h2 id="chapters-heading" className="pt-2 text-[13px] font-bold text-muted-foreground">
               פרקים
             </h2>
             <ChapterList chapters={chapters} progress={progress} basePath={basePath} />

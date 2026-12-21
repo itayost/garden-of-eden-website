@@ -24,7 +24,7 @@ export function CourseLockedNotice({ course, askParent }: CourseLockedNoticeProp
       coverUrl={course.coverUrl}
     >
       <p className="flex items-center gap-2 text-sm font-medium">
-        <Lock className="size-4 shrink-0 text-primary" aria-hidden="true" />
+        <Lock className="size-4 shrink-0" aria-hidden="true" />
         {COURSE_ACCESS_DENIED}
       </p>
       {askParent && (

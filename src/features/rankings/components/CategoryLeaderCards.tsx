@@ -1,7 +1,6 @@
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Crown, Zap, ArrowUp, Shuffle, Move, Target, Footprints } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ASSESSMENT_LABELS_HE, ASSESSMENT_UNITS } from "@/types/assessment";
@@ -21,15 +20,6 @@ const CATEGORY_ICONS: Record<RankingCategory, typeof Zap> = {
   flexibility: Move,
   power: Target,
   dribbling: Footprints,
-};
-
-const CATEGORY_COLORS: Record<RankingCategory, string> = {
-  sprint: "from-yellow-500/20 to-orange-500/20",
-  jump: "from-blue-500/20 to-cyan-500/20",
-  agility: "from-purple-500/20 to-pink-500/20",
-  flexibility: "from-green-500/20 to-emerald-500/20",
-  power: "from-red-500/20 to-rose-500/20",
-  dribbling: "from-amber-500/20 to-lime-500/20",
 };
 
 export function CategoryLeaderCards({
@@ -54,29 +44,35 @@ export function CategoryLeaderCards({
           >
             <Card
               className={cn(
-                "h-full cursor-pointer transition-all hover:shadow-md",
-                isSelected && "ring-2 ring-primary"
+                "h-full cursor-pointer gap-0 py-0 text-forest transition-colors hover:bg-forest/5",
+                isSelected && "border-forest ring-2 ring-forest/20"
               )}
             >
-              <CardHeader className={cn("p-3 sm:p-6 pb-2 bg-gradient-to-br rounded-t-lg", CATEGORY_COLORS[leader.category])}>
+              <CardHeader className="gap-1 p-3 pb-2 sm:p-4 sm:pb-2">
                 <div className="flex items-center justify-between">
-                  <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "flex size-8 items-center justify-center rounded-lg",
+                      isSelected ? "bg-forest text-brand-lime" : "bg-chip text-forest",
+                    )}
+                  >
+                    <Icon className="size-4" />
+                  </span>
                   {isSelected && (
-                    <Badge variant="secondary" className="text-xs">
-                      נבחר
-                    </Badge>
+                    <span className="rounded-full bg-chip px-2 py-0.5 text-xs font-bold">נבחר</span>
                   )}
                 </div>
-                <CardTitle className="text-sm">{config.labelHe}</CardTitle>
+                <CardTitle className="text-sm font-bold">{config.labelHe}</CardTitle>
                 <p className="text-[10px] leading-tight text-muted-foreground">
                   {ASSESSMENT_LABELS_HE[config.primaryMetric] ?? config.labelHe}
                 </p>
               </CardHeader>
-              <CardContent className="px-3 pt-2 sm:px-6 sm:pt-3">
+              <CardContent className="px-3 pb-3 pt-1 sm:px-4 sm:pb-4">
                 {leader.leader ? (
                   <div className="space-y-2">
                     <div className="flex items-center gap-2">
-                      <Crown className="h-4 w-4 text-yellow-500" />
+                      <Crown className="h-4 w-4 text-gold" />
                       <span className="font-medium text-sm truncate">
                         {leader.leader.userName}
                       </span>

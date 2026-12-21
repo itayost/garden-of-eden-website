@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { CalendarCheck, Clock, Loader2, MapPin, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SectionLabel } from "@/components/dashboard/home-card";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SheetDialogContent } from "@/components/ui/sheet-dialog";
 import { cn } from "@/lib/utils";
@@ -86,17 +87,17 @@ export function ScheduleClient({ view }: { view: TraineeScheduleView }) {
     });
 
   return (
-    <div className="space-y-6">
-      <section className="space-y-2">
-        <h2 className="text-lg font-bold">האימונים שלי</h2>
+    <div className="space-y-3">
+      <section className="space-y-3">
+        <SectionLabel>האימונים שלי</SectionLabel>
         {view.bookings.length === 0 ? (
-          <p className="rounded-2xl border border-dashed p-4 text-sm text-muted-foreground">
+          <p className="rounded-2xl border border-dashed border-forest/15 p-4 text-sm text-muted-foreground">
             עדיין לא נרשמת לאימון. בחרו יום למטה.
           </p>
         ) : (
           <ul className="space-y-2">
             {view.bookings.map((b) => (
-              <li key={b.slotId} className="flex items-center justify-between gap-3 rounded-2xl border bg-white p-3">
+              <li key={b.slotId} className="flex items-center justify-between gap-3 rounded-2xl border border-forest/10 bg-card p-3 text-forest">
                 <div className="min-w-0 text-sm">
                   <div className="font-bold">
                     {hebrewWeekday(b.date)} {shortDate(b.date)} · {b.time}
@@ -108,7 +109,7 @@ export function ScheduleClient({ view }: { view: TraineeScheduleView }) {
                   )}
                 </div>
                 {!b.byStaff && b.cancelState !== "closed" && (
-                  <Button variant="outline" size="sm" onClick={() => setToCancel(b)} disabled={pending}>
+                  <Button variant="soft" size="sm" onClick={() => setToCancel(b)} disabled={pending}>
                     ביטול
                   </Button>
                 )}
@@ -119,7 +120,7 @@ export function ScheduleClient({ view }: { view: TraineeScheduleView }) {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-bold">הרשמה לאימון</h2>
+        <SectionLabel>הרשמה לאימון</SectionLabel>
         <div ref={stripRef} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" aria-label="ימים">
           {view.days.map((d) => {
             const open = !d.dayBlock && d.slots.some((s) => !s.closed && s.seatsTaken < s.maxTrainees);
@@ -134,13 +135,13 @@ export function ScheduleClient({ view }: { view: TraineeScheduleView }) {
                 onClick={() => setSelectedDate(d.date)}
                 className={cn(
                   "flex w-14 shrink-0 flex-col items-center rounded-xl border py-2 text-sm transition-colors",
-                  selected ? "border-forest bg-forest text-cream" : "border-border bg-white",
+                  selected ? "border-forest bg-forest text-brand-lime" : "border-forest/10 bg-card text-forest",
                   d.slots.length === 0 && !selected && "opacity-50",
                 )}
               >
                 <span className="text-xs">{weekdayShort(d.date)}</span>
                 <span className="font-bold">{d.date.slice(8)}</span>
-                <span className={cn("mt-1 h-1.5 w-1.5 rounded-full", open ? (selected ? "bg-cream" : "bg-forest") : "bg-transparent")} />
+                <span className={cn("mt-1 h-1.5 w-1.5 rounded-full", open ? (selected ? "bg-brand-lime" : "bg-forest") : "bg-transparent")} />
               </button>
             );
           })}
@@ -151,14 +152,14 @@ export function ScheduleClient({ view }: { view: TraineeScheduleView }) {
             {hebrewWeekday(day.date)} {shortDate(day.date)}
           </div>
           {day.slots.length === 0 ? (
-            <p className="rounded-2xl border border-dashed p-4 text-sm text-muted-foreground">אין אימונים ביום הזה.</p>
+            <p className="rounded-2xl border border-dashed border-forest/15 p-4 text-sm text-muted-foreground">אין אימונים ביום הזה.</p>
           ) : (
             day.slots.map((slot) => {
               const full = slot.seatsTaken >= slot.maxTrainees;
               const left = slot.maxTrainees - slot.seatsTaken;
               const disabled = slot.booked || slot.closed || full || dayBlock !== null;
               return (
-                <div key={slot.id} className="flex items-center justify-between gap-3 rounded-2xl border bg-white p-3">
+                <div key={slot.id} className="flex items-center justify-between gap-3 rounded-2xl border border-forest/10 bg-card p-3 text-forest">
                   <div className="min-w-0 text-sm">
                     <div className="flex items-center gap-2 font-bold">
                       <Clock className="h-4 w-4 text-muted-foreground" />
@@ -179,12 +180,12 @@ export function ScheduleClient({ view }: { view: TraineeScheduleView }) {
                     </div>
                   </div>
                   {slot.booked ? (
-                    <span className="flex items-center gap-1 rounded-full bg-forest/10 px-3 py-1 text-xs font-medium text-forest">
+                    <span className="flex items-center gap-1 rounded-full bg-done px-3 py-1 text-xs font-bold text-done-ink">
                       <CalendarCheck className="h-3.5 w-3.5" />
                       רשום
                     </span>
                   ) : (
-                    <Button size="sm" onClick={() => setToBook(slot)} disabled={disabled || pending}>
+                    <Button variant="brand" size="sm" onClick={() => setToBook(slot)} disabled={disabled || pending}>
                       {slot.closed ? "נסגר" : full ? "מלא" : "הרשמה"}
                     </Button>
                   )}
@@ -211,7 +212,7 @@ export function ScheduleClient({ view }: { view: TraineeScheduleView }) {
               <p className="rounded-xl bg-muted/40 p-3 text-sm">{costLine(view, toBook.date)}</p>
             )}
             <p className="text-xs text-muted-foreground">אפשר לבטל עד 3 שעות לפני האימון. ביטול מאוחר יותר נחשב כאימון שנוצל.</p>
-            <Button className="h-12 w-full rounded-full text-base" onClick={() => toBook && book(toBook)} disabled={pending}>
+            <Button variant="brand" size="tap" className="h-12 w-full text-base" onClick={() => toBook && book(toBook)} disabled={pending}>
               {pending ? <Loader2 className="h-4 w-4 me-2 animate-spin" /> : null}
               אישור הרשמה
             </Button>
@@ -234,8 +235,9 @@ export function ScheduleClient({ view }: { view: TraineeScheduleView }) {
               </p>
             )}
             <Button
-              variant={toCancel?.cancelState === "late" ? "destructive" : "default"}
-              className="h-12 w-full rounded-full text-base"
+              variant={toCancel?.cancelState === "late" ? "destructive" : "brand"}
+              size="tap"
+              className="h-12 w-full text-base"
               onClick={() => toCancel && cancel(toCancel)}
               disabled={pending}
             >

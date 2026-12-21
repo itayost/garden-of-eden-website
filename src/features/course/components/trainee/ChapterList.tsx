@@ -42,8 +42,8 @@ export function ChapterList({ chapters, progress, basePath }: ChapterListProps) 
               className={cn(
                 "grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold tabular-nums",
                 complete
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-muted text-muted-foreground"
+                  ? "bg-done text-done-ink"
+                  : "bg-chip text-forest"
               )}
               aria-hidden="true"
             >
@@ -78,10 +78,10 @@ export function ChapterList({ chapters, progress, basePath }: ChapterListProps) 
         );
 
         const className = cn(
-          "flex w-full items-center gap-3 rounded-xl border border-border p-3 text-start",
+          "flex w-full items-center gap-3 rounded-2xl border border-forest/10 bg-card p-3 text-start text-forest",
           disabled
             ? "opacity-60"
-            : "transition-colors hover:border-primary/40 hover:bg-muted/50"
+            : "transition-colors hover:border-forest/25"
         );
 
         return (

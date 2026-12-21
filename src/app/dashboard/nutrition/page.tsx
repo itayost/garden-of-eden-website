@@ -1,4 +1,5 @@
 import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/dashboard/home-card";
 import { Utensils } from "lucide-react";
 import {
   SleepChart,
@@ -30,13 +31,8 @@ export default async function NutritionPage() {
     measurements.length === 0;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-3xl text-forest">תזונה</h1>
-        <p className="text-muted-foreground">
-          מעקב אחר שינה, תוכנית תזונה והמלצות אישיות
-        </p>
-      </div>
+    <div className="space-y-3">
+      <PageHeader title="תזונה" subtitle="מעקב אחר שינה, תוכנית תזונה והמלצות אישיות" />
 
       {allEmpty ? (
         <EmptyState

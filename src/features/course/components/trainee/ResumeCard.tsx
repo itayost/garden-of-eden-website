@@ -22,15 +22,15 @@ export function ResumeCard({ point, basePath }: ResumeCardProps) {
   return (
     <Link
       href={`${basePath}/${chapter.slug}/${lesson.slug}`}
-      className="block rounded-xl border border-primary/40 bg-primary/5 p-4 transition-colors hover:bg-primary/10"
+      className="block rounded-2xl border border-forest/10 bg-card p-4 text-forest transition-colors hover:border-forest/25"
     >
-      <p className="text-[11px] font-bold uppercase tracking-widest text-primary">
+      <p className="text-[13px] font-bold text-muted-foreground">
         {started ? "המשך מאיפה שהפסקת" : "מתחילים כאן"}
       </p>
 
       <div className="mt-2 flex items-center gap-3">
         <span
-          className="grid h-11 w-16 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-forest to-forest-light text-primary"
+          className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-lime text-forest"
           aria-hidden="true"
         >
           <Play className="h-4 w-4 fill-current" />

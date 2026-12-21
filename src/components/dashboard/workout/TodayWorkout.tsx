@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardIcon, PageHeader } from "@/components/dashboard/home-card";
 import { cn } from "@/lib/utils";
 import { completeMySessionAction } from "@/lib/actions/trainee-workout";
 import type { PreviousLogMap } from "@/lib/actions/trainee-workout";
@@ -272,20 +273,20 @@ export function TodayWorkout({
   return (
     // pb-24 clears the sticky CTA on mobile; desktop keeps the button in flow.
     <div className={cn("space-y-4", session && !isCompleted && canLog && "pb-24 md:pb-0")}>
-      <div>
-        <h1 className="font-display text-3xl text-forest">האימון שלי</h1>
-        <p className="text-sm text-muted-foreground">
-          {session
+      <PageHeader
+        title="האימון שלי"
+        subtitle={
+          session
             ? `${hebrewWeekday(session.session_date)} · ${session.built_by_name}`
-            : hebrewWeekday(day)}
-        </p>
-      </div>
+            : hebrewWeekday(day)
+        }
+      />
 
       {weekStrip}
 
       {lock === "doctor" && <IntakePromptCard status="waiting_doctor" />}
       {lock === "other_week" && session && !isCompleted && (
-        <p className="flex items-center gap-2 rounded-xl bg-muted px-3 py-2 text-sm text-muted-foreground">
+        <p className="flex items-center gap-2 rounded-xl bg-chip px-3 py-2 text-sm text-forest">
           <Lock className="h-4 w-4 shrink-0" />
           {WEEK_CLOSED_MESSAGE}
         </p>
@@ -297,11 +298,11 @@ export function TodayWorkout({
             <li key={other.id}>
               <Link
                 href={`/dashboard/workout?date=${day}&open=${other.id}`}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-forest/10 bg-card px-3 text-sm font-bold text-forest transition-colors hover:bg-forest/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
                 {other.slotStartTime ?? "אימון נוסף"}
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs font-normal text-muted-foreground">
                   {other.completed_at ? "הושלם" : `${other.exercises.length} תרגילים`}
                 </span>
               </Link>
@@ -312,7 +313,6 @@ export function TodayWorkout({
 
       {session ? (
         <>
-          {/* The achievements-style gold gradient bar — progress is the star. */}
           <div className="flex items-center gap-3">
             <span className="text-xl font-extrabold text-forest tabular-nums">
               {loggedCount}
@@ -325,10 +325,10 @@ export function TodayWorkout({
               aria-valuenow={loggedCount}
               aria-valuemin={0}
               aria-valuemax={totalCount}
-              className="h-3 flex-1 overflow-hidden rounded-full bg-muted"
+              className="h-2 flex-1 overflow-hidden rounded-full bg-chip"
             >
               <div
-                className="h-full rounded-full bg-gradient-to-l from-yellow-400 to-yellow-600 transition-all duration-500"
+                className="h-full rounded-full bg-forest transition-all duration-500"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
@@ -351,8 +351,8 @@ export function TodayWorkout({
                 <motion.div key={exercise.id} layout>
                   <Card
                     className={cn(
-                      "rounded-2xl py-0 transition-colors",
-                      logged && "border-grass/50 bg-grass/5",
+                      "py-0 text-forest transition-colors",
+                      logged && "border-done-ink/15 bg-done",
                     )}
                   >
                     <CardContent className="flex items-start gap-3 px-4 py-3">
@@ -361,12 +361,12 @@ export function TodayWorkout({
                           initial={{ scale: 0 }}
                           animate={{ scale: 1 }}
                           transition={{ type: "spring", stiffness: 300, damping: 16 }}
-                          className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-grass text-white"
+                          className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-done-ink text-white"
                         >
                           <Check className="h-4 w-4" strokeWidth={3} />
                         </motion.span>
                       ) : (
-                        <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-forest text-sm font-extrabold text-cream">
+                        <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-chip text-sm font-extrabold text-forest">
                           {index + 1}
                         </span>
                       )}
@@ -381,7 +381,7 @@ export function TodayWorkout({
                             {pills.map((pill) => (
                               <span
                                 key={pill}
-                                className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] text-muted-foreground tabular-nums"
+                                className="rounded-full bg-chip px-2.5 py-0.5 text-[11px] text-forest tabular-nums"
                               >
                                 {pill}
                               </span>
@@ -390,7 +390,7 @@ export function TodayWorkout({
                         )}
 
                         {logged && (
-                          <p className="text-sm font-bold text-green-700 tabular-nums">
+                          <p className="text-sm font-bold text-done-ink tabular-nums">
                             בוצע · {logged}
                           </p>
                         )}
@@ -446,11 +446,8 @@ export function TodayWorkout({
                       {canLog && (
                       <Button
                         size="sm"
-                        variant={logged ? "outline" : "default"}
-                        className={cn(
-                          "self-center rounded-full",
-                          !logged && "bg-forest hover:bg-forest-light",
-                        )}
+                        variant={logged ? "soft" : "brand"}
+                        className="self-center rounded-xl"
                         onClick={() => openLog(exercise)}
                       >
                         {logged ? "עדכון" : "בוצע"}
@@ -464,7 +461,7 @@ export function TodayWorkout({
           </div>
 
           {isCompleted && (
-            <Button asChild variant="outline" className="w-full rounded-2xl">
+            <Button asChild variant="soft" size="tap" className="w-full">
               <Link
                 href={`/dashboard/forms/post-workout?trainer=${session.built_by}&date=${session.session_date}`}
               >
@@ -476,8 +473,9 @@ export function TodayWorkout({
           {!isCompleted && canLog && (
             <div className="fixed inset-x-0 bottom-16 z-40 bg-gradient-to-t from-background via-background/95 to-transparent px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-6 md:static md:bg-none md:p-0">
               <Button
-                className="w-full rounded-2xl bg-forest text-base font-bold hover:bg-forest-light"
-                size="lg"
+                variant="brand"
+                size="tap"
+                className="h-12 w-full text-base"
                 onClick={handleComplete}
                 disabled={completing || !allLogged}
               >
@@ -494,11 +492,9 @@ export function TodayWorkout({
           )}
         </>
       ) : (
-        <Card className="border-2 border-dashed">
+        <Card className="border-dashed border-forest/15 bg-transparent">
           <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-            <span className="rounded-full bg-muted p-3">
-              <Dumbbell className="h-6 w-6 text-muted-foreground" />
-            </span>
+            <CardIcon icon={Dumbbell} />
             <p className="text-muted-foreground">
               {weekStrip
                 ? "אין אימון ביום הזה."
@@ -510,7 +506,7 @@ export function TodayWorkout({
 
       {/* Free-log: the scanned equipment is outside today's session. */}
       {equipmentId && equipmentExercises.length > 0 && canLog && (
-        <Card className="rounded-2xl">
+        <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-base">רישום חופשי מהמכשיר שסרקת</CardTitle>
           </CardHeader>
@@ -518,7 +514,7 @@ export function TodayWorkout({
             {equipmentExercises.map((exercise) => (
               <Button
                 key={exercise.id}
-                variant="outline"
+                variant="soft"
                 size="sm"
                 className="rounded-full"
                 onClick={() => openFreeLog(exercise)}

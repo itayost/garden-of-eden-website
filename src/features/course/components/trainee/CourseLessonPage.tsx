@@ -58,10 +58,10 @@ export async function CourseLessonPage({
   const lessonProgress = progress[lesson.id];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <Link
         href={basePath}
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        className="inline-flex min-h-11 items-center gap-1 text-sm font-bold text-muted-foreground transition-colors hover:text-forest"
       >
         <ChevronRight className="h-4 w-4" aria-hidden="true" />
         חזרה לקורס

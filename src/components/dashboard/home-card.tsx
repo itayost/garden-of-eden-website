@@ -8,18 +8,20 @@ import { cn } from "@/lib/utils";
  * state, never its subject: attention for something the trainee must fill,
  * danger for something that ended.
  */
-export type HomeCardTone = "default" | "attention" | "danger";
+export type HomeCardTone = "default" | "attention" | "danger" | "done";
 
 const CARD_TONE: Record<HomeCardTone, string> = {
   default: "border-forest/10 bg-card",
   attention: "border-attention-border bg-attention",
   danger: "border-destructive/40 bg-destructive/5",
+  done: "border-done-ink/15 bg-done",
 };
 
 const CHIP_TONE: Record<HomeCardTone, string> = {
   default: "bg-chip text-forest",
   attention: "bg-attention-chip text-attention-ink",
   danger: "bg-destructive/10 text-destructive",
+  done: "bg-done text-done-ink",
 };
 
 export function HomeCard({
@@ -84,6 +86,37 @@ export function HomeCardHeading({
     </div>
   );
 }
+
+/** A trainee page's title and the one line under it, as on the home page. */
+export function PageHeader({
+  title,
+  subtitle,
+  end,
+  className,
+}: {
+  title: ReactNode;
+  subtitle?: ReactNode;
+  end?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <header className={cn("flex items-start gap-3 pb-1", className)}>
+      <div className="min-w-0 flex-1">
+        <h1 className="text-[28px] font-extrabold leading-tight text-forest">{title}</h1>
+        {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
+      </div>
+      {end}
+    </header>
+  );
+}
+
+/**
+ * Radix Tabs drawn like the place tabs (HubTabs): a white row with a hairline,
+ * the open tab forest with lime text. Pass to TabsList and TabsTrigger.
+ */
+export const SEGMENT_LIST_CLASS = "h-auto w-full gap-1 rounded-xl border border-forest/10 bg-card p-1";
+export const SEGMENT_TRIGGER_CLASS =
+  "h-10 flex-1 rounded-lg font-bold text-muted-foreground data-[state=active]:bg-forest data-[state=active]:text-brand-lime data-[state=active]:shadow-none";
 
 /** The small label above a group of cards ("פעולות מהירות"). */
 export function SectionLabel({ children }: { children: ReactNode }) {

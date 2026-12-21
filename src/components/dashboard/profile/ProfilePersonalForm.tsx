@@ -129,15 +129,15 @@ export function ProfilePersonalForm({
           )}
         />
 
-        <Button type="submit" disabled={loading}>
+        <Button type="submit" variant="brand" size="tap" disabled={loading}>
           {loading ? (
             <>
-              <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin" />
               שומר...
             </>
           ) : (
             <>
-              <Save className="ml-2 h-4 w-4" />
+              <Save className="h-4 w-4" />
               שמירה
             </>
           )}
