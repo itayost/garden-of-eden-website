@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { BookOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Progress } from "@/components/ui/progress";
+import { BrandProgress } from "@/components/ui/brand-progress";
+import { buttonVariants } from "@/components/ui/button";
 import { countDoneInParameter } from "@/features/development-book/lib/progress-utils";
 import type {
   AgeGroup,
@@ -46,115 +47,73 @@ export function BookCover({
     { doneDrills: 0 }
   );
 
+  const stats = [
+    { value: categories.length, label: "קטגוריות" },
+    { value: totalParameters, label: "פרמטרים" },
+    { value: totalDrills, label: "תרגילים" },
+  ];
+
   return (
-    <div
-      className={cn(
-        "relative rounded-2xl overflow-hidden mb-8",
-        "bg-gradient-to-br from-forest/15 via-forest/5 to-background",
-        "border border-primary/20 p-6 sm:p-10"
-      )}
-    >
-      {/* Decorative background pattern */}
-      <div
-        className="absolute inset-0 opacity-5 pointer-events-none"
-        aria-hidden="true"
-        style={{
-          backgroundImage:
-            "repeating-linear-gradient(0deg, transparent, transparent 40px, currentColor 40px, currentColor 41px), repeating-linear-gradient(90deg, transparent, transparent 40px, currentColor 40px, currentColor 41px)",
-        }}
-      />
-
-      <div className="relative space-y-4">
-        {/* Brand label */}
-        <p className="text-xs font-bold tracking-widest text-primary uppercase">
-          Garden of Eden
+    <div className="mb-3 space-y-4 rounded-2xl border border-forest/10 bg-card p-4 text-forest sm:p-6">
+      {/* Title */}
+      <div>
+        <h1 className="text-[28px] font-extrabold leading-tight">ספר פיתוח שחקן</h1>
+        <p className="text-sm text-muted-foreground">
+          מסלול מאורגן לפיתוח מיומנויות כדורגל
         </p>
+      </div>
 
-        {/* Title */}
-        <div>
-          <h1 className="font-display text-4xl leading-tight text-forest sm:text-6xl">
-            ספר פיתוח
-            <br />
-            <span className="text-amber-600">שחקן</span>
-          </h1>
-          <p className="mt-3 text-sm text-muted-foreground font-light">
-            מסלול מאורגן לפיתוח מיומנויות כדורגל
+      {/* Stats */}
+      <div className="grid grid-cols-3 gap-2">
+        {stats.map((stat) => (
+          <div key={stat.label} className="rounded-xl bg-chip px-3 py-2 text-center">
+            <p className="font-display text-[28px] leading-none tabular-nums">{stat.value}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{stat.label}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Progress block */}
+      {totalDrills > 0 && (
+        <div className="space-y-1.5">
+          <p className="text-xs font-semibold text-muted-foreground tabular-nums">
+            {doneDrills}/{totalDrills} תרגילים הושלמו
           </p>
+          <BrandProgress
+            value={doneDrills}
+            max={totalDrills}
+            size="sm"
+            label={`${doneDrills} מתוך ${totalDrills} תרגילים הושלמו`}
+          />
         </div>
+      )}
 
-        {/* Divider */}
-        <div className="w-16 h-0.5 bg-gradient-to-l from-grass to-gold rounded-full" />
-
-        {/* Stats */}
-        <div className="flex flex-wrap gap-6">
-          <div>
-            <p className="text-3xl font-extrabold text-primary leading-none">
-              {categories.length}
-            </p>
-            <p className="text-xs text-muted-foreground tracking-wider uppercase mt-1">
-              קטגוריות
-            </p>
-          </div>
-          <div>
-            <p className="text-3xl font-extrabold text-primary leading-none">
-              {totalParameters}
-            </p>
-            <p className="text-xs text-muted-foreground tracking-wider uppercase mt-1">
-              פרמטרים
-            </p>
-          </div>
-          <div>
-            <p className="text-3xl font-extrabold text-primary leading-none">
-              {totalDrills}
-            </p>
-            <p className="text-xs text-muted-foreground tracking-wider uppercase mt-1">
-              תרגילים
-            </p>
-          </div>
-        </div>
-
-        {/* Progress block */}
-        {totalDrills > 0 && (
-          <div className="space-y-1.5 pt-1">
-            <p className="text-xs font-semibold text-muted-foreground">
-              {doneDrills}/{totalDrills} תרגילים הושלמו
-            </p>
-            <Progress value={doneDrills} max={totalDrills} className="h-2" />
-          </div>
+      {/* Context chips + parents CTA row */}
+      <div className="flex flex-wrap items-center gap-2">
+        {ageGroup && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-chip px-3 py-1 text-xs font-bold">
+            <BookOpen className="h-3 w-3 shrink-0" />
+            {ageGroup}
+          </span>
+        )}
+        {position && (
+          <span className="inline-flex items-center rounded-full bg-chip px-3 py-1 text-xs font-bold">
+            {position}
+          </span>
+        )}
+        {showAll && (
+          <span className="inline-flex items-center rounded-full border border-forest/10 px-3 py-1 text-xs font-medium text-muted-foreground">
+            כל התכנים
+          </span>
         )}
 
-        {/* Context chips + parents CTA row */}
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          {ageGroup && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 border border-primary/20 px-3 py-1 text-xs font-semibold text-primary">
-              <BookOpen className="h-3 w-3 shrink-0" />
-              {ageGroup}
-            </span>
-          )}
-          {position && (
-            <span className="inline-flex items-center rounded-full bg-gold/10 border border-gold/25 px-3 py-1 text-xs font-semibold text-gold">
-              {position}
-            </span>
-          )}
-          {showAll && (
-            <span className="inline-flex items-center rounded-full bg-muted border border-border px-3 py-1 text-xs font-medium text-muted-foreground">
-              כל התכנים
-            </span>
-          )}
-
-          {/* Parents CTA */}
-          <Link
-            href="/dashboard/book/parents"
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-full",
-              "bg-sky-500/10 border border-sky-400/30 px-3 py-1",
-              "text-xs font-semibold text-sky-600 dark:text-sky-400",
-              "hover:bg-sky-500/20 transition-colors"
-            )}
-          >
-            תוכן להורים
-          </Link>
-        </div>
+        {/* Parents CTA */}
+        <Link
+          href="/dashboard/book/parents"
+          className={cn(buttonVariants({ variant: "soft", size: "sm" }), "ms-auto rounded-full")}
+        >
+          תוכן להורים
+        </Link>
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ChevronLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { buttonVariants } from "@/components/ui/button";
 import { LessonPlayer } from "./LessonPlayer";
 import { markLessonComplete } from "@/features/course/lib/actions/course-progress";
 import type { CourseLesson } from "@/features/course/lib/types";
@@ -68,10 +69,10 @@ export function LessonView({
       />
 
       <div>
-        <p className="text-[11px] font-bold uppercase tracking-widest text-primary">
+        <p className="text-[13px] font-bold text-muted-foreground">
           {chapterTitleHe} · שיעור {lessonNumber} מתוך {lessonTotal}
         </p>
-        <h1 className="mt-1 text-xl font-black">{lesson.titleHe}</h1>
+        <h1 className="mt-0.5 text-[28px] font-extrabold leading-tight text-forest">{lesson.titleHe}</h1>
         {lesson.descriptionHe && (
           <p className="mt-1 text-sm text-muted-foreground">
             {lesson.descriptionHe}
@@ -83,7 +84,7 @@ export function LessonView({
         {nextHref && (
           <Link
             href={nextHref}
-            className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground transition-opacity hover:opacity-90"
+            className={cn(buttonVariants({ variant: "brand", size: "tap" }), "flex-1")}
           >
             השיעור הבא
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
@@ -95,10 +96,10 @@ export function LessonView({
           onClick={handleMarkDone}
           disabled={completed || pending}
           className={cn(
-            "inline-flex items-center justify-center gap-1.5 rounded-lg border px-4 py-2.5 text-sm font-bold transition-colors",
+            "inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border px-4 text-sm font-bold transition-colors",
             completed
-              ? "border-primary/40 bg-primary/10 text-primary"
-              : "border-border hover:bg-muted",
+              ? "border-done-ink/15 bg-done text-done-ink"
+              : "border-forest/15 bg-white text-forest hover:bg-forest/5",
             pending && "opacity-60"
           )}
         >

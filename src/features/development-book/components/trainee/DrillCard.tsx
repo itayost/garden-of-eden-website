@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type {
   BookDrill,
@@ -22,7 +23,7 @@ function FailureChain({ steps }: FailureChainProps) {
     <section aria-labelledby="failure-chain-heading" className="space-y-3">
       <h2
         id="failure-chain-heading"
-        className="text-[9px] font-bold tracking-[0.2em] text-amber-500 uppercase"
+        className="text-[13px] font-bold text-muted-foreground"
       >
         שרשרת הכישלון
       </h2>
@@ -34,7 +35,7 @@ function FailureChain({ steps }: FailureChainProps) {
                 "shrink-0 mt-0.5 inline-flex items-center justify-center",
                 "rounded-full w-5 h-5 text-[10px] font-extrabold",
                 step.isFinal
-                  ? "bg-red-500/20 text-red-400 border border-red-500/40"
+                  ? "bg-destructive/10 text-destructive border border-destructive/30"
                   : "bg-muted text-muted-foreground border border-border"
               )}
               aria-hidden="true"
@@ -44,7 +45,7 @@ function FailureChain({ steps }: FailureChainProps) {
             <span
               className={cn(
                 "text-sm leading-relaxed",
-                step.isFinal ? "text-red-400 font-semibold" : "text-muted-foreground"
+                step.isFinal ? "text-destructive font-semibold" : "text-muted-foreground"
               )}
             >
               {step.textHe}
@@ -64,11 +65,11 @@ interface PhaseCardProps {
 
 function PhaseCard({ phase }: PhaseCardProps) {
   return (
-    <div className="rounded-xl border border-border bg-card overflow-hidden">
+    <div className="rounded-2xl border border-forest/10 bg-card text-forest overflow-hidden">
       {/* Phase header */}
-      <div className="flex items-start gap-4 px-4 py-3 border-b border-border bg-muted/30">
+      <div className="flex items-start gap-4 px-4 py-3 border-b border-forest/10 bg-chip/60">
         {phase.number !== null && (
-          <span className="text-2xl font-black text-amber-500 leading-none shrink-0 tabular-nums">
+          <span className="font-display text-[28px] text-forest leading-none shrink-0 tabular-nums">
             {String(phase.number).padStart(2, "0")}
           </span>
         )}
@@ -87,7 +88,7 @@ function PhaseCard({ phase }: PhaseCardProps) {
             {phase.points.map((point) => (
               <li key={point.id} className="flex items-start gap-2">
                 <span
-                  className="shrink-0 mt-1.5 w-1.5 h-1.5 rounded-full bg-primary"
+                  className="shrink-0 mt-1.5 w-1.5 h-1.5 rounded-full bg-forest"
                   aria-hidden="true"
                 />
                 <span className="text-xs text-muted-foreground leading-relaxed">
@@ -98,8 +99,8 @@ function PhaseCard({ phase }: PhaseCardProps) {
           </ul>
 
           {phase.drillNoteHe && (
-            <div className="mt-3 rounded-lg bg-primary/8 border border-primary/15 px-3 py-2">
-              <p className="text-[11px] text-primary leading-relaxed">{phase.drillNoteHe}</p>
+            <div className="mt-3 rounded-xl bg-chip px-3 py-2">
+              <p className="text-[11px] text-forest leading-relaxed">{phase.drillNoteHe}</p>
             </div>
           )}
         </div>
@@ -121,17 +122,17 @@ function MetricsTable({ metrics }: MetricsTableProps) {
     <section aria-labelledby="metrics-heading" className="space-y-3">
       <h2
         id="metrics-heading"
-        className="text-[9px] font-bold tracking-[0.2em] text-amber-500 uppercase"
+        className="text-[13px] font-bold text-muted-foreground"
       >
         מדדי הצלחה — 6 שבועות
       </h2>
-      <div className="rounded-xl border border-border overflow-hidden">
+      <div className="rounded-2xl border border-forest/10 bg-card overflow-hidden">
         <table className="w-full text-xs">
           <thead>
-            <tr className="bg-muted/50 border-b border-border">
+            <tr className="bg-chip border-b border-forest/10">
               <th className="px-3 py-2.5 text-start font-bold text-muted-foreground">מדד</th>
               <th className="px-3 py-2.5 text-start font-bold text-muted-foreground">לפני</th>
-              <th className="px-3 py-2.5 text-start font-bold text-amber-500">יעד</th>
+              <th className="px-3 py-2.5 text-start font-bold text-forest">יעד</th>
             </tr>
           </thead>
           <tbody>
@@ -145,7 +146,7 @@ function MetricsTable({ metrics }: MetricsTableProps) {
               >
                 <td className="px-3 py-2.5 font-semibold text-foreground">{metric.labelHe}</td>
                 <td className="px-3 py-2.5 text-muted-foreground">{metric.beforeHe ?? "—"}</td>
-                <td className="px-3 py-2.5 text-amber-500 font-semibold">
+                <td className="px-3 py-2.5 text-forest font-bold">
                   {metric.targetHe ?? "—"}
                 </td>
               </tr>
@@ -172,21 +173,22 @@ function PremiumCard({ drill, card, isDone }: PremiumCardProps) {
       <div>
         <Link
           href="/dashboard/book"
-          className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+          className="inline-flex min-h-11 items-center gap-1 text-sm font-bold text-muted-foreground transition-colors hover:text-forest"
         >
-          ← ספר פיתוח שחקן
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          ספר פיתוח שחקן
         </Link>
       </div>
 
       {/* Card header */}
       <header className="space-y-1">
         {card.situationLabelHe && (
-          <p className="text-[9px] font-bold tracking-[0.2em] text-amber-500 uppercase">
+          <p className="text-[13px] font-bold text-muted-foreground">
             {card.situationLabelHe}
           </p>
         )}
         <div className="flex items-start gap-3">
-          <h1 className="text-2xl font-black text-foreground leading-tight flex-1">
+          <h1 className="text-[28px] font-extrabold text-forest leading-tight flex-1">
             {drill.nameHe ?? drill.nameEn ?? "תרגיל"}
           </h1>
           <div className="shrink-0 pt-1">
@@ -201,12 +203,12 @@ function PremiumCard({ drill, card, isDone }: PremiumCardProps) {
         {(card.ageMinLabel || card.levelLabel) && (
           <div className="flex flex-wrap gap-2 pt-1">
             {card.ageMinLabel && (
-              <span className="inline-flex items-center rounded px-2 py-0.5 text-[10px] font-bold bg-muted text-muted-foreground border border-border">
+              <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold bg-chip text-forest">
                 {card.ageMinLabel}
               </span>
             )}
             {card.levelLabel && (
-              <span className="inline-flex items-center rounded px-2 py-0.5 text-[10px] font-bold bg-amber-500/10 text-warning-emphasis dark:text-amber-400 border border-amber-500/20">
+              <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold bg-attention-chip text-attention-ink">
                 {card.levelLabel}
               </span>
             )}
@@ -216,7 +218,7 @@ function PremiumCard({ drill, card, isDone }: PremiumCardProps) {
 
       {/* Failure chain */}
       {card.failureSteps.length > 0 && (
-        <div className="rounded-xl border border-red-500/20 bg-red-500/5 p-4">
+        <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4">
           <FailureChain steps={card.failureSteps} />
         </div>
       )}
@@ -224,7 +226,7 @@ function PremiumCard({ drill, card, isDone }: PremiumCardProps) {
       {/* Training protocol phases */}
       {card.phases.length > 0 && (
         <section aria-labelledby="protocol-heading" className="space-y-3">
-          <h2 id="protocol-heading" className="text-base font-extrabold text-foreground">
+          <h2 id="protocol-heading" className="text-base font-extrabold text-forest">
             פרוטוקול האימון — {card.phases.length} שלבים
           </h2>
           <div className="flex flex-col gap-3">
@@ -237,11 +239,11 @@ function PremiumCard({ drill, card, isDone }: PremiumCardProps) {
 
       {/* Golden rule */}
       {card.goldenRuleHe && (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/8 p-5 text-center">
-          <p className="text-[9px] font-bold tracking-[0.2em] text-amber-500 uppercase mb-2">
+        <div className="rounded-2xl border border-attention-border bg-attention p-5 text-center text-attention-ink">
+          <p className="text-[13px] font-bold text-muted-foreground mb-2">
             חוק הזהב — Garden of Eden
           </p>
-          <blockquote className="text-base font-bold text-amber-400 leading-relaxed">
+          <blockquote className="text-base font-bold leading-relaxed">
             {card.goldenRuleHe}
           </blockquote>
         </div>
@@ -267,16 +269,17 @@ function BasicDrillView({ drill, isDone }: BasicDrillViewProps) {
       <div>
         <Link
           href="/dashboard/book"
-          className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+          className="inline-flex min-h-11 items-center gap-1 text-sm font-bold text-muted-foreground transition-colors hover:text-forest"
         >
-          ← ספר פיתוח שחקן
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          ספר פיתוח שחקן
         </Link>
       </div>
 
       {/* Header */}
       <header className="space-y-1">
         <div className="flex items-start gap-3">
-          <h1 className="text-2xl font-black text-foreground leading-tight flex-1">
+          <h1 className="text-[28px] font-extrabold text-forest leading-tight flex-1">
             {drill.nameHe ?? drill.nameEn ?? "תרגיל"}
           </h1>
           <div className="shrink-0 pt-1">
@@ -289,18 +292,18 @@ function BasicDrillView({ drill, isDone }: BasicDrillViewProps) {
               ? drill.muscles.map((m) => (
                   <span
                     key={m.id}
-                    className="inline-flex rounded px-2 py-0.5 text-[10px] font-bold bg-primary/10 text-primary"
+                    className="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold bg-chip text-forest"
                   >
                     {m.emoji ? `${m.emoji} ${m.nameHe}` : m.nameHe}
                   </span>
                 ))
               : drill.muscleHe && (
-                  <span className="inline-flex rounded px-2 py-0.5 text-[10px] font-bold bg-primary/10 text-primary">
+                  <span className="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold bg-chip text-forest">
                     {drill.muscleHe}
                   </span>
                 )}
             {drill.setsHe && (
-              <span className="inline-flex rounded px-2 py-0.5 text-[10px] font-bold bg-amber-400/10 text-warning-emphasis dark:text-amber-400">
+              <span className="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold bg-attention-chip text-attention-ink">
                 {drill.setsHe}
               </span>
             )}
@@ -309,7 +312,7 @@ function BasicDrillView({ drill, isDone }: BasicDrillViewProps) {
       </header>
 
       {/* Content */}
-      <div className="rounded-xl border border-border bg-card p-5 space-y-4">
+      <div className="rounded-2xl border border-forest/10 bg-card text-forest p-5 space-y-4">
         {drill.howHe && (
           <div className="space-y-1">
             <p className="text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
@@ -339,7 +342,7 @@ function BasicDrillView({ drill, isDone }: BasicDrillViewProps) {
       </div>
 
       {/* Coming soon note */}
-      <div className="rounded-lg border border-dashed border-border px-4 py-3 text-center">
+      <div className="rounded-2xl border border-dashed border-forest/15 px-4 py-3 text-center">
         <p className="text-xs text-muted-foreground">כרטיס מפורט בקרוב</p>
       </div>
     </article>

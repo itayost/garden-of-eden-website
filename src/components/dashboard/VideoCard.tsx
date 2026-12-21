@@ -46,14 +46,14 @@ export function VideoCard({ video, watched: initialWatched }: VideoCardProps) {
   const youtubeId = getYouTubeId(video.youtube_url);
 
   return (
-    <Card className={`overflow-hidden ${watched ? "border-grass/40 bg-grass/5" : ""}`}>
+    <Card className={`overflow-hidden py-0 text-forest ${watched ? "border-done-ink/15 bg-done" : ""}`}>
       <CardContent className="p-4">
         <div className="flex items-start gap-4">
           {/* Thumbnail / Play Button */}
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
               <button
-                className="relative flex-shrink-0 w-32 h-20 bg-muted rounded-lg overflow-hidden group"
+                className="relative flex-shrink-0 w-32 h-20 bg-chip rounded-xl overflow-hidden group"
                 onClick={() => markAsWatched()}
                 aria-label={`צפה בסרטון: ${video.title}`}
               >
@@ -65,13 +65,13 @@ export function VideoCard({ video, watched: initialWatched }: VideoCardProps) {
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-primary/10">
-                    <Play className="h-8 w-8 text-primary" />
+                  <div className="w-full h-full flex items-center justify-center bg-chip">
+                    <Play className="h-8 w-8 text-forest" />
                   </div>
                 )}
                 <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                   <div className="bg-white rounded-full p-2">
-                    <Play className="h-6 w-6 text-primary" />
+                    <Play className="h-6 w-6 text-forest" />
                   </div>
                 </div>
               </button>
@@ -104,7 +104,7 @@ export function VideoCard({ video, watched: initialWatched }: VideoCardProps) {
                     href={`https://www.youtube.com/watch?v=${encodeURIComponent(youtubeId)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 text-sm text-primary underline underline-offset-4"
+                    className="inline-flex items-center gap-2 text-sm font-bold text-forest underline underline-offset-4"
                   >
                     <ExternalLink className="h-4 w-4" />
                     הסרטון לא נטען? צפייה ביוטיוב
@@ -117,10 +117,10 @@ export function VideoCard({ video, watched: initialWatched }: VideoCardProps) {
           {/* Info */}
           <div className="flex-grow">
             <div className="flex items-start justify-between gap-2">
-              <h3 className="font-semibold">{video.title}</h3>
+              <h3 className="font-bold">{video.title}</h3>
               {watched && (
-                <Badge variant="secondary" className="bg-green-100 text-green-700 flex-shrink-0">
-                  <CheckCircle2 className="h-3 w-3 ml-1" />
+                <Badge variant="secondary" className="bg-white/70 font-bold text-done-ink flex-shrink-0">
+                  <CheckCircle2 className="h-3 w-3 me-1" />
                   נצפה
                 </Badge>
               )}
@@ -141,15 +141,15 @@ export function VideoCard({ video, watched: initialWatched }: VideoCardProps) {
 
         {!watched && (
           <Button
-            variant="outline"
-            size="sm"
+            variant="soft"
+            size="tap"
             className="w-full mt-4"
             onClick={() => {
               markAsWatched();
               setOpen(true);
             }}
           >
-            <Play className="h-4 w-4 ml-2" />
+            <Play className="h-4 w-4" />
             צפייה בסרטון
           </Button>
         )}

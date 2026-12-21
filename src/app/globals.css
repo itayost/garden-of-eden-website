@@ -131,6 +131,16 @@
   --background: #F5F5F0;
 }
 
+/*
+ * Every shadcn Card in the trainee area takes the home card's shape: 18px
+ * radius and no shadow. Scoped here so the staff screens that share these
+ * components (charts, rankings, nutrition) keep their own look.
+ */
+.trainee-area [data-slot="card"] {
+  border-radius: var(--radius-2xl);
+  box-shadow: none;
+}
+
 .dark {
   --background: oklch(0.1 0.03 145);
   --foreground: oklch(0.95 0.01 90);

@@ -108,9 +108,13 @@ export function AssessmentProgressCharts({
           onValueChange={(v) => setSelectedCategory(v as MetricCategory)}
           dir="rtl"
         >
-          <TabsList className="mb-4 w-full flex-wrap h-auto gap-1">
+          <TabsList className="mb-4 w-full flex-wrap h-auto gap-1 in-[.trainee-area]:rounded-xl in-[.trainee-area]:border in-[.trainee-area]:border-forest/10 in-[.trainee-area]:bg-card in-[.trainee-area]:p-1">
             {Object.entries(METRIC_CATEGORIES).map(([key, category]) => (
-              <TabsTrigger key={key} value={key} className="flex-1 min-w-0">
+              <TabsTrigger
+                key={key}
+                value={key}
+                className="flex-1 min-w-0 in-[.trainee-area]:h-9 in-[.trainee-area]:rounded-lg in-[.trainee-area]:font-bold in-[.trainee-area]:text-muted-foreground in-[.trainee-area]:data-[state=active]:bg-forest in-[.trainee-area]:data-[state=active]:text-brand-lime in-[.trainee-area]:data-[state=active]:shadow-none"
+              >
                 {category.labelHe}
               </TabsTrigger>
             ))}

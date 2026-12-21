@@ -32,12 +32,12 @@ export function LessonPlaylist({
     <section aria-labelledby="playlist-heading" className="space-y-2">
       <h2
         id="playlist-heading"
-        className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground"
+        className="text-[13px] font-bold text-muted-foreground"
       >
         שיעורי הפרק
       </h2>
 
-      <ul>
+      <ul className="rounded-2xl border border-forest/10 bg-card p-1.5 text-forest">
         {chapter.lessons.map((lesson, index) => {
           const current = lesson.id === currentLessonId;
           const done = isLessonDone(lesson.id, progress);
@@ -48,18 +48,18 @@ export function LessonPlaylist({
                 href={`${basePath}/${chapter.slug}/${lesson.slug}`}
                 aria-current={current ? "true" : undefined}
                 className={cn(
-                  "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors",
-                  current ? "bg-primary/10 font-bold" : "hover:bg-muted/60"
+                  "flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm transition-colors",
+                  current ? "bg-chip font-bold" : "hover:bg-forest/5"
                 )}
               >
                 {current ? (
                   <Play
-                    className="h-3.5 w-3.5 shrink-0 fill-current text-primary"
+                    className="h-3.5 w-3.5 shrink-0 fill-current text-forest"
                     aria-label="מנגן כעת"
                   />
                 ) : done ? (
                   <Check
-                    className="h-3.5 w-3.5 shrink-0 text-primary"
+                    className="h-3.5 w-3.5 shrink-0 text-done-ink"
                     aria-label="הושלם"
                   />
                 ) : (

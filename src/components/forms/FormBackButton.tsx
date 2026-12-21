@@ -17,10 +17,10 @@ export function FormBackButton({
   label = "חזרה לשאלונים",
 }: FormBackButtonProps) {
   return (
-    <div className="mb-6">
+    <div className="mb-3">
       <Link
         href={href}
-        className="text-muted-foreground hover:text-foreground transition-colors inline-flex items-center gap-1 p-1 -m-1"
+        className="inline-flex min-h-11 items-center gap-1 text-sm font-bold text-muted-foreground transition-colors hover:text-forest"
       >
         <ArrowRight className="h-4 w-4" />
         {label}

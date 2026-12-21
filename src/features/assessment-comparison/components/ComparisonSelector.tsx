@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { CardIcon, HomeCardHeading } from "@/components/dashboard/home-card";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -58,9 +59,9 @@ export function ComparisonSelector({ assessments }: ComparisonSelectorProps) {
     return (
       <Card>
         <CardContent className="flex flex-col items-center justify-center py-8 sm:py-12">
-          <GitCompare className="h-12 w-12 text-muted-foreground mb-4" />
-          <h3 className="text-lg font-semibold mb-2">אין מספיק מבדקים להשוואה</h3>
-          <p className="text-muted-foreground text-center">
+          <CardIcon icon={GitCompare} className="mb-3" />
+          <h3 className="mb-1 text-base font-bold text-forest">אין מספיק מבדקים להשוואה</h3>
+          <p className="text-sm text-muted-foreground text-center">
             נדרשים לפחות שני מבדקים כדי להשוות ביניהם.
             <br />
             המבדק הבא שלך יאפשר השוואה ומעקב התקדמות.
@@ -71,17 +72,16 @@ export function ComparisonSelector({ assessments }: ComparisonSelectorProps) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       {/* Selector Card */}
-      <Card>
+      <Card className="text-forest">
         <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <GitCompare className="h-5 w-5" />
-            בחירת מבדקים להשוואה
-          </CardTitle>
-          <CardDescription>
-            בחרו שני מבדקים כדי לראות את ההתקדמות שלכם
-          </CardDescription>
+          <HomeCardHeading
+            icon={GitCompare}
+            as="h3"
+            title="בחירת מבדקים להשוואה"
+            subtitle="בחרו שני מבדקים כדי לראות את ההתקדמות שלכם"
+          />
         </CardHeader>
         <CardContent>
           <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-4">
@@ -106,7 +106,7 @@ export function ComparisonSelector({ assessments }: ComparisonSelectorProps) {
 
             {/* Swap button */}
             <Button
-              variant="outline"
+              variant="soft"
               size="icon"
               className="shrink-0 self-center sm:self-auto"
               onClick={handleSwap}

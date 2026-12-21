@@ -12,7 +12,7 @@
 import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { CardIcon, PageHeader } from "@/components/dashboard/home-card";
 import {
   Sheet,
   SheetContent,
@@ -116,30 +116,31 @@ export default function SecuritySettingsPage() {
     : null;
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-lg space-y-3">
+      <PageHeader title="אבטחה והתחברות" />
       {/* 2FA Section */}
-      <Card>
+      <Card className="text-forest">
         <CardHeader>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
-                {hasMFA ? (
-                  <ShieldCheck className="h-5 w-5 text-primary" />
-                ) : (
-                  <ShieldOff className="h-5 w-5 text-muted-foreground" />
-                )}
-              </div>
+              <CardIcon icon={hasMFA ? ShieldCheck : ShieldOff} tone={hasMFA ? "done" : "default"} />
               <div>
-                <CardTitle className="text-lg">אימות דו-שלבי (2FA)</CardTitle>
+                <CardTitle className="text-base font-bold">אימות דו-שלבי (2FA)</CardTitle>
                 <CardDescription>
                   הגנו על החשבון שלכם עם שכבת אבטחה נוספת
                 </CardDescription>
               </div>
             </div>
             {!isLoading && (
-              <Badge variant={hasMFA ? "default" : "secondary"}>
+              <span
+                className={
+                  hasMFA
+                    ? "rounded-full bg-done px-2.5 py-0.5 text-xs font-bold text-done-ink"
+                    : "rounded-full bg-chip px-2.5 py-0.5 text-xs font-bold text-forest"
+                }
+              >
                 {hasMFA ? "מופעל" : "לא מופעל"}
-              </Badge>
+              </span>
             )}
           </div>
         </CardHeader>
@@ -159,17 +160,18 @@ export default function SecuritySettingsPage() {
                 </p>
               )}
               <Button
-                variant="outline"
+                variant="soft"
+                size="tap"
                 onClick={() => setShowDisable(true)}
                 className="text-destructive hover:text-destructive"
               >
-                <ShieldOff className="ml-2 h-4 w-4" />
+                <ShieldOff className="h-4 w-4" />
                 בטל 2FA
               </Button>
             </>
           ) : (
-            <Button onClick={() => setShowSetup(true)}>
-              <ShieldCheck className="ml-2 h-4 w-4" />
+            <Button variant="brand" size="tap" onClick={() => setShowSetup(true)}>
+              <ShieldCheck className="h-4 w-4" />
               הפעל 2FA
             </Button>
           )}
@@ -177,13 +179,11 @@ export default function SecuritySettingsPage() {
       </Card>
 
       {/* Security Tips Card */}
-      <Card>
+      <Card className="text-forest">
         <CardHeader>
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-500/10">
-              <Info className="h-5 w-5 text-blue-500" />
-            </div>
-            <CardTitle className="text-lg">עצות אבטחה</CardTitle>
+            <CardIcon icon={Info} />
+            <CardTitle className="text-base font-bold">עצות אבטחה</CardTitle>
           </div>
         </CardHeader>
         <CardContent>
@@ -270,7 +270,7 @@ export default function SecuritySettingsPage() {
             >
               {disableLoading ? (
                 <>
-                  <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+                  <Loader2 className="me-2 h-4 w-4 animate-spin" />
                   מבטל...
                 </>
               ) : (

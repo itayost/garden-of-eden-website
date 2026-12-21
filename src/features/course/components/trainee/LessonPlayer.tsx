@@ -189,7 +189,7 @@ export function LessonPlayer({
         {loading && (
           <div role="status" className="absolute inset-0 grid place-items-center bg-forest">
             <Loader2
-              className="h-6 w-6 animate-spin text-primary motion-reduce:animate-none"
+              className="h-6 w-6 animate-spin text-brand-lime motion-reduce:animate-none"
               aria-hidden="true"
             />
             <span className="sr-only">טוען...</span>
@@ -215,7 +215,7 @@ export function LessonPlayer({
               className={cn(
                 "rounded-md px-2 py-1 text-xs font-bold transition-colors",
                 quality === option
-                  ? "bg-primary text-primary-foreground"
+                  ? "bg-forest text-brand-lime"
                   : "text-muted-foreground hover:bg-muted"
               )}
             >

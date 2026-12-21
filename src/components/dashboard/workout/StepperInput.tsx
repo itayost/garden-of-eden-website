@@ -50,7 +50,7 @@ export function StepperInput({
       <div className="flex items-center gap-1.5">
         <Button
           type="button"
-          variant="outline"
+          variant="soft"
           size="icon"
           className="h-11 w-11 rounded-xl"
           onClick={() => nudge(-step)}
@@ -71,7 +71,7 @@ export function StepperInput({
         />
         <Button
           type="button"
-          variant="outline"
+          variant="soft"
           size="icon"
           className="h-11 w-11 rounded-xl"
           onClick={() => nudge(step)}

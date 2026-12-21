@@ -33,10 +33,12 @@ export function TraineeMeasurementsHistory({
 }: TraineeMeasurementsHistoryProps) {
   if (measurements.length === 0) {
     return (
-      <Card className="border-dashed border-2">
+      <Card className="border-dashed border-forest/15 bg-transparent">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Activity className="h-5 w-5" />
+          <CardTitle className="flex items-center gap-2 text-base font-bold text-forest">
+            <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-chip">
+              <Activity className="size-4" />
+            </span>
             מדדים
           </CardTitle>
         </CardHeader>
@@ -50,14 +52,16 @@ export function TraineeMeasurementsHistory({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Activity className="h-5 w-5" />
+        <CardTitle className="flex items-center gap-2 text-base font-bold text-forest">
+          <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-chip">
+            <Activity className="size-4" />
+          </span>
           מדדים
         </CardTitle>
         <CardDescription>היסטוריית המדדים שלך לאורך הזמן</CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="rounded-md border overflow-x-auto">
+        <div className="rounded-xl border border-forest/10 overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>

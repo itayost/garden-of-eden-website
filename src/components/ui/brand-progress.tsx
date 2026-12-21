@@ -14,6 +14,7 @@ interface BrandProgressProps {
  * The app's signature gold gradient progress bar — the achievements motif,
  * promoted to a single shared implementation (previously hand-built in the
  * workout screen, the videos page, BookCover and AchievementsList).
+ * Inside the trainee area it takes that area's bar: forest on the chip tone.
  */
 export function BrandProgress({
   value,
@@ -32,13 +33,13 @@ export function BrandProgress({
       aria-valuemax={max}
       aria-label={label}
       className={cn(
-        "w-full overflow-hidden rounded-full bg-muted",
+        "w-full overflow-hidden rounded-full bg-muted in-[.trainee-area]:bg-chip",
         size === "sm" ? "h-1.5" : "h-3",
         className,
       )}
     >
       <div
-        className="h-full rounded-full bg-gradient-to-l from-yellow-400 to-yellow-600 transition-all duration-500"
+        className="h-full rounded-full bg-gradient-to-l from-yellow-400 to-yellow-600 transition-all duration-500 in-[.trainee-area]:bg-forest in-[.trainee-area]:bg-none"
         style={{ width: `${percentage}%` }}
       />
     </div>

@@ -20,10 +20,12 @@ export function NutritionRecommendations({
 }: NutritionRecommendationsProps) {
   if (!recommendation) {
     return (
-      <Card className="border-dashed border-2">
+      <Card className="border-dashed border-forest/15 bg-transparent">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Lightbulb className="h-5 w-5" />
+          <CardTitle className="flex items-center gap-2 text-base font-bold text-forest">
+            <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-chip">
+              <Lightbulb className="size-4" />
+            </span>
             המלצות תזונה אישיות
           </CardTitle>
         </CardHeader>
@@ -37,8 +39,10 @@ export function NutritionRecommendations({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Lightbulb className="h-5 w-5" />
+        <CardTitle className="flex items-center gap-2 text-base font-bold text-forest">
+          <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-chip">
+            <Lightbulb className="size-4" />
+          </span>
           המלצות תזונה אישיות
         </CardTitle>
         <CardDescription>

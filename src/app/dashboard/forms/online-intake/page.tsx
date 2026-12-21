@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { CheckCircle } from "lucide-react";
 import { ONLINE_INTAKE } from "../../../../../content/online-intake";
 import { FormBackButton } from "@/components/forms";
+import { CardIcon } from "@/components/dashboard/home-card";
 import { Card, CardContent } from "@/components/ui/card";
 import { IntakeForm } from "@/features/online-intake/components/IntakeForm";
 import { IntakePromptCard } from "@/features/online-intake/components/IntakePromptCard";
@@ -28,11 +29,11 @@ export default async function OnlineIntakePage() {
         <IntakeForm userId={userId} birthdate={profile?.birthdate ?? null} today={israelDateStr(new Date())} />
       ) : (
         <div className="space-y-4">
-          <Card className="py-12 text-center">
+          <Card className="py-12 text-center text-forest">
             <CardContent>
-              <CheckCircle className="mx-auto mb-4 h-16 w-16 text-grass" />
-              <h2 className="mb-2 text-2xl font-bold">השאלון נשלח</h2>
-              <p className="text-muted-foreground">{ONLINE_INTAKE.thanks}</p>
+              <CardIcon icon={CheckCircle} tone="done" className="mx-auto mb-3" />
+              <h2 className="mb-1 text-xl font-extrabold">השאלון נשלח</h2>
+              <p className="text-sm text-muted-foreground">{ONLINE_INTAKE.thanks}</p>
             </CardContent>
           </Card>
           <IntakePromptCard status={status} />

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { ActionTile, type ActionTileIcon } from "@/components/dashboard/ActionTile";
+import { PageHeader } from "@/components/dashboard/home-card";
 import { requireSubject } from "@/features/view-as/lib/subject";
 
 export const metadata: Metadata = {
@@ -55,16 +56,14 @@ export default async function FormsPage() {
   ];
 
   return (
-    <div className="space-y-6 md:space-y-8">
-      <div>
-        <h1 className="font-display text-3xl text-forest sm:text-4xl">שאלונים</h1>
-        <p className="text-sm text-muted-foreground">
-          מילוי השאלונים עוזר לנו להתאים את האימונים בצורה הטובה ביותר עבורך
-        </p>
-      </div>
+    <div className="space-y-3">
+      <PageHeader
+        title="שאלונים"
+        subtitle="מילוי השאלונים עוזר לנו להתאים את האימונים בצורה הטובה ביותר עבורך"
+      />
 
       {/* The same ActionTile as the home page — one action language app-wide. */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {forms.map((form) => (
           <ActionTile
             key={form.href}

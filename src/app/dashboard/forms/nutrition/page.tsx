@@ -31,6 +31,7 @@ import { useFormDraft } from "@/features/form-drafts";
 import { useFormSubmission } from "@/hooks/useFormSubmission";
 import { FormBackButton, FormSubmitButton } from "@/components/forms";
 import { FormShell } from "@/components/forms/FormShell";
+import { CardIcon } from "@/components/dashboard/home-card";
 
 const defaultValues: NutritionFormInput = {
   years_competitive: "",
@@ -100,14 +101,14 @@ export default function NutritionFormPage() {
         <h1 className="sr-only">שאלון תזונה</h1>
         <FormBackButton />
 
-        <Card className="text-center py-12">
+        <Card className="text-center py-12 text-forest">
           <CardContent>
-            <CheckCircle className="mx-auto mb-4 h-16 w-16 text-grass" />
-            <h2 className="text-2xl font-bold mb-2">השאלון כבר הושלם</h2>
-            <p className="text-muted-foreground mb-6">
+            <CardIcon icon={CheckCircle} tone="done" className="mx-auto mb-3" />
+            <h2 className="text-xl font-extrabold mb-1">השאלון כבר הושלם</h2>
+            <p className="text-sm text-muted-foreground mb-6">
               כבר מילאת את שאלון התזונה. אין צורך למלא אותו שוב.
             </p>
-            <Button asChild>
+            <Button asChild variant="brand" size="tap">
               <Link href="/dashboard">חזרה לדף הבית</Link>
             </Button>
           </CardContent>
@@ -131,7 +132,7 @@ export default function NutritionFormPage() {
               {/* Personal Info Section */}
               <div className="space-y-4">
                 <h3 className="flex items-center gap-2 text-lg font-semibold">
-                  <span className="font-display text-2xl text-gold">01</span>
+                  <span className="font-display text-2xl text-forest/40">01</span>
                   פרטים אישיים
                 </h3>
 
@@ -195,7 +196,7 @@ export default function NutritionFormPage() {
               {/* Medical History Section */}
               <div className="space-y-4">
                 <h3 className="flex items-center gap-2 text-lg font-semibold">
-                  <span className="font-display text-2xl text-gold">02</span>
+                  <span className="font-display text-2xl text-forest/40">02</span>
                   היסטוריה רפואית
                 </h3>
 

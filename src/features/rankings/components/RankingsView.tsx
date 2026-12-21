@@ -3,8 +3,8 @@
 import { useState, useTransition, useRef } from "react";
 import dynamic from "next/dynamic";
 import { Card, CardContent } from "@/components/ui/card";
+import { CardIcon, PageHeader } from "@/components/dashboard/home-card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/badge";
 import { Trophy, Users, RefreshCw } from "lucide-react";
 import { AgeGroupFilter } from "./AgeGroupFilter";
 import { BranchFilter } from "./BranchFilter";
@@ -100,19 +100,11 @@ export function RankingsView({
   };
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-3">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold flex items-center gap-2">
-            <Trophy className="h-5 w-5 sm:h-6 sm:w-6 text-yellow-500" />
-            דירוג שחקנים
-          </h1>
-          <p className="text-muted-foreground mt-1 hidden sm:block">
-            השוואת ביצועים בין שחקנים לפי קטגוריות
-          </p>
-        </div>
-        <div className="flex items-center gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <PageHeader title="דירוג שחקנים" subtitle="השוואת ביצועים בין שחקנים לפי קטגוריות" />
+        <div className="flex items-center gap-3">
           {isPending && (
             <span role="status">
               <RefreshCw className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden="true" />
@@ -129,10 +121,10 @@ export function RankingsView({
           )}
           {isTrainee ? (
             // Trainees see only their age group (no filter control)
-            <Badge variant="secondary" className="text-sm">
-              <Users className="h-3 w-3 me-1" />
+            <span className="inline-flex items-center gap-1 rounded-full bg-chip px-3 py-1 text-sm font-bold text-forest">
+              <Users className="h-3.5 w-3.5" />
               {userAgeGroupLabel || "קבוצת הגיל שלי"}
-            </Badge>
+            </span>
           ) : (
             // Admin/trainers can filter by age group
             <AgeGroupFilter
@@ -146,14 +138,14 @@ export function RankingsView({
 
       {/* Summary Badge */}
       <div className="flex items-center gap-2">
-        <Badge variant="outline" className="text-sm">
-          <Users className="h-3 w-3 me-1" />
+        <span className="inline-flex items-center gap-1 rounded-full border border-forest/10 bg-card px-3 py-1 text-sm text-forest">
+          <Users className="h-3.5 w-3.5" />
           {data.totalPlayers} שחקנים
-        </Badge>
+        </span>
         {data.currentUserRank && (
-          <Badge variant="secondary" className="text-sm">
+          <span className="rounded-full bg-forest px-3 py-1 text-sm font-bold text-brand-lime tabular-nums">
             המיקום שלך: #{data.currentUserRank.rank}
-          </Badge>
+          </span>
         )}
       </div>
 
@@ -161,11 +153,11 @@ export function RankingsView({
       {data.totalPlayers === 0 ? (
         <Card>
           <CardContent className="py-8 sm:py-12">
-            <div className="text-center space-y-4">
-              <Trophy className="h-12 w-12 sm:h-16 sm:w-16 mx-auto text-muted-foreground" />
+            <div className="flex flex-col items-center gap-3 text-center">
+              <CardIcon icon={Trophy} />
               <div>
-                <h3 className="text-lg font-medium">אין נתונים עדיין</h3>
-                <p className="text-muted-foreground">
+                <h3 className="text-base font-bold text-forest">אין נתונים עדיין</h3>
+                <p className="text-sm text-muted-foreground">
                   הדירוג יתעדכן כאשר יהיו מבדקים בקבוצת הגיל שנבחרה
                 </p>
               </div>
@@ -182,9 +174,9 @@ export function RankingsView({
           />
 
           {/* Main Content Grid */}
-          <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
+          <div className="grid gap-3 lg:grid-cols-3">
             {/* Leaderboard - Takes 2 columns */}
-            <div className="lg:col-span-2 space-y-4 sm:space-y-6">
+            <div className="lg:col-span-2 space-y-3">
               <LeaderboardTable
                 leaderboard={data.leaderboard}
                 category={data.selectedCategory}
@@ -200,7 +192,7 @@ export function RankingsView({
             </div>
 
             {/* Statistics - Takes 1 column (shown first on mobile) */}
-            <div className="order-first lg:order-none space-y-4 sm:space-y-6">
+            <div className="order-first lg:order-none space-y-3">
               <GroupStatisticsCard
                 statistics={data.statistics}
                 category={data.selectedCategory}

@@ -25,10 +25,12 @@ export function MealPlanPdfViewer({ mealPlan }: MealPlanPdfViewerProps) {
 
   if (!hasAny) {
     return (
-      <Card className="border-dashed border-2">
+      <Card className="border-dashed border-forest/15 bg-transparent">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <FileText className="h-5 w-5" />
+          <CardTitle className="flex items-center gap-2 text-base font-bold text-forest">
+            <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-chip">
+              <FileText className="size-4" />
+            </span>
             תפריטי תזונה
           </CardTitle>
         </CardHeader>
@@ -42,8 +44,10 @@ export function MealPlanPdfViewer({ mealPlan }: MealPlanPdfViewerProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <FileText className="h-5 w-5" />
+        <CardTitle className="flex items-center gap-2 text-base font-bold text-forest">
+          <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-chip">
+            <FileText className="size-4" />
+          </span>
           תפריטי תזונה
         </CardTitle>
         <CardDescription>
@@ -61,7 +65,7 @@ export function MealPlanPdfViewer({ mealPlan }: MealPlanPdfViewerProps) {
                 {label}
               </h3>
               {url ? (
-                <div className="rounded-lg overflow-hidden border">
+                <div className="rounded-xl overflow-hidden border border-forest/10">
                   <iframe
                     src={url}
                     className="w-full h-[480px] lg:h-[600px]"
@@ -69,7 +73,7 @@ export function MealPlanPdfViewer({ mealPlan }: MealPlanPdfViewerProps) {
                   />
                 </div>
               ) : (
-                <div className="rounded-lg border-2 border-dashed py-12 text-center text-xs text-muted-foreground">
+                <div className="rounded-xl border border-dashed border-forest/15 py-12 text-center text-xs text-muted-foreground">
                   טרם הועלה
                 </div>
               )}

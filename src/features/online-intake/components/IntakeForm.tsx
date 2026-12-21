@@ -110,7 +110,7 @@ export function IntakeForm({ userId, birthdate, today }: IntakeFormProps) {
       <BrandProgress value={step + 1} max={LAST + 1} size="sm" className="mb-6" label="התקדמות בשאלון" />
 
       {step === 0 && (
-        <div className="mb-6 space-y-2 rounded-xl bg-muted/60 p-4 text-sm leading-relaxed">
+        <div className="mb-6 space-y-2 rounded-xl bg-chip p-4 text-sm leading-relaxed text-forest">
           {ONLINE_INTAKE.intro.map((line) => (
             <p key={line}>{line}</p>
           ))}
@@ -119,7 +119,7 @@ export function IntakeForm({ userId, birthdate, today }: IntakeFormProps) {
 
       {step < LAST ? (
         <div className="space-y-8">
-          <h2 className="text-xl font-bold">{STEPS[step].title}</h2>
+          <h2 className="text-xl font-extrabold text-forest">{STEPS[step].title}</h2>
           {STEPS[step].sections.map((section) => (
             <section key={section.id} className="space-y-5">
               <h3 className="text-lg font-semibold">{section.title}</h3>
@@ -134,8 +134,8 @@ export function IntakeForm({ userId, birthdate, today }: IntakeFormProps) {
         </div>
       ) : (
         <div className="space-y-4">
-          <h2 className="text-xl font-bold">הצהרה</h2>
-          <p className="rounded-xl border-2 border-brand-lime bg-brand-lime/10 p-4 text-sm font-medium">{ONLINE_INTAKE.declaration}</p>
+          <h2 className="text-xl font-extrabold text-forest">הצהרה</h2>
+          <p className="rounded-xl border border-forest/15 bg-chip p-4 text-sm font-medium text-forest">{ONLINE_INTAKE.declaration}</p>
           <label className="block space-y-1.5">
             <span className="font-medium">השם המלא שלך, כחתימה</span>
             <Input {...form.register("playerName")} autoComplete="name" maxLength={120} />
@@ -157,16 +157,16 @@ export function IntakeForm({ userId, birthdate, today }: IntakeFormProps) {
 
       <div className="mt-8 flex gap-3">
         {step > 0 && (
-          <Button type="button" variant="outline" onClick={() => goTo(step - 1)} disabled={pending}>
+          <Button type="button" variant="soft" size="tap" onClick={() => goTo(step - 1)} disabled={pending}>
             הקודם
           </Button>
         )}
         {step < LAST ? (
-          <Button type="button" className="flex-1" onClick={next}>
+          <Button type="button" variant="brand" size="tap" className="flex-1" onClick={next}>
             הבא
           </Button>
         ) : (
-          <Button type="button" className="flex-1" onClick={submit} disabled={pending}>
+          <Button type="button" variant="brand" size="tap" className="flex-1" onClick={submit} disabled={pending}>
             {pending && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
             שליחת השאלון
           </Button>

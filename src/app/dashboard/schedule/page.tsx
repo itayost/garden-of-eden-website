@@ -7,6 +7,7 @@ import { ScheduleClient } from "@/features/booking/components/ScheduleClient";
 import { TraineeNotices } from "@/features/notices/components/TraineeNotices";
 import { getMyNoticesAction } from "@/features/notices/lib/notices";
 import { HubTabs } from "@/components/dashboard/HubTabs";
+import { PageHeader } from "@/components/dashboard/home-card";
 
 export const metadata: Metadata = { title: "אימונים | Garden of Eden" };
 
@@ -16,12 +17,9 @@ export default async function TraineeSchedulePage() {
   if (!view.canBook) redirect("/dashboard");
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-2xl space-y-3">
       <HubTabs />
-      <header>
-        <h1 className="text-2xl font-bold">אימונים</h1>
-        <p className="text-sm text-muted-foreground">הרשמה לאימונים, עד שבועיים קדימה.</p>
-      </header>
+      <PageHeader title="אימונים" subtitle="הרשמה לאימונים, עד שבועיים קדימה." />
       <TraineeNotices notices={notices} />
       <PlanStrip plan={view.plan} block={view.block} canAskParent={view.canAskParent} />
       <ScheduleClient view={view} />

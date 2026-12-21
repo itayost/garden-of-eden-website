@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { PageHeader } from "@/components/dashboard/home-card";
 import { courseHref } from "@/features/course/lib/course-slugs";
 import { COURSE_ACCESS_DENIED } from "@/features/course/lib/course-access-rule";
 import type { CourseCard } from "@/features/course/lib/course-card";
@@ -10,71 +11,63 @@ interface CourseListProps {
 }
 
 export function CourseList({ courses }: CourseListProps) {
-  if (courses.length === 0) {
-    return (
-      <p className="py-16 text-center text-sm text-muted-foreground">
-        עוד אין קורסים. נעדכן כשיעלה קורס חדש.
-      </p>
-    );
-  }
-
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-black">קורסים</h1>
-      <ul className="grid gap-4 sm:grid-cols-2">
-        {courses.map((course) => (
-          <li key={course.slug}>
-            <CourseCardLink course={course} />
-          </li>
-        ))}
-      </ul>
+    <div className="space-y-3">
+      <PageHeader title="קורסים" />
+      {courses.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-forest/15 p-6 text-center text-sm text-muted-foreground">
+          עוד אין קורסים. נעדכן כשיעלה קורס חדש.
+        </p>
+      ) : (
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {courses.map((course) => (
+            <li key={course.slug}>
+              <CourseCardLink course={course} />
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
 
 function CourseCardLink({ course }: { course: CourseCard }) {
+  const pct = course.total ? Math.round((course.done / course.total) * 100) : 0;
   return (
     <Link
       href={courseHref(course.slug)}
       className={cn(
-        "group relative block h-full overflow-hidden rounded-2xl p-5",
-        "bg-gradient-to-br from-forest/15 via-forest/5 to-background",
-        "border border-primary/20 transition-colors hover:border-primary/50",
-        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        "group flex h-full flex-col overflow-hidden rounded-2xl border border-forest/10 bg-card text-forest transition-colors hover:border-forest/25",
+        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
       )}
     >
       {course.coverUrl && (
-        <>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={course.coverUrl}
-            alt=""
-            aria-hidden="true"
-            className="absolute inset-0 size-full object-cover"
-          />
-          <div
-            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background via-background/80 to-background/50"
-            aria-hidden="true"
-          />
-        </>
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={course.coverUrl}
+          alt=""
+          aria-hidden="true"
+          className="aspect-[16/7] w-full object-cover"
+        />
       )}
-      <div className="relative space-y-2">
-        <h2 className="text-lg font-black leading-tight">{course.titleHe}</h2>
+      <div className="flex flex-1 flex-col gap-2 p-4">
+        <h2 className="text-base font-bold leading-snug">{course.titleHe}</h2>
         {course.descriptionHe && (
           <p className="line-clamp-2 text-sm text-muted-foreground">
             {course.descriptionHe}
           </p>
         )}
-        <div
-          className="h-0.5 w-10 rounded-full bg-gradient-to-l from-gold to-primary"
-          aria-hidden="true"
-        />
-        <p className="text-sm text-muted-foreground tabular-nums">
-          {course.done} מתוך {course.total} שיעורים
-        </p>
+        <div className="mt-auto flex items-center gap-2 pt-1">
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-chip" aria-hidden="true">
+            <div className="h-full rounded-full bg-forest" style={{ width: `${pct}%` }} />
+          </div>
+          <p className="text-xs text-muted-foreground tabular-nums">
+            {course.done} מתוך {course.total} שיעורים
+          </p>
+        </div>
         {!course.canOpen && (
           <p className="flex items-center gap-2 text-sm font-medium">
-            <Lock className="size-4 shrink-0 text-primary" aria-hidden="true" />
+            <Lock className="size-4 shrink-0" aria-hidden="true" />
             {COURSE_ACCESS_DENIED}
           </p>
         )}

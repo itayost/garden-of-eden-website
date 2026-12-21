@@ -42,7 +42,7 @@ function getRankBadgeVariant(rank: number): "default" | "secondary" | "outline" 
 }
 
 /**
- * The top-3 podium — first place centered, raised, gold and glowing; silver
+ * The top-3 podium — first place centered, raised and gold; silver
  * and bronze flanking. A leaderboard for kids deserves a podium, not an icon
  * swap in a table row.
  */
@@ -71,11 +71,11 @@ function Podium({
           {entry.userName}
         </p>
         {isCurrentUser && (
-          <Badge className="bg-forest text-cream hover:bg-forest">אתה</Badge>
+          <Badge className="bg-forest text-brand-lime hover:bg-forest">אתה</Badge>
         )}
         <span
           className={cn(
-            "grid place-items-center rounded-full font-display text-white",
+            "grid place-items-center rounded-full font-extrabold text-white",
             styles.disc,
             styles.discSize,
           )}
@@ -107,8 +107,8 @@ function Podium({
         discSize: "h-12 w-12 text-lg",
       })}
       {column(first, {
-        disc: "bg-gradient-to-b from-gold-light to-gold shadow-[0_0_22px_rgba(245,158,11,0.5)]",
-        base: "bg-gradient-to-b from-gold to-amber-700",
+        disc: "bg-gold",
+        base: "bg-gold",
         height: "h-24",
         discSize: "h-16 w-16 text-2xl",
       })}
@@ -135,11 +135,13 @@ export function LeaderboardTable({
     return (
       <Card>
         <CardHeader className="px-4 sm:px-6">
-          <CardTitle className="text-base sm:text-lg flex items-center gap-2">
-            <Trophy className="h-5 w-5" />
+          <CardTitle className="flex items-center gap-2 text-base font-bold text-forest">
+            <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-chip">
+              <Trophy className="size-4" />
+            </span>
             טבלת דירוג - {config.labelHe}
           </CardTitle>
-          <p className="text-xs text-muted-foreground ps-7">{metricLabel}</p>
+          <p className="text-xs text-muted-foreground ps-10">{metricLabel}</p>
         </CardHeader>
         <CardContent className="px-3 sm:px-6 py-8 text-center text-muted-foreground">
           אין נתונים להצגה
@@ -163,11 +165,13 @@ export function LeaderboardTable({
   return (
     <Card>
       <CardHeader className="px-4 sm:px-6">
-        <CardTitle className="text-base sm:text-lg flex items-center gap-2">
-          <Trophy className="h-5 w-5" />
+        <CardTitle className="flex items-center gap-2 text-base font-bold text-forest">
+          <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-chip">
+            <Trophy className="size-4" />
+          </span>
           טבלת דירוג - {config.labelHe}
         </CardTitle>
-        <p className="text-xs text-muted-foreground ps-7">{metricLabel}</p>
+        <p className="text-xs text-muted-foreground ps-10">{metricLabel}</p>
       </CardHeader>
       <CardContent className="space-y-4 px-3 sm:px-6">
         {/* Podium for the top 3; the lists below start at rank 4. Falls back
@@ -186,8 +190,8 @@ export function LeaderboardTable({
               <div
                 key={entry.userId}
                 className={cn(
-                  "flex items-center gap-3 p-3 rounded-lg border",
-                  isCurrentUser && "border-2 border-forest bg-forest/5"
+                  "flex items-center gap-3 rounded-xl border border-forest/10 bg-card p-3 text-forest",
+                  isCurrentUser && "border-forest bg-chip"
                 )}
               >
                 {/* Rank */}
@@ -205,11 +209,11 @@ export function LeaderboardTable({
                 {/* Name */}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className={cn("font-medium text-sm truncate", isCurrentUser && "text-primary")}>
+                    <span className={cn("font-medium text-sm truncate", isCurrentUser && "font-bold")}>
                       {entry.userName}
                     </span>
                     {isCurrentUser && (
-                      <Badge className="shrink-0 bg-forest text-[10px] text-cream hover:bg-forest">
+                      <Badge className="shrink-0 bg-forest text-[10px] text-brand-lime hover:bg-forest">
                         אתה
                       </Badge>
                     )}
@@ -220,8 +224,11 @@ export function LeaderboardTable({
                 <div className="flex items-center gap-2 shrink-0">
                   <span className="font-mono text-sm">{entry.metricValue.toFixed(2)}</span>
                   <Badge
-                    variant={entry.percentile >= 75 ? "default" : "secondary"}
-                    className="font-mono text-xs"
+                    variant="outline"
+                    className={cn(
+                      "border-transparent font-mono text-xs",
+                      entry.percentile >= 75 ? "bg-done text-done-ink" : "bg-chip text-forest",
+                    )}
                   >
                     {entry.percentile}%
                   </Badge>
@@ -251,7 +258,7 @@ export function LeaderboardTable({
                 return (
                   <TableRow
                     key={entry.userId}
-                    className={cn(isCurrentUser && "bg-forest/5")}
+                    className={cn(isCurrentUser && "bg-chip")}
                   >
                     <TableCell>
                       <div className="flex items-center gap-2">
@@ -267,11 +274,11 @@ export function LeaderboardTable({
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
-                        <span className={cn("font-medium", isCurrentUser && "text-primary")}>
+                        <span className={cn("font-medium", isCurrentUser && "font-bold")}>
                           {entry.userName}
                         </span>
                         {isCurrentUser && (
-                          <Badge className="bg-forest text-xs text-cream hover:bg-forest">
+                          <Badge className="bg-forest text-xs text-brand-lime hover:bg-forest">
                             אתה
                           </Badge>
                         )}
@@ -282,8 +289,11 @@ export function LeaderboardTable({
                     </TableCell>
                     <TableCell className="text-center">
                       <Badge
-                        variant={entry.percentile >= 75 ? "default" : "secondary"}
-                        className="font-mono"
+                        variant="outline"
+                        className={cn(
+                          "border-transparent font-mono",
+                          entry.percentile >= 75 ? "bg-done text-done-ink" : "bg-chip text-forest",
+                        )}
                       >
                         {entry.percentile}%
                       </Badge>
