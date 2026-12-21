@@ -4,9 +4,8 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Film, Upload, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { Card, CardContent } from "@/components/ui/card";
+import { HomeCard, HomeCardHeading } from "@/components/dashboard/home-card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { DeleteConfirmDialog } from "@/components/admin/DeleteConfirmDialog";
 import { deleteOwnClip } from "@/features/clips/lib/actions/clips";
 import {
@@ -65,118 +64,112 @@ export function ClipUploadCard({ clip }: ClipUploadCardProps) {
   };
 
   return (
-    <Card>
-      <CardContent className="flex flex-col gap-4 py-5">
-        <div className="flex items-start gap-4">
-          <div className="bg-purple-500 rounded-full p-2 shrink-0">
-            <Film className="h-6 w-6 text-white" />
-          </div>
-          <div className="flex-1">
-            <h3 className="font-semibold">הסרטון שלי</h3>
+    <HomeCard>
+      <HomeCardHeading
+        icon={Film}
+        title="הסרטון שלי"
+        subtitle="העלו סרטון קצר לסקירת המאמן. נמחק אוטומטית לאחר 21 ימים."
+      />
+
+      {clip ? (
+        <>
+          {clip.signedUrl ? (
+            <video
+              controls
+              preload="metadata"
+              className="w-full rounded-xl bg-black"
+              src={clip.signedUrl}
+            />
+          ) : (
             <p className="text-sm text-muted-foreground">
-              העלו סרטון קצר לסקירת המאמן. נמחק אוטומטית לאחר 21 ימים.
+              לא ניתן לטעון את הסרטון כעת
             </p>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-bold">
+              נותרו {clipDaysRemaining(clip.uploaded_at)} ימים
+            </span>
+            <span className="text-xs text-muted-foreground">
+              הועלה ב-{new Date(clip.uploaded_at).toLocaleDateString("he-IL")}
+            </span>
           </div>
-        </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="soft"
+              size="tap"
+              onClick={() => inputRef.current?.click()}
+              disabled={uploading}
+            >
+              {uploading ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Upload className="size-4" aria-hidden="true" />
+              )}
+              החלפת הסרטון
+            </Button>
+            <DeleteConfirmDialog
+              title="מחיקת הסרטון?"
+              description="הקובץ יימחק לצמיתות. ניתן יהיה להעלות סרטון חדש."
+              confirmLabel="מחיקה"
+              loadingLabel="מוחק..."
+              successMessage="הסרטון נמחק"
+              errorMessage="שגיאה במחיקת הסרטון"
+              onDelete={async () => {
+                const result = await deleteOwnClip();
+                if (result.success) return { success: true };
+                return { error: result.error ?? "שגיאה במחיקת הסרטון" };
+              }}
+              onSuccess={() => router.refresh()}
+              trigger={
+                <Button
+                  variant="ghost"
+                  size="tap"
+                  className="text-destructive hover:text-destructive"
+                >
+                  <Trash2 className="size-4" aria-hidden="true" />
+                  מחיקה
+                </Button>
+              }
+            />
+          </div>
+        </>
+      ) : (
+        <Button
+          type="button"
+          variant="brand"
+          size="tap"
+          onClick={() => inputRef.current?.click()}
+          disabled={uploading}
+          className="self-start"
+        >
+          {uploading ? (
+            <>
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              מעלה...
+            </>
+          ) : (
+            <>
+              <Upload className="size-4" aria-hidden="true" />
+              העלאת סרטון
+            </>
+          )}
+        </Button>
+      )}
 
-        {clip ? (
-          <>
-            {clip.signedUrl ? (
-              <video
-                controls
-                preload="metadata"
-                className="w-full rounded-lg bg-black"
-                src={clip.signedUrl}
-              />
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                לא ניתן לטעון את הסרטון כעת
-              </p>
-            )}
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary">
-                נותרו {clipDaysRemaining(clip.uploaded_at)} ימים
-              </Badge>
-              <span className="text-xs text-muted-foreground">
-                הועלה ב-{new Date(clip.uploaded_at).toLocaleDateString("he-IL")}
-              </span>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => inputRef.current?.click()}
-                disabled={uploading}
-              >
-                {uploading ? (
-                  <Loader2 className="h-4 w-4 ml-1 animate-spin" />
-                ) : (
-                  <Upload className="h-4 w-4 ml-1" />
-                )}
-                החלפת הסרטון
-              </Button>
-              <DeleteConfirmDialog
-                title="מחיקת הסרטון?"
-                description="הקובץ יימחק לצמיתות. ניתן יהיה להעלות סרטון חדש."
-                confirmLabel="מחיקה"
-                loadingLabel="מוחק..."
-                successMessage="הסרטון נמחק"
-                errorMessage="שגיאה במחיקת הסרטון"
-                onDelete={async () => {
-                  const result = await deleteOwnClip();
-                  if (result.success) return { success: true };
-                  return { error: result.error ?? "שגיאה במחיקת הסרטון" };
-                }}
-                onSuccess={() => router.refresh()}
-                trigger={
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-destructive hover:text-destructive"
-                  >
-                    <Trash2 className="h-4 w-4 ml-1" />
-                    מחיקה
-                  </Button>
-                }
-              />
-            </div>
-          </>
-        ) : (
-          <Button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            disabled={uploading}
-            className="self-start"
-          >
-            {uploading ? (
-              <>
-                <Loader2 className="h-4 w-4 ml-2 animate-spin" />
-                מעלה...
-              </>
-            ) : (
-              <>
-                <Upload className="h-4 w-4 ml-2" />
-                העלאת סרטון
-              </>
-            )}
-          </Button>
-        )}
+      <p className="text-xs text-muted-foreground">
+        פורמטים נתמכים: MP4, MOV · גודל מרבי: {MAX_MB} מגה
+      </p>
 
-        <p className="text-xs text-muted-foreground">
-          פורמטים נתמכים: MP4, MOV · גודל מרבי: {MAX_MB} מגה
-        </p>
-
-        <input
-          ref={inputRef}
-          type="file"
-          accept={ALLOWED_CLIP_MIME_TYPES.join(",")}
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) void handleFileSelected(file);
-          }}
-        />
-      </CardContent>
-    </Card>
+      <input
+        ref={inputRef}
+        type="file"
+        accept={ALLOWED_CLIP_MIME_TYPES.join(",")}
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) void handleFileSelected(file);
+        }}
+      />
+    </HomeCard>
   );
 }

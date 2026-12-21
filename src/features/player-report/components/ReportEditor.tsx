@@ -15,6 +15,11 @@ import { PlayerReportPdfButton } from "./PlayerReportPdfButton";
 import { getReportData } from "../lib/actions";
 import type { ReportData } from "../types";
 
+/** The saved summary, else the sent Weekly reports of the dates. */
+function summaryTextOf(data: ReportData): string {
+  return data.latestSummary?.summary ?? data.weeklySummary;
+}
+
 interface ReportEditorProps {
   initialData: ReportData;
   userId: string;
@@ -42,9 +47,9 @@ export function ReportEditor({
   const [socialSkills, setSocialSkills] = useState<readonly BulletItem[]>(
     initialData.socialSkills.map((s) => ({ id: s.id, text: s.text })),
   );
-  const [summary, setSummary] = useState(
-    initialData.latestSummary?.summary ?? "",
-  );
+  const [summary, setSummary] = useState(summaryTextOf(initialData));
+  // Bumped on every refresh so the summary box restarts from the new data.
+  const [loadCount, setLoadCount] = useState(0);
 
   const handleDateRangeChange = () => {
     startTransition(async () => {
@@ -58,7 +63,8 @@ export function ReportEditor({
         setStrengths(newData.strengths.map((s) => ({ id: s.id, text: s.text })));
         setWeaknesses(newData.weaknesses.map((w) => ({ id: w.id, text: w.text })));
         setSocialSkills(newData.socialSkills.map((s) => ({ id: s.id, text: s.text })));
-        setSummary(newData.latestSummary?.summary ?? "");
+        setSummary(summaryTextOf(newData));
+        setLoadCount((count) => count + 1);
       }
     });
   };
@@ -138,10 +144,11 @@ export function ReportEditor({
 
       {/* key forces remount when data refreshes (CLAUDE.md gotcha: useState(prop)) */}
       <ReportSummarySection
-        key={data.latestSummary?.id ?? "no-summary"}
+        key={`${data.latestSummary?.id ?? "no-summary"}-${loadCount}`}
         userId={userId}
-        initialSummary={data.latestSummary?.summary ?? ""}
+        initialSummary={summaryTextOf(data)}
         initialUpdatedAt={data.latestSummary?.updated_at ?? null}
+        fromWeeklyReports={!data.latestSummary && data.weeklySummary !== ""}
         onSummaryChange={setSummary}
       />
     </div>

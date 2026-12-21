@@ -2,14 +2,15 @@ import { CalendarClock, Ticket } from "lucide-react";
 import { shortDate } from "@/lib/utils/iso-date";
 import { BOOKING_BLOCK_LABELS_HE } from "@/lib/schedule/booking-rules";
 import { PlanStatusBadge } from "@/features/plans/components/PlanStatusBadge";
-import { PurchaseRequestButton, REQUEST_LABELS } from "@/features/plans/components/PurchaseRequestButton";
+import { PurchaseRequestButton } from "@/features/plans/components/PurchaseRequestButton";
+import { REQUEST_LABELS } from "@/features/plans/lib/request-labels";
 import type { TraineeScheduleView } from "../lib/actions/schedule";
 
 /** The plan at the top of the schedule: what is left, and the way out when it blocks. */
 export function PlanStrip({ plan, block, canAskParent }: Pick<TraineeScheduleView, "plan" | "block" | "canAskParent">) {
   if (!plan) {
     return (
-      <div className="rounded-2xl border border-dashed p-4 text-sm">
+      <div className="rounded-2xl border border-dashed border-forest/15 p-4 text-sm text-forest">
         <p className="font-medium">{BOOKING_BLOCK_LABELS_HE.no_plan}</p>
         {canAskParent && (
           <div className="mt-3">
@@ -20,7 +21,7 @@ export function PlanStrip({ plan, block, canAskParent }: Pick<TraineeScheduleVie
     );
   }
   return (
-    <div className="space-y-2 rounded-2xl border bg-white p-4 text-sm">
+    <div className="space-y-2 rounded-2xl border border-forest/10 bg-card p-4 text-sm text-forest">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-bold">{plan.name}</span>
         <PlanStatusBadge status={plan.status} />

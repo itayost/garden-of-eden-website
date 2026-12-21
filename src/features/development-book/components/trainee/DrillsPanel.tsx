@@ -12,8 +12,8 @@ function DrillRow({ drill, done }: DrillRowProps) {
   return (
     <li
       className={cn(
-        "relative rounded-xl border border-border bg-card/50 p-4",
-        "border-s-2 border-s-primary",
+        "relative rounded-2xl border border-forest/10 bg-card text-forest p-4",
+        "border-s-2 border-s-forest",
         done && "opacity-75"
       )}
     >
@@ -38,18 +38,18 @@ function DrillRow({ drill, done }: DrillRowProps) {
               ? drill.muscles.map((m) => (
                   <span
                     key={m.id}
-                    className="inline-flex rounded px-2 py-0.5 text-[10px] font-bold bg-primary/10 text-primary"
+                    className="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold bg-chip text-forest"
                   >
                     {m.emoji ? `${m.emoji} ${m.nameHe}` : m.nameHe}
                   </span>
                 ))
               : drill.muscleHe && (
-                  <span className="inline-flex rounded px-2 py-0.5 text-[10px] font-bold bg-primary/10 text-primary">
+                  <span className="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold bg-chip text-forest">
                     {drill.muscleHe}
                   </span>
                 )}
             {drill.setsHe && (
-              <span className="inline-flex rounded px-2 py-0.5 text-[10px] font-bold bg-yellow-400/10 text-yellow-600 dark:text-yellow-400">
+              <span className="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold bg-attention-chip text-attention-ink">
                 {drill.setsHe}
               </span>
             )}

@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { fetchEntranceReport, calculateWeeklyAverage } from "@/lib/arbox/reports";
 import { extractTraineeNotes } from "@/lib/utils/trainee-notes";
 import { categorizeNotes } from "../utils/aggregate-notes";
+import { loadWeeklyReportsSummary } from "../weekly-texts";
 import { getPlayerRatings } from "@/lib/utils/get-player-ratings";
 import { transformToRatingChartData } from "@/features/progress-charts/lib/transforms";
 import type { ReportData, TraineeAttendance } from "../../types";
@@ -128,6 +129,12 @@ export async function getReportData(
     .limit(1)
     .maybeSingle();
 
+  // Without a saved summary, the summary box starts with the Weekly reports
+  // the family was sent in these dates.
+  const weeklySummary = latestSummary
+    ? ""
+    : await loadWeeklyReportsSummary(userId, profile.full_name, fromDate, toDate);
+
   return {
     error: null,
     data: {
@@ -151,6 +158,7 @@ export async function getReportData(
       // in by hand in the report editor.
       socialSkills: [],
       latestSummary: latestSummary ?? null,
+      weeklySummary,
     },
   };
 }

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { ArrowLeft, MessageCircle } from "lucide-react";
 import { preferredScrollBehavior } from "@/lib/utils/scroll-behavior";
+import { siteWhatsAppUrl } from "@/lib/whatsapp/site-numbers";
 
 export interface HeroProps {
   eyebrow?: string;
@@ -27,7 +28,7 @@ export function Hero({
   titleEnd = "שלנו",
   subtitle = "הצטרפו לקהילה שלנו היום וגלו את הפוטנציאל המלא שלכם עם מאמנים מומחים, ציוד מתקדם ותוכניות מנוי גמישות",
   ctaLabel = "הצטרפו עכשיו",
-  ctaHref = "https://wa.me/972525779446",
+  ctaHref = siteWhatsAppUrl(),
   imageSrc = "/landing/hero-balance.webp",
 }: HeroProps = {}) {
   const internalCta = ctaHref.startsWith("/");

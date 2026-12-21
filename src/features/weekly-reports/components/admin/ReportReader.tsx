@@ -3,25 +3,25 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check, ExternalLink, Loader2, Pencil, RefreshCw, Save, X } from "lucide-react";
+import { ArrowRight, Check, ExternalLink, Loader2, Pencil, RefreshCw, Save, Smartphone, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { approveRefusal } from "../../lib/approval";
 import { PARENT_TARGET_WORDS, PLAYER_TARGET_WORDS } from "../../lib/guardrails";
 import type { ReportDetail } from "../../lib/queries/queue";
-import { queueHref, type QueueLocation } from "../../lib/queue-view";
+import { queueHref, storyHref, type QueueLocation } from "../../lib/queue-view";
+import type { ReportAudience } from "../../lib/report-token";
 import { reportWeekLabel } from "../../lib/report-week";
 import { sentenceFacts } from "../../lib/sentence-facts";
 import { ConfirmActionDialog } from "./ConfirmActionDialog";
+import { DeliveryPanel, ReportChip } from "./Delivery";
 import { FactSheetView } from "./FactSheetView";
 import { HoldDialog } from "./HoldDialog";
 import { GenderPicker, HoldReasons, MissedYouPreview, TextField, WordCount } from "./ReaderParts";
 import { SentenceText } from "./SentenceText";
-import { StatusChip } from "./StatusChip";
 import { useReportActions } from "./useReportActions";
 
 const HOLDABLE = ["pending", "approved", "held"];
-type Audience = "player" | "parent";
 
 interface ReportReaderProps {
   report: ReportDetail;
@@ -54,7 +54,7 @@ export function ReportReader({ report, location, nextId, position }: ReportReade
   const { busy, locked } = actions;
 
   const [editing, setEditing] = useState(false);
-  const [audience, setAudience] = useState<Audience>("player");
+  const [audience, setAudience] = useState<ReportAudience>("player");
   const [playerText, setPlayerText] = useState(report.playerText ?? "");
   const [parentText, setParentText] = useState(report.parentText ?? "");
 
@@ -175,7 +175,7 @@ export function ReportReader({ report, location, nextId, position }: ReportReade
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="truncate text-lg font-bold">{report.fullName}</h2>
-            <StatusChip status={report.status} />
+            <ReportChip status={report.status} delivery={report.delivery} />
             {position && (
               <span className="text-xs tabular-nums text-muted-foreground">
                 {position.index + 1} מתוך {position.total}
@@ -190,16 +190,21 @@ export function ReportReader({ report, location, nextId, position }: ReportReade
               לדף החניך
             </Link>
           </p>
-          {(report.parentOutcome || report.playerOutcome) && (
-            <p className="text-xs text-muted-foreground">
-              {[report.parentOutcome, report.playerOutcome].filter((part) => part !== null).join(" · ")}
-            </p>
-          )}
         </div>
         {actionBar && <div className="hidden items-center gap-2 lg:flex">{actionBar}</div>}
       </header>
 
       <div className="flex-1 space-y-4 px-4 py-4 lg:px-6">
+        {report.delivery && <DeliveryPanel delivery={report.delivery} sentAt={report.sentAt} />}
+        {written && !editing && (
+          <Link
+            href={storyHref(report.id, audience, { branch: location.branch, tab: location.tab })}
+            className="flex items-center justify-center gap-2 rounded-lg border border-dashed px-3 py-2.5 text-sm font-semibold text-primary hover:bg-muted/50"
+          >
+            <Smartphone className="size-4" aria-hidden="true" />
+            {report.status === "sent" ? "איך הסטורי נראה" : "איך הסטורי ייראה"}
+          </Link>
+        )}
         {missingGender && isOpen && <GenderPicker busy={busy} locked={locked} onPick={actions.setGender} />}
         <HoldReasons reasons={report.holdReasons} />
 

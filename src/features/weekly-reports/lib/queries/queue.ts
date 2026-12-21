@@ -12,11 +12,10 @@ import { parseGender, type Gender } from "@/lib/profile/gender";
 import { byFullName, readAllPages } from "@/lib/supabase/in-chunks";
 import { addDays } from "@/lib/utils/iso-date";
 import type { DrillCandidate, HoldReason } from "../fact-sheet/types";
+import { deliveryStatus, type DeliveryStatus } from "../delivery-status";
 import { firstNameOf } from "../fill-name";
 import {
   hasNewData,
-  parentOutcome,
-  playerOutcome,
   tabCounts,
   tabOf,
   textPreview,
@@ -44,12 +43,8 @@ export interface QueueRow {
   holdReasons: HoldReason[];
   writtenAt: string | null;
   sentAt: string | null;
-  /** "נשלח להורה" or why the parent got nothing; null before the row was sent. */
-  parentOutcome: string | null;
-  /** What happened to the player's message, for a sent Weekly report. */
-  playerOutcome: string | null;
-  parentOpened: boolean;
-  playerOpened: boolean;
+  /** Whether it reached the family: each WhatsApp message and who opened it; null for the absent list. */
+  delivery: DeliveryStatus | null;
   editRatio: number | null;
   /** A Shift report of the week arrived after the text was written. */
   newData: boolean;
@@ -124,6 +119,30 @@ async function lastTrainedDays(db: Db, traineeIds: readonly string[], weekStart:
   );
 }
 
+interface DeliveryColumns {
+  kind: string;
+  status: string;
+  parent_message_id: string | null;
+  parent_skip_reason: string | null;
+  player_message_id: string | null;
+  player_skip_reason: string | null;
+  parent_first_opened_at: string | null;
+  player_first_opened_at: string | null;
+}
+
+function deliveryOf(row: DeliveryColumns): DeliveryStatus | null {
+  return deliveryStatus({
+    kind: row.kind,
+    status: row.status,
+    parentMessageId: row.parent_message_id,
+    parentSkipReason: row.parent_skip_reason,
+    playerMessageId: row.player_message_id,
+    playerSkipReason: row.player_skip_reason,
+    parentOpened: row.parent_first_opened_at !== null,
+    playerOpened: row.player_first_opened_at !== null,
+  });
+}
+
 type WeekRow = Awaited<ReturnType<typeof readWeekRows>>[number];
 
 interface RowContext {
@@ -151,18 +170,7 @@ function toQueueRow(row: WeekRow, context: RowContext): QueueRow | null {
     holdReasons: holdReasonsOf(row.hold_reasons),
     writtenAt: row.written_at,
     sentAt: row.sent_at,
-    parentOutcome: parentOutcome({
-      status: row.status,
-      parentMessageId: row.parent_message_id,
-      parentSkipReason: row.parent_skip_reason,
-    }),
-    playerOutcome: playerOutcome({
-      status: row.status,
-      playerMessageId: row.player_message_id,
-      playerSkipReason: row.player_skip_reason,
-    }),
-    parentOpened: row.parent_first_opened_at !== null,
-    playerOpened: row.player_first_opened_at !== null,
+    delivery: deliveryOf(row),
     editRatio: row.edit_ratio,
     newData: kind === "report" && hasNewData(row.written_at, context.newData.get(row.trainee_id) ?? []),
     lastTrainedOn: context.lastTrained.get(row.trainee_id) ?? null,
@@ -225,15 +233,14 @@ export interface ReportDetail {
   editRatio: number | null;
   model: string | null;
   sentAt: string | null;
-  parentOutcome: string | null;
-  /** What happened to the player's message, for a sent Weekly report. */
-  playerOutcome: string | null;
+  /** Whether it reached the family: each WhatsApp message and who opened it. */
+  delivery: DeliveryStatus | null;
   /** The row's `updated_at`: the actions refuse a screen older than it. */
   version: string;
 }
 
 const DETAIL_SELECT =
-  "id, trainee_id, week_start, kind, status, branch_ids, hold_reasons, fact_sheet, original_output, player_text, parent_text, drill_ids, written_at, edited_at, edit_ratio, model, sent_at, parent_message_id, parent_skip_reason, player_message_id, player_skip_reason, updated_at, trainee:profiles!weekly_reports_trainee_id_fkey(full_name, gender), editor:profiles!weekly_reports_edited_by_fkey(full_name)";
+  "id, trainee_id, week_start, kind, status, branch_ids, hold_reasons, fact_sheet, original_output, player_text, parent_text, drill_ids, written_at, edited_at, edit_ratio, model, sent_at, parent_message_id, parent_skip_reason, player_message_id, player_skip_reason, parent_first_opened_at, player_first_opened_at, updated_at, trainee:profiles!weekly_reports_trainee_id_fkey(full_name, gender), editor:profiles!weekly_reports_edited_by_fkey(full_name)";
 
 /** One report with everything its sheet shows, or null when there is no such row. */
 export async function loadReportDetail(db: Db, id: string): Promise<ReportDetail | null> {
@@ -270,16 +277,7 @@ export async function loadReportDetail(db: Db, id: string): Promise<ReportDetail
     editRatio: row.edit_ratio,
     model: row.model,
     sentAt: row.sent_at,
-    parentOutcome: parentOutcome({
-      status: row.status,
-      parentMessageId: row.parent_message_id,
-      parentSkipReason: row.parent_skip_reason,
-    }),
-    playerOutcome: playerOutcome({
-      status: row.status,
-      playerMessageId: row.player_message_id,
-      playerSkipReason: row.player_skip_reason,
-    }),
+    delivery: deliveryOf(row),
     version: row.updated_at,
   };
 }
@@ -296,4 +294,38 @@ export async function queueWeeks(db: Db): Promise<string[]> {
     await db.from("weekly_report_runs").select("week_start").order("week_start", { ascending: false }),
   );
   return (rows ?? []).map((row) => row.week_start);
+}
+
+export interface ReportHeader {
+  id: string;
+  traineeId: string;
+  weekStart: string;
+  kind: ReportKind;
+  status: string;
+  /** The row's `branch_ids`; the caller checks them against the scope. */
+  branchIds: string[];
+  fullName: string;
+  sentAt: string | null;
+  delivery: DeliveryStatus | null;
+}
+
+const HEADER_SELECT =
+  "id, trainee_id, week_start, kind, status, branch_ids, sent_at, parent_message_id, parent_skip_reason, player_message_id, player_skip_reason, parent_first_opened_at, player_first_opened_at, trainee:profiles!weekly_reports_trainee_id_fkey(full_name)";
+
+/** The few columns the story preview needs to check the scope and name the report, or null. */
+export async function loadReportHeader(db: Db, id: string): Promise<ReportHeader | null> {
+  const row = must("weekly_reports", await db.from("weekly_reports").select(HEADER_SELECT).eq("id", id).maybeSingle());
+  const kind = row === null ? null : kindOf(row.kind);
+  if (row === null || kind === null) return null;
+  return {
+    id: row.id,
+    traineeId: row.trainee_id,
+    weekStart: row.week_start,
+    kind,
+    status: row.status,
+    branchIds: [...row.branch_ids],
+    fullName: displayName(row.trainee?.full_name),
+    sentAt: row.sent_at,
+    delivery: deliveryOf(row),
+  };
 }

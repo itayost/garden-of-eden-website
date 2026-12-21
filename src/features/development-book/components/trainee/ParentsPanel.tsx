@@ -20,8 +20,8 @@ export function ParentsPanel({ reportTextHe, reportHighlightHe }: ParentsPanelPr
         </p>
       )}
       {reportHighlightHe && (
-        <div className="rounded-lg border border-primary/15 bg-primary/6 px-4 py-3">
-          <p className="text-xs text-primary leading-relaxed">{reportHighlightHe}</p>
+        <div className="rounded-xl bg-chip px-4 py-3">
+          <p className="text-xs text-forest leading-relaxed">{reportHighlightHe}</p>
         </div>
       )}
     </div>

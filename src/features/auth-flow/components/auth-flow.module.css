@@ -1,0 +1,544 @@
+/*
+ * The sign-in stage, ported from the approved handoff mockup. Positions that
+ * move (logo, plates, heading, form, rail) are written inline each frame by
+ * stageLayout(); this file holds the look and the first frame.
+ */
+
+.stage {
+  --paper: #f2f2e6;
+  --paper-ink: #163629;
+  --paper-dim: #4f6958;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: max(650px, 100svh);
+  color: #f7f6e9;
+  color-scheme: dark;
+  background: linear-gradient(130deg, #0f2a20, #17382c 74%, #123127);
+}
+
+.stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(ellipse at 53% 41%, #37624891, transparent 62%);
+}
+
+.splash {
+  position: absolute;
+  z-index: 0;
+  inset: 2px;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 47%, #a8c88d45, transparent 35%);
+}
+
+.rim {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: repeating-linear-gradient(127deg, transparent 0 84px, #c0d2950b 85px 86px, transparent 87px 143px);
+}
+
+.plate {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  clip-path: polygon(0 100%, 100% 100%, 100% 100%, 0 100%);
+}
+
+.plateDeep {
+  background: #789b72;
+  opacity: 0;
+}
+
+.plateTrim {
+  background: #c0d4a0;
+  opacity: 0;
+}
+
+.platePaper {
+  background: var(--paper);
+  z-index: 2;
+}
+
+/* The trainee area's own background, faded in as the paper fills the screen. */
+.plateHome {
+  position: absolute;
+  inset: 0;
+  background: var(--background);
+  opacity: 0;
+}
+
+.brand {
+  position: absolute;
+  z-index: 5;
+  inset: 0 auto auto 0;
+  width: clamp(153px, 19vmin, 220px);
+  aspect-ratio: 320 / 358;
+  transform-origin: center;
+  pointer-events: none;
+  /* Centred before the first measure, as the opening starts there. */
+  transform: translate3d(calc(50vw - 50%), calc(47svh - 50%), 0);
+}
+
+.piece {
+  position: absolute;
+  inset: 0;
+  background: url("/auth/logo-light.webp") center / contain no-repeat;
+  opacity: 0;
+}
+
+.pieceDark {
+  background-image: url("/auth/logo-dark.webp");
+}
+
+.hero {
+  position: absolute;
+  z-index: 3;
+  inset-inline-start: clamp(26px, 7vw, 122px);
+  inset-inline-end: 54%;
+  top: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.eyebrow {
+  margin: 0 0 11px;
+  color: #d4e4cc;
+  font-size: clamp(12px, 1.4vw, 16px);
+  font-weight: 620;
+}
+
+.titles {
+  position: relative;
+  min-height: clamp(112px, 16vw, 230px);
+  overflow: hidden;
+}
+
+.title {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  font-size: clamp(43px, 6.7vw, 107px);
+  font-weight: 860;
+  line-height: 1.03;
+  letter-spacing: -0.059em;
+  text-wrap: balance;
+}
+
+.lineMask {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.09em;
+  margin-bottom: -0.09em;
+}
+
+.line {
+  display: block;
+  opacity: 0;
+}
+
+.rule {
+  display: block;
+  height: 1px;
+  width: min(28%, 96px);
+  margin-top: 17px;
+  background: #c4d59281;
+  transform-origin: right center;
+  transform: scaleX(0);
+}
+
+.formSlot {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  top: 0;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  color: var(--paper-ink);
+  color-scheme: light;
+  opacity: 0;
+}
+
+.formContent {
+  width: min(calc(100% - 70px), 475px);
+  min-width: 0;
+}
+
+.instructions {
+  position: relative;
+  min-height: 48px;
+  overflow: hidden;
+}
+
+.instructions > div {
+  position: absolute;
+  inset: 0;
+}
+
+.instructions h2 {
+  margin: 0 0 4px;
+  font-size: clamp(20px, 2.2vw, 29px);
+  font-weight: 840;
+  letter-spacing: -0.035em;
+  line-height: 1.16;
+}
+
+.instructions p {
+  margin: 0;
+  font-size: clamp(13px, 1.45vw, 15px);
+  color: var(--paper-dim);
+  line-height: 1.4;
+}
+
+.credentialLabel {
+  position: relative;
+  height: 24px;
+  margin-top: 18px;
+  color: #244c38;
+  font-size: 13px;
+  font-weight: 720;
+}
+
+.credentialLabel label {
+  position: absolute;
+  inset: 0;
+}
+
+.credential {
+  --stroke: #a6bca5;
+  --field: #fffef7;
+  --rail-shape: polygon(0 6px, 6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%);
+  position: relative;
+  isolation: isolate;
+  height: 54px;
+}
+
+.credential::before,
+.credential::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  clip-path: var(--rail-shape);
+  inset: 0;
+  z-index: -2;
+  background: var(--stroke);
+}
+
+.credential::after {
+  inset: 1px;
+  background: var(--field);
+  z-index: -1;
+}
+
+.credential:focus-within {
+  --stroke: #326947;
+  filter: drop-shadow(0 0 1px #699170);
+}
+
+.credential input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #173a2b;
+  font: inherit;
+  /* 16px or more, so iOS does not zoom into the field. */
+  font-size: 17px;
+}
+
+.credential input:focus-visible {
+  outline: none;
+}
+
+.phoneInput {
+  position: absolute;
+  inset: 0;
+  padding: 6px 14px;
+  text-align: start;
+  direction: ltr;
+}
+
+.phoneInput::placeholder {
+  color: #8aa08d;
+}
+
+.digits {
+  position: absolute;
+  inset: 1px;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  direction: ltr;
+  clip-path: var(--rail-shape);
+  overflow: hidden;
+  opacity: 0;
+}
+
+.credential .digit {
+  padding: 0;
+  text-align: center;
+  font-size: 23px;
+  font-weight: 760;
+}
+
+.digit:focus {
+  background: #d8e7be83;
+}
+
+.digitLines {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: space-evenly;
+  align-items: center;
+  pointer-events: none;
+  direction: ltr;
+}
+
+.digitLines span {
+  display: block;
+  width: 1px;
+  height: 73%;
+  opacity: 0;
+  transform: scaleY(0);
+  background: #b6c8b2;
+}
+
+.action {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 47px;
+  margin-top: 15px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 7px;
+  background: #214f3c;
+  color: #fbfbed;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 820;
+  cursor: pointer;
+}
+
+.action:hover {
+  background: #2b644c;
+}
+
+.action:disabled {
+  cursor: default;
+}
+
+.action:focus-visible {
+  outline: 2px solid #77a978;
+  outline-offset: 4px;
+}
+
+.action > span {
+  grid-area: 1 / 1;
+}
+
+.action::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: auto auto auto -44%;
+  width: 42%;
+  height: 160%;
+  background: linear-gradient(90deg, transparent, #dfebae5c, transparent);
+  transform: translateX(var(--shine, -160%)) skewX(-12deg);
+}
+
+.lit {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #dce8a8;
+  opacity: 0;
+}
+
+.confirmed {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #17382b;
+  opacity: 0;
+}
+
+.confirmed i {
+  width: 7px;
+  height: 13px;
+  margin-top: -4px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(42deg);
+}
+
+.meta {
+  position: relative;
+  height: 40px;
+  margin-top: 8px;
+}
+
+.meta > * {
+  position: absolute;
+  inset-block-start: 0;
+}
+
+.meta .center {
+  inset-inline: 0;
+  margin: 0;
+  font-size: 12px;
+  color: #506857;
+  text-align: center;
+  line-height: 2.7;
+}
+
+.metaLink {
+  height: 36px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: #285c42;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 720;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.metaLink:disabled {
+  color: #6f8574;
+  text-decoration: none;
+  cursor: default;
+}
+
+.metaLink:focus-visible {
+  outline: 2px solid #77a978;
+  outline-offset: 4px;
+}
+
+.metaStart {
+  inset-inline-start: 0;
+}
+
+.metaEnd {
+  inset-inline-end: 0;
+}
+
+.feedback {
+  min-height: 1.3em;
+  margin: 0;
+  color: #8d362b;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .stage {
+    min-height: max(655px, 100svh);
+  }
+
+  .hero {
+    inset-inline: 22px;
+  }
+
+  .titles {
+    min-height: 57px;
+  }
+
+  .title {
+    font-size: clamp(34px, 10.1vw, 57px);
+    line-height: 1.06;
+  }
+
+  .lineMask {
+    display: inline-block;
+    margin-inline-end: 0.13em;
+  }
+
+  .eyebrow {
+    margin-bottom: 7px;
+  }
+
+  .rule {
+    margin-top: 6px;
+    width: 48px;
+  }
+
+  .formContent {
+    width: min(calc(100% - 42px), 475px);
+  }
+
+  .credentialLabel {
+    margin-top: 14px;
+  }
+}
+
+@media (max-width: 340px) {
+  .hero {
+    inset-inline: 18px;
+  }
+
+  .formContent {
+    width: calc(100% - 34px);
+  }
+}
+
+/*
+ * Without script the stage would stay on its first frame. Until the flow
+ * marks itself ready, a plain fallback shows the form after a few seconds.
+ */
+.stage:not([data-ready]) .formSlot,
+.stage:not([data-ready]) .hero {
+  animation: show-without-script 0.3s 4s forwards;
+}
+
+.stage:not([data-ready]) .formSlot {
+  top: 52%;
+}
+
+.stage:not([data-ready]) .hero {
+  top: 24%;
+}
+
+.stage:not([data-ready]) .line,
+.stage:not([data-ready]) .piece {
+  animation: show-without-script 0.3s 4s forwards;
+}
+
+@keyframes show-without-script {
+  to {
+    opacity: 1;
+  }
+}
+
+.feedback[data-tone="ok"] {
+  color: #2c5f43;
+}
+
+.stage:not([data-ready]) [inert] {
+  visibility: hidden;
+}

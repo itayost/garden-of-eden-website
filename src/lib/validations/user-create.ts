@@ -11,6 +11,17 @@ const phoneSchema = z
   .refine(isValidPhoneIL, "מספר טלפון לא תקין (פורמט: 0501234567)")
   .transform(formatPhoneToInternational);
 
+/**
+ * The parent's phone (profiles.guardian_phone), the number the weekly report,
+ * "התגעגענו" and the plan reminders reach. "" is no number (stored as null);
+ * the output stays a string so a server action can parse what the form sent.
+ */
+export const optionalParentPhoneField = z
+  .string()
+  .trim()
+  .refine((value) => value === "" || isValidPhoneIL(value), "מספר טלפון לא תקין (פורמט: 0501234567)")
+  .transform((value) => (value === "" ? "" : formatPhoneToInternational(value)));
+
 // Role options
 const userRoles = ["trainee", "trainer", "admin"] as const;
 
@@ -43,6 +54,9 @@ export const userCreateSchema = z.object({
   role: z.enum(userRoles, { message: "יש לבחור תפקיד" }),
 
   branch_ids: branchIdListSchema,
+
+  /** Written only for a trainee. */
+  guardian_phone: optionalParentPhoneField.optional(),
 }).superRefine(requireBranchForNonAdmin);
 
 export type CreateUserInput = z.infer<typeof userCreateSchema>;

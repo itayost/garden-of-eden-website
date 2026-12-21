@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getBranchScopeAction, verifyAdminOrTrainer } from "@/lib/actions/shared";
-import { assertTraineeInScope } from "@/lib/actions/shared/assert-trainee";
-import { isInBranchScope, type BranchScope } from "@/lib/branches/branch-scope";
+import type { BranchScope } from "@/lib/branches/branch-scope";
 import { allowedBranches } from "@/lib/branches/resolve-branch";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getIsraelTime } from "@/lib/utils/israel-time";
@@ -13,6 +12,7 @@ import { BranchUrlFilter } from "@/features/branches/components/BranchUrlFilter"
 import { listActiveBranchOptionsAction } from "@/features/branches/lib/actions/list-branches";
 import { listReportSettingsAction } from "@/features/weekly-reports/lib/actions/settings-load";
 import { loadQueue, loadReportDetail, queueWeeks, type ReportDetail } from "@/features/weekly-reports/lib/queries/queue";
+import { reportInScope } from "@/features/weekly-reports/lib/queries/report-scope";
 import {
   filterRows,
   nextReportId,
@@ -60,8 +60,8 @@ async function visibleReport(id: string | undefined, scope: BranchScope): Promis
   if (!id || !isValidUUID(id)) return null;
   const report = await loadReportDetail(createAdminClient(), id);
   // The absent list has no report: its rows link to the trainee page.
-  if (report === null || report.kind === "absent" || !isInBranchScope(scope, report.branchIds)) return null;
-  return (await assertTraineeInScope(report.traineeId)) === null ? report : null;
+  if (report === null || report.kind === "absent") return null;
+  return (await reportInScope(scope, report)) ? report : null;
 }
 
 export default async function WeeklyReportsPage({ searchParams }: PageProps) {

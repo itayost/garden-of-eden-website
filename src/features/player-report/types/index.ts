@@ -40,4 +40,9 @@ export interface ReportData {
   readonly weaknesses: readonly ReportBulletItem[];
   readonly socialSkills: readonly ReportBulletItem[];
   readonly latestSummary: TraineeSummary | null;
+  /**
+   * The sent Weekly reports of the dates as summary text, the summary box's
+   * starting text while no summary is saved; "" otherwise.
+   */
+  readonly weeklySummary: string;
 }

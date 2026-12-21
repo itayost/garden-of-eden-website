@@ -7,9 +7,10 @@ import {
   pickFilter,
   textPreview,
   hasNewData,
-  parentOutcome,
+  knownFilter,
+  pickAudience,
+  storyHref,
   pickTab,
-  playerOutcome,
   pickWeek,
   QUEUE_TABS,
   queueHref,
@@ -127,46 +128,6 @@ describe("statusLabel", () => {
   });
 });
 
-describe("parentOutcome", () => {
-  it("says the parent got it when there is a message id", () => {
-    expect(parentOutcome({ status: "sent", parentMessageId: "wamid.1", parentSkipReason: null })).toBe("נשלח להורה");
-  });
-
-  it("gives the skip label otherwise", () => {
-    expect(parentOutcome({ status: "sent", parentMessageId: null, parentSkipReason: "no_phone" })).toBe(
-      "אין טלפון של הורה",
-    );
-    expect(
-      parentOutcome({ status: "sent", parentMessageId: null, parentSkipReason: "whatsapp_failed: (#131000) error" }),
-    ).toBe("השליחה בוואטסאפ נכשלה");
-  });
-
-  it("is nothing before the row was sent, or with nothing recorded", () => {
-    expect(parentOutcome({ status: "approved", parentMessageId: null, parentSkipReason: null })).toBeNull();
-    expect(parentOutcome({ status: "sent", parentMessageId: null, parentSkipReason: null })).toBeNull();
-  });
-});
-
-describe("playerOutcome", () => {
-  it("says the player got it when there is a message id", () => {
-    expect(playerOutcome({ status: "sent", playerMessageId: "wamid.2", playerSkipReason: null })).toBe("נשלח לשחקן");
-  });
-
-  it("gives the player's skip label otherwise", () => {
-    expect(playerOutcome({ status: "sent", playerMessageId: null, playerSkipReason: "same_phone" })).toBe(
-      "לשחקן אותו מספר כמו להורה",
-    );
-    expect(playerOutcome({ status: "sent", playerMessageId: null, playerSkipReason: "whatsapp_failed: x" })).toBe(
-      "השליחה לשחקן נכשלה",
-    );
-  });
-
-  it("is nothing before the row was sent, or with nothing recorded (a התגעגענו row, a report sent earlier)", () => {
-    expect(playerOutcome({ status: "approved", playerMessageId: null, playerSkipReason: null })).toBeNull();
-    expect(playerOutcome({ status: "sent", playerMessageId: null, playerSkipReason: null })).toBeNull();
-  });
-});
-
 describe("hasNewData", () => {
   const written = "2026-11-20T01:10:00.000+00:00";
 
@@ -280,5 +241,28 @@ describe("textPreview", () => {
   it("is none for a text not written yet", () => {
     expect(textPreview(null, "עומר")).toBeNull();
     expect(textPreview("  ", "עומר")).toBeNull();
+  });
+});
+
+describe("the story preview's links", () => {
+  it("names the reader, the player unless the parent is asked for", () => {
+    expect(pickAudience("parent")).toBe("parent");
+    expect(pickAudience("player")).toBe("player");
+    expect(pickAudience(undefined)).toBe("player");
+    expect(pickAudience("admin")).toBe("player");
+  });
+
+  it("keeps only a known filter", () => {
+    expect(knownFilter("sent")).toBe("sent");
+    expect(knownFilter("todo")).toBe("todo");
+    expect(knownFilter("held")).toBeUndefined();
+    expect(knownFilter(undefined)).toBeUndefined();
+  });
+
+  it("links the preview with the queue's branch and filter", () => {
+    expect(storyHref("r1", "parent", { branch: "b1", tab: "approved" })).toBe(
+      "/admin/weekly-reports/r1/story?for=parent&branch=b1&tab=approved",
+    );
+    expect(storyHref("r1", "player", {})).toBe("/admin/weekly-reports/r1/story?for=player");
   });
 });

@@ -25,7 +25,7 @@ function SubMetricRow({ sub }: { sub: SubMetricRanking }) {
   const { leader, currentUserEntry, isPrimary } = sub;
 
   return (
-    <div className="rounded-lg border p-3 space-y-2">
+    <div className="rounded-xl border border-forest/10 p-3 space-y-2">
       <div className="flex items-center justify-between gap-2">
         <h4 className="text-sm font-medium leading-tight">{sub.labelHe}</h4>
         {isPrimary && (
@@ -40,7 +40,7 @@ function SubMetricRow({ sub }: { sub: SubMetricRanking }) {
           {/* Group leader */}
           <div className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 text-muted-foreground">
-              <Crown className="h-3.5 w-3.5 text-yellow-500" />
+              <Crown className="h-3.5 w-3.5 text-gold" />
               מוביל
             </span>
             <span className="flex items-center gap-2 min-w-0">
@@ -51,8 +51,8 @@ function SubMetricRow({ sub }: { sub: SubMetricRanking }) {
 
           {/* Current player's own standing */}
           {currentUserEntry && (
-            <div className="flex items-center justify-between gap-2 rounded-md bg-primary/5 px-2 py-1">
-              <span className="text-primary font-medium">התוצאה שלך</span>
+            <div className="flex items-center justify-between gap-2 rounded-lg bg-chip px-2 py-1">
+              <span className="font-bold text-forest">התוצאה שלך</span>
               <span className="flex items-center gap-2">
                 <Badge
                   variant={currentUserEntry.percentile >= 75 ? "default" : "secondary"}
@@ -90,8 +90,10 @@ export function CategoryMetricBreakdown({
           aria-expanded={isOpen}
           className="flex w-full items-center justify-between gap-2"
         >
-          <CardTitle className="text-base sm:text-lg flex items-center gap-2">
-            <ListTree className="h-5 w-5" />
+          <CardTitle className="flex items-center gap-2 text-base font-bold text-forest">
+            <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-chip">
+              <ListTree className="size-4" />
+            </span>
             פירוט מבדקים - {categoryLabel}
           </CardTitle>
           <ChevronDown

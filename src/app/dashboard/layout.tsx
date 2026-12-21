@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { DashboardBottomNav } from "@/components/dashboard/DashboardBottomNav";
+import { TraineeNavProvider } from "@/components/dashboard/trainee-nav-context";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DASHBOARD_PAGE_TITLES } from "@/lib/navigation/dashboard-nav";
 import { canBookForUser } from "@/features/booking/lib/can-book";
@@ -21,6 +22,8 @@ import {
 import { getSignedInUser } from "@/lib/supabase/current-user";
 import { getSubject, redirectWithoutSubject } from "@/features/view-as/lib/subject";
 import { ViewAsShell } from "@/features/view-as/components/ViewAsShell";
+import { DashboardArrival } from "@/features/auth-flow/components/DashboardArrival";
+import { ARRIVAL_COOKIE } from "@/features/auth-flow/lib/flow";
 
 export default async function DashboardLayout({
   children,
@@ -103,17 +106,20 @@ export default async function DashboardLayout({
     booking: canBook,
     courses: publishedCourse !== null,
     inPerson: isInPerson(track),
+    online: track === "online" || track === "hybrid",
   };
   const firstName = firstNameOf(profile?.full_name ?? null);
   const cookieStore = await cookies();
   const sidebarOpen = cookieStore.get("sidebar_state")?.value !== "false";
+  // Set by the sign-in stage for the page load right after the code is accepted.
+  const arriving = !viewAs && cookieStore.get(ARRIVAL_COOKIE)?.value === "1";
 
   return (
     // MotionConfig(reducedMotion="user") so the workout screen's springs and
     // celebration respect prefers-reduced-motion.
     <ViewAsShell viewAs={viewAs}>
     <MotionProvider>
-    <SidebarProvider defaultOpen={sidebarOpen}>
+    <SidebarProvider defaultOpen={sidebarOpen} className="trainee-area">
       <DashboardSidebar user={shownUser} profile={navProfile} tier={tier} capabilities={capabilities} />
       <SidebarInset>
         <AppTopBar
@@ -123,10 +129,11 @@ export default async function DashboardLayout({
           fallbackTitle="ראשי"
         />
         <main id="main-content" tabIndex={-1} className="outline-none container mx-auto px-4 pt-6 pb-20 md:pb-8">
-          {children}
+          <TraineeNavProvider value={{ tier, capabilities }}>{children}</TraineeNavProvider>
         </main>
         <DashboardBottomNav tier={tier} capabilities={capabilities} />
       </SidebarInset>
+      {arriving && <DashboardArrival />}
       {/* The tour and the survey popup write as they run: never in a view. */}
       {!viewAs && (
         <Suspense fallback={null}>

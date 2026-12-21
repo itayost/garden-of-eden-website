@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { branchIdListSchema } from "@/lib/validations/branch";
-import { requireBranchForNonAdmin } from "@/lib/validations/user-create";
+import { optionalParentPhoneField, requireBranchForNonAdmin } from "@/lib/validations/user-create";
 import type { Profile } from "@/types/database";
 import type { FieldChange } from "@/types/activity-log";
 import { parseGender } from "@/lib/profile/gender";
@@ -50,6 +50,13 @@ export const userEditSchema = z.object({
   /** "" is not set and is stored as null; absent leaves the stored value alone. */
   gender: optionalGenderField.optional(),
 
+  /**
+   * The parent's phone; "" clears it. Absent leaves the stored value alone:
+   * the form sends it only when edited, since the trainee page's health card
+   * edits the same column.
+   */
+  guardian_phone: optionalParentPhoneField.optional(),
+
   role: z.enum(["trainee", "trainer", "admin"]),
 
   is_active: z.boolean(),
@@ -85,6 +92,7 @@ export function getUserEditDefaults(
     birthdate: profile.birthdate || "",
     club: profile.club || "",
     gender: parseGender(profile.gender) ?? "",
+    guardian_phone: formatPhoneToLocal(profile.guardian_phone),
     role: profile.role ?? "trainee", // the column default; the column has no NOT NULL yet
     is_active: profile.is_active, // No fallback - DB enforces NOT NULL DEFAULT TRUE
     branch_ids: [...branchIds],
@@ -151,6 +159,20 @@ export function getFieldChanges(
       old_value: originalGender,
       new_value: updatedGender,
     });
+  }
+
+  if (updated.guardian_phone !== undefined) {
+    const originalParent = original.guardian_phone?.trim()
+      ? formatPhoneToInternational(original.guardian_phone)
+      : null;
+    const updatedParent = updated.guardian_phone || null;
+    if (originalParent !== updatedParent) {
+      changes.push({
+        field: "guardian_phone",
+        old_value: original.guardian_phone ?? null,
+        new_value: updatedParent,
+      });
+    }
   }
 
   if (original.role !== updated.role) {

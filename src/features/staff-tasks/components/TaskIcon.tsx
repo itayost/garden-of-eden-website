@@ -7,6 +7,7 @@ import {
   FileText,
   Link2,
   ListChecks,
+  MessageCircle,
   Newspaper,
   Phone,
   RefreshCw,
@@ -37,6 +38,7 @@ const ICONS: Record<TaskIconName, LucideIcon> = {
   card: CreditCard,
   dumbbell: Dumbbell,
   stethoscope: Stethoscope,
+  message: MessageCircle,
 };
 
 /** Late and today tint the tile, so urgency reads down the list before any chip is read. */

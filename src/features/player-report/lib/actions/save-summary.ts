@@ -3,8 +3,7 @@
 import { verifyAdminOrTrainer } from "@/lib/actions/shared";
 import { isValidUUID } from "@/lib/validations/common";
 import { createClient } from "@/lib/supabase/server";
-
-const MAX_SUMMARY_LENGTH = 10_000;
+import { MAX_SUMMARY_LENGTH } from "../utils/summary-length";
 
 export async function saveSummary(
   userId: string,

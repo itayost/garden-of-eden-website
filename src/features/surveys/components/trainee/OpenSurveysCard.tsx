@@ -1,15 +1,13 @@
 "use client";
 
 import { useId, useState } from "react";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, ClipboardList } from "lucide-react";
 
-import { cn } from "@/lib/utils";
+import { CardIcon, HomeCard } from "@/components/dashboard/home-card";
 import { shortDate } from "@/lib/utils/iso-date";
 import { questionCountLabel } from "../../lib/format";
 import type { OfferableSurvey } from "../../lib/types";
-import { PitchMark } from "./PitchMark";
 import { recordSeen } from "./record-seen";
-import { SOFT_TEXT } from "./sheet-styles";
 import { SurveyPopup } from "./SurveyPopup";
 
 function detailsLine(survey: OfferableSurvey): string {
@@ -25,16 +23,16 @@ function SurveyRow({
   onAnswer: (survey: OfferableSurvey) => void;
 }) {
   return (
-    <li className="flex min-h-14 items-center gap-3 rounded-xl bg-forest-light p-3">
+    <li className="flex min-h-14 items-center gap-3 rounded-xl bg-paper p-3">
       <div className="min-w-0">
-        <p className="text-[15px] font-bold">{survey.title}</p>
-        <p className={cn("text-[12.5px]", SOFT_TEXT)}>{detailsLine(survey)}</p>
+        <p className="text-sm font-bold">{survey.title}</p>
+        <p className="text-xs text-muted-foreground">{detailsLine(survey)}</p>
       </div>
       <button
         type="button"
         aria-label={`לענות על הסקר: ${survey.title}`}
         onClick={() => onAnswer(survey)}
-        className="ms-auto flex h-11 flex-none items-center gap-1 rounded-xl bg-brand-lime px-3.5 text-sm font-extrabold text-forest transition-colors hover:bg-brand-lime-hover"
+        className="ms-auto flex h-11 flex-none items-center gap-1 rounded-xl bg-brand-lime px-3.5 text-sm font-bold text-forest transition-colors hover:bg-brand-lime-hover active:scale-[0.98]"
       >
         לענות
         <ChevronLeft className="size-4" aria-hidden="true" />
@@ -45,8 +43,9 @@ function SurveyRow({
 
 /**
  * The dashboard's list of open Surveys the Trainee has not answered, so a
- * "later" at the popup is never a way to lose one. Same forest and lime as the
- * popup. Renders nothing for an empty list.
+ * "later" at the popup is never a way to lose one. A light card like the rest
+ * of the home; the lime answer button leads to the popup. Renders nothing for
+ * an empty list.
  *
  * The Survey being answered is kept in state: once it is sent the page refreshes
  * and the list loses it, but the thank-you must stay on screen until it is closed.
@@ -71,26 +70,22 @@ export function OpenSurveysCard({
   return (
     <>
       {surveys.length > 0 && (
-        <section
-          aria-labelledby={headingId}
-          className="relative overflow-hidden rounded-2xl bg-forest p-1.5 text-[#F2F5EA]"
-        >
-          <PitchMark className="-top-[130px] -end-[110px] size-[260px] opacity-[0.08]" />
-          <h2
-            id={headingId}
-            className="relative mx-3 mt-2.5 mb-2 flex items-center gap-2 text-[15px] font-extrabold"
-          >
-            סקרים מחכים לך
-            <span className="min-w-[22px] rounded-full bg-brand-lime px-[7px] text-center text-xs leading-[22px] tabular-nums text-forest">
-              {surveys.length}
-            </span>
-          </h2>
-          <ul className="relative space-y-1.5">
+        <HomeCard role="region" aria-labelledby={headingId}>
+          <div className="flex items-center gap-3">
+            <CardIcon icon={ClipboardList} />
+            <h2 id={headingId} className="flex flex-1 items-center gap-2 text-base font-bold">
+              סקרים מחכים לך
+              <span className="min-w-[22px] rounded-full bg-brand-lime px-[7px] text-center text-xs leading-[22px] tabular-nums text-forest">
+                {surveys.length}
+              </span>
+            </h2>
+          </div>
+          <ul className="space-y-2">
             {surveys.map((survey) => (
               <SurveyRow key={survey.id} survey={survey} onAnswer={answer} />
             ))}
           </ul>
-        </section>
+        </HomeCard>
       )}
       {active !== null && (
         <SurveyPopup

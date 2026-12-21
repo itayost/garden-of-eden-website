@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { hasSessionPrice, namesValidity, shownBlurb } from "../blurb";
+import { hasSessionPrice, namesValidity, shekelAmounts, shownBlurb } from "../blurb";
 
 describe("hasSessionPrice", () => {
   it("finds a price per session in any of the ways staff type it", () => {
@@ -66,5 +66,16 @@ describe("namesValidity", () => {
   it("leaves other words alone", () => {
     expect(namesValidity("מנוי חודשי")).toBe(false);
     expect(namesValidity("2 אימונים בשבוע, . הבחירה המשתלמת ביותר")).toBe(false);
+  });
+});
+
+describe("shekelAmounts", () => {
+  it("reads every amount in shekels, in any of the ways it is written", () => {
+    expect(shekelAmounts("המנוי עולה 350 ₪, והכרטיסייה ₪1,200.")).toEqual([350, 1200]);
+    expect(shekelAmounts('99.5 ש"ח או 150 שקלים')).toEqual([99.5, 150]);
+  });
+
+  it("finds nothing in numbers that are not amounts", () => {
+    expect(shekelAmounts("2 אימונים בשבוע, 20 אימונים בכרטיסייה")).toEqual([]);
   });
 });

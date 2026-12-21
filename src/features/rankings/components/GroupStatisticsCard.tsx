@@ -46,11 +46,13 @@ export function GroupStatisticsCard({ statistics, category }: GroupStatisticsCar
     return (
       <Card>
         <CardHeader className="px-4 sm:px-6">
-          <CardTitle className="text-base sm:text-lg flex items-center gap-2">
-            <BarChart3 className="h-5 w-5" />
+          <CardTitle className="flex items-center gap-2 text-base font-bold text-forest">
+            <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-chip">
+              <BarChart3 className="size-4" />
+            </span>
             סטטיסטיקות קבוצה - {config.labelHe}
           </CardTitle>
-          <p className="text-xs text-muted-foreground ps-7">{metricLabel}</p>
+          <p className="text-xs text-muted-foreground ps-10">{metricLabel}</p>
         </CardHeader>
         <CardContent className="px-4 sm:px-6 py-6 sm:py-8 text-center text-muted-foreground">
           אין נתונים להצגה
@@ -62,11 +64,13 @@ export function GroupStatisticsCard({ statistics, category }: GroupStatisticsCar
   return (
     <Card>
       <CardHeader className="px-4 sm:px-6">
-        <CardTitle className="text-base sm:text-lg flex items-center gap-2">
-          <BarChart3 className="h-5 w-5" />
+        <CardTitle className="flex items-center gap-2 text-base font-bold text-forest">
+          <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-chip">
+            <BarChart3 className="size-4" />
+          </span>
           סטטיסטיקות קבוצה - {config.labelHe}
         </CardTitle>
-        <p className="text-xs text-muted-foreground ps-7">{metricLabel}</p>
+        <p className="text-xs text-muted-foreground ps-10">{metricLabel}</p>
       </CardHeader>
       <CardContent className="px-4 sm:px-6 space-y-1">
         <StatItem
@@ -85,12 +89,12 @@ export function GroupStatisticsCard({ statistics, category }: GroupStatisticsCar
         <StatItem
           label={config.lowerIsBetter ? "הכי מהיר" : "הכי טוב"}
           value={`${(bestValue ?? 0).toFixed(2)} ${unit}`}
-          icon={<TrendingUp className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-green-500" />}
+          icon={<TrendingUp className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-done-ink" />}
         />
         <StatItem
           label={config.lowerIsBetter ? "הכי איטי" : "הכי נמוך"}
           value={`${(worstValue ?? 0).toFixed(2)} ${unit}`}
-          icon={<TrendingDown className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-red-500" />}
+          icon={<TrendingDown className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-destructive" />}
         />
       </CardContent>
     </Card>

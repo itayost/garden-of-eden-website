@@ -1,10 +1,10 @@
 import { CalendarClock, Ticket } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
+import { HomeCard, HomeCardHeading } from "@/components/dashboard/home-card";
 import { shortDate } from "@/lib/utils/iso-date";
 import type { PlanQueueView } from "../lib/queries";
 import { PlanStatusBadge } from "./PlanStatusBadge";
-import { PurchaseRequestButton, REQUEST_LABELS } from "./PurchaseRequestButton";
+import { REQUEST_LABELS } from "../lib/request-labels";
+import { PurchaseRequestButton } from "./PurchaseRequestButton";
 
 interface MyPlanCardProps {
   planQueue: PlanQueueView;
@@ -25,42 +25,42 @@ export function MyPlanCard({ planQueue, canAskParent }: MyPlanCardProps) {
   const urgent = over || status === "ending_soon";
 
   return (
-    <Card className={cn(expired && "border-destructive/50 bg-destructive/5")}>
-      <CardContent className="flex flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-lg font-bold">המסלול שלי</h3>
-            <PlanStatusBadge status={status} />
-          </div>
-          <p className="font-medium">{product.name_he}</p>
-          <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
-            {sessionsLeft !== null && (
-              <span className="flex items-center gap-1">
-                <Ticket className="h-4 w-4" />
-                נותרו {sessionsLeft} אימונים
-              </span>
-            )}
-            <span className="flex items-center gap-1">
-              <CalendarClock className="h-4 w-4" />
-              {expired ? "הסתיים ב-" : "בתוקף עד "}
-              {shortDate(endsOn)}
-            </span>
-          </div>
-          {next && (
-            <p className="text-sm text-muted-foreground">
-              {next.plan.product?.name_he ?? "המסלול הבא"} ממתין ויתחיל ב-{shortDate(next.startsOn)}
-            </p>
-          )}
-          {expired && (
-            <p className="text-sm text-destructive">
-              {canAskParent ? "המסלול הסתיים. ההורה יקבל קישור לחידוש בלחיצה." : "המסלול הסתיים."}
-            </p>
-          )}
-        </div>
-        {canAskParent && (
-          <PurchaseRequestButton label={over ? REQUEST_LABELS.renew : REQUEST_LABELS.renewEarly} primary={urgent} />
+    <HomeCard tone={expired ? "danger" : "default"}>
+      <HomeCardHeading
+        icon={Ticket}
+        tone={expired ? "danger" : "default"}
+        title="המסלול שלי"
+        subtitle={<span className="font-medium text-forest">{product.name_he}</span>}
+        end={<PlanStatusBadge status={status} className="shrink-0" />}
+      />
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+        {sessionsLeft !== null && (
+          <span className="flex items-center gap-1">
+            <Ticket className="size-4" aria-hidden="true" />
+            נותרו {sessionsLeft} אימונים
+          </span>
         )}
-      </CardContent>
-    </Card>
+        <span className="flex items-center gap-1">
+          <CalendarClock className="size-4" aria-hidden="true" />
+          {expired ? "הסתיים ב-" : "בתוקף עד "}
+          {shortDate(endsOn)}
+        </span>
+      </div>
+      {next && (
+        <p className="text-sm text-muted-foreground">
+          {next.plan.product?.name_he ?? "המסלול הבא"} ממתין ויתחיל ב-{shortDate(next.startsOn)}
+        </p>
+      )}
+      {expired && (
+        <p className="text-sm text-destructive">
+          {canAskParent ? "המסלול הסתיים. ההורה יקבל קישור לחידוש בלחיצה." : "המסלול הסתיים."}
+        </p>
+      )}
+      {canAskParent && (
+        <div className="self-start">
+          <PurchaseRequestButton label={over ? REQUEST_LABELS.renew : REQUEST_LABELS.renewEarly} primary={urgent} />
+        </div>
+      )}
+    </HomeCard>
   );
 }

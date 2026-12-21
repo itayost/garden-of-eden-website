@@ -2,22 +2,23 @@ import type { Metadata } from "next";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BrandProgress } from "@/components/ui/brand-progress";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 
 export const metadata: Metadata = {
   title: "סרטונים | Garden of Eden",
 };
 import { VideoCard } from "@/components/dashboard/VideoCard";
-import { Clock, Calendar, Dumbbell } from "lucide-react";
+import { Activity, Calendar, Clock, Dumbbell, Move, PersonStanding, Zap } from "lucide-react";
 import type { WorkoutVideo, VideoProgress } from "@/types/database";
 import { requireSubject } from "@/features/view-as/lib/subject";
+import { HubTabs } from "@/components/dashboard/HubTabs";
+import { CardIcon, PageHeader } from "@/components/dashboard/home-card";
 
 const dayTopics = [
-  { day: 1, topic: "גמישות תנועתיות", icon: "🤸" },
-  { day: 2, topic: "יציבות", icon: "🧘" },
-  { day: 3, topic: "תרגילי בטן ליבה", icon: "💪" },
-  { day: 4, topic: "גמישות פלג גוף עליון", icon: "🙆" },
-  { day: 5, topic: "קוארדינציה", icon: "⚡" },
+  { day: 1, topic: "גמישות תנועתיות", icon: Move },
+  { day: 2, topic: "יציבות", icon: PersonStanding },
+  { day: 3, topic: "תרגילי בטן ליבה", icon: Dumbbell },
+  { day: 4, topic: "גמישות פלג גוף עליון", icon: Activity },
+  { day: 5, topic: "קוארדינציה", icon: Zap },
 ];
 
 export default async function VideosPage() {
@@ -55,30 +56,27 @@ export default async function VideosPage() {
   const watchedVideos = progress?.filter((p) => p.watched).length || 0;
 
   return (
-    <div className="space-y-6 md:space-y-8">
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-bold mb-2">סרטוני תרגילים לבית</h1>
-        <p className="text-muted-foreground">
-          5 ימי אימון שונים - כל יום נושא אחר, 30-40 דקות אימון
-        </p>
-      </div>
+    <div className="space-y-3">
+      <HubTabs />
+      <PageHeader
+        title="סרטוני תרגילים לבית"
+        subtitle="5 ימי אימון שונים - כל יום נושא אחר, 30-40 דקות אימון"
+      />
 
       {/* Progress Overview */}
-      <Card>
-        <CardContent className="py-6">
+      <Card className="py-0 text-forest">
+        <CardContent className="p-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-4">
-              <div className="bg-primary/10 rounded-xl p-3">
-                <Dumbbell className="h-8 w-8 text-primary" />
-              </div>
+              <CardIcon icon={Dumbbell} />
               <div>
                 <p className="text-sm text-muted-foreground">התקדמות כללית</p>
-                <p className="text-2xl font-bold">
+                <p className="text-xl font-extrabold tabular-nums">
                   {watchedVideos} / {totalVideos} סרטונים
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-6 text-sm text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-muted-foreground">
               <div className="flex items-center gap-2">
                 <Clock className="h-4 w-4" />
                 <span>30-40 דקות ליום</span>
@@ -100,9 +98,9 @@ export default async function VideosPage() {
       </Card>
 
       {/* Day Tabs */}
-      <Tabs defaultValue="1" className="space-y-6">
-        <TabsList className="flex flex-wrap h-auto gap-2 bg-transparent p-0">
-          {dayTopics.map(({ day, icon }) => {
+      <Tabs defaultValue="1" className="space-y-3">
+        <TabsList className="grid h-auto w-full grid-cols-5 gap-1.5 bg-transparent p-0">
+          {dayTopics.map(({ day, icon: DayIcon }) => {
             const dayVideos = videosByDay[day] || [];
             const dayWatched = dayVideos.filter((v) => progressMap[v.id]?.watched).length;
             const isComplete = dayVideos.length > 0 && dayWatched === dayVideos.length;
@@ -111,15 +109,15 @@ export default async function VideosPage() {
               <TabsTrigger
                 key={day}
                 value={String(day)}
-                className="flex-1 min-w-[120px] data-[state=active]:bg-primary data-[state=active]:text-primary-foreground py-3 px-4 rounded-lg border"
+                className="h-auto rounded-xl border border-forest/10 bg-card px-1 py-2.5 text-forest data-[state=active]:border-forest data-[state=active]:bg-forest data-[state=active]:text-brand-lime data-[state=active]:shadow-none"
               >
                 <div className="flex flex-col items-center gap-1">
-                  <span className="text-xl">{icon}</span>
-                  <span className="font-medium">יום {day}</span>
+                  <DayIcon className="size-5" aria-hidden="true" />
+                  <span className="text-xs font-bold">יום {day}</span>
                   {isComplete && (
-                    <Badge variant="secondary" className="text-xs">
+                    <span className="rounded-full bg-done px-1.5 text-[10px] font-bold text-done-ink">
                       הושלם
-                    </Badge>
+                    </span>
                   )}
                 </div>
               </TabsTrigger>
@@ -132,9 +130,9 @@ export default async function VideosPage() {
 
           return (
             <TabsContent key={day} value={String(day)} className="space-y-4">
-              <Card>
+              <Card className="text-forest">
                 <CardHeader>
-                  <CardTitle>יום {day}: {topic}</CardTitle>
+                  <CardTitle className="text-base font-bold">יום {day}: {topic}</CardTitle>
                   <CardDescription>
                     {dayVideos.length} תרגילים • כל תרגיל 2 סטים של דקה לכל רגל
                   </CardDescription>
@@ -145,7 +143,7 @@ export default async function VideosPage() {
                       <p>סרטונים יתווספו בקרוב...</p>
                     </div>
                   ) : (
-                    <div className="grid md:grid-cols-2 gap-4">
+                    <div className="grid md:grid-cols-2 gap-3">
                       {dayVideos.map((video) => (
                         <VideoCard
                           key={video.id}

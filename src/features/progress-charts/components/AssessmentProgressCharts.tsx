@@ -43,8 +43,11 @@ import type { MetricCategory } from "../types";
 
 interface AssessmentProgressChartsProps {
   assessments: readonly PlayerAssessment[];
-  /** Pre-computed rating snapshots (from player_rating_snapshots), full history. */
-  ratingHistory: readonly RatingDataPoint[];
+  /**
+   * Pre-computed rating snapshots (from player_rating_snapshots), full history.
+   * Left out on the trainee page, which no longer shows the card rating.
+   */
+  ratingHistory?: readonly RatingDataPoint[];
 }
 
 export function AssessmentProgressCharts({
@@ -61,7 +64,7 @@ export function AssessmentProgressCharts({
 
   // Filter rating snapshots by the same date range
   const ratingChartData = useMemo(
-    () => filter(ratingHistory.map((r) => ({ ...r }))),
+    () => (ratingHistory ? filter(ratingHistory.map((r) => ({ ...r }))) : null),
     [ratingHistory, filter]
   );
 
@@ -89,11 +92,13 @@ export function AssessmentProgressCharts({
         <DateRangeFilter selected={preset} onChange={setPreset} />
       </div>
 
-      {/* Rating Trend Chart */}
-      <div>
-        <h3 className="text-base sm:text-lg font-semibold mb-2 sm:mb-3">מגמת דירוג הכרטיס</h3>
-        <RatingTrendChart data={ratingChartData} />
-      </div>
+      {/* Rating Trend Chart (staff report only) */}
+      {ratingChartData && (
+        <div>
+          <h3 className="text-base sm:text-lg font-semibold mb-2 sm:mb-3">מגמת דירוג הכרטיס</h3>
+          <RatingTrendChart data={ratingChartData} />
+        </div>
+      )}
 
       {/* Physical Metrics by Category */}
       <div>
@@ -103,9 +108,13 @@ export function AssessmentProgressCharts({
           onValueChange={(v) => setSelectedCategory(v as MetricCategory)}
           dir="rtl"
         >
-          <TabsList className="mb-4 w-full flex-wrap h-auto gap-1">
+          <TabsList className="mb-4 w-full flex-wrap h-auto gap-1 in-[.trainee-area]:rounded-xl in-[.trainee-area]:border in-[.trainee-area]:border-forest/10 in-[.trainee-area]:bg-card in-[.trainee-area]:p-1">
             {Object.entries(METRIC_CATEGORIES).map(([key, category]) => (
-              <TabsTrigger key={key} value={key} className="flex-1 min-w-0">
+              <TabsTrigger
+                key={key}
+                value={key}
+                className="flex-1 min-w-0 in-[.trainee-area]:h-9 in-[.trainee-area]:rounded-lg in-[.trainee-area]:font-bold in-[.trainee-area]:text-muted-foreground in-[.trainee-area]:data-[state=active]:bg-forest in-[.trainee-area]:data-[state=active]:text-brand-lime in-[.trainee-area]:data-[state=active]:shadow-none"
+              >
                 {category.labelHe}
               </TabsTrigger>
             ))}

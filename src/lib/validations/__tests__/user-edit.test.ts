@@ -121,3 +121,43 @@ describe("userEditSchema gender", () => {
     expect(result.success).toBe(false);
   });
 });
+
+describe("userEditSchema parent phone", () => {
+  it("shows the stored parent phone as a local phone in form defaults", () => {
+    expect(getUserEditDefaults(PROFILE).guardian_phone).toBe("");
+    const withParent = { ...PROFILE, guardian_phone: "+972527654321" } as Profile;
+    expect(getUserEditDefaults(withParent).guardian_phone).toBe("0527654321");
+  });
+
+  it("records setting a parent phone, as E.164", () => {
+    const set = userEditSchema.parse({ ...getUserEditDefaults(PROFILE, [A_BRANCH]), guardian_phone: "0527654321" });
+    expect(set.guardian_phone).toBe("+972527654321");
+    expect(getFieldChanges(PROFILE, set).find((change) => change.field === "guardian_phone")).toEqual({
+      field: "guardian_phone",
+      old_value: null,
+      new_value: "+972527654321",
+    });
+  });
+
+  it("records clearing a parent phone", () => {
+    const withParent = { ...PROFILE, guardian_phone: "+972527654321" } as Profile;
+    const cleared = userEditSchema.parse({ ...getUserEditDefaults(withParent, [A_BRANCH]), guardian_phone: "" });
+    expect(cleared.guardian_phone).toBe("");
+    expect(getFieldChanges(withParent, cleared).find((change) => change.field === "guardian_phone")?.new_value).toBeNull();
+  });
+
+  it("records nothing when the parent phone is unchanged or not sent", () => {
+    const withParent = { ...PROFILE, guardian_phone: "+972527654321" } as Profile;
+    const same = userEditSchema.parse(getUserEditDefaults(withParent, [A_BRANCH]));
+    expect(getFieldChanges(withParent, same).some((change) => change.field === "guardian_phone")).toBe(false);
+
+    const absent = userEditSchema.parse({ ...getUserEditDefaults(withParent, [A_BRANCH]), guardian_phone: undefined });
+    expect(absent.guardian_phone).toBeUndefined();
+    expect(getFieldChanges(withParent, absent).some((change) => change.field === "guardian_phone")).toBe(false);
+  });
+
+  it("refuses a parent phone that is not an Israeli number", () => {
+    const result = userEditSchema.safeParse({ ...getUserEditDefaults(PROFILE, [A_BRANCH]), guardian_phone: "12345" });
+    expect(result.success).toBe(false);
+  });
+});

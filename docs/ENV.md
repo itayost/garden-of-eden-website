@@ -40,10 +40,14 @@ Warnings logged in development if missing. Features degrade gracefully.
 | `WHATSAPP_PHONE_NUMBER_ID` | WhatsApp phone number ID | WhatsApp flows |
 | `WHATSAPP_FLOW_ID` | WhatsApp flow ID | WhatsApp flows |
 | `WHATSAPP_FLOW_PRIVATE_KEY` | WhatsApp flow encryption key | WhatsApp flows |
-| `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | WhatsApp webhook verify token | WhatsApp webhooks |
+| `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | Token Meta sends when it checks the callback URL of `/api/webhooks/whatsapp`; unset, the check is refused | WhatsApp inbox |
+| `WHATSAPP_APP_SECRET` | Meta app secret (Settings > Basic); every incoming WhatsApp webhook must be signed with it, unset, all are refused | WhatsApp inbox |
+| `WHATSAPP_STAFF_REPLY_TEMPLATE_NAME` | Meta-approved Utility template, body `{{1}}` first name, text in `src/features/service-bot/lib/staff-reply.ts`; staff send it from `/admin/whatsapp` once 24 hours passed since the customer wrote; unset, the button is off | WhatsApp inbox |
 | `LEADS_WEBHOOK_API_KEY` | API key for leads webhook | Lead capture |
-| `ANTHROPIC_API_KEY` | Anthropic API key (server only); unset, the weekly report write job logs and writes nothing | Weekly report writer |
+| `ANTHROPIC_API_KEY` | Anthropic API key (server only); unset, the weekly report write job logs and writes nothing, and the WhatsApp bot stays silent | Weekly report writer, WhatsApp bot |
 | `WEEKLY_REPORT_MODEL` | `claude-opus-5-5` (default) or `claude-sonnet-5-5`; any other value falls back to the default | Weekly report writer |
+| `SERVICE_BOT_MODEL` | `claude-sonnet-5-5` (default) or `claude-haiku-5-5`; any other value falls back to the default | WhatsApp bot |
+| `WHATSAPP_BOT_TEST_PHONES` | Comma-separated numbers (any Israeli format); while set, the bot answers only these, whatever the switches say | WhatsApp bot |
 | `WHATSAPP_WEEKLY_REPORT_TEMPLATE_NAME` | Meta-approved template: `{{1}}` child's first name, `{{2}}` report link; unset, the parent message is skipped | Weekly report sending |
 | `WHATSAPP_MISSED_YOU_TEMPLATE_NAME` | Meta-approved template: `{{1}}` child's first name; unset, the parent message is skipped | Weekly report sending |
 <!-- AUTO-GENERATED:env-optional-end -->

@@ -36,6 +36,8 @@ export async function createUserAction(input: CreateUserInput): Promise<ActionRe
   const { full_name, phone, branch_ids } = validated.data;
   // Trainers can only create trainees
   const role = callerProfile?.role === "admin" ? validated.data.role : "trainee";
+  // Only a trainee has a parent on file.
+  const guardianPhone = role === "trainee" ? validated.data.guardian_phone || null : null;
 
   // 3. Format phone to +972 format for Supabase
   const formattedPhone = formatPhoneToInternational(phone);
@@ -72,6 +74,7 @@ export async function createUserAction(input: CreateUserInput): Promise<ActionRe
         full_name,
         role,
         phone: formattedPhone,
+        ...(guardianPhone && { guardian_phone: guardianPhone }),
         ...(role !== "trainee" && { profile_completed: true }),
       })
       .eq("id", authData.user.id);
@@ -107,6 +110,9 @@ export async function createUserAction(input: CreateUserInput): Promise<ActionRe
       changes: [
         { field: "role", old_value: null, new_value: role },
         { field: "full_name", old_value: null, new_value: full_name },
+        ...(guardianPhone
+          ? [{ field: "guardian_phone", old_value: null, new_value: guardianPhone }]
+          : []),
         ...(branchNames.length > 0
           ? [{ field: "branches", old_value: null, new_value: branchNames.join(", ") }]
           : []),

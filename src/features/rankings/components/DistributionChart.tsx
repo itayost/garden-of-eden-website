@@ -51,8 +51,10 @@ export function DistributionChart({
     return (
       <Card>
         <CardHeader className="px-4 sm:px-6">
-          <CardTitle className="text-base sm:text-lg flex items-center gap-2">
-            <BarChart3 className="h-5 w-5" />
+          <CardTitle className="flex items-center gap-2 text-base font-bold text-forest">
+            <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-chip">
+              <BarChart3 className="size-4" />
+            </span>
             התפלגות תוצאות - {config.labelHe}
           </CardTitle>
         </CardHeader>
@@ -66,8 +68,10 @@ export function DistributionChart({
   return (
     <Card>
       <CardHeader className="px-4 sm:px-6">
-        <CardTitle className="text-base sm:text-lg flex items-center gap-2">
-          <BarChart3 className="h-5 w-5" />
+        <CardTitle className="flex items-center gap-2 text-base font-bold text-forest">
+          <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-chip">
+            <BarChart3 className="size-4" />
+          </span>
           התפלגות תוצאות - {config.labelHe}
         </CardTitle>
         <CardDescription className="text-xs sm:text-sm">
@@ -101,7 +105,7 @@ export function DistributionChart({
               <Tooltip content={<CustomTooltip />} />
               <Bar
                 dataKey="count"
-                fill="var(--primary)"
+                fill="var(--color-forest)"
                 radius={[4, 4, 0, 0]}
               />
             </BarChart>

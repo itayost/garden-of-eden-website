@@ -11,6 +11,7 @@ import type { StaffTask, TaskIcon, TaskItem, TaskSection, TaskTone } from "../ty
  */
 
 export const BRANCH_SIGNAL_KEYS = [
+  "whatsapp_waiting",
   "absent_players",
   "ending_without_call",
   "unsigned_agreements",
@@ -66,6 +67,19 @@ export const traineeHref = (profileId: string) => `/admin/users/${profileId}`;
 export const ago = (days: number) => (days <= 0 ? "מהיום" : days === 1 ? "מאתמול" : `לפני ${days} ימים`);
 
 export const SIGNAL_SPECS: Record<BranchSignalKey, SignalSpec> = {
+  whatsapp_waiting: {
+    icon: "message",
+    section: "branch",
+    title: (n) => plural(n, "שיחת וואטסאפ אחת מחכה לתשובה", (c) => `${c} שיחות וואטסאפ מחכות לתשובה`),
+    detail: () => "לקוחות כתבו למספר המערכת ומחכים לצוות. עונים ממסך השיחות ומסמנים טופל.",
+    // Late from the second day: a message that came in last night is today's work.
+    tone: (d) => (d >= 2 ? "late" : "today"),
+    dueLabel: (d) => waiting(d),
+    itemAction: "לשיחה",
+    listHref: "/admin/whatsapp",
+    matrixLabel: "שיחות וואטסאפ ממתינות",
+    matrixNote: "מספר המערכת 054",
+  },
   absent_players: {
     icon: "phone",
     section: "branch",
@@ -227,6 +241,10 @@ export const SIGNAL_SPECS: Record<BranchSignalKey, SignalSpec> = {
   },
 };
 
+/** Oldest first, then by name. */
+export const byEntryDate = (a: SignalEntry, b: SignalEntry) =>
+  a.date.localeCompare(b.date) || a.label.localeCompare(b.label, "he");
+
 /** Entries of one key across the given branches, a person once even when in two branches. */
 function mergedEntries(signals: readonly BranchSignal[], key: BranchSignalKey, branchIds: ReadonlySet<string>) {
   const byId = new Map<string, SignalEntry>();
@@ -234,7 +252,41 @@ function mergedEntries(signals: readonly BranchSignal[], key: BranchSignalKey, b
     if (signal.key !== key || !branchIds.has(signal.branchId)) continue;
     for (const entry of signal.entries) if (!byId.has(entry.id)) byId.set(entry.id, entry);
   }
-  return [...byId.values()].sort((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label, "he"));
+  return [...byId.values()].sort(byEntryDate);
+}
+
+/** One signal's task over its entries (at least one, sorted by `byEntryDate`). */
+export function signalTask(key: BranchSignalKey, entries: readonly SignalEntry[], today: string): StaffTask {
+  const spec = SIGNAL_SPECS[key];
+  const days = entries.map((e) => daysBetween(e.date, today));
+  const oldest = Math.max(...days);
+  const soonest = Math.max(0, Math.min(...days.map((d) => -d)));
+  const items: TaskItem[] = entries.map((e) => ({
+    id: e.id,
+    label: e.label,
+    detail: e.detail,
+    href: e.href,
+    actionLabel: spec.itemAction,
+  }));
+  return {
+    id: `branch:${key}`,
+    source: key,
+    section: spec.section,
+    tone: spec.tone(oldest, soonest),
+    dueLabel: spec.dueLabel(oldest, soonest),
+    icon: spec.icon,
+    title: spec.title(entries.length),
+    // With one entry the line names it, since there is no list to open.
+    detail:
+      entries.length === 1
+        ? `${[entries[0].label, entries[0].detail].filter(Boolean).join(", ").replace(/\.$/, "")}. ${spec.detail(oldest)}`
+        : spec.detail(oldest),
+    href: entries.length === 1 ? entries[0].href : spec.listHref,
+    actionLabel: entries.length === 1 ? spec.itemAction : "לרשימה",
+    // One entry is the task itself: its button opens it, so there is no list to show.
+    items: entries.length === 1 ? [] : items,
+    rank: -oldest,
+  };
 }
 
 /** A branch manager's tasks: one per signal with entries in the branches they manage. */
@@ -246,38 +298,7 @@ export function branchSignalTasks(
   const wanted = new Set(branchIds);
   return BRANCH_SIGNAL_KEYS.flatMap((key) => {
     const entries = mergedEntries(signals, key, wanted);
-    if (entries.length === 0) return [];
-    const spec = SIGNAL_SPECS[key];
-    const days = entries.map((e) => daysBetween(e.date, today));
-    const oldest = Math.max(...days);
-    const soonest = Math.max(0, Math.min(...days.map((d) => -d)));
-    const items: TaskItem[] = entries.map((e) => ({
-      id: e.id,
-      label: e.label,
-      detail: e.detail,
-      href: e.href,
-      actionLabel: spec.itemAction,
-    }));
-    const task: StaffTask = {
-      id: `branch:${key}`,
-      source: key,
-      section: spec.section,
-      tone: spec.tone(oldest, soonest),
-      dueLabel: spec.dueLabel(oldest, soonest),
-      icon: spec.icon,
-      title: spec.title(entries.length),
-      // With one entry the line names it, since there is no list to open.
-      detail:
-        entries.length === 1
-          ? `${[entries[0].label, entries[0].detail].filter(Boolean).join(", ").replace(/\.$/, "")}. ${spec.detail(oldest)}`
-          : spec.detail(oldest),
-      href: entries.length === 1 ? entries[0].href : spec.listHref,
-      actionLabel: entries.length === 1 ? spec.itemAction : "לרשימה",
-      // One entry is the task itself: its button opens it, so there is no list to show.
-      items: entries.length === 1 ? [] : items,
-      rank: -oldest,
-    };
-    return [task];
+    return entries.length === 0 ? [] : [signalTask(key, entries, today)];
   });
 }
 

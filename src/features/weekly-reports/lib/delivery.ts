@@ -43,13 +43,23 @@ export function parentDelivery(input: ParentDeliveryInput): ParentDelivery {
   return { send: true, phone };
 }
 
+/** The code of a stored skip reason: a failed send is stored as `whatsapp_failed: <error>`. */
+export function skipCode(stored: string): string {
+  return stored.split(":")[0].trim();
+}
+
 /**
- * The label of a stored `parent_skip_reason`. A failed send is stored as
- * `whatsapp_failed: <error>`, so the code before the colon decides.
+ * Skips that are not a failure: a parent message is not needed for a player
+ * of 18 or over (or one whose family said so), nor a player message when the
+ * parent's went to the player's own number.
  */
+export const PARENT_SKIP_NOT_NEEDED: readonly SkipReason[] = ["adult"];
+export const PLAYER_SKIP_NOT_NEEDED: readonly PlayerSkipReason[] = ["same_phone"];
+
+/** The label of a stored `parent_skip_reason`, by the code before the colon. */
 export function skipLabel(stored: string | null): string | null {
   if (!stored) return null;
-  const code = stored.split(":")[0].trim();
+  const code = skipCode(stored);
   return Object.hasOwn(SKIP_REASON_LABELS, code) ? SKIP_REASON_LABELS[code as SkipReason] : null;
 }
 
@@ -93,6 +103,6 @@ export function playerDelivery(input: PlayerDeliveryInput): PlayerDelivery {
 /** The label of a stored `player_skip_reason`, read like skipLabel(). */
 export function playerSkipLabel(stored: string | null): string | null {
   if (!stored) return null;
-  const code = stored.split(":")[0].trim();
+  const code = skipCode(stored);
   return Object.hasOwn(PLAYER_SKIP_LABELS, code) ? PLAYER_SKIP_LABELS[code as PlayerSkipReason] : null;
 }

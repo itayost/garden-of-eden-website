@@ -49,9 +49,9 @@ function DeltaIndicator({ isImprovement, formatted }: DeltaIndicatorProps) {
 
   const color = getComparisonColor(isImprovement);
   const colorClass = color === "green"
-    ? "text-success dark:text-green-400"
+    ? "text-done-ink"
     : color === "red"
-    ? "text-red-600 dark:text-red-400"
+    ? "text-destructive"
     : "text-muted-foreground";
 
   // Handle null case (no change) - use Minus icon, otherwise use trending icons
@@ -104,11 +104,11 @@ export function AssessmentComparison({ olderAssessment, newerAssessment }: Asses
   );
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-3">
       {/* Summary Card */}
-      <Card>
+      <Card className="text-forest">
         <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
+          <CardTitle className="text-base font-bold flex items-center gap-2">
             השוואת מבדקים
           </CardTitle>
         </CardHeader>
@@ -128,16 +128,16 @@ export function AssessmentComparison({ olderAssessment, newerAssessment }: Asses
 
           {/* Summary badges */}
           <div className="flex flex-wrap justify-center gap-2 sm:gap-4 mb-4">
-            <Badge variant="outline" className="bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800">
-              <TrendingUp className="h-3 w-3 ml-1" />
+            <Badge variant="outline" className="border-transparent bg-done font-bold text-done-ink">
+              <TrendingUp className="h-3 w-3 me-1" />
               {comparison.summary.improvements} שיפורים
             </Badge>
-            <Badge variant="outline" className="bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800">
-              <TrendingDown className="h-3 w-3 ml-1" />
+            <Badge variant="outline" className="border-transparent bg-destructive/10 font-bold text-destructive">
+              <TrendingDown className="h-3 w-3 me-1" />
               {comparison.summary.regressions} נסיגות
             </Badge>
-            <Badge variant="outline" className="text-muted-foreground">
-              <Minus className="h-3 w-3 ml-1" />
+            <Badge variant="outline" className="border-transparent bg-chip font-bold text-forest">
+              <Minus className="h-3 w-3 me-1" />
               {comparison.summary.unchanged} ללא שינוי
             </Badge>
           </div>
@@ -146,9 +146,9 @@ export function AssessmentComparison({ olderAssessment, newerAssessment }: Asses
 
       {/* Detailed Comparison */}
       {comparableSections.map((section) => (
-        <Card key={section.key}>
+        <Card key={section.key} className="text-forest">
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">{section.title}</CardTitle>
+            <CardTitle className="text-base font-bold">{section.title}</CardTitle>
           </CardHeader>
           <CardContent>
             {/* Header row */}

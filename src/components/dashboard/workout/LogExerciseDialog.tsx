@@ -143,7 +143,7 @@ export function LogExerciseDialog({
         {/* The single most motivating number on the screen, and it costs one
             query: what he did last time on this exact exercise. */}
         {previousLine && (
-          <p className="flex items-center gap-2 rounded-xl bg-gold/10 px-3 py-2 text-xs font-medium text-amber-800 tabular-nums">
+          <p className="flex items-center gap-2 rounded-xl bg-chip px-3 py-2 text-xs font-medium text-forest tabular-nums">
             <History className="h-3.5 w-3.5 shrink-0" />
             בפעם הקודמת
             <span className="font-extrabold">{previousLine}</span>
@@ -195,7 +195,7 @@ export function LogExerciseDialog({
                     <Button
                       key={delta}
                       type="button"
-                      variant="outline"
+                      variant="soft"
                       size="sm"
                       className="rounded-full text-xs tabular-nums"
                       onClick={() => addWeight(delta)}
@@ -231,8 +231,9 @@ export function LogExerciseDialog({
 
           <Button
             type="submit"
-            size="lg"
-            className="w-full rounded-2xl bg-grass text-base font-bold text-forest hover:bg-grass/90"
+            variant="brand"
+            size="tap"
+            className="h-12 w-full text-base"
             disabled={loading}
           >
             {loading && <Loader2 className="me-2 h-4 w-4 animate-spin" />}

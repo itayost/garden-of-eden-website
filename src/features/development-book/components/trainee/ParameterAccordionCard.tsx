@@ -42,9 +42,9 @@ export function ParameterAccordionCard({
     <AccordionItem
       value={parameter.id}
       className={cn(
-        "rounded-xl border border-border bg-card overflow-hidden",
-        "hover:border-primary/30 transition-colors",
-        "data-[state=open]:border-primary/40"
+        "rounded-2xl border border-forest/10 bg-card text-forest overflow-hidden",
+        "hover:border-forest/25 transition-colors",
+        "data-[state=open]:border-forest/25"
       )}
     >
       {/* --- Header --- */}
@@ -55,8 +55,8 @@ export function ParameterAccordionCard({
             <span
               className={cn(
                 "shrink-0 inline-flex items-center justify-center",
-                "rounded-md border border-primary/20 bg-primary/8 px-2 py-1",
-                "text-[10px] font-extrabold text-primary tracking-wider min-w-[36px]"
+                "rounded-lg bg-chip px-2 py-1",
+                "text-[10px] font-extrabold text-forest tracking-wider min-w-[36px]"
               )}
             >
               {parameter.number}
@@ -65,7 +65,7 @@ export function ParameterAccordionCard({
 
           {/* Name + meta */}
           <div className="min-w-0 flex-1">
-            <p className="font-bold text-base leading-tight text-foreground line-clamp-2">
+            <p className="font-bold text-base leading-tight text-forest line-clamp-2">
               {parameter.nameHe}
             </p>
             {(parameter.subtitleHe || parameter.positions.length > 0) && (
@@ -81,7 +81,7 @@ export function ParameterAccordionCard({
                     <Badge
                       key={pos}
                       variant="outline"
-                      className="text-[9px] px-1.5 py-0 border-yellow-400/30 bg-yellow-400/8 text-yellow-600 dark:text-yellow-400 font-bold"
+                      className="text-[9px] px-1.5 py-0 border-transparent bg-chip text-forest font-bold"
                     >
                       {pos}
                     </Badge>
@@ -89,7 +89,7 @@ export function ParameterAccordionCard({
                 {parameter.isAllPositions && (
                   <Badge
                     variant="outline"
-                    className="text-[9px] px-1.5 py-0 border-muted bg-muted/50 text-muted-foreground font-medium"
+                    className="text-[9px] px-1.5 py-0 border-forest/10 text-muted-foreground font-medium"
                   >
                     כל העמדות
                   </Badge>
@@ -103,10 +103,10 @@ export function ParameterAccordionCard({
             <span
               className={cn(
                 "shrink-0 inline-flex items-center gap-1",
-                "rounded-md border px-2 py-1 text-[10px] font-bold tracking-wide",
+                "rounded-lg px-2 py-1 text-[10px] font-bold tracking-wide",
                 paramDone === paramTotal
-                  ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-600 dark:text-emerald-400"
-                  : "border-border bg-muted/50 text-muted-foreground"
+                  ? "bg-done text-done-ink"
+                  : "bg-chip text-muted-foreground"
               )}
             >
               <Check className="h-3 w-3 shrink-0" />
@@ -118,30 +118,30 @@ export function ParameterAccordionCard({
 
       {/* --- Body --- */}
       <AccordionContent className="px-0 pb-0">
-        <div className="border-t border-border">
+        <div className="border-t border-forest/10">
           <Tabs defaultValue="drills" className="gap-0">
-            <TabsList className="w-full rounded-none bg-muted/60 h-auto p-0 justify-start gap-0 overflow-x-auto scrollbar-hide border-b border-border">
+            <TabsList className="w-full rounded-none bg-transparent h-auto p-0 justify-start gap-0 overflow-x-auto scrollbar-hide border-b border-forest/10">
               <TabsTrigger
                 value="drills"
-                className="rounded-none border-b-2 border-b-transparent data-[state=active]:border-b-primary data-[state=active]:bg-transparent data-[state=active]:text-primary px-4 py-2.5 text-xs font-bold tracking-wide"
+                className="rounded-none border-b-2 border-b-transparent text-muted-foreground data-[state=active]:border-b-forest data-[state=active]:bg-transparent data-[state=active]:text-forest data-[state=active]:shadow-none px-4 py-2.5 text-xs font-bold"
               >
                 תרגילים
               </TabsTrigger>
               <TabsTrigger
                 value="age"
-                className="rounded-none border-b-2 border-b-transparent data-[state=active]:border-b-yellow-400 data-[state=active]:bg-transparent data-[state=active]:text-yellow-600 dark:data-[state=active]:text-yellow-400 px-4 py-2.5 text-xs font-bold tracking-wide"
+                className="rounded-none border-b-2 border-b-transparent text-muted-foreground data-[state=active]:border-b-forest data-[state=active]:bg-transparent data-[state=active]:text-forest data-[state=active]:shadow-none px-4 py-2.5 text-xs font-bold"
               >
                 לפי גיל
               </TabsTrigger>
               <TabsTrigger
                 value="parents"
-                className="rounded-none border-b-2 border-b-transparent data-[state=active]:border-b-sky-400 data-[state=active]:bg-transparent data-[state=active]:text-sky-600 dark:data-[state=active]:text-sky-400 px-4 py-2.5 text-xs font-bold tracking-wide"
+                className="rounded-none border-b-2 border-b-transparent text-muted-foreground data-[state=active]:border-b-forest data-[state=active]:bg-transparent data-[state=active]:text-forest data-[state=active]:shadow-none px-4 py-2.5 text-xs font-bold"
               >
                 להורים
               </TabsTrigger>
               <TabsTrigger
                 value="verbal"
-                className="rounded-none border-b-2 border-b-transparent data-[state=active]:border-b-purple-400 data-[state=active]:bg-transparent data-[state=active]:text-purple-600 dark:data-[state=active]:text-purple-400 px-4 py-2.5 text-xs font-bold tracking-wide"
+                className="rounded-none border-b-2 border-b-transparent text-muted-foreground data-[state=active]:border-b-forest data-[state=active]:bg-transparent data-[state=active]:text-forest data-[state=active]:shadow-none px-4 py-2.5 text-xs font-bold"
               >
                 בעל פה
               </TabsTrigger>

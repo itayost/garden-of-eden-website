@@ -15,13 +15,13 @@ export function VerbalPanel({ verbalTextHe, verbalTipHe }: VerbalPanelProps) {
   return (
     <div className="space-y-3">
       {verbalTextHe && (
-        <p className="text-sm text-muted-foreground leading-relaxed font-light border-s-2 border-s-sky-400 ps-3">
+        <p className="text-sm text-muted-foreground leading-relaxed font-light border-s-2 border-s-forest/30 ps-3">
           {verbalTextHe}
         </p>
       )}
       {verbalTipHe && (
-        <div className="rounded-lg border border-sky-400/15 bg-sky-400/6 px-4 py-3">
-          <p className="text-xs text-sky-600 dark:text-sky-400 leading-relaxed">
+        <div className="rounded-xl bg-chip px-4 py-3">
+          <p className="text-xs text-forest leading-relaxed">
             {verbalTipHe}
           </p>
         </div>

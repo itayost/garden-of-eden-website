@@ -47,7 +47,7 @@ export function CourseProgressRing({
           fill="none"
           stroke="currentColor"
           strokeWidth={STROKE}
-          className="text-muted"
+          className="text-chip"
         />
         <circle
           cx={size / 2}
@@ -59,10 +59,10 @@ export function CourseProgressRing({
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={offset}
-          className="text-primary transition-[stroke-dashoffset] duration-500 motion-reduce:transition-none"
+          className="text-forest transition-[stroke-dashoffset] duration-500 motion-reduce:transition-none"
         />
       </svg>
-      <span className="absolute text-sm font-bold tabular-nums text-primary">
+      <span className="absolute text-sm font-bold tabular-nums text-forest">
         {percent}%
       </span>
     </div>

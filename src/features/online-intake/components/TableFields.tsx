@@ -133,7 +133,7 @@ export function RankPicker({
             onClick={() => toggle(o.value)}
             className={`flex min-h-11 items-center gap-3 rounded-xl border px-3 text-start text-sm ${rank > 0 ? "border-forest bg-forest/5" : ""}`}
           >
-            <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border text-sm font-bold ${rank > 0 ? "border-forest bg-forest text-gold-light" : ""}`}>
+            <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border text-sm font-bold ${rank > 0 ? "border-forest bg-forest text-brand-lime" : ""}`}>
               {rank > 0 ? rank : ""}
             </span>
             {o.label}

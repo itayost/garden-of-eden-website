@@ -1,0 +1,53 @@
+/*
+ * The trainee area's first frame after sign-in: the page in its own
+ * background with the logo where the sign-in stage left it, everything else
+ * hidden until DashboardArrival brings it in. Drawn by the server, so the
+ * frame is right before any script runs.
+ */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.logo {
+  position: absolute;
+  top: 30px;
+  right: calc(max(19vw, 160px) / 2 - 42px);
+  width: 84px;
+  aspect-ratio: 320 / 358;
+  background: url("/auth/logo-dark.webp") center / contain no-repeat;
+}
+
+@media (max-width: 760px) {
+  .logo {
+    top: 8px;
+    right: 17px;
+    width: 54px;
+  }
+}
+
+:global(body):has(.pending) :global(:is([data-app-top-bar], [data-bottom-nav], [data-slot="sidebar-container"], #main-content > :first-child > *)) {
+  opacity: 0;
+  /* If the script never runs, show the page anyway. */
+  animation: arrival-fallback 0.2s 4s forwards;
+}
+
+@keyframes arrival-fallback {
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(body):has(.pending) :global(:is([data-app-top-bar], [data-bottom-nav], [data-slot="sidebar-container"], #main-content > :first-child > *)) {
+    opacity: 1;
+    animation: none;
+  }
+
+  .overlay {
+    display: none;
+  }
+}

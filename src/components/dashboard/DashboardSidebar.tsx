@@ -10,9 +10,8 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/layout/AppSidebar";
-import { isActivePath } from "@/lib/utils/active-path";
-import { DASHBOARD_NAV } from "@/lib/navigation/dashboard-nav";
-import { type NavCapabilities, filterNavForCapabilities, filterNavForTier } from "@/lib/navigation/types";
+import { dashboardNav, isNavItemActive } from "@/lib/navigation/dashboard-nav";
+import { type NavCapabilities, filterNavForTier } from "@/lib/navigation/types";
 import type { AccessTier } from "@/lib/access/course-access";
 import type { User } from "@supabase/supabase-js";
 import type { Profile } from "@/types/database";
@@ -31,7 +30,7 @@ export function DashboardSidebar({
   tier,
   capabilities,
 }: DashboardSidebarProps) {
-  const navItems = filterNavForCapabilities(filterNavForTier(DASHBOARD_NAV, tier), capabilities);
+  const navItems = filterNavForTier(dashboardNav(capabilities), tier);
   const pathname = usePathname();
   return (
     <AppSidebar
@@ -43,7 +42,7 @@ export function DashboardSidebar({
         <SidebarGroupContent>
           <SidebarMenu>
             {navItems.map((item) => {
-              const active = isActivePath(pathname, item.href, item.exact);
+              const active = isNavItemActive(pathname, item);
               return (
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton

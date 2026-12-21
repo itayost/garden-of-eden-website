@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type {
   BookCategoryWithParameters,
@@ -19,14 +20,14 @@ function ParentsParamCard({ parameter }: ParentsParamCardProps) {
   return (
     <div
       className={cn(
-        "rounded-xl border border-sky-200 bg-white dark:border-sky-900 dark:bg-sky-950/20",
-        "p-5 space-y-3 shadow-sm"
+        "rounded-2xl border border-forest/10 bg-card text-forest",
+        "p-5 space-y-3"
       )}
     >
       {/* Header */}
       <div className="flex items-start gap-3">
         {parameter.number !== null && (
-          <span className="shrink-0 inline-flex items-center justify-center rounded-md border border-sky-300 bg-sky-50 dark:border-sky-700 dark:bg-sky-900/40 px-2 py-1 text-[10px] font-extrabold text-sky-600 dark:text-sky-400 tracking-wider min-w-[36px]">
+          <span className="shrink-0 inline-flex items-center justify-center rounded-lg bg-chip px-2 py-1 text-[10px] font-extrabold text-forest tracking-wider min-w-[36px]">
             {parameter.number}
           </span>
         )}
@@ -45,8 +46,8 @@ function ParentsParamCard({ parameter }: ParentsParamCardProps) {
 
       {/* Report highlight */}
       {parameter.reportHighlightHe && (
-        <div className="rounded-lg border border-sky-300/60 bg-sky-50 dark:border-sky-700/60 dark:bg-sky-900/30 px-4 py-3">
-          <p className="text-xs text-sky-700 dark:text-sky-300 leading-relaxed font-medium">
+        <div className="rounded-xl bg-chip px-4 py-3">
+          <p className="text-xs text-forest leading-relaxed font-medium">
             {parameter.reportHighlightHe}
           </p>
         </div>
@@ -70,7 +71,7 @@ function CategorySection({ category }: CategorySectionProps) {
 
   return (
     <section aria-labelledby={`parents-cat-${category.id}`} className="space-y-3">
-      <div className="flex items-center gap-2.5 border-b border-sky-200 dark:border-sky-900 pb-2.5">
+      <div className="flex items-center gap-2.5 border-b border-forest/10 pb-2.5 text-forest">
         {category.icon && (
           <span className="text-xl" aria-hidden="true">
             {category.icon}
@@ -78,7 +79,7 @@ function CategorySection({ category }: CategorySectionProps) {
         )}
         <h2
           id={`parents-cat-${category.id}`}
-          className="text-base font-extrabold tracking-tight text-foreground"
+          className="text-base font-extrabold text-forest"
         >
           {category.nameHe}
         </h2>
@@ -108,23 +109,24 @@ export function ParentsPage({ categories }: ParentsPageProps) {
   );
 
   return (
-    <div className="space-y-8 pb-16" dir="rtl">
+    <div className="space-y-6 pb-16" dir="rtl">
       {/* Back nav */}
       <div>
         <Link
           href="/dashboard/book"
-          className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+          className="inline-flex min-h-11 items-center gap-1 text-sm font-bold text-muted-foreground transition-colors hover:text-forest"
         >
-          ← ספר פיתוח שחקן
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          ספר פיתוח שחקן
         </Link>
       </div>
 
       {/* Page header */}
       <header className="space-y-1.5">
-        <p className="text-[10px] font-bold tracking-[0.2em] text-sky-500 uppercase">
+        <p className="text-[13px] font-bold text-muted-foreground">
           Garden of Eden Soccer Academy
         </p>
-        <h1 className="text-2xl font-black text-foreground leading-tight">
+        <h1 className="text-[28px] font-extrabold text-forest leading-tight">
           מה אנחנו בונים עם הילד שלך
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -134,7 +136,7 @@ export function ParentsPage({ categories }: ParentsPageProps) {
 
       {/* Empty state */}
       {categoriesWithContent.length === 0 && (
-        <div className="rounded-xl border border-dashed border-border bg-card/50 py-16 text-center">
+        <div className="rounded-2xl border border-dashed border-forest/15 py-16 text-center">
           <p className="text-sm text-muted-foreground">אין תוכן להורים זמין לפרופיל שלך</p>
         </div>
       )}

@@ -11,6 +11,9 @@ import { RetentionCallCell } from "@/features/call-reminders/components/Retentio
 import { RECENT_WINDOW_DAYS } from "@/lib/attendance/recent";
 import { reportMonthOf } from "@/lib/retention/note-key";
 import { shortDate } from "@/lib/utils/iso-date";
+import { branchNamesFor } from "@/features/branches/lib/branch-names";
+import type { BranchOption } from "@/types/branches";
+import { ALL_BRANCHES, absentBranchCounts, inPickedBranch, settledBranch } from "../lib/branch-split";
 import type { CallerAbsence } from "../lib/caller";
 import { ABSENT_AFTER_DAYS, ABSENT_SEARCH_PARAM, type AbsentPlayer } from "../lib/rules";
 
@@ -33,13 +36,23 @@ export function AbsentPlayersTab({ data, error }: AbsentPlayersTabProps) {
   const router = useRouter();
   const [search, setSearch] = useQueryState(ABSENT_SEARCH_PARAM, parseAsString.withDefault(""));
   const [filter, setFilter] = useState<Filter>("waiting");
+  const [pickedBranch, setPickedBranch] = useState<string>(ALL_BRANCHES);
+
+  const byStatus = useMemo(
+    () => (data?.players ?? []).filter((p) => filter === "all" || p.calledOn === null),
+    [data, filter],
+  );
+  const branchCounts = useMemo(() => absentBranchCounts(byStatus, data?.branches ?? []), [byStatus, data]);
+  const branch = settledBranch(pickedBranch, branchCounts);
+  // A trainer of one branch has nothing to split: no filter and no column.
+  const split = (data?.branches.length ?? 0) > 1;
 
   const rows = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    return (data?.players ?? []).filter(
-      (p) => (filter === "all" || p.calledOn === null) && (!needle || p.name.toLowerCase().includes(needle)),
+    return byStatus.filter(
+      (p) => inPickedBranch(p, branch) && (!needle || p.name.toLowerCase().includes(needle)),
     );
-  }, [data, search, filter]);
+  }, [byStatus, search, branch]);
 
   if (error || !data) {
     return (
@@ -59,15 +72,29 @@ export function AbsentPlayersTab({ data, error }: AbsentPlayersTabProps) {
         onSearchChange={(value) => setSearch(value || null)}
         searchPlaceholder="חיפוש לפי שם..."
         filters={
-          <ToolbarSelect
-            value={filter}
-            onValueChange={(value) => setFilter(FILTERS.find((f) => f.value === value)?.value ?? "waiting")}
-            options={FILTERS.map((f) => ({
-              value: f.value,
-              label: `${f.label} (${f.value === "all" ? data.players.length : waiting})`,
-            }))}
-            placeholder="סינון"
-          />
+          <>
+            <ToolbarSelect
+              value={filter}
+              onValueChange={(value) => setFilter(FILTERS.find((f) => f.value === value)?.value ?? "waiting")}
+              options={FILTERS.map((f) => ({
+                value: f.value,
+                label: `${f.label} (${f.value === "all" ? data.players.length : waiting})`,
+              }))}
+              placeholder="סינון"
+            />
+            {split && (
+              <ToolbarSelect
+                value={branch}
+                onValueChange={setPickedBranch}
+                options={[
+                  { value: ALL_BRANCHES, label: `כל הסניפים (${byStatus.length})` },
+                  ...branchCounts.map((b) => ({ value: b.id, label: `${b.name} (${b.count})` })),
+                ]}
+                placeholder="סניף"
+                ariaLabel="סינון לפי סניף"
+              />
+            )}
+          </>
         }
       />
       <p className="text-xs text-muted-foreground">{ABSENCE_RULE_TEXT}</p>
@@ -87,6 +114,7 @@ export function AbsentPlayersTab({ data, error }: AbsentPlayersTabProps) {
             <TableHeader>
               <TableRow>
                 <TableHead className="text-start">שם</TableHead>
+                {split && <TableHead className="text-start">סניף</TableHead>}
                 <TableHead className="text-start">שיחה</TableHead>
                 <TableHead className="text-start">אימון אחרון</TableHead>
                 <TableHead className="text-start">מצב</TableHead>
@@ -94,7 +122,13 @@ export function AbsentPlayersTab({ data, error }: AbsentPlayersTabProps) {
             </TableHeader>
             <TableBody>
               {rows.map((player) => (
-                <AbsentRow key={player.profileId} player={player} reportMonth={reportMonth} onSaved={() => router.refresh()} />
+                <AbsentRow
+                  key={player.profileId}
+                  player={player}
+                  branches={split ? data.branches : null}
+                  reportMonth={reportMonth}
+                  onSaved={() => router.refresh()}
+                />
               ))}
             </TableBody>
           </Table>
@@ -106,13 +140,17 @@ export function AbsentPlayersTab({ data, error }: AbsentPlayersTabProps) {
 
 function AbsentRow({
   player,
+  branches,
   reportMonth,
   onSaved,
 }: {
   player: AbsentPlayer;
+  /** The branches to name the player's by; null hides the column. */
+  branches: readonly BranchOption[] | null;
   reportMonth: string;
   onSaved: () => void;
 }) {
+  const branchNames = branches === null ? [] : branchNamesFor(player.branchIds, branches);
   return (
     <TableRow>
       <TableCell className="font-medium">
@@ -120,6 +158,21 @@ function AbsentRow({
           {player.name}
         </Link>
       </TableCell>
+      {branches !== null && (
+        <TableCell className="whitespace-nowrap">
+          {branchNames.length === 0 ? (
+            <span className="text-muted-foreground">-</span>
+          ) : (
+            <div className="flex flex-wrap gap-1">
+              {branchNames.map((name) => (
+                <Badge key={name} variant="secondary" className="font-normal">
+                  {name}
+                </Badge>
+              ))}
+            </div>
+          )}
+        </TableCell>
+      )}
       <TableCell>
         <RetentionCallCell reportMonth={reportMonth} phone={player.phone} traineeName={player.name} onSaved={onSaved} />
       </TableCell>

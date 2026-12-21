@@ -23,6 +23,17 @@ export function HealthCard({ traineeId, health }: { traineeId: string; health: T
   const [guardianName, setGuardianName] = useState(health.guardianName ?? "");
   const [guardianPhone, setGuardianPhone] = useState(formatPhoneToLocal(health.guardianPhone));
 
+  // The user form above edits the parent phone too, so editing starts from
+  // what the page loaded last, not from what this card first mounted with.
+  const startEditing = () => {
+    setMedical(health.medicalNotes ?? "");
+    setName(health.emergencyContactName ?? "");
+    setPhone(formatPhoneToLocal(health.emergencyContactPhone));
+    setGuardianName(health.guardianName ?? "");
+    setGuardianPhone(formatPhoneToLocal(health.guardianPhone));
+    setEditing(true);
+  };
+
   const save = () =>
     startTransition(async () => {
       const result = await updateTraineeHealthAction({
@@ -114,7 +125,7 @@ export function HealthCard({ traineeId, health }: { traineeId: string; health: T
                 <div>לא צוין</div>
               )}
             </div>
-            <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+            <Button size="sm" variant="outline" onClick={startEditing}>
               עריכה
             </Button>
           </>

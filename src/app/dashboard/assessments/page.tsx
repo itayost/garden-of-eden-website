@@ -1,16 +1,11 @@
 import type { Metadata } from "next";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export const metadata: Metadata = {
   title: "מבדקים | Garden of Eden",
 };
 import { Calendar, Target, TrendingUp, Activity, BarChart3, GitCompare } from "lucide-react";
-import {
-  AssessmentPlayerPanel,
-  AssessmentPlayerStrip,
-} from "./AssessmentPlayerPanel";
 import {
   ASSESSMENT_LABELS_HE,
   DRIBBLING_TEST_KEYS,
@@ -20,8 +15,6 @@ import {
   BODY_STRUCTURE_OPTIONS,
   getAssessmentCompleteness,
 } from "@/types/assessment";
-import { getPlayerRatings } from "@/lib/utils/get-player-ratings";
-import { transformToRatingChartData } from "@/features/progress-charts/lib/transforms";
 import type { PlayerAssessment } from "@/types/assessment";
 import dynamic from "next/dynamic";
 
@@ -33,6 +26,15 @@ import { resolveAgeGroup } from "@/lib/age-group-override";
 import { requireSubject } from "@/features/view-as/lib/subject";
 import { isOnlineOnly } from "@/features/branches/lib/track";
 import { redirect } from "next/navigation";
+import { HubTabs } from "@/components/dashboard/HubTabs";
+import {
+  HomeCard,
+  HomeCardHeading,
+  PageHeader,
+  SEGMENT_LIST_CLASS,
+  SEGMENT_TRIGGER_CLASS,
+} from "@/components/dashboard/home-card";
+import { cn } from "@/lib/utils";
 
 export default async function DashboardAssessmentsPage() {
   const subject = await requireSubject("/dashboard/assessments");
@@ -50,15 +52,6 @@ export default async function DashboardAssessmentsPage() {
 
   // Get age group
   const ageGroup = profile ? resolveAgeGroup(profile) : null;
-
-  // FIFA-style ratings: read latest snapshot + full history for the chart.
-  const hasAssessments = assessments && assessments.length > 0;
-  const calculatedRatings = hasAssessments
-    ? (await getPlayerRatings(supabase, userId)).ratings
-    : null;
-  const ratingHistory = hasAssessments
-    ? await transformToRatingChartData(supabase, userId)
-    : [];
 
   // Helper functions
   const formatValue = (key: string, value: number | null) => {
@@ -86,63 +79,43 @@ export default async function DashboardAssessmentsPage() {
   // No assessments yet
   if (!assessments || assessments.length === 0) {
     return (
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold">המבדקים שלי</h1>
-          <p className="text-muted-foreground">צפייה בהיסטוריית המבדקים שלך</p>
-        </div>
+      <div className="space-y-3">
+        <HubTabs />
+        <PageHeader title="המבדקים שלי" subtitle="צפייה בהיסטוריית המבדקים שלך" />
 
-        <Card>
-          <CardContent className="py-8 sm:py-12">
-            <div className="text-center space-y-4">
-              <Target className="h-16 w-16 mx-auto text-muted-foreground" />
-              <div>
-                <h3 className="text-lg font-medium">אין מבדקים עדיין</h3>
-                <p className="text-muted-foreground">
-                  המאמן שלך יוסיף מבדקים כאן לאחר שתעבור הערכה
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        <HomeCard className="items-center py-10 text-center">
+          <HomeCardHeading icon={Target} title="אין מבדקים עדיין" as="h3" />
+          <p className="text-sm text-muted-foreground">
+            המאמן שלך יוסיף מבדקים כאן לאחר שתעבור הערכה
+          </p>
+        </HomeCard>
 
         {/* Motivational Cards */}
-        <div className="grid gap-4 md:grid-cols-3">
-          <Card>
-            <CardHeader>
-              <Activity className="h-8 w-8 text-primary mb-2" />
-              <CardTitle className="text-base">מבדקים פיזיים</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">
-                ספרינטים, קפיצות, גמישות ועוד - כל הנתונים שלך במקום אחד
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <TrendingUp className="h-8 w-8 text-primary mb-2" />
-              <CardTitle className="text-base">מעקב התקדמות</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">
-                עקוב אחרי השיפור שלך לאורך זמן וראה את ההתקדמות
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <Target className="h-8 w-8 text-primary mb-2" />
-              <CardTitle className="text-base">יעדים אישיים</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">
-                השווה את עצמך לשחקנים אחרים בקבוצת הגיל שלך
-              </p>
-            </CardContent>
-          </Card>
+        <div className="grid gap-3 md:grid-cols-3">
+          <HomeCard>
+            <HomeCardHeading
+              icon={Activity}
+              as="h3"
+              title="מבדקים פיזיים"
+              subtitle="ספרינטים, קפיצות, גמישות ועוד - כל הנתונים שלך במקום אחד"
+            />
+          </HomeCard>
+          <HomeCard>
+            <HomeCardHeading
+              icon={TrendingUp}
+              as="h3"
+              title="מעקב התקדמות"
+              subtitle="עקוב אחרי השיפור שלך לאורך זמן וראה את ההתקדמות"
+            />
+          </HomeCard>
+          <HomeCard>
+            <HomeCardHeading
+              icon={Target}
+              as="h3"
+              title="יעדים אישיים"
+              subtitle="השווה את עצמך לשחקנים אחרים בקבוצת הגיל שלך"
+            />
+          </HomeCard>
         </div>
       </div>
     );
@@ -152,40 +125,40 @@ export default async function DashboardAssessmentsPage() {
   const assessmentsForHistory = [...assessments].reverse();
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-3xl text-forest">המבדקים שלי</h1>
-        <div className="flex items-center gap-2 mt-1">
+    <div className="space-y-3">
+      <HubTabs />
+      <div className="pb-1">
+        <h1 className="text-[28px] font-extrabold leading-tight text-forest">המבדקים שלי</h1>
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           {ageGroup && (
-            <Badge variant="outline">{ageGroup.label}</Badge>
+            <span className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-bold text-forest">
+              {ageGroup.label}
+            </span>
           )}
-          <span className="text-muted-foreground">
-            {assessments.length} מבדקים
-          </span>
+          <span>{assessments.length} מבדקים</span>
+          {latestAssessment && (
+            <span>
+              · מבדק אחרון{" "}
+              {new Date(latestAssessment.assessment_date).toLocaleDateString("he-IL")}
+            </span>
+          )}
         </div>
       </div>
 
-      {/* Phones keep the player identity — the side panel is desktop-only. */}
-      <AssessmentPlayerStrip
-        fullName={profile?.full_name ?? null}
-        ratings={calculatedRatings}
-        latestAssessment={latestAssessment ?? null}
-      />
-
       {/* Main Content with Tabs */}
       <Tabs defaultValue="progress" dir="rtl">
-        <TabsList className="mb-4 sm:mb-6 w-full">
-          <TabsTrigger value="progress" className="flex-1 flex items-center justify-center gap-2">
+        <TabsList className={cn(SEGMENT_LIST_CLASS, "mb-1")}>
+          <TabsTrigger value="progress" className={SEGMENT_TRIGGER_CLASS}>
             <BarChart3 className="h-4 w-4" />
             <span className="hidden sm:inline">גרפי התקדמות</span>
             <span className="sm:hidden">התקדמות</span>
           </TabsTrigger>
-          <TabsTrigger value="compare" className="flex-1 flex items-center justify-center gap-2">
+          <TabsTrigger value="compare" className={SEGMENT_TRIGGER_CLASS}>
             <GitCompare className="h-4 w-4" />
             <span className="hidden sm:inline">השוואת מבדקים</span>
             <span className="sm:hidden">השוואה</span>
           </TabsTrigger>
-          <TabsTrigger value="history" className="flex-1 flex items-center justify-center gap-2">
+          <TabsTrigger value="history" className={SEGMENT_TRIGGER_CLASS}>
             <Calendar className="h-4 w-4" />
             <span className="hidden sm:inline">היסטוריית מבדקים</span>
             <span className="sm:hidden">היסטוריה</span>
@@ -194,24 +167,7 @@ export default async function DashboardAssessmentsPage() {
 
         {/* Progress Charts Tab */}
         <TabsContent value="progress">
-          <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
-            <AssessmentPlayerPanel
-              fullName={profile?.full_name ?? null}
-              position={profile?.position ?? null}
-              avatarUrl={profile?.processed_avatar_url ?? profile?.avatar_url ?? null}
-              ratings={calculatedRatings}
-              latestAssessment={latestAssessment ?? null}
-              completeness={latestAssessment ? getAssessmentCompleteness(latestAssessment) : null}
-            />
-
-            {/* Right Column - Progress Charts */}
-            <div>
-              <AssessmentChartsWrapper
-                assessments={assessments}
-                ratingHistory={ratingHistory}
-              />
-            </div>
-          </div>
+          <AssessmentChartsWrapper assessments={assessments} />
         </TabsContent>
 
         {/* Comparison Tab */}
@@ -221,24 +177,15 @@ export default async function DashboardAssessmentsPage() {
 
         {/* History Tab */}
         <TabsContent value="history">
-          <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
-            <AssessmentPlayerPanel
-              fullName={profile?.full_name ?? null}
-              position={profile?.position ?? null}
-              avatarUrl={profile?.processed_avatar_url ?? profile?.avatar_url ?? null}
-              ratings={calculatedRatings}
-              latestAssessment={latestAssessment ?? null}
-              completeness={latestAssessment ? getAssessmentCompleteness(latestAssessment) : null}
-            />
-
+          <div>
             {/* Right Column - Assessment History */}
-            <div className="space-y-4">
+            <div className="space-y-3">
               {assessmentsForHistory.map((assessment) => {
                 const a = assessment as PlayerAssessment;
                 const completeness = getAssessmentCompleteness(a);
 
                 return (
-                  <Card key={a.id}>
+                  <Card key={a.id} className="text-forest">
                     <CardHeader>
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
@@ -251,9 +198,14 @@ export default async function DashboardAssessmentsPage() {
                             })}
                           </CardTitle>
                         </div>
-                        <Badge variant={completeness >= 80 ? "default" : "secondary"}>
+                        <span
+                          className={cn(
+                            "rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums",
+                            completeness >= 80 ? "bg-done text-done-ink" : "bg-chip text-forest",
+                          )}
+                        >
                           {completeness}% מלא
-                        </Badge>
+                        </span>
                       </div>
                     </CardHeader>
                     <CardContent>

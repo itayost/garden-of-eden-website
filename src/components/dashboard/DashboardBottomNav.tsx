@@ -7,9 +7,8 @@ import { MoreHorizontal } from "lucide-react";
 import { BottomNav } from "@/components/ui/bottom-nav";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { isActivePath } from "@/lib/utils/active-path";
-import { DASHBOARD_NAV } from "@/lib/navigation/dashboard-nav";
-import { type NavCapabilities, filterNavForCapabilities, filterNavForTier, splitBottomNav } from "@/lib/navigation/types";
+import { dashboardNav, isNavItemActive } from "@/lib/navigation/dashboard-nav";
+import { type NavCapabilities, filterNavForTier, splitBottomNav } from "@/lib/navigation/types";
 import type { AccessTier } from "@/lib/access/course-access";
 
 interface DashboardBottomNavProps {
@@ -19,15 +18,13 @@ interface DashboardBottomNavProps {
 
 export function DashboardBottomNav({ tier, capabilities }: DashboardBottomNavProps) {
   const { main: mainItems, more: moreItems } = splitBottomNav(
-    filterNavForCapabilities(filterNavForTier(DASHBOARD_NAV, tier), capabilities),
+    filterNavForTier(dashboardNav(capabilities), tier),
   );
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
   // Check if any "more" item is active
-  const moreActive = moreItems.some((item) =>
-    isActivePath(pathname, item.href, item.exact)
-  );
+  const moreActive = moreItems.some((item) => isNavItemActive(pathname, item));
 
   return (
     <BottomNav
@@ -49,7 +46,7 @@ export function DashboardBottomNav({ tier, capabilities }: DashboardBottomNavPro
             <SheetTitle className="sr-only">תפריט נוסף</SheetTitle>
             <nav className="flex flex-col gap-1 pt-2">
               {moreItems.map((item) => {
-                const active = isActivePath(pathname, item.href, item.exact);
+                const active = isNavItemActive(pathname, item);
                 return (
                   <Link
                     key={item.href}

@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { CardIcon } from "@/components/dashboard/home-card";
 
 interface FormShellProps {
   icon: LucideIcon;
@@ -14,7 +15,7 @@ interface FormShellProps {
 }
 
 /**
- * The branded frame every trainee form shares: forest chip with a gold icon,
+ * The frame every trainee form shares: the trainee area's icon chip, the
  * title, and the promises that lower friction — how long it takes, and that
  * a draft never gets lost. Field internals stay entirely with the caller.
  */
@@ -31,13 +32,11 @@ export function FormShell({
     .join(" · ");
 
   return (
-    <Card className="mx-auto max-w-2xl rounded-2xl">
+    <Card className="mx-auto max-w-2xl text-forest">
       <CardHeader className="flex flex-row items-center gap-3 space-y-0">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-forest">
-          <Icon className="h-5 w-5 text-gold-light" />
-        </span>
+        <CardIcon icon={Icon} />
         <div className="min-w-0">
-          <h1 className="text-lg font-bold leading-tight">{title}</h1>
+          <h1 className="text-xl font-extrabold leading-tight">{title}</h1>
           <p className="text-sm text-muted-foreground">{description}</p>
           {hints && <p className="mt-0.5 text-xs text-muted-foreground">{hints}</p>}
         </div>

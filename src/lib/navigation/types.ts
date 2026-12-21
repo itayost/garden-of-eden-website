@@ -15,9 +15,12 @@ export type NavItem = {
   mobileOrder?: number;
   /**
    * Shown only when the viewer has this capability: a bookable branch, a
-   * published course, or a track that trains in person (isInPerson()).
+   * published course, a track that trains in person (isInPerson()), or an
+   * online or hybrid track.
    */
-  requires?: "booking" | "courses" | "inPerson";
+  requires?: "booking" | "courses" | "inPerson" | "online";
+  /** Other paths (and their children) that light this item, for a place that holds several pages. */
+  activeOn?: string[];
 };
 
 export type NavSection = {

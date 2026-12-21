@@ -56,8 +56,8 @@ export function DrillDoneToggle({ drillId, initialDone }: DrillDoneToggleProps) 
           "w-6 h-6 rounded-full border-2 flex items-center justify-center",
           "transition-colors duration-150",
           done
-            ? "border-primary bg-primary text-primary-foreground"
-            : "border-muted bg-transparent text-transparent hover:border-primary/60"
+            ? "border-done-ink bg-done-ink text-white"
+            : "border-forest/20 bg-transparent text-transparent hover:border-forest/50"
         )}
         aria-hidden="true"
       >

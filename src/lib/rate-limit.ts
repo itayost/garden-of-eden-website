@@ -154,6 +154,34 @@ const weeklyRewriteLimiter = redis
   : null;
 
 /**
+ * Staff replies from the WhatsApp chat screen: 60 messages per hour per staff
+ * member, so a double click or a script cannot flood customers from the
+ * system's number. Staff only, so it fails open like the general limiter.
+ */
+const staffWhatsAppLimiter = redis
+  ? new Ratelimit({
+      redis,
+      limiter: Ratelimit.slidingWindow(60, "1 h"),
+      prefix: "goe:staff-whatsapp",
+      analytics: true,
+    })
+  : null;
+
+/**
+ * Customer messages the WhatsApp service bot answers: 30 per hour per phone,
+ * so one number cannot run up model costs; past it the conversation goes to
+ * staff. Fails open: a Redis outage must not silence the bot.
+ */
+const serviceBotLimiter = redis
+  ? new Ratelimit({
+      redis,
+      limiter: Ratelimit.slidingWindow(30, "1 h"),
+      prefix: "goe:service-bot",
+      analytics: true,
+    })
+  : null;
+
+/**
  * General rate limiter: 100 requests per minute
  * Used for standard API endpoints
  */
@@ -196,6 +224,8 @@ const LIMITERS = {
   purchase_request: purchaseRequestLimiter,
   arbox_sync: arboxSyncLimiter,
   weekly_rewrite: weeklyRewriteLimiter,
+  staff_whatsapp: staffWhatsAppLimiter,
+  service_bot: serviceBotLimiter,
   general: generalLimiter,
 } as const;
 
