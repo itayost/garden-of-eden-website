@@ -64,6 +64,10 @@ const optionalServerVars = [
   // while the test list is set, the bot answers only those numbers.
   "SERVICE_BOT_MODEL",
   "WHATSAPP_BOT_TEST_PHONES",
+  // Ads: the Meta pixel (dataset) of the public pages, off while unset, and
+  // the token that also reports /join card purchases from the server.
+  "NEXT_PUBLIC_META_PIXEL_ID",
+  "META_CAPI_ACCESS_TOKEN",
 ] as const;
 
 /**

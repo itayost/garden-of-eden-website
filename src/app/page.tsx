@@ -20,6 +20,7 @@ import {
   Footer,
 } from "@/components/landing";
 import { PaymentStatusHandler } from "@/components/payments/PaymentStatusHandler";
+import { MetaPixel } from "@/features/meta-ads/components/MetaPixel";
 import { MotionProvider } from "@/components/MotionProvider";
 import { loadLandingCatalog } from "@/features/enrollment/lib/catalog";
 
@@ -85,6 +86,7 @@ export default async function HomePage() {
         <FAQ />
         <Contact />
         <Footer />
+        <MetaPixel />
 
         {/* Payment Status Handler (shows toast for payment success/cancelled) */}
         <Suspense fallback={null}>

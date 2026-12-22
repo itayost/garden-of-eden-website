@@ -11,6 +11,7 @@ import {
   WhatsAppButton,
 } from "@/features/kadurglan360/components/LowerSections";
 import { StickyCta } from "@/features/kadurglan360/components/StickyCta";
+import { MetaPixel } from "@/features/meta-ads/components/MetaPixel";
 import styles from "@/features/kadurglan360/components/kadurglan360.module.css";
 
 export const metadata: Metadata = {
@@ -49,6 +50,7 @@ export default function Kadurglan360Page() {
       <Footer />
       <StickyCta />
       <WhatsAppButton />
+      <MetaPixel />
     </div>
   );
 }

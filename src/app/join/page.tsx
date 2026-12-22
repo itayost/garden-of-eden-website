@@ -5,6 +5,7 @@ import { JoinFrame } from "@/features/enrollment/components/JoinFrame";
 import { BranchChoice } from "@/features/enrollment/components/BranchChoice";
 import { loadRenewalPrefill } from "@/features/plans/lib/actions/renewal-prefill";
 import { PaymentsClosedNotice } from "@/features/enrollment/components/PaymentsClosedNotice";
+import { MetaPixel } from "@/features/meta-ads/components/MetaPixel";
 import { canPayOnline } from "@/lib/payments/online-payments";
 import { landingBranchByKey, pickJoinBranch, type LandingBranch } from "@/lib/branches/landing-branches";
 
@@ -62,6 +63,7 @@ export default async function JoinPage({ searchParams }: PageProps) {
           </header>
           <BranchChoice branches={branches.filter((b) => b.sells)} />
         </div>
+        <MetaPixel />
       </JoinFrame>
     );
   }
@@ -88,6 +90,7 @@ export default async function JoinPage({ searchParams }: PageProps) {
           renewedUntil={renewal?.renewedUntil ?? null}
         />
       </div>
+      <MetaPixel />
     </JoinFrame>
   );
 }
