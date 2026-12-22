@@ -21,8 +21,3 @@ CREATE POLICY "Staff reach the communication log of their branches" ON public.tr
     (SELECT get_user_role((SELECT auth.uid()))) = 'admin'
     OR shares_branch_with(trainee_id)
   );
-
--- Records this migration in the history, so a later `supabase db push` skips it.
-INSERT INTO supabase_migrations.schema_migrations (version, name)
-VALUES ('20261222130000', 'communication_log_branch_scope')
-ON CONFLICT (version) DO NOTHING;
