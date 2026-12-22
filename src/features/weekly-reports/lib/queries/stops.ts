@@ -51,11 +51,10 @@ export async function stopReports(db: Db, traineeId: string, staffId: string): P
 /**
  * Ends the stop. A report of `weekStart` that the stop closed goes back to the
  * queue, to be approved again; "התגעגענו" and earlier weeks stay closed.
+ * The stop itself goes last: a try that fails before it leaves the Trainee
+ * stopped, so staff see it and press again.
  */
 export async function resumeReports(db: Db, traineeId: string, weekStart: string): Promise<void> {
-  const { error } = await stopsTable(db).delete().eq("trainee_id", traineeId);
-  if (error) throw new Error(`weekly_report_stops delete failed: ${error.message}`);
-
   const closed = must(
     "weekly_reports",
     await db
@@ -68,16 +67,20 @@ export async function resumeReports(db: Db, traineeId: string, weekStart: string
       .eq("parent_skip_reason", STOPPED_SKIP)
       .maybeSingle(),
   );
-  if (closed === null) return;
-  const { error: reopenError } = await db
-    .from("weekly_reports")
-    .update({
-      status: holdReasonsOf(closed.hold_reasons).length > 0 ? "held" : "pending",
-      parent_skip_reason: null,
-      approved_by: null,
-      approved_at: null,
-    })
-    .eq("id", closed.id)
-    .eq("status", "not_sent");
-  if (reopenError) throw new Error(`weekly_reports reopen failed: ${reopenError.message}`);
+  if (closed !== null) {
+    const { error: reopenError } = await db
+      .from("weekly_reports")
+      .update({
+        status: holdReasonsOf(closed.hold_reasons).length > 0 ? "held" : "pending",
+        parent_skip_reason: null,
+        approved_by: null,
+        approved_at: null,
+      })
+      .eq("id", closed.id)
+      .eq("status", "not_sent");
+    if (reopenError) throw new Error(`weekly_reports reopen failed: ${reopenError.message}`);
+  }
+
+  const { error } = await stopsTable(db).delete().eq("trainee_id", traineeId);
+  if (error) throw new Error(`weekly_report_stops delete failed: ${error.message}`);
 }

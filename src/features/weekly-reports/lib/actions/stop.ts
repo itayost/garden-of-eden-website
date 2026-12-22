@@ -39,10 +39,13 @@ export async function setReportStopAction(input: ReportStopInput): Promise<Actio
   try {
     const scopeError = await assertTraineeInScope(traineeId);
     if (scopeError) return { error: scopeError };
-    if ((await isReportStopped(caller.db, traineeId)) !== stopped) {
-      if (stopped) await stopReports(caller.db, traineeId, caller.userId);
-      else await resumeReports(caller.db, traineeId, lastCompletedWeekStart(israelToday()));
+    const changed = (await isReportStopped(caller.db, traineeId)) !== stopped;
+    // Run even when the stop already matches: a try that failed half way left
+    // this week's report as it was, and pressing again must finish it.
+    if (stopped) await stopReports(caller.db, traineeId, caller.userId);
+    else await resumeReports(caller.db, traineeId, lastCompletedWeekStart(israelToday()));
 
+    if (changed) {
       const { error: logError } = await caller.db.from("activity_logs").insert({
         user_id: traineeId,
         action: "weekly_report_stop_changed",
