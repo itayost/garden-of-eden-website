@@ -21,7 +21,6 @@ import {
   readAssessments,
   readBranchNames,
   readDietitianNotes,
-  readGroupStats,
   readMeasurements,
   readNextGames,
   readOpenGoals,
@@ -174,7 +173,6 @@ function inputOf(
   trainee: WeekTrainee,
   profile: ProfileRead,
   parts: WeekParts,
-  groupStats: ReadonlyMap<string, TraineeWeekInput["assessment"]["groupStats"]>,
   training: LoadedTraining,
   range: DayRange,
   today: string,
@@ -216,7 +214,6 @@ function inputOf(
     assessment: {
       inWeek: assessment.inWeek,
       previous: assessment.previous,
-      groupStats: assessment.inWeek && ageGroup ? (groupStats.get(ageGroup.id) ?? null) : null,
     },
     measurement: parts.measurements.get(id) ?? { inWeek: null, previous: null },
     dietitianNote: parts.dietitianNotes.get(id) ?? null,
@@ -257,17 +254,8 @@ export async function loadWeekInputs(
   const ids = unique(trainees.map((t) => t.id));
   const read = await readWeekParts(db, ids, trainees.flatMap((t) => t.branchIds), range, today);
 
-  const assessedGroups = ids.flatMap((id) => {
-    const profile = read.profiles.get(id);
-    const group = profile ? resolveAgeGroup(profile, range.to) : null;
-    return read.assessments.get(id)?.inWeek && group ? [group.id] : [];
-  });
   const openGoalIds = [...read.goals.values()].flatMap((goals) => goals.map((goal) => goal.id));
-  const [groupStats, goalDrills] = await Promise.all([
-    readGroupStats(db, assessedGroups),
-    readGoalDrills(db, openGoalIds),
-  ]);
-  const parts: WeekParts = { ...read, goalDrills };
+  const parts: WeekParts = { ...read, goalDrills: await readGoalDrills(db, openGoalIds) };
 
   const missing = trainees.filter((t) => !parts.profiles.has(t.id)).map((t) => t.id);
   if (missing.length > 0) console.warn(`[weekly-reports] ${missing.length} trainees have no profile:`, missing);
@@ -275,7 +263,7 @@ export async function loadWeekInputs(
   return new Map(
     trainees.flatMap((trainee): [string, TraineeWeekInput][] => {
       const profile = parts.profiles.get(trainee.id);
-      return profile ? [[trainee.id, inputOf(trainee, profile, parts, groupStats, training, range, today)]] : [];
+      return profile ? [[trainee.id, inputOf(trainee, profile, parts, training, range, today)]] : [];
     }),
   );
 }

@@ -176,7 +176,7 @@ function laterFacts(sheet: FactSheet, words: readonly string[], numbers: readonl
       : [
           ...(words.some((word) => sameWord(word, "מבדק")) ? [`מבדק ${shortDate(a.date)}`] : []),
           ...a.improvements.filter((i) => namesMetric(words, numbers, i.label)).map((i) => `${i.label}: ${i.change}`),
-          ...(a.rating !== null && numbers.includes(String(a.rating)) ? [`דירוג ${a.rating}`] : []),
+          ...(typeof a.rating === "number" && numbers.includes(String(a.rating)) ? [`דירוג ${a.rating}`] : []),
         ];
   const goals = sheet.goals.filter((g) => namesMetric(words, numbers, g.metric)).map((g) => `יעד: ${g.metric}, ${g.progressPercent}%`);
   const drills = sheet.drills.filter((d) => overlaps(words, d.name)).map((d) => `תרגיל: ${d.name}`);

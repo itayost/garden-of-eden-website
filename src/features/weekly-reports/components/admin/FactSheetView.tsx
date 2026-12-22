@@ -151,7 +151,7 @@ function Assessment({ assessment }: { assessment: FactSheet["assessment"] }) {
     `מבדק מ-${shortDate(assessment.date)}${assessment.first ? " (ראשון)" : ""}`,
     ...assessment.improvements.map((item) => `${item.label}: ${item.change}`),
     assessment.first ? null : `ללא שינוי: ${assessment.unchanged} · ירידה: ${assessment.regressions}`,
-    assessment.rating === null ? null : `דירוג: ${assessment.rating}`,
+    typeof assessment.rating !== "number" ? null : `דירוג: ${assessment.rating}`,
   ].filter((line): line is string => line !== null);
   return (
     <Section title="מבדק">

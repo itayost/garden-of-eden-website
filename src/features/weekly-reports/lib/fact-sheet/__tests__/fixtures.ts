@@ -135,7 +135,7 @@ export function emptyWeek(overrides: Partial<TraineeWeekInput> = {}): TraineeWee
     checkins: [],
     preForms: [],
     postForms: [],
-    assessment: { inWeek: null, previous: null, groupStats: null },
+    assessment: { inWeek: null, previous: null },
     measurement: { inWeek: null, previous: null },
     dietitianNote: null,
     goals: [],

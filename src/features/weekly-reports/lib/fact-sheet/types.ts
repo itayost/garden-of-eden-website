@@ -11,7 +11,6 @@
 import type { Checkin } from "@/features/checkins/lib/checkin";
 import type { NutritionMeasurementRow, SleepRange } from "@/features/nutrition/types";
 import type { ArboxEntrance, RosterAttendance } from "@/lib/attendance/types";
-import type { GroupStats } from "@/lib/assessment-to-rating";
 import type { Gender } from "@/lib/profile/gender";
 import type { ShiftReportForNotes } from "@/lib/utils/trainee-notes";
 import type { PlayerAssessment } from "@/types/assessment";
@@ -123,7 +122,6 @@ export interface TraineeWeekInput {
   assessment: {
     inWeek: PlayerAssessment | null;
     previous: PlayerAssessment | null;
-    groupStats: GroupStats | null;
   };
   measurement: { inWeek: NutritionMeasurement | null; previous: NutritionMeasurement | null };
   dietitianNote: string | null;
@@ -202,7 +200,8 @@ export interface AssessmentFacts {
   unchanged: number;
   /** Counted, never named: the report is about progress. */
   regressions: number;
-  rating: number | null;
+  /** Only on sheets stored before 2026-12-22. */
+  rating?: number | null;
 }
 
 export interface GoalFact {
