@@ -17,9 +17,9 @@ export interface ArboxEntrances {
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}/;
 
-async function readEntrances(from: string, to: string): Promise<readonly EntranceReportEntry[] | null> {
+async function readEntrances(from: string, to: string, patient: boolean): Promise<readonly EntranceReportEntry[] | null> {
   try {
-    return await fetchEntranceReport(from, to);
+    return await fetchEntranceReport(from, to, { patient });
   } catch (error) {
     console.error(
       "[attendance] Arbox entrance report failed:",
@@ -33,15 +33,17 @@ async function readEntrances(from: string, to: string): Promise<readonly Entranc
  * The Arbox entrances of these profiles from `from` to `to`, by profile, in
  * date order. No read when no profile is linked to Arbox. A failed read (no
  * ARBOX_API_KEY, Arbox down) is logged and reported as `failed`, never thrown.
+ * `patient` (a night job) waits out a busy Arbox first (fetchEntranceReport()).
  */
 export async function loadArboxEntrances(
   profiles: readonly { id: string; arboxUserId: number | null }[],
   from: string,
   to: string,
+  options: { patient?: boolean } = {},
 ): Promise<ArboxEntrances> {
   const linked = profiles.flatMap((p) => (p.arboxUserId === null ? [] : [{ id: p.id, arboxId: p.arboxUserId }]));
   if (linked.length === 0) return { byProfile: new Map(), failed: false };
-  const entries = await readEntrances(from, to);
+  const entries = await readEntrances(from, to, options.patient ?? false);
   if (entries === null) return { byProfile: new Map(), failed: true };
 
   const profilesByArboxId = groupBy(linked, (p) => String(p.arboxId));

@@ -80,6 +80,7 @@ export async function planWeek(db: Db, weekStart: string, settings: readonly Rep
       ids.map((id) => ({ id, arboxUserId: arboxIds.get(id) ?? null })),
       from,
       to,
+      { patient: true },
     ),
     loadFreezeSpans(db, ids, to),
     loadOnlineWorkoutDays(db, ids, from, to),

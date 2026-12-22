@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { MessageCircle } from "lucide-react";
 import { ReportStory } from "@/features/weekly-reports/components/report/ReportStory";
 import { loadReportPageView, type ReportPageView } from "@/features/weekly-reports/lib/queries/report-page-view";
-import { verifyReportToken, type ReportAudience } from "@/features/weekly-reports/lib/report-token";
+import { reportTokenOf, verifyReportToken, type ReportAudience } from "@/features/weekly-reports/lib/report-token";
 import { isLinkPreviewAgent } from "@/features/weekly-reports/lib/report-view";
 import { planTokenSecret } from "@/lib/plans/token-secret";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -33,7 +33,7 @@ function readToken(token: string): { reportId: string; audience: ReportAudience 
     return null;
   }
   try {
-    return verifyReportToken(decoded, Math.floor(Date.now() / 1000), planTokenSecret());
+    return verifyReportToken(reportTokenOf(decoded), Math.floor(Date.now() / 1000), planTokenSecret());
   } catch (error) {
     // Only planTokenSecret() throws: the secret is not set.
     console.error("[weekly-reports] report link check failed:", error instanceof Error ? error.message : error);
