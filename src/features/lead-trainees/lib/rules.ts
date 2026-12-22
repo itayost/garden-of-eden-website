@@ -9,7 +9,6 @@ const DAY_MS = 86_400_000;
 /** An account opened by staff may come a little before the lead was typed in. */
 const SUGGEST_DAYS_BEFORE = 3;
 const SUGGEST_DAYS_AFTER = 45;
-const MAX_SUGGESTIONS = 3;
 const MIN_SEARCH_LENGTH = 2;
 
 /** A trainee linked to a lead, as the leads page shows them. */
@@ -49,6 +48,7 @@ function familyName(name: string | null): string {
 /**
  * Accounts that may be the lead's child: the same family name, registered
  * around the time of the lead, the closest first. Only ever offered to staff.
+ * Every match, not the first few: the caller drops other branches first.
  */
 export function suggestTrainees<T extends Account>(lead: { name: string; createdAt: string }, accounts: readonly T[]): T[] {
   const family = familyName(lead.name);
@@ -60,8 +60,7 @@ export function suggestTrainees<T extends Account>(lead: { name: string; created
       const days = daysAfter(account);
       return familyName(account.name) === family && days >= -SUGGEST_DAYS_BEFORE && days <= SUGGEST_DAYS_AFTER;
     })
-    .sort((a, b) => Math.abs(daysAfter(a)) - Math.abs(daysAfter(b)))
-    .slice(0, MAX_SUGGESTIONS);
+    .sort((a, b) => Math.abs(daysAfter(a)) - Math.abs(daysAfter(b)));
 }
 
 /** The days an account must have opened in to be suggested. */

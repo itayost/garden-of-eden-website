@@ -21,8 +21,8 @@ import {
  */
 
 const NO_NAME = "ללא שם";
-const SEARCH_READ = 100;
 const SEARCH_SHOWN = 8;
+const SUGGESTIONS_SHOWN = 3;
 const PROFILE = "profile:profiles!lead_trainees_profile_id_fkey!inner";
 
 interface LinkRow {
@@ -106,7 +106,7 @@ export async function loadLeadTrainees(db: SupabaseClient, leadId: string, scope
 
 /** Trainees in the caller's scope whose name holds the term. Throws on a failed read. */
 export async function searchTrainees(db: SupabaseClient, term: string, scope: BranchScope): Promise<TraineeChoice[]> {
-  const found = (await liveTrainees(db).ilike("full_name", `%${term}%`).order("full_name").order("id").limit(SEARCH_READ)) as Read<AccountRow>;
+  const found = await readAllPages<AccountRow>(() => liveTrainees(db).ilike("full_name", `%${term}%`).order("full_name").order("id"));
   return toChoices(db, rowsOf(found, "profiles"), scope, SEARCH_SHOWN);
 }
 
@@ -118,22 +118,27 @@ async function loadSuggestions(
   const { from, to } = suggestionWindow(lead.createdAt);
   const near = await readAllPages<AccountRow>(() => liveTrainees(db).gte("created_at", from).lte("created_at", to).order("id"));
   const accounts = rowsOf(near, "profiles").map((row) => ({ ...row, name: row.full_name, createdAt: row.created_at }));
-  return toChoices(db, suggestTrainees(lead, accounts), scope);
+  return toChoices(db, suggestTrainees(lead, accounts), scope, SUGGESTIONS_SHOWN);
 }
 
 const liveTrainees = (db: SupabaseClient) =>
   typedFrom(db, "profiles").select("id, full_name, created_at").eq("role", "trainee").is("deleted_at", null);
 
-/** The accounts the caller may link, with their branches. */
+/**
+ * The first accounts the caller may link, with their branches. The limit comes
+ * after the branch check, so other branches never hide one of the caller's.
+ */
 async function toChoices(
   db: SupabaseClient,
   accounts: readonly AccountRow[],
   scope: BranchScope,
-  limit = accounts.length,
+  limit: number,
 ): Promise<TraineeChoice[]> {
-  if (accounts.length === 0) return [];
-  const branches = await loadBranchesOf(db, accounts.map(({ id }) => id));
-  return accounts
+  // Somebody who may see every branch needs no more than what is shown.
+  const candidates = scope.kind === "all" ? accounts.slice(0, limit) : accounts;
+  if (candidates.length === 0) return [];
+  const branches = await loadBranchesOf(db, candidates.map(({ id }) => id));
+  return candidates
     .filter(({ id }) => isInBranchScope(scope, branches(id).ids))
     .slice(0, limit)
     .map(({ id, full_name }) => ({ profileId: id, name: full_name?.trim() || NO_NAME, branches: branches(id).names }));

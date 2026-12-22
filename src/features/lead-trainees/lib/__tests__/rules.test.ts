@@ -36,9 +36,9 @@ describe("suggestTrainees", () => {
     expect(suggestTrainees({ ...lead, name: "דנה" }, [account("a", "דנה", "2026-06-12T08:00:00Z")])).toEqual([]);
   });
 
-  it("offers at most three", () => {
+  it("keeps every match, so a limit can come after the branch check", () => {
     const many = ["1", "2", "3", "4"].map((id) => account(id, `ילד${id} כהן`, "2026-06-12T08:00:00Z"));
-    expect(suggestTrainees(lead, many)).toHaveLength(3);
+    expect(suggestTrainees(lead, many)).toHaveLength(4);
   });
 });
 
