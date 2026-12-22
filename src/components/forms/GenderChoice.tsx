@@ -9,12 +9,17 @@ interface GenderChoiceProps {
   disabled?: boolean;
   /** Keeps ids unique when a page holds more than one form. */
   idPrefix: string;
+  /** One joined control the height of a text field, for a form of side-by-side fields. */
+  compact?: boolean;
 }
 
 /** The בן / בת choice of /join, the signing page and the staff user form. */
-export function GenderChoice({ value, onChange, disabled, idPrefix }: GenderChoiceProps) {
+export function GenderChoice({ value, onChange, disabled, idPrefix, compact = false }: GenderChoiceProps) {
   return (
-    <div className="grid grid-cols-2 gap-3" role="group">
+    <div className={cn("grid grid-cols-2", compact ? "h-11 gap-0.5 rounded-md border border-input p-[3px] lg:h-10" : "gap-3")}
+      role="group"
+      aria-label="בן או בת"
+    >
       {GENDERS.map((option) => {
         const chosen = value === option;
         return (
@@ -26,7 +31,8 @@ export function GenderChoice({ value, onChange, disabled, idPrefix }: GenderChoi
             disabled={disabled}
             onClick={() => onChange(option)}
             className={cn(
-              "min-h-12 rounded-xl border p-3 text-base font-medium transition-colors disabled:opacity-60",
+              "font-medium transition-colors disabled:opacity-60",
+              compact ? "rounded-[5px] text-sm" : "min-h-12 rounded-xl border p-3 text-base",
               chosen
                 ? "border-primary bg-primary text-primary-foreground"
                 : "border-black/10 hover:bg-muted/60",

@@ -9,6 +9,8 @@ import {
   Edit,
   Plus,
 } from "lucide-react";
+import { GENDER_LABELS, parseGender } from "@/lib/profile/gender";
+import { POSITION_LABELS_HE, type PlayerPosition } from "@/types/player-stats";
 import type { ActivityLog, ActivityAction } from "@/types/activity-log";
 import {
   ACTIVITY_ACTION_LABELS_HE,
@@ -79,6 +81,15 @@ function formatValue(field: string, value: unknown): string {
   // Special formatting for certain fields
   if (field === "role" && typeof value === "string") {
     return ROLE_LABELS_HE[value] || value;
+  }
+
+  if (field === "position" && typeof value === "string") {
+    return POSITION_LABELS_HE[value as PlayerPosition] ?? value;
+  }
+
+  if (field === "gender") {
+    const gender = parseGender(value);
+    return gender ? GENDER_LABELS[gender] : String(value);
   }
 
   if (field === "is_active") {

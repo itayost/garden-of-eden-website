@@ -4,18 +4,12 @@ import { createClient } from "@/lib/supabase/server";
 import { shortDateIn } from "@/lib/utils/iso-date";
 import { israelToday } from "@/lib/utils/tasks";
 import { isValidUUID } from "@/lib/utils/uuid";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { User } from "lucide-react";
 import { UserEditForm } from "@/components/admin/UserEditForm";
 import { ActivityLogTable } from "@/components/admin/ActivityLogTable";
 import { UserActionsCard } from "@/components/admin/users/UserActionsCard";
+import { AgeGroupCard } from "@/components/admin/users/AgeGroupCard";
+import { UserAccountCard } from "@/components/admin/users/UserAccountCard";
 import { AccessTierCard } from "@/components/admin/users/AccessTierCard";
 import { CourseAccessCard } from "@/components/admin/users/CourseAccessCard";
 import { getCourseAccessContext } from "@/features/course/lib/course-access-context";
@@ -25,7 +19,7 @@ import { ClipPlaybackCard } from "@/components/admin/ClipPlaybackCard";
 import { RadarStatsChartWrapper } from "./RadarStatsChartWrapper";
 import { getPlayerRatings } from "@/lib/utils/get-player-ratings";
 import { parseAccessOverride } from "@/lib/access/course-access";
-import type { Profile, UserRole } from "@/types/database";
+import type { Profile } from "@/types/database";
 import { listActiveBranchOptionsAction } from "@/features/branches/lib/actions/list-branches";
 import { loadBranchIdsByProfile, loadManagedBranchIds } from "@/features/branches/lib/memberships";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -167,30 +161,26 @@ export default async function UserEditPage({ params, searchParams }: UserEditPag
   const branchNames = activeBranches.filter((b) => initialBranchIds.includes(b.id)).map((b) => b.nameHe);
 
   const detailsForm = (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <User className="h-5 w-5" />
-          עריכת פרטי משתמש
-        </CardTitle>
-        <CardDescription>עדכון פרטים אישיים, תפקיד וסטטוס המשתמש</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <UserEditForm
-          user={userToEdit}
-          currentUserRole={currentProfile?.role as UserRole}
-          branches={branches}
-          initialBranchIds={initialBranchIds}
-          initialManagedBranchIds={initialManagedBranchIds}
-        />
-      </CardContent>
-    </Card>
+    <UserEditForm
+      user={userToEdit}
+      isAdmin={isAdmin}
+      branches={branches}
+      initialBranchIds={initialBranchIds}
+      initialManagedBranchIds={initialManagedBranchIds}
+    />
+  );
+  const accountCard = isAdmin && (
+    <UserAccountCard
+      userId={userId}
+      account={{ role: userToEdit.role ?? "trainee", is_active: userToEdit.is_active }}
+    />
   );
   const image = (
     <TraineeImageSection
-      traineeUserId={userId}
-      traineeName={userToEdit.full_name || "משתמש"}
-      currentAvatarUrl={userToEdit.avatar_url}
+      userId={userId}
+      name={userToEdit.full_name}
+      avatarUrl={userToEdit.avatar_url}
+      isTrainee={isTrainee}
     />
   );
   const activity = (
@@ -210,7 +200,7 @@ export default async function UserEditPage({ params, searchParams }: UserEditPag
           <BackToUsers />
           <h1 className="text-2xl font-extrabold lg:text-[30px]">{userToEdit.full_name || "משתמש ללא שם"}</h1>
         </div>
-        <TwoColumns main={<>{detailsForm}{adminActions}</>} side={<>{image}<UserSummaryCard user={userToEdit} />{activity}</>} />
+        <TwoColumns main={<>{detailsForm}{accountCard}{adminActions}</>} side={<>{image}<UserSummaryCard user={userToEdit} />{activity}</>} />
       </div>
     );
   }
@@ -316,13 +306,14 @@ export default async function UserEditPage({ params, searchParams }: UserEditPag
                   {intake && !hasIntakeHold && <OnlineIntakeCard traineeId={userId} view={intake} />}
                 </>
               }
-              side={image}
+              side={<>{image}<AgeGroupCard user={userToEdit} /></>}
             />
           ),
           access: (
             <TwoColumns
               main={
                 <>
+                  {accountCard}
                   {/* Which content this trainee can reach, and why (admin only) */}
                   {isAdmin && (
                     <AccessTierCard

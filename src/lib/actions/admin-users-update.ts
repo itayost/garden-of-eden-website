@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { userEditSchema, type UserEditFormData, getFieldChanges, getActionType } from "@/lib/validations/user-edit";
+import { userEditSchemaFor, type UserEditFormData, getFieldChanges } from "@/lib/validations/user-edit";
 import { verifyAdminOrTrainer } from "@/lib/actions/shared";
 import { isValidUUID, formatPhoneToInternational } from "@/lib/validations/common";
 import {
@@ -22,7 +22,8 @@ type ActionResult =
   | { error: string; fieldErrors?: Record<string, string[]> };
 
 /**
- * Update an existing user's profile and auth record
+ * Update an existing user's personal details and auth record. Role and account
+ * status are updateUserAccountAction's.
  *
  * - Updates auth.users phone via Admin API (creates phone identity)
  * - Updates profile fields
@@ -42,20 +43,10 @@ export async function updateUserAction(
     return { error: "מזהה משתמש לא תקין" };
   }
 
-  // 3. Validate input
-  const validated = userEditSchema.safeParse(input);
-  if (!validated.success) {
-    return {
-      error: "אימות נתונים נכשל",
-      fieldErrors: validated.error.flatten().fieldErrors as Record<string, string[]>,
-    };
-  }
-
-  const { full_name, phone, birthdate, club, gender, guardian_phone, role, is_active, branch_ids, managed_branch_ids } = validated.data;
   const adminClient = createAdminClient();
 
   try {
-    // 4. Fetch target user profile for permission checks and change detection
+    // 3. Fetch target user profile for permission checks and change detection
     const { data: targetProfile, error: fetchError } = await adminClient
       .from("profiles")
       .select("*")
@@ -66,18 +57,28 @@ export async function updateUserAction(
       return { error: "משתמש לא נמצא" };
     }
 
+    // 4. Validate input, by the role the user has
+    const role = targetProfile.role ?? "trainee"; // the column default; the column has no NOT NULL yet
+    const validated = userEditSchemaFor(role).safeParse(input);
+    if (!validated.success) {
+      return {
+        error: "אימות נתונים נכשל",
+        fieldErrors: validated.error.flatten().fieldErrors as Record<string, string[]>,
+      };
+    }
+    const { full_name, phone, birthdate, club, gender, position, guardian_phone, guardian_name, branch_ids, managed_branch_ids } =
+      validated.data;
+
     if (targetProfile.phone && !phone) {
-      return { error: "לא ניתן להסיר מספר טלפון המשמש להתחברות" };
+      const message = "לא ניתן להסיר מספר טלפון המשמש להתחברות";
+      return { error: message, fieldErrors: { phone: [message] } };
     }
 
     let trainerScope: BranchScope | null = null;
-    // 5. Trainers can only edit trainees, and cannot change role/is_active
+    // 5. Trainers can only edit trainees
     if (callerProfile?.role === "trainer") {
       if (targetProfile.role !== "trainee") {
         return { error: "מאמנים יכולים לערוך רק מתאמנים" };
-      }
-      if (role !== targetProfile.role || is_active !== targetProfile.is_active) {
-        return { error: "מאמנים לא יכולים לשנות תפקיד או סטטוס" };
       }
       const scopeResult = await getBranchScopeAction();
       if ("error" in scopeResult) return { error: scopeResult.error };
@@ -87,14 +88,7 @@ export async function updateUserAction(
       trainerScope = scopeResult.data.scope;
     }
 
-    // 6. Prevent self-modification of role or is_active
-    if (userId === user!.id) {
-      if (role !== targetProfile.role || is_active !== targetProfile.is_active) {
-        return { error: "לא ניתן לשנות את התפקיד או הסטטוס של עצמך" };
-      }
-    }
-
-    // 7. Detect changes, including branch memberships
+    // 6. Detect changes, including branch memberships
     const [membershipMap, branchOptions] = await Promise.all([
       loadBranchIdsByProfile(adminClient, [userId]),
       loadBranchOptions(adminClient),
@@ -138,7 +132,7 @@ export async function updateUserAction(
       return { success: true, message: "לא בוצעו שינויים" };
     }
 
-    // 8. If phone changed, update auth.users via Admin API
+    // 7. If phone changed, update auth.users via Admin API
     const formattedPhone = phone ? formatPhoneToInternational(phone) : null;
     const phoneChanged = changes.some((c) => c.field === "phone");
 
@@ -151,14 +145,15 @@ export async function updateUserAction(
       if (authUpdateError) {
         if (authUpdateError.message?.includes("already registered") ||
             authUpdateError.message?.includes("already been registered")) {
-          return { error: "מספר הטלפון כבר רשום במערכת" };
+          const message = "המספר הזה כבר רשום אצל משתמש אחר";
+          return { error: message, fieldErrors: { phone: [message] } };
         }
         console.error("Auth update error:", authUpdateError);
         return { error: "שגיאה בעדכון פרטי ההזדהות" };
       }
     }
 
-    // 9. Update profile
+    // 8. Update profile
     const { error: profileError } = await adminClient
       .from("profiles")
       .update({
@@ -167,9 +162,9 @@ export async function updateUserAction(
         birthdate: birthdate || null,
         club: club || null,
         ...(gender !== undefined ? { gender: gender || null } : {}),
+        ...(position !== undefined ? { position: position || null } : {}),
         ...(guardian_phone !== undefined ? { guardian_phone: guardian_phone || null } : {}),
-        role,
-        is_active,
+        ...(guardian_name !== undefined ? { guardian_name: guardian_name || null } : {}),
         updated_at: new Date().toISOString(),
       })
       .eq("id", userId);
@@ -189,7 +184,7 @@ export async function updateUserAction(
       return { error: "שגיאה בעדכון הפרופיל" };
     }
 
-    // 9b. Branch memberships. Trainers may set these on trainees (the
+    // 8b. Branch memberships. Trainers may set these on trainees (the
     // trainer-edits-trainee rule in step 5 already holds here).
     if (branchChange || managedChange) {
       const { error: branchError } = await replaceProfileBranches(
@@ -201,17 +196,16 @@ export async function updateUserAction(
       if (branchError) return { error: branchError };
     }
 
-    // 10. Log activity
-    const actionType = getActionType(changes);
+    // 9. Log activity
     await adminClient.from("activity_logs").insert({
       user_id: userId,
-      action: actionType,
+      action: "user_updated",
       actor_id: user!.id,
       actor_name: callerProfile?.full_name || (callerProfile?.role === "admin" ? "מנהל" : "מאמן"),
       changes: JSON.parse(JSON.stringify(changes)),
     });
 
-    // 11. Revalidate
+    // 10. Revalidate
     revalidatePath("/admin/users");
     revalidatePath(`/admin/users/${userId}`);
 

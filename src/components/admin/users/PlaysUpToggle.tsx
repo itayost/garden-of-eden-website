@@ -13,9 +13,9 @@ interface PlaysUpToggleProps {
 }
 
 /**
- * The A mark, under the age group: staff cleared this trainee to train with
+ * The A mark: staff cleared this trainee to train with
  * an older birth year, and the calendar shows an "A" by his name. Saves at
- * once and is not part of the form's save button.
+ * once.
  */
 export function PlaysUpToggle({ userId, playsUp }: PlaysUpToggleProps) {
   const router = useRouter();
@@ -34,17 +34,14 @@ export function PlaysUpToggle({ userId, playsUp }: PlaysUpToggleProps) {
   };
 
   return (
-    <div className="flex items-center gap-3 pt-2" aria-busy={pending}>
-      <Switch
-        id={`plays-up-${userId}`}
-        checked={playsUp}
-        onCheckedChange={toggle}
-        disabled={pending}
-      />
-      <label htmlFor={`plays-up-${userId}`} className="flex items-center gap-2 text-sm font-medium">
-        <PlaysUpMark />
-        יכול לעלות שנתון
+    <div className="flex min-h-11 items-center justify-between gap-3" aria-busy={pending}>
+      <label htmlFor={`plays-up-${userId}`} className="min-w-0">
+        <span className="block text-[14.5px] font-semibold">יכול לעלות שנתון</span>
+        <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+          מסומן <PlaysUpMark /> ליד השם ביומן
+        </span>
       </label>
+      <Switch id={`plays-up-${userId}`} checked={playsUp} onCheckedChange={toggle} disabled={pending} />
     </div>
   );
 }
