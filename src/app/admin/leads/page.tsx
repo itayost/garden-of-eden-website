@@ -15,6 +15,8 @@ import { LeadDataTable } from "@/components/admin/leads/LeadDataTable";
 import { LeadExportButton } from "@/components/admin/exports/LeadExportButton";
 import { LeadsTabs } from "@/components/admin/leads/LeadsTabs";
 import { listTrainersForAssignmentAction } from "@/lib/actions/admin-trainers-list";
+import { loadRegisteredLeadIds } from "@/features/lead-trainees/lib/queries";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { listLeadTabsAction } from "@/lib/actions/admin-lead-tabs";
 import {
   LEAD_SELECT_WITH_RELATIONS,
@@ -75,7 +77,8 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
   // `head: true, count: "exact"` so the DB returns only an aggregate — this
   // avoids PostgREST's default 1000-row return cap silently undercounting
   // once any tab exceeds 1000 leads.
-  const [activeRes, ...countResults] = await Promise.all([
+  const [registeredLeadIds, activeRes, ...countResults] = await Promise.all([
+    loadRegisteredLeadIds(createAdminClient(), activeTab.id),
     typedFrom(supabase, "leads")
       .select(LEAD_SELECT_WITH_RELATIONS)
       .eq("tab_id", activeTab.id)
@@ -131,6 +134,7 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
         <CardContent>
           <LeadDataTable
             data={typedLeads}
+            registeredLeadIds={registeredLeadIds}
             activeTab={activeTab}
             tabs={tabs}
             trainers={trainers}
