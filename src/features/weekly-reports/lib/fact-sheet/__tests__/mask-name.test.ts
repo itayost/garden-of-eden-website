@@ -16,6 +16,11 @@ describe("maskName", () => {
     expect(maskName("דן רץ מהר, לדני אין כדור, לדן", "דן")).toBe("{שם} רץ מהר, לדני אין כדור, לדן");
   });
 
+  test("an everyday word that ends in a short name stays whole", () => {
+    expect(maskName("דור שלט בכדור, והכדור לדור. בגיל הזה", "דור")).toBe("{שם} שלט בכדור, והכדור ל{שם}. בגיל הזה");
+    expect(maskName("בגיל הזה לגיל יש קצב", "גיל")).toBe("בגיל הזה ל{שם} יש קצב");
+  });
+
   test("masks both children of a shared account", () => {
     expect(maskName("נועה ואיתי הגיעו", "נועה + איתי כהן")).toBe("{שם} ו{שם} הגיעו");
   });
