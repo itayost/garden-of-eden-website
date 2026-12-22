@@ -8,10 +8,12 @@ import "server-only";
 
 import { loadDrillPool, readDrillsDone } from "@/features/development-book/lib/queries/drill-pool";
 import { resolveAgeGroup } from "@/lib/age-group-override";
+import { loadRosterAttendance } from "@/lib/attendance/roster";
 import type { ArboxEntrance, RosterAttendance } from "@/lib/attendance/types";
 import { addDays } from "@/lib/utils/iso-date";
 import { CATEGORY_COLUMNS, type ShiftReportForNotes } from "@/lib/utils/trainee-notes";
 import { sheetDrills } from "../fact-sheet/drills";
+import { nextTrainingRange } from "../fact-sheet/history";
 import type { TraineeWeekInput } from "../fact-sheet/types";
 import { reportWeekEnd } from "../report-week";
 import { readGoalDrills } from "./goal-drills";
@@ -19,7 +21,6 @@ import {
   readAssessments,
   readBranchNames,
   readDietitianNotes,
-  readGroupStats,
   readMeasurements,
   readNextGames,
   readOpenGoals,
@@ -27,6 +28,7 @@ import {
   type ProfileRead,
 } from "./player-reads";
 import { type Db, unique } from "./read";
+import { readLastSentWeeks } from "./rows";
 import {
   readCheckins,
   readPostForms,
@@ -55,6 +57,8 @@ export interface LoadedTraining {
   online: ReadonlyMap<string, readonly string[]>;
   /** Trainees in an online branch: only theirs count online days, and their slotless sessions only once finished. */
   onlineTrainees: ReadonlySet<string>;
+  /** Trainees the calendar does not hold every training of: no count of trainings so far. */
+  partialCalendar: ReadonlySet<string>;
 }
 
 /** Whether any category of the Shift report names the Trainee, by id list or per-trainee key. */
@@ -92,12 +96,18 @@ function attendedSessions(sessions: readonly SessionRead[], roster: readonly Ros
 /** Drills marked done in these many days up to the Report week's Thursday are not offered. */
 const DRILL_DONE_DAYS = 30;
 
+/** Coaches' notes this far before the Report week still say something about the player now. */
+const EARLIER_NOTES_DAYS = 42;
+/** Before the first calendar Slot: every day the calendar holds. */
+const CALENDAR_START = "2020-01-01";
+
 type WeekParts = Awaited<ReturnType<typeof readWeekParts>> & {
   /** Goal id to the drills of the accepted Goal proposal behind it. */
   goalDrills: ReadonlyMap<string, readonly string[]>;
 };
 
 async function readWeekParts(db: Db, ids: readonly string[], branchIds: readonly string[], range: DayRange, today: string) {
+  const ahead = nextTrainingRange(range.to);
   const [
     profiles,
     branchNames,
@@ -113,6 +123,10 @@ async function readWeekParts(db: Db, ids: readonly string[], branchIds: readonly
     nextGames,
     drillPool,
     drillsDone,
+    earlierShiftReports,
+    rosterSoFar,
+    rosterAhead,
+    lastSentWeeks,
   ] = await Promise.all([
     readProfiles(db, ids),
     readBranchNames(db, branchIds),
@@ -128,6 +142,10 @@ async function readWeekParts(db: Db, ids: readonly string[], branchIds: readonly
     readNextGames(db, ids, today),
     loadDrillPool(db),
     readDrillsDone(db, ids, addDays(range.to, -(DRILL_DONE_DAYS - 1)), range.to),
+    readShiftReports(db, { from: addDays(range.from, -EARLIER_NOTES_DAYS), to: addDays(range.from, -1) }),
+    loadRosterAttendance(db, ids, CALENDAR_START, range.to),
+    loadRosterAttendance(db, ids, ahead.from, ahead.to),
+    readLastSentWeeks(db, ids, range.from),
   ]);
   return {
     profiles,
@@ -144,6 +162,10 @@ async function readWeekParts(db: Db, ids: readonly string[], branchIds: readonly
     nextGames,
     drillPool,
     drillsDone,
+    earlierShiftReports,
+    rosterSoFar,
+    rosterAhead,
+    lastSentWeeks,
   };
 }
 
@@ -151,9 +173,9 @@ function inputOf(
   trainee: WeekTrainee,
   profile: ProfileRead,
   parts: WeekParts,
-  groupStats: ReadonlyMap<string, TraineeWeekInput["assessment"]["groupStats"]>,
   training: LoadedTraining,
   range: DayRange,
+  today: string,
 ): TraineeWeekInput {
   const id = trainee.id;
   const ageGroup = resolveAgeGroup(profile, range.to);
@@ -163,6 +185,7 @@ function inputOf(
   return {
     traineeId: id,
     weekStart: range.from,
+    fullName: profile.full_name,
     profile: {
       gender: profile.gender,
       birthdate: profile.birthdate,
@@ -179,6 +202,11 @@ function inputOf(
       ? (training.online.get(id) ?? []).filter((date) => date >= range.from && date <= range.to)
       : [],
     shiftReports: parts.shiftReports.filter((report) => namesTrainee(report, id)),
+    earlierShiftReports: parts.earlierShiftReports.filter((report) => namesTrainee(report, id)),
+    lastSentWeek: parts.lastSentWeeks.get(id) ?? null,
+    rosterSoFar: training.partialCalendar.has(id) ? null : (parts.rosterSoFar.get(id) ?? []),
+    rosterAhead: parts.rosterAhead.get(id) ?? [],
+    today,
     sessions: attendedSessions(parts.sessions.get(id) ?? [], roster, training.onlineTrainees.has(id)),
     checkins: parts.checkins.get(id) ?? [],
     preForms: parts.preForms.get(id) ?? [],
@@ -186,7 +214,6 @@ function inputOf(
     assessment: {
       inWeek: assessment.inWeek,
       previous: assessment.previous,
-      groupStats: assessment.inWeek && ageGroup ? (groupStats.get(ageGroup.id) ?? null) : null,
     },
     measurement: parts.measurements.get(id) ?? { inWeek: null, previous: null },
     dietitianNote: parts.dietitianNotes.get(id) ?? null,
@@ -205,7 +232,7 @@ function inputOf(
 
 /**
  * One TraineeWeekInput per Trainee for the Report week starting `weekStart`
- * (Friday to Thursday). `today` bounds the next game. A Trainee whose profile
+ * (Friday to Thursday). `today` bounds the next game and the next training. A Trainee whose profile
  * is gone is left out and logged.
  *
  * Drills come from the Trainee's open Goals only (`sheetDrills`): oldest Goal
@@ -227,17 +254,8 @@ export async function loadWeekInputs(
   const ids = unique(trainees.map((t) => t.id));
   const read = await readWeekParts(db, ids, trainees.flatMap((t) => t.branchIds), range, today);
 
-  const assessedGroups = ids.flatMap((id) => {
-    const profile = read.profiles.get(id);
-    const group = profile ? resolveAgeGroup(profile, range.to) : null;
-    return read.assessments.get(id)?.inWeek && group ? [group.id] : [];
-  });
   const openGoalIds = [...read.goals.values()].flatMap((goals) => goals.map((goal) => goal.id));
-  const [groupStats, goalDrills] = await Promise.all([
-    readGroupStats(db, assessedGroups),
-    readGoalDrills(db, openGoalIds),
-  ]);
-  const parts: WeekParts = { ...read, goalDrills };
+  const parts: WeekParts = { ...read, goalDrills: await readGoalDrills(db, openGoalIds) };
 
   const missing = trainees.filter((t) => !parts.profiles.has(t.id)).map((t) => t.id);
   if (missing.length > 0) console.warn(`[weekly-reports] ${missing.length} trainees have no profile:`, missing);
@@ -245,7 +263,7 @@ export async function loadWeekInputs(
   return new Map(
     trainees.flatMap((trainee): [string, TraineeWeekInput][] => {
       const profile = parts.profiles.get(trainee.id);
-      return profile ? [[trainee.id, inputOf(trainee, profile, parts, groupStats, training, range)]] : [];
+      return profile ? [[trainee.id, inputOf(trainee, profile, parts, training, range, today)]] : [];
     }),
   );
 }

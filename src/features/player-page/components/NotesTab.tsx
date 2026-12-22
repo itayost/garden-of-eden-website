@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ReportStopCard } from "@/features/weekly-reports/components/admin/ReportStopCard";
 import { loadPlayerNotes } from "../lib/load-notes";
 import { CardSkeleton } from "./CardSkeleton";
 import { CommunicationCard } from "./CommunicationCard";
@@ -10,7 +11,7 @@ interface NotesTabProps {
   isAdmin: boolean;
 }
 
-/** The notes tab: what the coaches wrote, and beside it what was said with the family, first on a phone. */
+/** The notes tab: what the coaches wrote, and beside it what was said with the family (first on a phone) and whether they get the Weekly report. */
 export function NotesTab(props: NotesTabProps) {
   return (
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-5">
@@ -19,7 +20,12 @@ export function NotesTab(props: NotesTabProps) {
           <LoadedNotes {...props} />
         </Suspense>
       </div>
-      <CommunicationCard {...props} />
+      <div className="contents lg:flex lg:flex-col lg:gap-5">
+        <CommunicationCard {...props} />
+        <div className="order-2 lg:order-none">
+          <ReportStopCard traineeId={props.traineeId} />
+        </div>
+      </div>
     </div>
   );
 }

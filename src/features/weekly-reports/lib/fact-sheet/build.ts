@@ -13,7 +13,8 @@ import { bodyFacts } from "./body";
 import { byDate } from "./format";
 import { goalFacts } from "./goals";
 import { habitsFacts } from "./habits";
-import { shiftReportFacts } from "./shift-notes";
+import { nextTraining, trainingsSoFar } from "./history";
+import { earlierNotes, shiftReportFacts } from "./shift-notes";
 import { attendanceFacts, sessionFacts } from "./training";
 import { MISSING_GENDER_HOLD, type BuiltSheet, type FactSheet, type HoldReason, type TraineeWeekInput } from "./types";
 
@@ -32,11 +33,12 @@ function playerOf(profile: TraineeWeekInput["profile"]): FactSheet["player"] {
 }
 
 export function buildFactSheet(input: TraineeWeekInput): BuiltSheet {
-  const shift = shiftReportFacts(input.shiftReports, input.traineeId);
+  const shift = shiftReportFacts(input.shiftReports, input.traineeId, input.fullName);
+  const weekEnd = addDays(input.weekStart, 6);
   const body = bodyFacts(input.measurement, input.dietitianNote);
   const sheet: FactSheet = {
     version: 1,
-    week: { from: input.weekStart, to: addDays(input.weekStart, 6) },
+    week: { from: input.weekStart, to: weekEnd },
     player: playerOf(input.profile),
     attendance: attendanceFacts(input.roster, input.arbox, input.onlineDates),
     workedOn: byDate([...shift.workedOn, ...sessionFacts(input.sessions)]),
@@ -48,6 +50,9 @@ export function buildFactSheet(input: TraineeWeekInput): BuiltSheet {
     nextGame: input.nextGame ? { date: input.nextGame.date, opponent: input.nextGame.opponent } : null,
     hasNewMeasurement: body !== null,
     hasDietitianNote: body?.dietitianNote != null,
+    trainingsSoFar: input.rosterSoFar === null ? null : trainingsSoFar(input.rosterSoFar, weekEnd),
+    nextTraining: nextTraining(input.rosterAhead, weekEnd, input.today),
+    earlierNotes: earlierNotes(input.earlierShiftReports, input),
   };
   const genderHold = input.profile.gender === null ? [MISSING_GENDER_HOLD] : [];
   return { sheet, body, holds: uniqueHolds([...shift.holds, ...genderHold]) };

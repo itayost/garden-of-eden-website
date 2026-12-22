@@ -44,6 +44,7 @@ export const ACTIVITY_ACTION_LABELS_HE = {
   slot_called_off_cleared: "סימון הביטול הוסר",
   age_group_override_changed: "קבוצת הגיל שונתה",
   plays_up_changed: "סימון A שונה",
+  weekly_report_stop_changed: "שליחת הדוח השבועי שונתה",
   view_as_started: "צפייה כשחקן נפתחה",
   view_as_ended: "צפייה כשחקן נסגרה",
   online_intake_doctor_cleared: "אישור רופא לשאלון הקליטה סומן",
@@ -72,6 +73,7 @@ export const FIELD_LABELS_HE: Record<string, string> = {
   course_access_until: "קורסים פתוחים עד",
   health: "קשר ובריאות",
   count: "כמה",
+  weekly_report: "דוח שבועי",
 };
 
 // Hebrew labels for role values

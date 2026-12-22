@@ -8,7 +8,7 @@
  */
 import "server-only";
 
-import { chunk, readAllPages } from "@/lib/supabase/in-chunks";
+import { chunk, readAllPages, readInChunks } from "@/lib/supabase/in-chunks";
 import type { TablesUpdate } from "@/types/database";
 import type { FactSheet, HoldReason } from "../fact-sheet/types";
 import { replaceTextProblems, reportProblems } from "../guardrails";
@@ -101,6 +101,25 @@ export async function closeEarlierWeeks(db: Db, weekStart: string): Promise<numb
     .select("id");
   if (error) throw writeError("close", error.message);
   return data?.length ?? 0;
+}
+
+/** The Friday of each Trainee's last Weekly report that went out before `weekStart`. */
+export async function readLastSentWeeks(db: Db, ids: readonly string[], weekStart: string): Promise<Map<string, string>> {
+  const rows = must(
+    "weekly_reports",
+    await readInChunks(ids, "trainee_id", () =>
+      db
+        .from("weekly_reports")
+        .select("id, trainee_id, week_start")
+        .eq("kind", "report")
+        .eq("status", "sent")
+        .lt("week_start", weekStart)
+        .order("week_start")
+        .order("id"),
+    ),
+  );
+  // Oldest first, so the last entry kept for a Trainee is the newest week.
+  return new Map(rows.map((row) => [row.trainee_id, row.week_start]));
 }
 
 /**

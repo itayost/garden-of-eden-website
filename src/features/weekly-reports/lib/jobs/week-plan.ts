@@ -19,8 +19,10 @@ import { readInChunks } from "@/lib/supabase/in-chunks";
 import { addDays } from "@/lib/utils/iso-date";
 import { reportBranches, type ReportSetting } from "../audience";
 import { buildFactSheet } from "../fact-sheet/build";
+import { missesArboxDays } from "../fact-sheet/history";
 import type { BuiltSheet } from "../fact-sheet/types";
 import { must, unique, type Db } from "../queries/read";
+import { loadStoppedTrainees } from "../queries/stops";
 import { loadWeekInputs, type LoadedTraining } from "../queries/week-input";
 import { reportWeekEnd } from "../report-week";
 import { classifyTrainee, type ClassifiedTrainee } from "./week-rows";
@@ -61,11 +63,13 @@ async function readOnlineBranchIds(db: Db): Promise<Set<string>> {
 /**
  * The week's audience and its verdicts under these settings. The write job
  * passes the stored settings; the preview script passes one branch of its own.
+ * A Trainee whose family stopped the report is not in the audience at all.
  */
 export async function planWeek(db: Db, weekStart: string, settings: readonly ReportSetting[]): Promise<WeekPlan> {
   const onBranchIds = settings.filter((setting) => setting.mode !== "off").map((setting) => setting.branchId);
-  const candidates = await loadAudienceCandidates(db, onBranchIds);
+  const [candidates, stopped] = await Promise.all([loadAudienceCandidates(db, onBranchIds), loadStoppedTrainees(db)]);
   const audience = candidates.flatMap((candidate) => {
+    if (stopped.has(candidate.profileId)) return [];
     const branchIds = reportBranches(candidate, settings);
     return branchIds.length === 0 ? [] : [{ candidate, branchIds }];
   });
@@ -91,6 +95,17 @@ export async function planWeek(db: Db, weekStart: string, settings: readonly Rep
       .map(({ candidate }) => candidate.profileId),
   );
 
+  // An Arbox day the calendar lacks, a failed Arbox read or online workouts: the calendar's count is not the whole.
+  const partialCalendar = new Set(
+    ids.filter(
+      (id) =>
+        onlineTrainees.has(id) ||
+        (arbox.failed
+          ? arboxIds.has(id)
+          : missesArboxDays(roster.get(id) ?? [], (arbox.byProfile.get(id) ?? []).map((entrance) => entrance.date))),
+    ),
+  );
+
   const trainees = audience.map(({ candidate, branchIds }): PlannedTrainee => {
     const traineeId = candidate.profileId;
     const kind = classifyTrainee(
@@ -112,7 +127,7 @@ export async function planWeek(db: Db, weekStart: string, settings: readonly Rep
   return {
     weekStart,
     trainees,
-    training: { roster, arbox: arbox.byProfile, online, onlineTrainees },
+    training: { roster, arbox: arbox.byProfile, online, onlineTrainees, partialCalendar },
     arboxFailed: arbox.failed,
   };
 }

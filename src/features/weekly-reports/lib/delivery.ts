@@ -43,6 +43,12 @@ export function parentDelivery(input: ParentDeliveryInput): ParentDelivery {
   return { send: true, phone };
 }
 
+/**
+ * Stored as `parent_skip_reason` on a report the family's stop closed before it
+ * went out (`stopReports()`), so the queue can say why it was not sent.
+ */
+export const STOPPED_SKIP = "stopped";
+
 /** The code of a stored skip reason: a failed send is stored as `whatsapp_failed: <error>`. */
 export function skipCode(stored: string): string {
   return stored.split(":")[0].trim();

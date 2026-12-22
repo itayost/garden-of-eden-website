@@ -6,10 +6,8 @@
  */
 import "server-only";
 
-import type { GroupStats } from "@/lib/assessment-to-rating";
 import { parseGender, type Gender } from "@/lib/profile/gender";
 import { readInChunks } from "@/lib/supabase/in-chunks";
-import { fetchGroupStats } from "@/lib/utils/fetch-benchmarks";
 import {
   BODY_STRUCTURE_OPTIONS,
   COORDINATION_OPTIONS,
@@ -20,8 +18,9 @@ import type { PlayerGoalRow } from "@/types/database";
 import type { NutritionMeasurement } from "../fact-sheet/types";
 import { groupBy, must, unique, type Db } from "./read";
 
-/** The profile columns the Fact sheet reads; never the name or a phone. */
+/** The profile columns the Fact sheet reads; the name only to take it out of coaches' texts, never a phone. */
 export interface ProfileRead {
+  full_name: string | null;
   gender: Gender | null;
   birthdate: string | null;
   position: string | null;
@@ -35,7 +34,7 @@ export async function readProfiles(db: Db, ids: readonly string[]): Promise<Map<
     await readInChunks(ids, "id", () =>
       db
         .from("profiles")
-        .select("id, gender, birthdate, position, age_group_override, age_group_override_until")
+        .select("id, full_name, gender, birthdate, position, age_group_override, age_group_override_until")
         .order("id"),
     ),
   );
@@ -84,7 +83,7 @@ function optionOf<T extends string>(options: readonly { value: T }[], value: str
 }
 
 /**
- * An Assessment row as the comparison and rating code take it. Only the
+ * An Assessment row as the comparison code takes it. Only the
  * metrics are read; the written notes and who assessed stay empty, so they
  * can never reach the Fact sheet.
  */
@@ -155,16 +154,6 @@ export async function readAssessments(
       latestInWeek([...list].sort(sort), (a) => a.assessment_date, weekStart),
     ]),
   );
-}
-
-/** The age group benchmarks, read once per group; a group with too few players has none. */
-export async function readGroupStats(
-  db: Db,
-  ageGroupIds: readonly string[],
-): Promise<Map<string, GroupStats | null>> {
-  const ids = unique(ageGroupIds);
-  const stats = await Promise.all(ids.map((id) => fetchGroupStats(db, id)));
-  return new Map(ids.map((id, i) => [id, stats[i] ?? null]));
 }
 
 // ---------------------------------------------------------------------------

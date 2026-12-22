@@ -39,7 +39,6 @@ function fullWeek(overrides: Partial<TraineeWeekInput> = {}): TraineeWeekInput {
     assessment: {
       inWeek: assessment({ sprint_10m: 2.0, notes: "PLANTED-ASSESSMENT-NOTE" }),
       previous: assessment({ id: "a-prev", assessment_date: "2026-09-01", sprint_10m: 2.1 }),
-      groupStats: null,
     },
     measurement: {
       inWeek: { measurement_date: "2026-11-16", weight_kg: 61.3, height_cm: 152.4, bmi: 26.4, bmi_percentile: 88, height_percentile: 47 },
