@@ -34,6 +34,15 @@ describe("deliveryStatus", () => {
     });
   });
 
+  it("says a report the family stopped was not sent, and does not call it a failure", () => {
+    expect(deliveryStatus({ ...SENT, status: "not_sent", parentSkipReason: "stopped" })).toMatchObject({
+      overall: "not_sent",
+      headline: "לא נשלח",
+      detail: "הדוחות לשחקן הופסקו לבקשת המשפחה",
+      failed: false,
+    });
+  });
+
   it("says sent when both messages went, with who opened it", () => {
     const status = deliveryStatus({ ...SENT, parentOpened: true });
     expect(status).toMatchObject({ overall: "sent", headline: "נשלח", failed: false });

@@ -14,6 +14,7 @@ import {
   playerSkipLabel,
   skipCode,
   skipLabel,
+  STOPPED_SKIP,
 } from "./delivery";
 
 export type MessageState = "sent" | "not_needed" | "failed" | "unknown";
@@ -124,6 +125,15 @@ export function deliveryStatus(row: DeliveryRow): DeliveryStatus | null {
   if (row.kind === "absent" || row.status === "listed") return null;
   if (Object.hasOwn(WAITING_DETAIL, row.status)) {
     return { overall: "waiting", headline: "עוד לא נשלח", detail: WAITING_DETAIL[row.status], failed: false, messages: [] };
+  }
+  if (row.status === "not_sent" && row.parentSkipReason === STOPPED_SKIP) {
+    return {
+      overall: "not_sent",
+      headline: "לא נשלח",
+      detail: "הדוחות לשחקן הופסקו לבקשת המשפחה",
+      failed: false,
+      messages: [],
+    };
   }
   if (row.status === "not_sent") {
     return {

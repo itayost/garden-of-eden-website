@@ -24,6 +24,7 @@ import { recordSystemMessage } from "@/features/service-bot/lib/record-system";
 import type { HoldReason } from "../fact-sheet/types";
 import type { Db } from "../queries/read";
 import { holdLateSensitive } from "../queries/sensitive-recheck";
+import { loadStoppedTrainees } from "../queries/stops";
 import { holdReasonsOf } from "../queries/stored";
 import { lastCompletedWeekStart } from "../report-week";
 
@@ -382,7 +383,9 @@ export async function sendWeek(
 ): Promise<SendResult> {
   const weekStart = lastCompletedWeekStart(today);
   if (reportIds?.length === 0) return tally(weekStart, 0, []);
-  const approvedRows = await loadApprovedRows(db, weekStart, reportIds);
+  const [loadedRows, stopped] = await Promise.all([loadApprovedRows(db, weekStart, reportIds), loadStoppedTrainees(db)]);
+  // A stop closes the waiting rows itself; this catches one made while the job was writing them.
+  const approvedRows = loadedRows.filter((row) => !stopped.has(row.traineeId));
   // The last check before a family reads it: a caution tag or sensitive Shift
   // report entry filed after the report was approved holds it for a person.
   const late = await holdLateSensitive(
