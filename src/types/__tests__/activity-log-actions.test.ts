@@ -12,7 +12,7 @@ function allowedByDatabase(): Set<string> {
   for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort().reverse()) {
     const sql = readFileSync(join(dir, file), "utf8");
     if (!sql.includes(ADD_CHECK)) continue;
-    const definition = sql.slice(sql.lastIndexOf(ADD_CHECK));
+    const definition = sql.slice(sql.lastIndexOf(ADD_CHECK)).split("));")[0];
     return new Set([...definition.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]));
   }
   throw new Error("no migration adds activity_logs_action_check");
@@ -35,5 +35,9 @@ describe("activity log actions", () => {
     const allowed = allowedByDatabase();
     const used = new Set([...actionsWrittenByApp(), ...Object.keys(ACTIVITY_ACTION_LABELS_HE)]);
     expect([...used].filter((a) => !allowed.has(a))).toEqual([]);
+  });
+
+  it("names every action the database allows in Hebrew", () => {
+    expect([...allowedByDatabase()].filter((a) => !(a in ACTIVITY_ACTION_LABELS_HE))).toEqual([]);
   });
 });

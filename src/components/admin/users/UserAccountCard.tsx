@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Label } from "@/components/ui/label";
@@ -15,8 +15,20 @@ import { UnsavedBar } from "./UnsavedBar";
 
 const ROLES: readonly UserRole[] = ["trainee", "trainer", "admin"];
 
-/** What the user may do in the app and whether they may sign in. Admins only. */
-export function UserAccountCard({ userId, account }: { userId: string; account: UserAccountData }) {
+/** What a switched-off account loses: staff the way in (`isAccountBlocked()`), a trainee only what reads `is_active`. */
+const offMeans = (role: UserRole) =>
+  role === "trainee" ? "כבוי: לא מזמין אימונים ולא מקבל סקרים ודוח שבועי" : "כבוי: לא יכול להיכנס למערכת";
+
+/** The user's role and whether the account is on, with its facts below. Admins only. */
+export function UserAccountCard({
+  userId,
+  account,
+  children,
+}: {
+  userId: string;
+  account: UserAccountData;
+  children: ReactNode;
+}) {
   const router = useRouter();
   const [saving, startSaving] = useTransition();
   const [edit, setEdit] = useState<Partial<UserAccountData>>({});
@@ -66,7 +78,7 @@ export function UserAccountCard({ userId, account }: { userId: string; account: 
         <div className="flex min-h-11 items-center justify-between gap-3 border-t pt-2">
           <label htmlFor="account-active" className="min-w-0">
             <span className="block text-[14.5px] font-semibold">חשבון פעיל</span>
-            <span className="block text-[13px] text-muted-foreground">חשבון כבוי לא יכול להתחבר למערכת</span>
+            <span className="block text-[13px] text-muted-foreground">{offMeans(shown.role)}</span>
           </label>
           <Switch
             id="account-active"
@@ -77,6 +89,7 @@ export function UserAccountCard({ userId, account }: { userId: string; account: 
         </div>
         {changed && <UnsavedBar saving={saving} onCancel={() => setEdit({})} />}
       </form>
+      <div className="border-t border-forest/10 pt-3">{children}</div>
     </PlayerCard>
   );
 }

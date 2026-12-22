@@ -4,21 +4,16 @@ import { createClient } from "@/lib/supabase/server";
 import { shortDateIn } from "@/lib/utils/iso-date";
 import { israelToday } from "@/lib/utils/tasks";
 import { isValidUUID } from "@/lib/utils/uuid";
-import { Skeleton } from "@/components/ui/skeleton";
 import { UserEditForm } from "@/components/admin/UserEditForm";
-import { ActivityLogTable } from "@/components/admin/ActivityLogTable";
 import { UserActionsCard } from "@/components/admin/users/UserActionsCard";
 import { AgeGroupCard } from "@/components/admin/users/AgeGroupCard";
 import { UserAccountCard } from "@/components/admin/users/UserAccountCard";
-import { AccessTierCard } from "@/components/admin/users/AccessTierCard";
-import { CourseAccessCard } from "@/components/admin/users/CourseAccessCard";
 import { getCourseAccessContext } from "@/features/course/lib/course-access-context";
 import { TraineeImageSection } from "@/components/admin/users/TraineeImageSection";
 import { NextGameAdminCard } from "@/components/admin/NextGameAdminCard";
 import { ClipPlaybackCard } from "@/components/admin/ClipPlaybackCard";
 import { RadarStatsChartWrapper } from "./RadarStatsChartWrapper";
 import { getPlayerRatings } from "@/lib/utils/get-player-ratings";
-import { parseAccessOverride } from "@/lib/access/course-access";
 import type { Profile } from "@/types/database";
 import { listActiveBranchOptionsAction } from "@/features/branches/lib/actions/list-branches";
 import { loadBranchIdsByProfile, loadManagedBranchIds } from "@/features/branches/lib/memberships";
@@ -34,6 +29,9 @@ import { getIntakeForStaffAction } from "@/features/online-intake/lib/actions/st
 import { trackForUser } from "@/features/branches/lib/track";
 import { trainsOnline } from "@/lib/branches/track";
 import { intakeStatus } from "@/features/online-intake/lib/status";
+import { AccessCard } from "@/features/player-page/components/AccessCard";
+import { AccountFacts, AccountFactsCard } from "@/features/player-page/components/AccountFacts";
+import { ActivityCard } from "@/features/player-page/components/ActivityCard";
 import { CardSkeleton } from "@/features/player-page/components/CardSkeleton";
 import { NotesTab } from "@/features/player-page/components/NotesTab";
 import { PlansTab } from "@/features/player-page/components/PlansTab";
@@ -45,7 +43,6 @@ import { PlayerTabs } from "@/features/player-page/components/PlayerTabs";
 import { RecentNotesCard } from "@/features/player-page/components/RecentNotesCard";
 import { RecentTrainingsCard } from "@/features/player-page/components/RecentTrainingsCard";
 import { TrainingsTabCards } from "@/features/player-page/components/TrainingsTabCards";
-import { UserSummaryCard } from "@/features/player-page/components/UserSummaryCard";
 import { playerTabFrom } from "@/features/player-page/lib/tabs";
 import { TraineeCheckinsCard } from "@/features/checkins/components/TraineeCheckinsCard";
 import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
@@ -128,8 +125,7 @@ export default async function UserEditPage({ params, searchParams }: UserEditPag
   // Everything the cards need, at once. The plan and health loaders are
   // branch scoped, so a trainer sees them for their own trainees only.
   const [courseCtx, initialManagedBranchIds, ratingsResult, plans, health, intake, track] = await Promise.all([
-    // Course access, for the card staff see on a trainee. The rule is on once
-    // a good sweep is a week old; until then the card says the old rule holds.
+    // Course access, for the card staff see on a trainee.
     isTrainee ? getCourseAccessContext() : null,
     // Only an Admin sees or sets which branches a trainer manages.
     isAdmin && userToEdit.role === "trainer"
@@ -169,11 +165,15 @@ export default async function UserEditPage({ params, searchParams }: UserEditPag
       initialManagedBranchIds={initialManagedBranchIds}
     />
   );
-  const accountCard = isAdmin && (
+  const accountCard = isAdmin ? (
     <UserAccountCard
       userId={userId}
       account={{ role: userToEdit.role ?? "trainee", is_active: userToEdit.is_active }}
-    />
+    >
+      <AccountFacts user={userToEdit} />
+    </UserAccountCard>
+  ) : (
+    <AccountFactsCard user={userToEdit} />
   );
   const image = (
     <TraineeImageSection
@@ -183,12 +183,11 @@ export default async function UserEditPage({ params, searchParams }: UserEditPag
       isTrainee={isTrainee}
     />
   );
-  const activity = (
-    <PlayerCard title="היסטוריית פעילות">
-      <Suspense fallback={<Skeleton className="h-40 w-full" />}>
-        <ActivityLogTable userId={userId} limit={10} />
-      </Suspense>
-    </PlayerCard>
+  // Only Admins may read the activity log.
+  const activity = isAdmin && (
+    <Suspense fallback={<CardSkeleton title="היסטוריה" rows={6} />}>
+      <ActivityCard userId={userId} />
+    </Suspense>
   );
   const adminActions = isAdmin && <UserActionsCard user={userToEdit} currentUserId={currentUser.id} />;
 
@@ -200,7 +199,7 @@ export default async function UserEditPage({ params, searchParams }: UserEditPag
           <BackToUsers />
           <h1 className="text-2xl font-extrabold lg:text-[30px]">{userToEdit.full_name || "משתמש ללא שם"}</h1>
         </div>
-        <TwoColumns main={<>{detailsForm}{accountCard}{adminActions}</>} side={<>{image}<UserSummaryCard user={userToEdit} />{activity}</>} />
+        <TwoColumns main={<>{detailsForm}{activity}</>} side={<>{image}{accountCard}{adminActions}</>} />
       </div>
     );
   }
@@ -309,39 +308,22 @@ export default async function UserEditPage({ params, searchParams }: UserEditPag
               side={<>{image}<AgeGroupCard user={userToEdit} /></>}
             />
           ),
+          // On a phone the history, which may be long, comes after the account.
           access: (
-            <TwoColumns
-              main={
-                <>
-                  {accountCard}
-                  {/* Which content this trainee can reach, and why (admin only) */}
-                  {isAdmin && (
-                    <AccessTierCard
-                      userId={userId}
-                      arboxPaidTraining={userToEdit.arbox_paid_training}
-                      arboxBoughtCourse={userToEdit.arbox_bought_course}
-                      accessOverride={parseAccessOverride(userToEdit.access_override)}
-                      arboxUserId={userToEdit.arbox_user_id}
-                      syncedAt={userToEdit.arbox_access_synced_at}
-                    />
-                  )}
-                  {/* Whether this trainee trains now, and the admin's mark (set by admins; trainers see it) */}
-                  {courseCtx !== null && (
-                    <CourseAccessCard
-                      userId={userId}
-                      seenTrainingOn={userToEdit.course_seen_training_on}
-                      accessUntil={userToEdit.course_access_until}
-                      lastGoodSweepOn={courseCtx.lastGoodSweepOn}
-                      canEdit={isAdmin}
-                      today={courseCtx.today}
-                    />
-                  )}
-                  {activity}
-                  {adminActions}
-                </>
-              }
-              side={<UserSummaryCard user={userToEdit} />}
-            />
+            <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-5">
+              <div className="contents lg:flex lg:flex-col lg:gap-5">
+                {courseCtx && (
+                  <div className="order-1">
+                    <AccessCard player={userToEdit} ctx={courseCtx} isAdmin={isAdmin} />
+                  </div>
+                )}
+                {activity && <div className="order-3">{activity}</div>}
+              </div>
+              <div className="contents lg:flex lg:flex-col lg:gap-5">
+                <div className="order-2">{accountCard}</div>
+                {adminActions && <div className="order-4">{adminActions}</div>}
+              </div>
+            </div>
           ),
         }}
       />

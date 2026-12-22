@@ -28,18 +28,25 @@ export async function setAccessOverride(
   }
 
   const db = createAdminClient();
-  const { data, error } = await db
+  const { data: before, error: readError } = await db
+    .from("profiles")
+    .select("access_override")
+    .eq("id", userId)
+    .maybeSingle();
+  if (readError) {
+    console.error("setAccessOverride read failed:", readError);
+    return { error: "שמירה נכשלה" };
+  }
+  if (!before) return { error: "המשתמש לא נמצא" };
+
+  const { error } = await db
     .from("profiles")
     .update({ access_override: override })
-    .eq("id", userId)
-    .select("id");
+    .eq("id", userId);
 
   if (error) {
     console.error("setAccessOverride failed:", error);
     return { error: "שמירה נכשלה" };
-  }
-  if (!data || data.length === 0) {
-    return { error: "המשתמש לא נמצא" };
   }
 
   // Granting or revoking a customer's access to the app is exactly the change
@@ -50,7 +57,7 @@ export async function setAccessOverride(
     action: "access_override_changed",
     actor_id: user!.id,
     actor_name: adminProfile?.full_name || "מנהל",
-    changes: { access_override: override },
+    changes: [{ field: "access_override", old_value: before.access_override, new_value: override }],
   });
   if (logError) {
     console.error("setAccessOverride activity log failed:", logError.message);

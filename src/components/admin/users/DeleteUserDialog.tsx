@@ -19,17 +19,9 @@ export function DeleteUserDialog({ user, currentUserId, trigger }: DeleteUserDia
 
   return (
     <DeleteConfirmDialog
-      title="מחיקת משתמש"
-      description={
-        <>
-          <p>האם אתה בטוח שברצונך למחוק את המשתמש <strong>{user.full_name}</strong>?</p>
-          <p className="text-muted-foreground">
-            המשתמש יסומן כמחוק אך הנתונים ישמרו במערכת.
-            ניתן יהיה לשחזר את המשתמש בעתיד.
-          </p>
-        </>
-      }
-      confirmLabel="מחק משתמש"
+      title={`מחיקת ${user.full_name || "המשתמש"}`}
+      description="המשתמש ייעלם מהרשימות ולא יוכל להיכנס לאתר. הנתונים נשמרים, אבל אין כפתור שמחזיר אותו."
+      confirmLabel="מחיקה"
       loadingLabel="מוחק..."
       successMessage="המשתמש נמחק בהצלחה"
       errorMessage="שגיאה במחיקת המשתמש"
@@ -40,8 +32,13 @@ export function DeleteUserDialog({ user, currentUserId, trigger }: DeleteUserDia
       }}
       disabled={isSelf}
       trigger={trigger || (
-        <Button variant="destructive" disabled={isSelf}>
-          <Trash2 className="h-4 w-4 ml-2" />
+        <Button
+          variant="outline"
+          size="tap"
+          className="text-destructive hover:text-destructive lg:h-9 lg:rounded-md"
+          disabled={isSelf}
+        >
+          <Trash2 aria-hidden="true" />
           מחיקת משתמש
         </Button>
       )}

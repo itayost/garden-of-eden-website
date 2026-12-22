@@ -1,33 +1,5 @@
 import { addDays } from "@/lib/utils/iso-date";
-import { COURSE_ACTIVE_GRACE_DAYS, isTrainingNow, type SweepSpan } from "@/features/course/lib/course-access-rule";
-
-export const RULE_NOT_ON_STATUS = "הכלל עוד לא פעיל: הגישה לפי הכלל הקודם";
-
-export interface CourseAccessStatusInput {
-  /** The last good sweep the rule counts from; null while the old rule holds. */
-  readonly lastGoodSweepOn: string | null;
-  readonly seenTrainingOn: string | null;
-  readonly accessUntil: string | null;
-  /** Israel day. */
-  readonly today: string;
-}
-
-/**
- * The staff card's status lines for a trainee's course access. While the old
- * rule holds the card says so, and still shows a mark staff have set ahead of
- * the switch. `show` formats a bare day for people. Pure.
- */
-export function courseAccessStatusLines(input: CourseAccessStatusInput, show: (day: string) => string): string[] {
-  const { lastGoodSweepOn, seenTrainingOn, accessUntil, today } = input;
-  const ruleOn = lastGoodSweepOn !== null;
-  const trainingNow = isTrainingNow({ seenTrainingOn, accessUntil }, { today, lastGoodSweepOn });
-  const markLine = accessUntil !== null && accessUntil >= today ? `מסומן פעיל עד ${show(accessUntil)}` : null;
-
-  if (!ruleOn) return markLine ? [RULE_NOT_ON_STATUS, markLine] : [RULE_NOT_ON_STATUS];
-  if (markLine) return [markLine];
-  if (trainingNow && seenTrainingOn) return [`פעיל: נראה מתאמן ב-${show(seenTrainingOn)}`];
-  return ["לא פעיל: אין מנוי, כרטיסייה או מסלול פעילים"];
-}
+import { COURSE_ACTIVE_GRACE_DAYS, type SweepSpan } from "@/features/course/lib/course-access-rule";
 
 /** A last good sweep older than this many days is worth an admin's attention. */
 export const STALE_SWEEP_DAYS = 3;
