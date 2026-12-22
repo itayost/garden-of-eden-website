@@ -4,6 +4,8 @@ import { syncCourseAccess } from "@/lib/arbox/sync-access";
 import { syncCourseActivity, type ActivitySweepResult } from "@/lib/course-access/sync-activity";
 import { runArboxPurchaseImport, type ImportRunResult } from "@/features/plans/lib/arbox-import";
 import { revalidateStaffSurfaces } from "@/features/plans/lib/revalidate-staff";
+import { relinkLeads } from "@/features/lead-trainees/lib/relink";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 // The access step alone makes ~50 serial Arbox calls; the default limit is not
 // enough, and a timeout would discard the two steps that already succeeded.
@@ -19,7 +21,8 @@ export const maxDuration = 300;
  * course. Then the course-access sweep stamps who trains now (Arbox and the
  * app's Plan queues), which decides who may open the courses. With
  * ARBOX_IMPORT_PURCHASES=on it then imports new Arbox cards and memberships of
- * קריית אתא trainees into their plans.
+ * קריית אתא trainees into their plans. Last, it links the leads whose phone is
+ * a trainee's and that the database triggers missed.
  */
 export async function GET(request: NextRequest) {
   if (!process.env.CRON_SECRET) {
@@ -83,6 +86,15 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    let leadsLinked: number | null = null;
+    let leadsError: string | null = null;
+    try {
+      leadsLinked = await relinkLeads(createAdminClient());
+    } catch (error) {
+      leadsError = error instanceof Error ? error.message : String(error);
+      console.error("[Arbox Sync] Linking leads failed:", leadsError);
+    }
+
     return NextResponse.json({
       success: true,
       users: usersResult,
@@ -93,6 +105,8 @@ export async function GET(request: NextRequest) {
       activityError,
       purchases: purchasesResult,
       purchasesError,
+      leadsLinked,
+      leadsError,
     });
   } catch (error) {
     console.error("[Arbox Sync] Fatal error:", error);

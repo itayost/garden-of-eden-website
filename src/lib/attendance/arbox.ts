@@ -17,9 +17,9 @@ export interface ArboxEntrances {
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}/;
 
-async function readEntrances(from: string, to: string): Promise<readonly EntranceReportEntry[] | null> {
+async function readEntrances(from: string, to: string, patient: boolean): Promise<readonly EntranceReportEntry[] | null> {
   try {
-    return await fetchEntranceReport(from, to);
+    return await fetchEntranceReport(from, to, { patient });
   } catch (error) {
     console.error(
       "[attendance] Arbox entrance report failed:",
@@ -33,15 +33,17 @@ async function readEntrances(from: string, to: string): Promise<readonly Entranc
  * The Arbox entrances of these profiles from `from` to `to`, by profile, in
  * date order. No read when no profile is linked to Arbox. A failed read (no
  * ARBOX_API_KEY, Arbox down) is logged and reported as `failed`, never thrown.
+ * `patient` (a night job) waits out a busy Arbox first (fetchEntranceReport()).
  */
 export async function loadArboxEntrances(
   profiles: readonly { id: string; arboxUserId: number | null }[],
   from: string,
   to: string,
+  options: { patient?: boolean } = {},
 ): Promise<ArboxEntrances> {
   const linked = profiles.flatMap((p) => (p.arboxUserId === null ? [] : [{ id: p.id, arboxId: p.arboxUserId }]));
   if (linked.length === 0) return { byProfile: new Map(), failed: false };
-  const entries = await readEntrances(from, to);
+  const entries = await readEntrances(from, to, options.patient ?? false);
   if (entries === null) return { byProfile: new Map(), failed: true };
 
   const profilesByArboxId = groupBy(linked, (p) => String(p.arboxId));
@@ -69,7 +71,8 @@ const SPANS_AT_ONCE = 3;
 /**
  * Runs `readSpan` over [from, to] in spans of `spanDays`, SPANS_AT_ONCE at a
  * time, so no single read nears the report's silent page cap (ARBOX_MAX_PAGES).
- * Stops with null at the first span that answers null.
+ * Arbox refuses a range over 31 days (400), so a longer one must come through
+ * here. Stops with null at the first span that answers null.
  */
 async function readInSpans<T>(
   from: string,
@@ -102,10 +105,10 @@ export async function loadArboxEntrancesInSpans(
   profiles: readonly { id: string; arboxUserId: number | null }[],
   from: string,
   to: string,
-  spanDays = 7,
+  { spanDays = 7, patient = false }: { spanDays?: number; patient?: boolean } = {},
 ): Promise<ArboxEntrances> {
   const reads = await readInSpans(from, to, spanDays, async (start, end) => {
-    const read = await loadArboxEntrances(profiles, start, end);
+    const read = await loadArboxEntrances(profiles, start, end, { patient });
     return read.failed ? null : read;
   });
   if (reads === null) return { byProfile: new Map(), failed: true };
@@ -123,7 +126,7 @@ export async function loadEntrancesByArboxUser(
   to: string,
   spanDays = 7,
 ): Promise<Record<string, ArboxEntrance[]> | null> {
-  const reads = await readInSpans(from, to, spanDays, readEntrances);
+  const reads = await readInSpans(from, to, spanDays, (start, end) => readEntrances(start, end, false));
   if (reads === null) return null;
   const valid = reads.flat().filter((entry) => entry.user_id !== null && ISO_DAY.test(entry.date));
   return Object.fromEntries(
