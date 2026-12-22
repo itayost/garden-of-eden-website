@@ -25,8 +25,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Card, CardContent } from "@/components/ui/card";
-import { Loader2, ArrowLeft } from "lucide-react";
+import { CardIcon, HomeCard, PageHeader } from "@/components/dashboard/home-card";
+import { Loader2, ArrowLeft, UserRound } from "lucide-react";
 import { toast } from "sonner";
 
 interface ProfileCompletionFormProps {
@@ -82,22 +82,17 @@ export function ProfileCompletionForm({
   };
 
   return (
-    <Card className="w-full max-w-lg mx-auto border-[#22C55E]/20">
-      {/* Welcome Section */}
-      <div className="px-6 pt-8 pb-2 text-center space-y-3">
-        <div className="mx-auto w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-3xl">
-          ⚽
-        </div>
-        <h1 className="text-2xl font-bold">
-          {fullName ? `ברוך הבא, ${fullName}!` : "!ברוך הבא"}
-        </h1>
-        <p className="text-muted-foreground text-sm">
-          עוד רגע ואתה מוכן להתחיל באימונים
-        </p>
-      </div>
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title={fullName ? `ברוך הבא, ${fullName}!` : "!ברוך הבא"}
+        subtitle="עוד רגע ואתה מוכן להתחיל באימונים"
+      />
 
-      {/* Form Section */}
-      <CardContent className="pt-4">
+      <HomeCard className="gap-5 p-5">
+        <div className="flex items-center gap-3">
+          <CardIcon icon={UserRound} />
+          <p className="text-base font-bold">כמה פרטים עליך</p>
+        </div>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             <FormField
@@ -173,25 +168,26 @@ export function ProfileCompletionForm({
 
             <Button
               type="submit"
+              variant="brand"
+              size="tap"
               className="w-full"
-              size="lg"
               disabled={loading}
             >
               {loading ? (
                 <>
-                  <Loader2 className="ml-2 h-5 w-5 animate-spin" />
+                  <Loader2 className="size-5 animate-spin" />
                   שומר...
                 </>
               ) : (
                 <>
-                  <ArrowLeft className="ml-2 h-5 w-5" />
                   בואו נתחיל
+                  <ArrowLeft className="size-5" />
                 </>
               )}
             </Button>
           </form>
         </Form>
-      </CardContent>
-    </Card>
+      </HomeCard>
+    </div>
   );
 }

@@ -19,7 +19,7 @@ interface BrandSliderProps
 }
 
 /**
- * A styled range input: grass-to-gold fill, thumb sized for a kid's finger,
+ * A styled range input in the trainee look: a forest fill on the chip track, thumb sized for a kid's finger,
  * the live value huge above the track. Still a native input[type=range]
  * underneath, so keyboard/VoiceOver behavior is the platform's.
  */
@@ -46,9 +46,9 @@ export function BrandSlider({
       </p>
       <div className="relative flex h-7 items-center">
         {/* Track + fill drawn under the transparent native input. */}
-        <div className="absolute inset-x-0 h-2.5 overflow-hidden rounded-full bg-muted">
+        <div className="absolute inset-x-0 h-2.5 overflow-hidden rounded-full bg-chip">
           <div
-            className="h-full rounded-full bg-gradient-to-l from-grass to-gold"
+            className="h-full rounded-full bg-forest"
             style={{ width: `${percentage}%` }}
           />
         </div>
@@ -66,9 +66,9 @@ export function BrandSlider({
           className={cn(
             "relative w-full cursor-pointer appearance-none bg-transparent focus-visible:outline-none",
             // WebKit thumb
-            "[&::-webkit-slider-thumb]:h-7 [&::-webkit-slider-thumb]:w-7 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-[3px] [&::-webkit-slider-thumb]:border-gold [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-md",
+            "[&::-webkit-slider-thumb]:h-7 [&::-webkit-slider-thumb]:w-7 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-[3px] [&::-webkit-slider-thumb]:border-forest [&::-webkit-slider-thumb]:bg-brand-lime",
             // Firefox thumb
-            "[&::-moz-range-thumb]:h-7 [&::-moz-range-thumb]:w-7 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-[3px] [&::-moz-range-thumb]:border-gold [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:shadow-md",
+            "[&::-moz-range-thumb]:h-7 [&::-moz-range-thumb]:w-7 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-[3px] [&::-moz-range-thumb]:border-forest [&::-moz-range-thumb]:bg-brand-lime",
             "[&::-moz-range-track]:bg-transparent",
           )}
         />

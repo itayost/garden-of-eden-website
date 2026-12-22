@@ -15,7 +15,7 @@ import { BUTTON_SHADOW, RAISED, SOFT_TEXT } from "./sheet-styles";
  */
 
 const ICON_BUTTON = cn(
-  "grid size-10 flex-none place-items-center rounded-xl transition-colors hover:text-[#F2F5EA]",
+  "grid size-10 flex-none place-items-center rounded-xl transition-colors hover:text-forest",
   RAISED,
   SOFT_TEXT,
 );
@@ -24,7 +24,7 @@ const ICON_BUTTON = cn(
 export function SheetTop({ children }: { children?: ReactNode }) {
   return (
     <div className="relative px-5 pt-2.5 sm:px-7 sm:pt-6">
-      <div aria-hidden="true" className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-[#F2F5EA]/30 sm:hidden" />
+      <div aria-hidden="true" className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-forest/15 sm:hidden" />
       {children !== undefined && <div className="flex min-h-10 items-center gap-2.5">{children}</div>}
     </div>
   );
@@ -69,9 +69,9 @@ const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
     "disabled:bg-brand-lime/30 disabled:text-forest/70 disabled:shadow-none",
     BUTTON_SHADOW,
   ),
-  ghost: cn("h-12 bg-transparent text-[15px] font-semibold hover:text-[#F2F5EA]", SOFT_TEXT),
+  ghost: cn("h-12 bg-transparent text-[15px] font-semibold hover:text-forest", SOFT_TEXT),
   outline:
-    "h-14 border-[1.5px] border-brand-lime/55 bg-transparent text-[17px] font-extrabold text-brand-lime hover:bg-brand-lime/10",
+    "h-14 border border-forest/15 bg-card text-[17px] font-extrabold text-forest hover:bg-forest/5",
 };
 
 /** A full-width sheet button; 56px tall for the primary and outline kinds. */

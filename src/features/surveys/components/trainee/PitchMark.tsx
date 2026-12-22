@@ -15,7 +15,7 @@ export function PitchMark({ className }: { className?: string }) {
       strokeWidth={3}
       aria-hidden="true"
       className={cn(
-        "pointer-events-none absolute -top-[120px] -end-[150px] size-[360px] text-brand-lime opacity-10",
+        "pointer-events-none absolute -top-[120px] -end-[150px] size-[360px] text-forest opacity-[0.05]",
         className,
       )}
     >
