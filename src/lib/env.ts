@@ -72,6 +72,10 @@ const optionalServerVars = [
   // while unset), and the token Meta sends when it checks the webhook's URL.
   "META_LEADS_PAGE_TOKEN",
   "META_LEADS_VERIFY_TOKEN",
+  // How those leads progress, reported back to Meta: the dataset that takes
+  // it and its token, off while either is unset.
+  "META_LEADS_DATASET_ID",
+  "META_LEADS_CAPI_TOKEN",
 ] as const;
 
 /**

@@ -46,6 +46,8 @@ Warnings logged in development if missing. Features degrade gracefully.
 | `LEADS_WEBHOOK_API_KEY` | API key for leads webhook | Lead capture |
 | `META_LEADS_PAGE_TOKEN` | Page access token of the academy's Facebook Page with `leads_retrieval`, `pages_manage_ads`, `pages_read_engagement` and `ads_management`; reads the leads of its Meta forms, unset, they come only through the sheet | Lead capture |
 | `META_LEADS_VERIFY_TOKEN` | Token Meta sends when it checks the callback URL of `/api/webhooks/meta-leads`; unset, the check is refused | Lead capture |
+| `META_LEADS_DATASET_ID` | Meta dataset that takes the lead stages (lead, serious_lead, customer); a dataset of its own, not the pixel's; unset, nothing is reported | Lead capture |
+| `META_LEADS_CAPI_TOKEN` | Conversions API access token of that dataset (server only) | Lead capture |
 | `ANTHROPIC_API_KEY` | Anthropic API key (server only); unset, the weekly report write job logs and writes nothing, and the WhatsApp bot stays silent | Weekly report writer, WhatsApp bot |
 | `WEEKLY_REPORT_MODEL` | `claude-opus-5-5` (default) or `claude-sonnet-5-5`; any other value falls back to the default | Weekly report writer |
 | `SERVICE_BOT_MODEL` | `claude-sonnet-5-5` (default) or `claude-haiku-5-5`; any other value falls back to the default | WhatsApp bot |
