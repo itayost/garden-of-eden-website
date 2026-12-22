@@ -195,7 +195,9 @@ export function OrdersTable({ rows }: { rows: AdminOrderRow[] }) {
                     </a>
                   )}
                   {order.agreementId && (
-                    <span className="text-xs text-muted-foreground">הסכם חתום</span>
+                    <span className="text-xs text-muted-foreground">
+                      {order.agreementSigned ? "הסכם חתום" : "הסכם לא נחתם"}
+                    </span>
                   )}
                   {order.refundAwaitingCreditNote && <CreditNoteField refundId={order.refundAwaitingCreditNote} />}
                 </div>

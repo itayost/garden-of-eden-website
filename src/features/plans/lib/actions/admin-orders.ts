@@ -17,6 +17,8 @@ import { REFUND_FLAG_PREFIX, withRefundFlagged } from "@/lib/payments/page-settl
 export type AdminOrderRow = Order & {
   productName: string;
   agreementId: string | null;
+  /** The parent signed it: a staff sale's agreement exists before that. */
+  agreementSigned: boolean;
   receivedByName: string | null;
   /** Who gave the Discount, for a sale below list price. */
   discountedByName: string | null;
@@ -41,11 +43,11 @@ async function denyUnlessManagesOrder(db: Db, orderId: string): Promise<string |
 }
 
 const ORDER_SELECT =
-  "*, product:plan_products(name_he), agreement:enrollment_agreements(id), receiver:profiles!orders_received_by_fkey(full_name), discounter:profiles!orders_discounted_by_fkey(full_name), refunds:plan_refunds(id, credit_note_number)";
+  "*, product:plan_products(name_he), agreement:enrollment_agreements(id, signed_at), receiver:profiles!orders_received_by_fkey(full_name), discounter:profiles!orders_discounted_by_fkey(full_name), refunds:plan_refunds(id, credit_note_number)";
 
 type OrderJoinRow = Order & {
   product: { name_he: string } | null;
-  agreement: { id: string }[] | null;
+  agreement: { id: string; signed_at: string | null }[] | null;
   receiver: { full_name: string | null } | null;
   discounter: { full_name: string | null } | null;
   refunds: { id: string; credit_note_number: string | null }[] | null;
@@ -59,6 +61,7 @@ function toAdminOrderRow({ product, agreement, receiver, discounter, refunds, ..
     discountedByName: discounter?.full_name ?? null,
     productName: orderPlanName(product?.name_he ?? "", order),
     agreementId: agreement?.[0]?.id ?? null,
+    agreementSigned: Boolean(agreement?.[0]?.signed_at),
     receivedByName: receiver?.full_name ?? null,
     // Only a receipt in Morning has something to credit.
     refundAwaitingCreditNote: order.morning_document_url
