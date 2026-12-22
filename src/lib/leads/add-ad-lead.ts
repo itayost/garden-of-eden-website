@@ -5,6 +5,11 @@ import { sendFlowTemplate } from "@/lib/whatsapp/client";
 import { webhookLeadVerdict, type ExistingLead } from "./webhook-duplicates";
 
 export interface AdLeadInput {
+  /**
+   * The leads row's id, when the source fixes one (leadRowId): the same lead
+   * sent twice then stays one row even without a readable phone.
+   */
+  id?: string;
   /** Whether only a copy in the same tab makes it a duplicate (isPerTabCampaign). */
   perTab: boolean;
   tabId: string;
@@ -28,7 +33,7 @@ export type AdLeadResult =
  * through both is added, and messaged, once.
  */
 export async function addAdLead(db: SupabaseClient, input: AdLeadInput): Promise<AdLeadResult> {
-  const { perTab, tabId, phone, name, fields } = input;
+  const { id, perTab, tabId, phone, name, fields } = input;
 
   // Staff may keep one phone in several tabs, so read every match, newest first.
   const { data: existing, error: existingError } = phone
@@ -42,14 +47,12 @@ export async function addAdLead(db: SupabaseClient, input: AdLeadInput): Promise
   if (verdict.duplicateOf) return { status: "duplicate", leadId: verdict.duplicateOf };
 
   const { data: added, error: insertError } = await typedFrom(db, "leads")
-    .insert({ ...fields, phone, name, tab_id: tabId })
+    .insert({ ...fields, ...(id ? { id } : {}), phone, name, tab_id: tabId })
     .select("id")
     .single();
-  // The same phone sent twice at once: the per-tab unique index refuses the second.
-  if (insertError?.code === "23505") {
-    const { data: winner } = await typedFrom(db, "leads").select("id").eq("tab_id", tabId).eq("phone", phone).maybeSingle();
-    return { status: "duplicate", leadId: (winner?.id as string | undefined) ?? null };
-  }
+  // The same lead or phone sent twice at once: the row's id or the per-tab
+  // unique index refuses the second.
+  if (insertError?.code === "23505") return { status: "duplicate", leadId: await winnerId(db, input) };
   if (insertError) {
     console.error("[ad leads] Insert error:", insertError);
     return { status: "failed" };
@@ -58,6 +61,17 @@ export async function addAdLead(db: SupabaseClient, input: AdLeadInput): Promise
   // A phone another tab already holds got the questionnaire when it first came in.
   if (phone && verdict.sendFlow) await sendQuestionnaire(db, added.id as string, phone, name);
   return { status: "added", leadId: added.id as string };
+}
+
+/** The row that was there first, by its id, else by its phone in the tab. */
+async function winnerId(db: SupabaseClient, { id, tabId, phone }: AdLeadInput): Promise<string | null> {
+  if (id) {
+    const { data } = await typedFrom(db, "leads").select("id").eq("id", id).maybeSingle();
+    if (data) return id;
+  }
+  if (!phone) return null;
+  const { data } = await typedFrom(db, "leads").select("id").eq("tab_id", tabId).eq("phone", phone).maybeSingle();
+  return (data?.id as string | undefined) ?? null;
 }
 
 /** Sends the WhatsApp questionnaire and logs it on the lead. Never throws: the lead is already in. */

@@ -7,6 +7,7 @@ import { isPerTabCampaign } from "@/lib/leads/webhook-duplicates";
 import { tabByName, tabBySlug } from "@/lib/leads/webhook-tab";
 import { getIsraelTime } from "@/lib/utils/israel-time";
 import { readFormsWithLeads } from "./graph";
+import { leadRowId } from "./lead-row-id";
 import { isTestLead, leadTarget, readMetaLead, type MetaForm, type MetaLead } from "./read-lead";
 
 /** How far back a run looks, so a short outage loses no lead. */
@@ -36,7 +37,7 @@ export async function syncMetaLeads(db: SupabaseClient, now: Date, daysBack = DE
   if (!pageToken) return { skipped: "no_token" };
 
   const forms = await readFormsWithLeads(pageToken, new Date(now.getTime() - daysBack * 86_400_000));
-  const all = forms.flatMap((form) => (form.leads?.data ?? []).map((lead): FormLead => ({ form, lead })));
+  const all = forms.flatMap(({ form, leads }) => leads.map((lead): FormLead => ({ form, lead })));
   const known = await knownIds(db, all.map(({ lead }) => lead.id));
   const fresh = all
     .filter(({ lead }) => !known.has(lead.id))
@@ -77,7 +78,9 @@ async function bringLead(db: SupabaseClient, { form, lead }: FormLead, thisYear:
   if ("error" in tab) throw new Error(`lead tab: ${tab.error}`);
 
   const read = readMetaLead(lead, form, thisYear);
+  const rowId = leadRowId(lead.id);
   const result = await addAdLead(db, {
+    id: rowId,
     perTab: isPerTabCampaign({ slug: byName ? null : target.slug, byName }),
     tabId: tab.tabId,
     phone: read.phone,
@@ -91,7 +94,8 @@ async function bringLead(db: SupabaseClient, { form, lead }: FormLead, thisYear:
     },
   });
   if (result.status === "failed") throw new Error("the lead was not added");
-  const outcome = result.status === "added" ? "added" : "matched";
+  // The row may be there from a run that stopped before recording it.
+  const outcome = result.leadId === rowId ? "added" : "matched";
   await record(db, form, lead, outcome, result.leadId);
   return outcome;
 }
