@@ -87,6 +87,8 @@ export interface PlayerPlans {
   row: AdminPlanRow | null;
   /** Every Plan the Trainee holds, also when there is none to name. */
   history: PlanHistoryRow<StoredPlan>[];
+  /** Each Plan's Morning receipt, by Plan id; a Plan without one is left out. */
+  receipts: Readonly<Record<string, string>>;
 }
 
 /**
@@ -95,7 +97,7 @@ export interface PlayerPlans {
  * that Plan is an Add-on, which the queue leaves out.
  */
 export async function getPlayerPlansAction(profileId: string): Promise<PlayerPlans> {
-  const none: PlayerPlans = { row: null, history: [] };
+  const none: PlayerPlans = { row: null, history: [], receipts: {} };
   const { error } = await verifyAdminOrTrainer();
   if (error || !isValidUUID(profileId)) return none;
   if (await assertTraineeInScope(profileId)) return none;
@@ -105,7 +107,11 @@ export async function getPlayerPlansAction(profileId: string): Promise<PlayerPla
   const plans = await loadStoredPlans(db, [profileId]);
   const own = plans.get(profileId) ?? [];
   if (own.length === 0) return none;
-  const [queues, branches] = await Promise.all([planQueuesOf(db, plans, today), loadAllBranches(db)]);
+  const [queues, branches, receipts] = await Promise.all([
+    planQueuesOf(db, plans, today),
+    loadAllBranches(db),
+    loadPlanReceipts(db, own),
+  ]);
   const training = queues.get(profileId) ?? null;
   const queue = training?.queue ?? resolvePlanQueue(own, [], today);
   const online = onlinePlanOf(own, new Set(branches.filter((b) => b.is_online).map((b) => b.id)), today);
@@ -113,7 +119,25 @@ export async function getPlayerPlansAction(profileId: string): Promise<PlayerPla
   const view = nameOnline ? onlinePlanView(queue, online) : training;
 
   const rows = view ? await toAdminRows(db, new Map([[profileId, view]])) : [];
-  return { row: rows[0] ?? null, history: planHistory(own, queue) };
+  return { row: rows[0] ?? null, history: planHistory(own, queue), receipts };
+}
+
+/** The Morning receipt of each Plan's order, by Plan id. A failed read shows no receipts. */
+async function loadPlanReceipts(
+  db: ReturnType<typeof createAdminClient>,
+  plans: readonly StoredPlan[],
+): Promise<Record<string, string>> {
+  const orderIds = plans.flatMap((p) => (p.order_id === null ? [] : [p.order_id]));
+  if (orderIds.length === 0) return {};
+  const { data, error } = await db.from("orders").select("id, morning_document_url").in("id", orderIds);
+  if (error) console.error("loadPlanReceipts error:", error);
+  const byOrder = new Map((data ?? []).map((o) => [o.id, o.morning_document_url]));
+  return Object.fromEntries(
+    plans.flatMap((p) => {
+      const url = p.order_id === null ? null : byOrder.get(p.order_id);
+      return url ? [[p.id, url]] : [];
+    }),
+  );
 }
 
 async function loadAdminRows(

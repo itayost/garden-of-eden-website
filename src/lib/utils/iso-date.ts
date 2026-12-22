@@ -38,6 +38,17 @@ export function shortDateIn(date: string, today: string): string {
   return year === today.slice(0, 4) ? shortDate(date) : `${shortDate(date)}.${year}`;
 }
 
+/** shortDate() with its year: "20.1.2027". */
+export function shortDateYear(date: string): string {
+  return `${shortDate(date)}.${date.slice(0, 4)}`;
+}
+
+/** Two days as a span, the year said once when they share it: "1.7 עד 10.10.2026". */
+export function shortSpan(from: string, to: string): string {
+  const start = from.slice(0, 4) === to.slice(0, 4) ? shortDate(from) : shortDateYear(from);
+  return `${start} עד ${shortDateYear(to)}`;
+}
+
 /**
  * "2026-12-07" becomes "07/12/2026", how a date field reads in Israel; null for
  * an empty, partial or impossible value. The browser's own date control draws

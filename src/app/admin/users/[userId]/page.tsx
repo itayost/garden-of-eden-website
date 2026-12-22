@@ -43,7 +43,7 @@ import { trackForUser } from "@/features/branches/lib/track";
 import { trainsOnline } from "@/lib/branches/track";
 import { intakeStatus } from "@/features/online-intake/lib/status";
 import { CardSkeleton } from "@/features/player-page/components/CardSkeleton";
-import { PlanListCard } from "@/features/player-page/components/PlanListCard";
+import { PlansTab } from "@/features/player-page/components/PlansTab";
 import { PlayerCard } from "@/features/player-page/components/PlayerCard";
 import { BackToUsers, PlayerHeader } from "@/features/player-page/components/PlayerHeader";
 import { PlayerNotices } from "@/features/player-page/components/PlayerNotices";
@@ -134,7 +134,7 @@ export default async function UserEditPage({ params, searchParams }: UserEditPag
 
   // Everything the cards need, at once. The plan and health loaders are
   // branch scoped, so a trainer sees them for their own trainees only.
-  const [courseCtx, initialManagedBranchIds, ratingsResult, { row: planRow, history: planList }, health, intake, track] = await Promise.all([
+  const [courseCtx, initialManagedBranchIds, ratingsResult, plans, health, intake, track] = await Promise.all([
     // Course access, for the card staff see on a trainee. The rule is on once
     // a good sweep is a week old; until then the card says the old rule holds.
     isTrainee ? getCourseAccessContext() : null,
@@ -144,7 +144,7 @@ export default async function UserEditPage({ params, searchParams }: UserEditPag
       : ([] as string[]),
     // Player ratings for the radar chart (trainees only)
     isTrainee ? getPlayerRatings(supabase, userToEdit.id) : null,
-    isTrainee ? getPlayerPlansAction(userId) : { row: null, history: [] },
+    isTrainee ? getPlayerPlansAction(userId) : { row: null, history: [], receipts: {} },
     isTrainee ? getTraineeHealthAction(userId) : null,
     // The online intake, when one was sent; scoped like the health card.
     isTrainee ? getIntakeForStaffAction(userId) : null,
@@ -216,6 +216,7 @@ export default async function UserEditPage({ params, searchParams }: UserEditPag
     );
   }
 
+  const planRow = plans.row;
   const canManagePlan =
     planRow !== null &&
     canManageBranches(currentProfile?.role ?? "", scopeResult.data.managedBranchIds, [planRow.plan.branch_id]);
@@ -239,7 +240,7 @@ export default async function UserEditPage({ params, searchParams }: UserEditPag
             <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-5">
               <div className="contents lg:flex lg:flex-col lg:gap-5">
                 <div className="order-1">
-                  <PlayerPlanCard row={planRow} canManage={canManagePlan} linkedPlans={planList.length} />
+                  <PlayerPlanCard row={planRow} canManage={canManagePlan} linkedPlans={plans.history.length} />
                 </div>
                 <div className="order-3">
                   <Suspense fallback={<CardSkeleton title="אימונים" rows={5} />}>
@@ -298,10 +299,12 @@ export default async function UserEditPage({ params, searchParams }: UserEditPag
             </div>
           ),
           plans: (
-            <div className="flex flex-col gap-4 lg:gap-5">
-              <PlayerPlanCard row={planRow} canManage={canManagePlan} />
-              {planList.length > 0 && <PlanListCard history={planList} canManage={canManagePlan} />}
-            </div>
+            <PlansTab
+              traineeId={userId}
+              plans={plans}
+              isAdmin={isAdmin}
+              managedBranchIds={scopeResult.data.managedBranchIds}
+            />
           ),
           notes: (
             <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-5">

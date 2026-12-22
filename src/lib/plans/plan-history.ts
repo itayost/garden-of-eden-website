@@ -20,6 +20,10 @@ export interface PlanHistoryRow<P extends HistoryPlan = HistoryPlan> {
   endsOn: string;
   /** Null for a Plan sold by time, and for Plans outside the queue. */
   sessionsLeft: number | null;
+  /** Sessions that took place on it; null for Plans outside the queue. */
+  used: number | null;
+  /** When the queue would have reached a Plan that never runs; null for the rest. */
+  turnOn: string | null;
 }
 
 
@@ -37,6 +41,8 @@ export function planHistory<P extends HistoryPlan>(plans: readonly P[], queue: P
     startsOn: e.startsOn,
     endsOn: e.endsOn,
     sessionsLeft: e.sessionsLeft,
+    used: e.used,
+    turnOn: null,
   }));
   const aheadIds = new Set(ahead.map((r) => r.plan.id));
 
@@ -51,6 +57,8 @@ export function planHistory<P extends HistoryPlan>(plans: readonly P[], queue: P
       startsOn: e.startsOn <= e.endsOn ? e.startsOn : e.plan.starts_on,
       endsOn: e.startsOn <= e.endsOn ? e.endsOn : e.plan.ends_on,
       sessionsLeft: null,
+      used: e.used,
+      turnOn: null,
     }));
   const notCancelled = behind.filter((e) => e.plan.status !== "cancelled");
   // Queued past its own end: shown with the window it was sold for.
@@ -63,6 +71,8 @@ export function planHistory<P extends HistoryPlan>(plans: readonly P[], queue: P
       startsOn: e.plan.notBefore,
       endsOn: e.endsOn,
       sessionsLeft: null,
+      used: 0,
+      turnOn: e.startsOn,
     }));
   const ended = notCancelled
     .filter((e) => e.startsOn <= e.endsOn || Boolean(e.plan.endedOn))
@@ -72,6 +82,8 @@ export function planHistory<P extends HistoryPlan>(plans: readonly P[], queue: P
       startsOn: e.startsOn,
       endsOn: e.endsOn,
       sessionsLeft: null,
+      used: e.used,
+      turnOn: null,
     }));
   const queuedIds = new Set(queue.plans.map((e) => e.plan.id));
   const outside = plans
@@ -82,6 +94,8 @@ export function planHistory<P extends HistoryPlan>(plans: readonly P[], queue: P
       startsOn: p.starts_on,
       endsOn: p.ends_on,
       sessionsLeft: null,
+      used: null,
+      turnOn: null,
     }));
 
   const past = [...ended, ...cancelledInQueue, ...outside].sort((a, b) => b.startsOn.localeCompare(a.startsOn));
