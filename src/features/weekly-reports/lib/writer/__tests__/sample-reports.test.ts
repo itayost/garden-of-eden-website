@@ -29,6 +29,18 @@ describe("sample reports", () => {
     },
   );
 
+  it.each(SAMPLE_REPORTS.map((sample, index) => [index + 1, sample] as const))(
+    "sample %i has the shape staff write: a task for the player, thanks for the parent, no calendar labels",
+    (_index, sample) => {
+      expect(sample.playerText).toContain("המשימה שלך לשבוע הקרוב");
+      expect(sample.parentText).toContain("תודה על האמון");
+      for (const text of [sample.playerText, sample.parentText]) {
+        expect(text).not.toMatch(/גילאי|שנתון|[A-Z]{2,}/);
+        expect(text).not.toContain("רזה");
+      }
+    },
+  );
+
   it("renders each sample with its facts and both texts", () => {
     const text = samplesText(SAMPLE_REPORTS);
     expect(text).toContain("### דוגמה 1");
