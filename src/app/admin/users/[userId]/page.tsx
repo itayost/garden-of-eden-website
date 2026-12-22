@@ -43,6 +43,7 @@ import { getIntakeForStaffAction } from "@/features/online-intake/lib/actions/st
 import { trackForUser } from "@/features/branches/lib/track";
 import { trainsOnline } from "@/lib/branches/track";
 import { TraineeCheckinsCard } from "@/features/checkins/components/TraineeCheckinsCard";
+import { ReportStopCard } from "@/features/weekly-reports/components/admin/ReportStopCard";
 import { TrainingHistoryCard } from "@/features/training-history/components/TrainingHistoryCard";
 import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
 
@@ -266,6 +267,8 @@ export default async function UserEditPage({ params }: UserEditPageProps) {
           {userToEdit.role === "trainee" && <TrainingHistoryCard traineeId={userId} />}
 
           {userToEdit.role === "trainee" && <TraineeCheckinsCard traineeId={userId} />}
+
+          {userToEdit.role === "trainee" && <ReportStopCard traineeId={userId} />}
 
           {health && <HealthCard traineeId={userId} health={health} />}
 

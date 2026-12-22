@@ -27,6 +27,12 @@ const branchId = z.string().regex(UUID_REGEX, "מזהה סניף לא תקין")
 const VERSION_MAX = 64;
 const version = z.string().min(1, "גרסה לא תקינה").max(VERSION_MAX, "גרסה לא תקינה").optional();
 
+/** The trainee page's "לא לשלוח דוח שבועי". */
+export const reportStopSchema = z.object({
+  traineeId: z.string().regex(UUID_REGEX, "מזהה מתאמן לא תקין"),
+  stopped: z.boolean(),
+});
+
 /** One report: approve, rewrite. */
 export const reportIdSchema = z.object({ reportId, version });
 
@@ -102,3 +108,4 @@ export type TextsInput = z.input<typeof textsSchema>;
 export type GenderInput = z.input<typeof genderSchema>;
 export type SettingsInput = z.input<typeof settingsSchema>;
 export type SettingsValues = z.output<typeof settingsSchema>;
+export type ReportStopInput = z.infer<typeof reportStopSchema>;
