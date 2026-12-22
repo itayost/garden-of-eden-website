@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { scrollEdges } from "./scroll-edges";
+import { fadeMask, scrollEdges } from "./scroll-edges";
 
 describe("scrollEdges", () => {
   it("reports both edges reached when nothing overflows", () => {
@@ -37,5 +37,13 @@ describe("scrollEdges", () => {
   it("allows a pixel of rounding at either edge", () => {
     expect(scrollEdges({ scrollLeft: -0.5, clientWidth: 500, scrollWidth: 1200 }).atStart).toBe(true);
     expect(scrollEdges({ scrollLeft: -699.4, clientWidth: 500, scrollWidth: 1200 }).atEnd).toBe(true);
+  });
+});
+
+describe("fadeMask", () => {
+  it("fades only the end that still hides items", () => {
+    expect(fadeMask(true, { atStart: true, atEnd: true })).toBeUndefined();
+    expect(fadeMask(true, { atStart: true, atEnd: false })).toMatch(/^linear-gradient\(to left, #000 0, .*transparent 100%\)$/);
+    expect(fadeMask(false, { atStart: false, atEnd: true })).toMatch(/^linear-gradient\(to right, transparent 0, .*#000 100%\)$/);
   });
 });

@@ -1,5 +1,5 @@
+import { Suspense, type ReactNode } from "react";
 import { notFound, redirect } from "next/navigation";
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { isValidUUID } from "@/lib/utils/uuid";
 import {
@@ -9,9 +9,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { StatusBadge } from "@/components/ui/badges";
-import { ArrowRight, User, History, FileText, Dumbbell } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { User } from "lucide-react";
 import { UserEditForm } from "@/components/admin/UserEditForm";
 import { ActivityLogTable } from "@/components/admin/ActivityLogTable";
 import { UserActionsCard } from "@/components/admin/users/UserActionsCard";
@@ -24,7 +23,6 @@ import { CommunicationHistoryCard } from "@/components/admin/users/Communication
 import { NextGameAdminCard } from "@/components/admin/NextGameAdminCard";
 import { ClipPlaybackCard } from "@/components/admin/ClipPlaybackCard";
 import { RadarStatsChartWrapper } from "./RadarStatsChartWrapper";
-import { StartViewAsButton } from "@/features/view-as/components/StartViewAsButton";
 import { getPlayerRatings } from "@/lib/utils/get-player-ratings";
 import { parseAccessOverride } from "@/lib/access/course-access";
 import type { Profile, UserRole } from "@/types/database";
@@ -35,22 +33,34 @@ import { getBranchScopeAction } from "@/lib/actions/shared";
 import { allowedBranches } from "@/lib/branches/resolve-branch";
 import { getPlanForProfileAction } from "@/features/plans/lib/actions/admin-plans";
 import { getTraineeHealthAction } from "@/features/plans/lib/actions/trainee-health";
-import { UserPlanCard } from "@/features/plans/components/UserPlanCard";
 import { canManageBranches, isInBranchScope } from "@/lib/branches/branch-scope";
 import { HealthCard } from "@/features/plans/components/HealthCard";
 import { OnlineIntakeCard } from "@/features/online-intake/components/OnlineIntakeCard";
 import { getIntakeForStaffAction } from "@/features/online-intake/lib/actions/staff-intake";
 import { trackForUser } from "@/features/branches/lib/track";
 import { trainsOnline } from "@/lib/branches/track";
+import { intakeStatus } from "@/features/online-intake/lib/status";
+import { CardSkeleton } from "@/features/player-page/components/CardSkeleton";
+import { PlanListCard } from "@/features/player-page/components/PlanListCard";
+import { PlayerCard } from "@/features/player-page/components/PlayerCard";
+import { BackToUsers, PlayerHeader } from "@/features/player-page/components/PlayerHeader";
+import { PlayerNotices } from "@/features/player-page/components/PlayerNotices";
+import { PlayerPlanCard } from "@/features/player-page/components/PlayerPlanCard";
+import { PlayerTabs } from "@/features/player-page/components/PlayerTabs";
+import { RecentNotesCard } from "@/features/player-page/components/RecentNotesCard";
+import { RecentTrainingsCard, WeekWorkoutsLink } from "@/features/player-page/components/RecentTrainingsCard";
+import { UserSummaryCard } from "@/features/player-page/components/UserSummaryCard";
+import { playerTabFrom } from "@/features/player-page/lib/tabs";
 import { TraineeCheckinsCard } from "@/features/checkins/components/TraineeCheckinsCard";
 import { TrainingHistoryCard } from "@/features/training-history/components/TrainingHistoryCard";
 import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
 
 interface UserEditPageProps {
   params: Promise<{ userId: string }>;
+  searchParams: Promise<{ tab?: string | string[] }>;
 }
 
-export default async function UserEditPage({ params }: UserEditPageProps) {
+export default async function UserEditPage({ params, searchParams }: UserEditPageProps) {
   const { userId } = await params;
 
   // Validate userId is a proper UUID
@@ -152,240 +162,213 @@ export default async function UserEditPage({ params }: UserEditPageProps) {
       }
     : null;
 
-  const formatDate = (dateStr: string | null) => {
-    if (!dateStr) return "-";
-    return new Date(dateStr).toLocaleDateString("he-IL", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    });
-  };
+  const hasIntakeHold = intake !== null && intakeStatus(intake.intake) === "waiting_doctor";
+  const branchNames = activeBranches.filter((b) => initialBranchIds.includes(b.id)).map((b) => b.nameHe);
+
+  const detailsForm = (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <User className="h-5 w-5" />
+          עריכת פרטי משתמש
+        </CardTitle>
+        <CardDescription>עדכון פרטים אישיים, תפקיד וסטטוס המשתמש</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <UserEditForm
+          user={userToEdit}
+          currentUserRole={currentProfile?.role as UserRole}
+          branches={branches}
+          initialBranchIds={initialBranchIds}
+          initialManagedBranchIds={initialManagedBranchIds}
+        />
+      </CardContent>
+    </Card>
+  );
+  const image = (
+    <TraineeImageSection
+      traineeUserId={userId}
+      traineeName={userToEdit.full_name || "משתמש"}
+      currentAvatarUrl={userToEdit.avatar_url}
+    />
+  );
+  const activity = (
+    <PlayerCard title="היסטוריית פעילות">
+      <Suspense fallback={<Skeleton className="h-40 w-full" />}>
+        <ActivityLogTable userId={userId} limit={10} />
+      </Suspense>
+    </PlayerCard>
+  );
+  const adminActions = isAdmin && <UserActionsCard user={userToEdit} currentUserId={currentUser.id} />;
+
+  // Staff accounts have none of the trainee cards: one page, no tabs.
+  if (!isTrainee) {
+    return (
+      <div className="space-y-5">
+        <div>
+          <BackToUsers />
+          <h1 className="text-2xl font-extrabold lg:text-[30px]">{userToEdit.full_name || "משתמש ללא שם"}</h1>
+        </div>
+        <TwoColumns main={<>{detailsForm}{adminActions}</>} side={<>{image}<UserSummaryCard user={userToEdit} />{activity}</>} />
+      </div>
+    );
+  }
+
+  const canManagePlan =
+    planRow !== null &&
+    canManageBranches(currentProfile?.role ?? "", scopeResult.data.managedBranchIds, [planRow.plan.branch_id]);
+  const isOnline = trainsOnline(track);
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 text-muted-foreground mb-2">
-            <Link
-              href="/admin/users"
-              className="hover:text-foreground transition-colors"
-            >
-              {isAdmin ? "ניהול משתמשים" : "מתאמנים"}
-            </Link>
-            <ArrowRight className="h-4 w-4 rotate-180" />
-            <span>עריכת משתמש</span>
-          </div>
-          <h1 className="text-3xl font-bold">
-            {userToEdit.full_name || "משתמש ללא שם"}
-          </h1>
-        </div>
-        <div className="flex flex-wrap gap-2 self-start sm:self-auto">
-          {userToEdit.role === "trainee" && userToEdit.deleted_at === null && (
-            <StartViewAsButton traineeId={userToEdit.id} />
-          )}
-          {trainsOnline(track) && (
-            <Button variant="outline" asChild>
-              <Link href={`/admin/schedule/session/${userToEdit.id}`}>
-                <Dumbbell className="me-2 h-4 w-4" />
-                אימוני השבוע
-              </Link>
-            </Button>
-          )}
-          {userToEdit.role === "trainee" && (
-            <Button variant="outline" asChild data-testid="generate-report-link">
-              <Link href={`/admin/reports/generate/${userToEdit.id}`}>
-                <FileText className="h-4 w-4 ml-2" />
-                הפקת סיכום שחקן
-              </Link>
-            </Button>
-          )}
-          <Button variant="outline" asChild>
-            <Link href="/admin/users">
-              <ArrowRight className="ml-2 h-4 w-4" />
-              חזרה לרשימה
-            </Link>
-          </Button>
-        </div>
-      </div>
-
-      <div className="grid lg:grid-cols-3 gap-6">
-        {/* Edit Form */}
-        <div className="lg:col-span-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <User className="h-5 w-5" />
-                עריכת פרטי משתמש
-              </CardTitle>
-              <CardDescription>
-                עדכון פרטים אישיים, תפקיד וסטטוס המשתמש
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <UserEditForm
-                user={userToEdit}
-                currentUserRole={currentProfile?.role as UserRole}
-                branches={branches}
-                initialBranchIds={initialBranchIds}
-                initialManagedBranchIds={initialManagedBranchIds}
-              />
-            </CardContent>
-          </Card>
-
-          {/* Trainer Notes (trainees only) */}
-          {userToEdit.role === "trainee" && (
-            <TraineeNotesCard
-              traineeId={userId}
-              currentUserId={currentUser.id}
-              isAdmin={isAdmin}
-            />
-          )}
-
-          {/* Communication History (trainees only) */}
-          {userToEdit.role === "trainee" && (
-            <CommunicationHistoryCard
-              traineeId={userId}
-              currentUserId={currentUser.id}
-              isAdmin={isAdmin}
-            />
-          )}
-
-          {userToEdit.role === "trainee" && (
-            <UserPlanCard
-              row={planRow}
-              isAdmin={isAdmin}
-              canManage={
-                planRow !== null &&
-                canManageBranches(currentProfile?.role ?? "", scopeResult.data.managedBranchIds, [planRow.plan.branch_id])
-              }
-              traineeId={userId}
-            />
-          )}
-
-          {userToEdit.role === "trainee" && <TrainingHistoryCard traineeId={userId} />}
-
-          {userToEdit.role === "trainee" && <TraineeCheckinsCard traineeId={userId} />}
-
-          {health && <HealthCard traineeId={userId} health={health} />}
-
-          {intake && <OnlineIntakeCard traineeId={userId} view={intake} />}
-
-          {/* Which content this trainee can reach, and why (admin only) */}
-          {isAdmin && userToEdit.role === "trainee" && (
-            <AccessTierCard
-              userId={userId}
-              arboxPaidTraining={userToEdit.arbox_paid_training}
-              arboxBoughtCourse={userToEdit.arbox_bought_course}
-              accessOverride={parseAccessOverride(userToEdit.access_override)}
-              arboxUserId={userToEdit.arbox_user_id}
-              syncedAt={userToEdit.arbox_access_synced_at}
-            />
-          )}
-
-          {/* Whether this trainee trains now, and the admin's mark (set by admins; trainers see it) */}
-          {courseCtx !== null && (
-            <CourseAccessCard
-              userId={userId}
-              seenTrainingOn={userToEdit.course_seen_training_on}
-              accessUntil={userToEdit.course_access_until}
-              lastGoodSweepOn={courseCtx.lastGoodSweepOn}
-              canEdit={isAdmin}
-              today={courseCtx.today}
-            />
-          )}
-
-          {/* User Actions (admin only) */}
-          {isAdmin && (
-            <UserActionsCard
-              user={userToEdit}
-              currentUserId={currentUser.id}
-            />
-          )}
-        </div>
-
-        {/* User Info Sidebar */}
-        <div className="space-y-6">
-          {/* Profile Image Section */}
-          <TraineeImageSection
-            traineeUserId={userId}
-            traineeName={userToEdit.full_name || "משתמש"}
-            currentAvatarUrl={userToEdit.avatar_url}
-          />
-
-          {/* User Summary Card */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base">סיכום משתמש</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="flex justify-between items-center">
-                <span className="text-muted-foreground text-sm">סטטוס</span>
-                <StatusBadge isActive={userToEdit.is_active} />
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-muted-foreground text-sm">נרשם בתאריך</span>
-                <span className="text-sm">{formatDate(userToEdit.created_at)}</span>
-              </div>
-              {userToEdit.updated_at && (
-                <div className="flex justify-between items-center">
-                  <span className="text-muted-foreground text-sm">עודכן לאחרונה</span>
-                  <span className="text-sm">{formatDate(userToEdit.updated_at)}</span>
+    <div className="space-y-4 lg:space-y-5">
+      <PlayerHeader
+        player={userToEdit}
+        branchNames={branchNames}
+        isAdmin={isAdmin}
+        hasPlan={planRow !== null}
+        guardian={health?.guardianPhone ? { name: health.guardianName, phone: health.guardianPhone } : null}
+      />
+      <PlayerTabs
+        initialTab={playerTabFrom((await searchParams).tab)}
+        notices={<PlayerNotices medicalNotes={health?.medicalNotes ?? null} waitingDoctor={hasIntakeHold} />}
+        panels={{
+          // On a phone the two columns become one list, in the order staff need it.
+          overview: (
+            <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-5">
+              <div className="contents lg:flex lg:flex-col lg:gap-5">
+                <div className="order-1">
+                  <PlayerPlanCard row={planRow} canManage={canManagePlan} linkToPlans />
                 </div>
+                <div className="order-3">
+                  <Suspense fallback={<CardSkeleton title="אימונים אחרונים" rows={5} />}>
+                    <RecentTrainingsCard traineeId={userId} trainsOnline={isOnline} />
+                  </Suspense>
+                </div>
+                <div className="order-4">
+                  <Suspense fallback={<CardSkeleton title="הערות מאמנים" rows={2} />}>
+                    <RecentNotesCard traineeId={userId} />
+                  </Suspense>
+                </div>
+              </div>
+              <div className="contents lg:flex lg:flex-col lg:gap-5">
+                {health && (
+                  <div className="order-2">
+                    <HealthCard traineeId={userId} health={health} />
+                  </div>
+                )}
+                <div className="order-5">
+                  <Suspense fallback={<CardSkeleton title="המשחק הבא" rows={1} />}>
+                    <NextGameAdminCard userId={userId} />
+                  </Suspense>
+                </div>
+                {stats && (
+                  <div className="order-7">
+                    <PlayerCard title="דירוג שחקן">
+                      {Object.values(stats).some((value) => value !== null) ? (
+                        <RadarStatsChartWrapper stats={stats} />
+                      ) : (
+                        <p className="text-sm text-muted-foreground">אין דירוג עדיין, הוא מחושב מהמבדק הראשון</p>
+                      )}
+                    </PlayerCard>
+                  </div>
+                )}
+                <div className="order-6 lg:order-8">
+                  <Suspense fallback={<CardSkeleton title="צ׳ק-אין יומי" />}>
+                    <TraineeCheckinsCard traineeId={userId} />
+                  </Suspense>
+                </div>
+              </div>
+            </div>
+          ),
+          trainings: (
+            <TwoColumns
+              main={<TrainingHistoryCard traineeId={userId} />}
+              side={
+                <>
+                  {isOnline && (
+                    <PlayerCard title="אימוני אונליין">
+                      <WeekWorkoutsLink traineeId={userId} />
+                    </PlayerCard>
+                  )}
+                  <Suspense fallback={<CardSkeleton title="הסרטון של השחקן" />}>
+                    <ClipPlaybackCard userId={userId} />
+                  </Suspense>
+                </>
+              }
+            />
+          ),
+          plans: (
+            <div className="flex flex-col gap-4 lg:gap-5">
+              <PlayerPlanCard row={planRow} canManage={canManagePlan} />
+              {planRow?.history && planRow.history.length > 0 && (
+                <PlanListCard history={planRow.history} canManage={canManagePlan} />
               )}
-              <div className="flex justify-between items-center">
-                <span className="text-muted-foreground text-sm">פרופיל הושלם</span>
-                <span className="text-sm">
-                  {userToEdit.profile_completed ? "כן" : "לא"}
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-muted-foreground text-sm">הודעת ברוכים הבאים</span>
-                <span className="text-sm">
-                  {userToEdit.welcome_message_sent_at
-                    ? `נשלחה ${formatDate(userToEdit.welcome_message_sent_at)}`
-                    : "לא נשלחה"}
-                </span>
-              </div>
-            </CardContent>
-          </Card>
+            </div>
+          ),
+          notes: (
+            <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-5">
+              <TraineeNotesCard traineeId={userId} currentUserId={currentUser.id} isAdmin={isAdmin} />
+              <CommunicationHistoryCard traineeId={userId} currentUserId={currentUser.id} isAdmin={isAdmin} />
+            </div>
+          ),
+          details: (
+            <TwoColumns
+              main={
+                <>
+                  {/* A trainee waiting for a doctor is why someone opens this tab. */}
+                  {intake && hasIntakeHold && <OnlineIntakeCard traineeId={userId} view={intake} />}
+                  {detailsForm}
+                  {intake && !hasIntakeHold && <OnlineIntakeCard traineeId={userId} view={intake} />}
+                </>
+              }
+              side={image}
+            />
+          ),
+          access: (
+            <TwoColumns
+              main={
+                <>
+                  {/* Which content this trainee can reach, and why (admin only) */}
+                  {isAdmin && (
+                    <AccessTierCard
+                      userId={userId}
+                      arboxPaidTraining={userToEdit.arbox_paid_training}
+                      arboxBoughtCourse={userToEdit.arbox_bought_course}
+                      accessOverride={parseAccessOverride(userToEdit.access_override)}
+                      arboxUserId={userToEdit.arbox_user_id}
+                      syncedAt={userToEdit.arbox_access_synced_at}
+                    />
+                  )}
+                  {/* Whether this trainee trains now, and the admin's mark (set by admins; trainers see it) */}
+                  {courseCtx !== null && (
+                    <CourseAccessCard
+                      userId={userId}
+                      seenTrainingOn={userToEdit.course_seen_training_on}
+                      accessUntil={userToEdit.course_access_until}
+                      lastGoodSweepOn={courseCtx.lastGoodSweepOn}
+                      canEdit={isAdmin}
+                      today={courseCtx.today}
+                    />
+                  )}
+                  {activity}
+                  {adminActions}
+                </>
+              }
+              side={<UserSummaryCard user={userToEdit} />}
+            />
+          ),
+        }}
+      />
+    </div>
+  );
+}
 
-          {/* Next Game (trainees only) */}
-          {userToEdit.role === "trainee" && (
-            <NextGameAdminCard userId={userId} />
-          )}
-
-          {/* Trainee Clip (trainees only) */}
-          {userToEdit.role === "trainee" && (
-            <ClipPlaybackCard userId={userId} />
-          )}
-
-          {/* Player Radar Chart (trainees only) */}
-          {userToEdit.role === "trainee" && stats && (
-            <Card>
-              <CardHeader>
-                <CardTitle>דירוג שחקן</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <RadarStatsChartWrapper stats={stats} />
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Activity Log */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <History className="h-4 w-4" />
-                היסטוריית פעילות
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ActivityLogTable userId={userId} limit={10} />
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+/** A tab's wide column and its narrow one; one list on a phone. */
+function TwoColumns({ main, side }: { main: ReactNode; side: ReactNode }) {
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-5">
+      <div className="flex min-w-0 flex-col gap-4 lg:gap-5">{main}</div>
+      <div className="flex min-w-0 flex-col gap-4 lg:gap-5">{side}</div>
     </div>
   );
 }

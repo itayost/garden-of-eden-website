@@ -25,7 +25,7 @@ export function TrainingHistoryCard({ traineeId }: { traineeId: string }) {
   }, [traineeId]);
 
   return (
-    <Card className="mt-6">
+    <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <CalendarCheck className="h-5 w-5" />

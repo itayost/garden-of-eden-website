@@ -47,7 +47,7 @@ describe("onlineSignals: intake", () => {
       WEDNESDAY,
     );
     expect(keysOf(signals)).toEqual(["online_doctor_clearance:online", "online_doctor_clearance:online2"]);
-    expect(signals[0].entries[0]).toMatchObject({ id: "a", href: "/admin/users/a", date: "2026-12-08" });
+    expect(signals[0].entries[0]).toMatchObject({ id: "a", href: "/admin/users/a?tab=details", date: "2026-12-08" });
   });
 
   it("lists a cleared or reason-free intake as unread until someone reads it", () => {

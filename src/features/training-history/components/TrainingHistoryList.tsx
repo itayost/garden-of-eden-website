@@ -1,31 +1,14 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { StateChip } from "@/features/player-page/components/PlayerCard";
+import { HISTORY_STATUS_LABELS, HISTORY_STATUS_TONES } from "@/features/player-page/lib/trainings";
 import { HEBREW_MONTHS } from "@/lib/constants/hebrew-months";
 import { shortDate } from "@/lib/utils/iso-date";
 import { historySummary, type HistoryEntry, type HistoryStatus } from "@/lib/schedule/training-history";
-
-const STATUS_LABELS: Record<HistoryStatus, string> = {
-  attended: "התאמן",
-  late_cancel: "ביטול מאוחר",
-  cancelled: "בוטל",
-  removed: "הוסר",
-  called_off: "האימון בוטל",
-  upcoming: "עתידי",
-};
-
-const STATUS_CLASSES: Record<HistoryStatus, string> = {
-  attended: "border-transparent bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200",
-  late_cancel: "border-transparent bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200",
-  cancelled: "text-muted-foreground",
-  removed: "text-muted-foreground",
-  called_off: "text-muted-foreground",
-  upcoming: "border-transparent bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200",
-};
 
 /** Rows that did not use a session: hidden by the toggle. */
 const NOT_HELD: readonly HistoryStatus[] = ["cancelled", "removed", "called_off"];
@@ -109,9 +92,7 @@ export function TrainingHistoryList({ entries, branchNames }: TrainingHistoryLis
                     </div>
                     {details && <div className="truncate text-xs text-muted-foreground">{details}</div>}
                   </div>
-                  <Badge variant="outline" className={STATUS_CLASSES[entry.status]}>
-                    {STATUS_LABELS[entry.status]}
-                  </Badge>
+                  <StateChip tone={HISTORY_STATUS_TONES[entry.status]}>{HISTORY_STATUS_LABELS[entry.status]}</StateChip>
                 </li>
               );
             })}

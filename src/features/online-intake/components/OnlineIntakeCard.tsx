@@ -15,7 +15,7 @@ import { answerLines } from "../lib/format";
 import { CLEARANCE_NOTE_MAX, intakeStatus } from "../lib/status";
 
 /**
- * The intake on the staff trainee page, next to "בריאות וחירום": the doctor
+ * The intake on the staff trainee page, in its details tab: the doctor
  * banner with the clearance mark, who read it, and every answered part with
  * the coach appendix's note beside it. Branch scoped by its loader.
  */

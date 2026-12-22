@@ -35,9 +35,9 @@ export function PlanHistoryList({
       {rows.map((row) => {
         const state = STATE[row.state];
         return (
-          <li key={row.plan.id} className="flex items-center gap-3 px-3 py-2">
+          <li key={row.plan.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
             <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-bold", state.className)}>{state.label}</span>
-            <span className="min-w-0 flex-1 truncate">{row.plan.product?.name_he ?? "מסלול"}</span>
+            <span className="min-w-32 flex-1 break-words">{row.plan.product?.name_he ?? "מסלול"}</span>
             {row.sessionsLeft !== null && (
               <span className="shrink-0 text-xs text-muted-foreground tabular-nums">נותרו {row.sessionsLeft}</span>
             )}

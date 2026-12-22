@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, Settings2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { preferredScrollBehavior } from "@/lib/utils/scroll-behavior";
-import { scrollEdges, type ScrollEdges } from "@/lib/utils/scroll-edges";
+import { fadeMask, scrollEdges, type ScrollEdges } from "@/lib/utils/scroll-edges";
 import { LeadTabsManager } from "./LeadTabsManager";
 import type { LeadTab } from "@/types/lead-tabs";
 
@@ -20,22 +20,11 @@ interface LeadsTabsProps {
 
 /** How far one arrow press moves the row, as a share of its visible width. */
 const ARROW_STEP = 0.7;
-/** Width of the fade that marks hidden tabs at either end of the row. */
-const FADE_PX = 40;
 
 const NO_OVERFLOW: ScrollEdges = { atStart: true, atEnd: true };
 
 function isRtl(el: HTMLElement): boolean {
   return getComputedStyle(el).direction === "rtl";
-}
-
-/** Fades only the ends that still hide tabs, so a reached end stays crisp. */
-function fadeMask(rtl: boolean, edges: ScrollEdges): string | undefined {
-  if (edges.atStart && edges.atEnd) return undefined;
-  const towardEnd = rtl ? "left" : "right";
-  const startStop = edges.atStart ? "#000" : "transparent";
-  const endStop = edges.atEnd ? "#000" : "transparent";
-  return `linear-gradient(to ${towardEnd}, ${startStop} 0, #000 ${FADE_PX}px, #000 calc(100% - ${FADE_PX}px), ${endStop} 100%)`;
 }
 
 export function LeadsTabs({

@@ -98,7 +98,8 @@ export function onlineSignals(input: OnlineInput, today: string): BranchSignal[]
       const sentOn = israelDateStr(intake.submitted_at);
       add(waiting ? "online_doctor_clearance" : "online_intake_unread", trainee, {
         detail: `השאלון נשלח ב-${shortDate(sentOn)}`,
-        href: traineeHref(trainee.id),
+        // The trainee page keeps the intake in its details tab.
+        href: `${traineeHref(trainee.id)}?tab=details`,
         date: sentOn,
       });
     }

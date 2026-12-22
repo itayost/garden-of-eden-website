@@ -4,7 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 const RadarStatsChart = dynamic(
   () => import("@/features/progress-charts/components/RadarStatsChart").then((m) => m.RadarStatsChart),
-  { ssr: false, loading: () => <Skeleton className="h-[300px]" /> }
+  { ssr: false, loading: () => <Skeleton className="h-[260px]" /> }
 );
 
 interface Props {
@@ -19,5 +19,5 @@ interface Props {
 }
 
 export function RadarStatsChartWrapper({ stats }: Props) {
-  return <RadarStatsChart stats={stats} />;
+  return <RadarStatsChart stats={stats} height={260} showValues />;
 }

@@ -20,13 +20,15 @@ interface RadarStatsChartProps {
     physical: number | null;
   };
   height?: number;
+  /** Writes each rating beside its name, and gives the longer labels room. */
+  showValues?: boolean;
 }
 
 const STAT_KEYS = ["pace", "shooting", "passing", "dribbling", "defending", "physical"] as const;
 
-export function RadarStatsChart({ stats, height = 300 }: RadarStatsChartProps) {
+export function RadarStatsChart({ stats, height = 300, showValues = false }: RadarStatsChartProps) {
   const data = STAT_KEYS.map((key) => ({
-    stat: RATING_LABELS_HE[key],
+    stat: showValues ? `${RATING_LABELS_HE[key]} ${stats[key] ?? "-"}` : RATING_LABELS_HE[key],
     value: stats[key] ?? 0,
     fullMark: 99,
   }));
@@ -34,7 +36,7 @@ export function RadarStatsChart({ stats, height = 300 }: RadarStatsChartProps) {
   return (
     <div dir="ltr" style={{ width: "100%", height }}>
       <ResponsiveContainer width="100%" height="100%">
-        <RadarChart cx="50%" cy="50%" outerRadius="80%" data={data}>
+        <RadarChart cx="50%" cy="50%" outerRadius={showValues ? "66%" : "80%"} data={data}>
           <PolarGrid />
           <PolarAngleAxis
             dataKey="stat"
