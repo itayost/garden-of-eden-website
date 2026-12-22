@@ -12,6 +12,7 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { MotionProvider } from "@/components/MotionProvider";
 import { CallReminderWatcher } from "@/features/call-reminders/components/CallReminderWatcher";
 import type { Profile } from "@/types/database";
+import { isAccountBlocked } from "@/lib/auth/account-block";
 import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
 
 async function managesAnyBranch(role: string): Promise<boolean> {
@@ -41,7 +42,7 @@ export default async function AdminLayout({
       } as Profile)
     : null;
 
-  if (profile?.role !== "admin" && profile?.role !== "trainer") {
+  if (!profile || isAccountBlocked(profile) || (profile.role !== "admin" && profile.role !== "trainer")) {
     redirect("/dashboard");
   }
 
