@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { isAccountBlocked } from "@/lib/auth/account-block";
 import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
 
 /**
@@ -51,7 +52,7 @@ export async function verifyUserAccess(
 
   if (
     !profile ||
-    profile.deleted_at != null ||
+    isAccountBlocked(profile) ||
     !profile.role ||
     !["trainer", "admin"].includes(profile.role)
   ) {

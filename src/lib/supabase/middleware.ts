@@ -6,6 +6,7 @@ import {
   resolveAccessTier,
   type AccessOverride,
 } from "@/lib/access/course-access";
+import { BLOCKED_LOGIN_URL, isAccountBlocked, isSessionCookie } from "@/lib/auth/account-block";
 import {
   VIEW_AS_BLOCKED_HEADER,
   VIEW_AS_COOKIE,
@@ -97,6 +98,8 @@ export async function updateSession(request: NextRequest) {
   let profile: {
     profile_completed: boolean;
     role: string;
+    is_active: boolean;
+    deleted_at: string | null;
     arbox_paid_training: boolean;
     arbox_bought_course: boolean;
     access_override: AccessOverride;
@@ -106,10 +109,9 @@ export async function updateSession(request: NextRequest) {
     const { data, error } = await supabase
       .from("profiles")
       .select(
-        "profile_completed, role, arbox_paid_training, arbox_bought_course, access_override"
+        "profile_completed, role, is_active, deleted_at, arbox_paid_training, arbox_bought_course, access_override"
       )
       .eq("id", user.id)
-      .is("deleted_at", null)
       .maybeSingle();
 
     if (error) {
@@ -121,6 +123,16 @@ export async function updateSession(request: NextRequest) {
       return supabaseResponse;
     }
     profile = data;
+
+    // A deleted user, or staff whose account was switched off: end the session
+    // on every device and say so on the login page.
+    if (profile && isAccountBlocked(profile)) {
+      await supabase.auth.signOut();
+      const blocked = NextResponse.redirect(new URL(BLOCKED_LOGIN_URL, request.nextUrl.origin));
+      const session = request.cookies.getAll().map((cookie) => cookie.name).filter(isSessionCookie);
+      for (const name of [...session, VIEW_AS_COOKIE]) blocked.cookies.delete(name);
+      return blocked;
+    }
   }
 
   // Profile completion check for dashboard routes
