@@ -19,6 +19,7 @@ import { readInChunks } from "@/lib/supabase/in-chunks";
 import { addDays } from "@/lib/utils/iso-date";
 import { reportBranches, type ReportSetting } from "../audience";
 import { buildFactSheet } from "../fact-sheet/build";
+import { missesArboxDays } from "../fact-sheet/history";
 import type { BuiltSheet } from "../fact-sheet/types";
 import { must, unique, type Db } from "../queries/read";
 import { loadWeekInputs, type LoadedTraining } from "../queries/week-input";
@@ -91,6 +92,17 @@ export async function planWeek(db: Db, weekStart: string, settings: readonly Rep
       .map(({ candidate }) => candidate.profileId),
   );
 
+  // An Arbox day the calendar lacks, a failed Arbox read or online workouts: the calendar's count is not the whole.
+  const partialCalendar = new Set(
+    ids.filter(
+      (id) =>
+        onlineTrainees.has(id) ||
+        (arbox.failed
+          ? arboxIds.has(id)
+          : missesArboxDays(roster.get(id) ?? [], (arbox.byProfile.get(id) ?? []).map((entrance) => entrance.date))),
+    ),
+  );
+
   const trainees = audience.map(({ candidate, branchIds }): PlannedTrainee => {
     const traineeId = candidate.profileId;
     const kind = classifyTrainee(
@@ -112,7 +124,7 @@ export async function planWeek(db: Db, weekStart: string, settings: readonly Rep
   return {
     weekStart,
     trainees,
-    training: { roster, arbox: arbox.byProfile, online, onlineTrainees },
+    training: { roster, arbox: arbox.byProfile, online, onlineTrainees, partialCalendar },
     arboxFailed: arbox.failed,
   };
 }

@@ -105,6 +105,8 @@ export async function rebuildSheet(db: Db, target: RebuildTarget, today: string)
       arbox: new Map([[target.traineeId, storedArboxDays(target.stored)]]),
       online,
       onlineTrainees: new Set(trainsOnline(track) ? [target.traineeId] : []),
+      // The job judged the calendar against five weeks of Arbox; a rebuild keeps its verdict.
+      partialCalendar: new Set(target.stored?.sheet.trainingsSoFar ? [] : [target.traineeId]),
     },
   );
   const input = inputs.get(target.traineeId);

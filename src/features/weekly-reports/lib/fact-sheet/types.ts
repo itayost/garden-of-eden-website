@@ -91,6 +91,8 @@ export interface TraineeWeekInput {
   /** Used to pick this Trainee's entries; never copied into the sheet. */
   traineeId: string;
   weekStart: string;
+  /** Used to take the player's name out of coaches' texts; never copied into the sheet. */
+  fullName: string | null;
   profile: {
     gender: Gender | null;
     birthdate: string | null;
@@ -104,6 +106,14 @@ export interface TraineeWeekInput {
   onlineDates: string[];
   /** The week's Shift reports that name the Trainee. */
   shiftReports: ShiftReportForNotes[];
+  /** Shift reports of the weeks before that name the Trainee. */
+  earlierShiftReports: ShiftReportForNotes[];
+  /** Every calendar day up to the week's end; null when the calendar does not hold them all. */
+  rosterSoFar: RosterAttendance[] | null;
+  /** Roster rows of the week the report is read in. */
+  rosterAhead: RosterAttendance[];
+  /** The day the sheet is built. */
+  today: string;
   sessions: WeekSession[];
   checkins: Checkin[];
   preForms: { date: string; sleepRange: SleepRange | null }[];
@@ -146,6 +156,26 @@ export interface ProgressFact {
   label: string;
   details: string | null;
   categories: string[];
+}
+
+/** The days trained by the calendar, "מאז ספטמבר". */
+export interface TrainingsSoFar {
+  count: number;
+  since: string;
+}
+
+/** A training already booked for the week the report is read in. */
+export interface NextTraining {
+  date: string;
+  weekday: string;
+  focus: string | null;
+}
+
+/** What a coach wrote about the Trainee in a week before this one. */
+export interface EarlierNote {
+  date: string;
+  source: string;
+  text: string;
 }
 
 export interface Habits {
@@ -193,6 +223,10 @@ export interface FactSheet {
   nextGame: { date: string; opponent: string } | null;
   hasNewMeasurement: boolean;
   hasDietitianNote: boolean;
+  /** The three below are missing on sheets stored before 2026-12-22. */
+  trainingsSoFar?: TrainingsSoFar | null;
+  nextTraining?: NextTraining | null;
+  earlierNotes?: EarlierNote[];
 }
 
 /** Shown to readers by code, never given to the model. */

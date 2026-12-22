@@ -8,7 +8,7 @@
 import { shortDate } from "@/lib/utils/iso-date";
 import { allowedNumbers, numberMatches, numbersIn } from "./fact-sheet/allowed-numbers";
 import type { FactSheet } from "./fact-sheet/types";
-import { NAME_PLACEHOLDER } from "./fill-name";
+import { fillName, NAME_PLACEHOLDER } from "./fill-name";
 import { hasPhrase, overlaps, sameWord, stemsOf, wordsOf } from "./hebrew-words";
 
 export type TextPiece =
@@ -181,10 +181,22 @@ function laterFacts(sheet: FactSheet, words: readonly string[], numbers: readonl
   const goals = sheet.goals.filter((g) => namesMetric(words, numbers, g.metric)).map((g) => `יעד: ${g.metric}, ${g.progressPercent}%`);
   const drills = sheet.drills.filter((d) => overlaps(words, d.name)).map((d) => `תרגיל: ${d.name}`);
   const game = sheet.nextGame !== null && hasPhrase(words, sheet.nextGame.opponent) ? [`משחק: ${sheet.nextGame.opponent}`] : [];
-  return [...assessment, ...goals, ...drills, ...game];
+  const { trainingsSoFar, nextTraining } = sheet;
+  const soFar =
+    trainingsSoFar && numbers.includes(String(trainingsSoFar.count))
+      ? [`${trainingsSoFar.count} אימונים מאז ${trainingsSoFar.since}`]
+      : [];
+  const next =
+    nextTraining && namesWeekday(words, nextTraining.weekday) && words.some((word) => sameWord(word, "קבוע"))
+      ? [`האימון הבא: ${nextTraining.weekday} ${shortDate(nextTraining.date)}`]
+      : [];
+  const earlier = (sheet.earlierNotes ?? [])
+    .filter((note) => overlaps(words, note.text))
+    .map((note) => `${shortDate(note.date)}: ${clip(note.text)}`);
+  return [...next, ...soFar, ...assessment, ...goals, ...drills, ...game, ...earlier];
 }
 
-function factsOf(sentence: string, sheet: FactSheet): FactChip[] {
+function factsOf(sentence: string, sheet: FactSheet, firstName: string): FactChip[] {
   const words = wordsOf(sentence.replaceAll(NAME_PLACEHOLDER, " "));
   const numbers = numbersIn(sentence);
   const labels = [
@@ -193,7 +205,7 @@ function factsOf(sentence: string, sheet: FactSheet): FactChip[] {
     ...habitFacts(sheet, words, numbers),
     ...laterFacts(sheet, words, numbers),
   ];
-  return [...new Set(labels)].slice(0, MAX_FACTS).map((label) => ({ label }));
+  return [...new Set(labels)].slice(0, MAX_FACTS).map((label) => ({ label: fillName(label, firstName) }));
 }
 
 /** Every paragraph of a text, every sentence with its pieces and its facts. */
@@ -203,7 +215,7 @@ export function sentenceFacts(text: string, sheet: FactSheet, firstName: string)
     paragraph.map((sentence) => ({
       text: sentence,
       pieces: piecesOf(sentence, firstName, allowed),
-      facts: factsOf(sentence, sheet),
+      facts: factsOf(sentence, sheet, firstName),
     })),
   );
 }
