@@ -26,7 +26,7 @@ export function DateStrip({ days, selectedDate, onSelect }: DateStripProps) {
             className={cn(
               "flex min-w-12 flex-1 flex-col items-center gap-0.5 rounded-xl border px-1.5 py-2 transition-colors",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              selected ? "border-forest bg-forest text-cream" : "bg-background hover:bg-muted",
+              selected ? "border-forest bg-forest text-brand-lime" : "border-forest/10 bg-card hover:bg-muted",
               !selected && day.isToday && "border-forest text-forest",
               !selected && day.isPast && "opacity-60",
             )}
@@ -37,7 +37,7 @@ export function DateStrip({ days, selectedDate, onSelect }: DateStripProps) {
             <span
               className={cn(
                 "h-1.5 w-1.5 rounded-full",
-                day.slots.length > 0 ? (selected ? "bg-cream" : "bg-grass") : "bg-transparent",
+                day.slots.length > 0 ? (selected ? "bg-brand-lime" : "bg-forest") : "bg-transparent",
               )}
               aria-hidden="true"
             />

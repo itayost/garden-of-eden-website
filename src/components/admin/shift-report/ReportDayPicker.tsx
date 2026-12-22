@@ -27,7 +27,7 @@ export function ReportDayPicker({ day, days, onPick }: ReportDayPickerProps) {
             aria-current={d.date === day.date ? "page" : undefined}
             className={cn(
               "inline-flex min-h-11 items-center px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-              d.date === day.date ? "bg-primary font-semibold text-primary-foreground" : "hover:bg-muted",
+              d.date === day.date ? "bg-forest font-bold text-brand-lime" : "hover:bg-muted",
             )}
           >
             {d.label}
@@ -44,7 +44,7 @@ export function ReportDayPicker({ day, days, onPick }: ReportDayPickerProps) {
           }}
           className={cn(
             "h-11 rounded-lg border bg-card px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            olderPicked && "border-primary bg-primary text-primary-foreground font-semibold",
+            olderPicked && "border-forest bg-forest font-bold text-brand-lime",
           )}
         >
           <option value="" disabled>

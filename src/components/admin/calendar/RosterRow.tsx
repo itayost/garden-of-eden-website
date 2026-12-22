@@ -28,7 +28,7 @@ const STATUS: Record<StatusKey, StatusStyle> = {
     className: "bg-primary text-primary-foreground",
     Icon: Dumbbell,
   },
-  completed: { label: () => "הושלם", className: "bg-success text-success-foreground", Icon: Check },
+  completed: { label: () => "הושלם", className: "bg-done text-done-ink", Icon: Check },
 };
 
 function statusKey(session: RosterSession | undefined): StatusKey {
@@ -152,7 +152,7 @@ export function RosterRow({
           <button
             type="button"
             onClick={onOpenHealth}
-            className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-warning-emphasis hover:bg-amber-100"
+            className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-warning-emphasis hover:bg-attention-chip"
             aria-label={`מידע רפואי של ${entry.trainee_name}`}
           >
             <HeartPulse className="h-4 w-4" />

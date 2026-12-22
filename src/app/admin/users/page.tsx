@@ -137,10 +137,10 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
     <div className="space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold mb-2">
+          <h1 className="text-[28px] font-extrabold leading-tight text-forest">
             {isAdmin ? "ניהול משתמשים" : "מתאמנים"}
           </h1>
-          <p className="text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {isAdmin
               ? "צפייה וניהול של כל המשתמשים במערכת"
               : "צפייה וניהול המתאמנים"}

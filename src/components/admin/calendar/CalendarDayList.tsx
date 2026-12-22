@@ -43,13 +43,13 @@ export function CalendarDayList({
 
   if (byTime.length === 0) {
     return (
-      <Card className="border-2 border-dashed">
+      <Card>
         <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-          <span className="rounded-full bg-muted p-3">
-            <CalendarDays className="h-6 w-6 text-muted-foreground" />
+          <span className="flex size-10 items-center justify-center rounded-xl bg-chip text-forest">
+            <CalendarDays className="size-5" />
           </span>
           <p className="text-muted-foreground">אין סלוטים ביום הזה</p>
-          <Button onClick={onAddSlot}>
+          <Button variant="soft" onClick={onAddSlot}>
             <Plus className="h-4 w-4" />
             סלוט חדש
           </Button>
@@ -65,7 +65,7 @@ export function CalendarDayList({
       {byTime.map(([time, group]) => (
         <section key={time} className="relative space-y-2">
           <span
-            className="absolute -start-[27px] top-2 h-3 w-3 rounded-full bg-grass ring-4 ring-background"
+            className="absolute -start-[27px] top-2 h-3 w-3 rounded-full bg-forest ring-4 ring-background"
             aria-hidden="true"
           />
           <h3 className="font-display text-xl text-forest tabular-nums">{time}</h3>

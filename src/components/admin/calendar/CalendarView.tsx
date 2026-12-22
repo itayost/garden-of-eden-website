@@ -192,6 +192,7 @@ export function CalendarView({
         <div className="flex flex-wrap items-center gap-2">
           <span className="hidden text-sm text-muted-foreground md:inline">{dayLabel}:</span>
           <Button
+            variant="brand"
             onClick={() => openSlotForm({ date: selectedDate, slot: null, day: selectedDay })}
             className="order-first w-full sm:order-none sm:w-auto"
           >

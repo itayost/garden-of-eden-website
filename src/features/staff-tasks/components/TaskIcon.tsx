@@ -43,10 +43,10 @@ const ICONS: Record<TaskIconName, LucideIcon> = {
 
 /** Late and today tint the tile, so urgency reads down the list before any chip is read. */
 const TILE: Record<TaskTone, string> = {
-  late: "bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300",
-  today: "bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300",
-  soon: "bg-muted text-foreground/80",
-  later: "bg-muted text-foreground/80",
+  late: "bg-destructive/5 text-destructive",
+  today: "bg-attention text-attention-ink",
+  soon: "bg-chip text-forest",
+  later: "bg-chip text-forest",
 };
 
 export function TaskIcon({ name, tone }: { name: TaskIconName; tone: TaskTone }) {

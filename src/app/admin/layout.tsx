@@ -77,7 +77,7 @@ export default async function AdminLayout({
 
   return (
     <MotionProvider>
-      <SidebarProvider defaultOpen={sidebarOpen}>
+      <SidebarProvider defaultOpen={sidebarOpen} className="staff-area">
         <AdminSidebar
           user={user}
           profile={navProfile}

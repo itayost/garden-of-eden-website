@@ -44,7 +44,7 @@ export function TemplateDayPreview({ onDuty }: TemplateDayPreviewProps) {
 
   if (!hasAnything) {
     return (
-      <p className="rounded-xl border border-dashed py-4 text-center text-xs text-muted-foreground">
+      <p className="rounded-xl border border-forest/10 bg-card py-4 text-center text-xs text-muted-foreground">
         אין שיבוץ
       </p>
     );

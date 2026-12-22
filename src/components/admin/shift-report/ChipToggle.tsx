@@ -25,7 +25,7 @@ export function ChipToggle({ pressed, onToggle, children, disabled, size = "md",
         "disabled:cursor-not-allowed disabled:opacity-50",
         size === "sm" ? "min-h-10 px-3 py-1 text-sm" : "min-h-11 px-3.5 py-1.5 text-sm",
         pressed
-          ? "border-primary bg-primary text-primary-foreground"
+          ? "border-forest bg-forest text-brand-lime"
           : "border-border bg-card hover:bg-muted",
         className,
       )}

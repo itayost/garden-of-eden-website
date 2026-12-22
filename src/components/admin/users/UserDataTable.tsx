@@ -205,7 +205,7 @@ export function UserDataTable({
               <Link
                 key={row.id}
                 href={`/admin/users/${user.id}`}
-                className="flex items-center gap-3 p-3 rounded-lg border cursor-pointer hover:bg-muted/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex items-center gap-3 rounded-xl border border-forest/10 bg-card p-3 cursor-pointer hover:bg-muted/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Avatar className="h-9 w-9 shrink-0">
                   <AvatarImage src={user.avatar_url || undefined} />
