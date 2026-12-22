@@ -40,7 +40,7 @@ describe("reachedStages", () => {
     const paid = lead({
       answeredAt: ["2026-12-20T11:00:00Z"],
       closedAt: "2026-12-23T09:00:00Z",
-      sales: [{ day: "2026-12-21", recordedAt: "2026-12-21T08:00:00Z" }],
+      sales: [{ paidAt: "2026-12-21T08:00:00Z", arboxDay: null, recordedAt: "2026-12-21T08:00:00Z" }],
     });
     expect(summary(paid).slice(1)).toEqual([
       "serious_lead 2026-12-20T11:00:00.000Z",
@@ -52,14 +52,28 @@ describe("reachedStages", () => {
     const old = lead({
       answeredAt: ["2026-10-01T10:00:00Z"],
       closedAt: "2026-10-05T10:00:00Z",
-      sales: [{ day: "2026-10-05", recordedAt: "2026-10-05T10:00:00Z" }],
+      sales: [{ paidAt: "2026-10-05T10:00:00Z", arboxDay: null, recordedAt: "2026-10-05T10:00:00Z" }],
     });
     expect(summary(old)).toEqual(["lead 2026-12-20T10:03:00.000Z"]);
   });
 
   it("leaves out an old Arbox purchase imported after the lead came", () => {
-    const imported = lead({ sales: [{ day: "2026-12-18", recordedAt: "2026-12-21T02:00:00Z" }] });
+    const imported = lead({ sales: [{ paidAt: "2026-12-18T10:00:00Z", arboxDay: "2026-12-18", recordedAt: "2026-12-21T02:00:00Z" }] });
     expect(summary(imported)).toHaveLength(1);
+  });
+
+  it("leaves out a payment made earlier on the day of the form", () => {
+    const morning = lead({
+      sales: [{ paidAt: "2026-12-20T07:00:00Z", arboxDay: null, recordedAt: "2026-12-20T07:00:00Z" }],
+    });
+    expect(summary(morning)).toHaveLength(1);
+  });
+
+  it("takes an Arbox purchase of the form's own day, whose hour is not known", () => {
+    const sameDay = lead({
+      sales: [{ paidAt: "2026-12-20T07:00:00Z", arboxDay: "2026-12-20", recordedAt: "2026-12-21T02:00:00Z" }],
+    });
+    expect(summary(sameDay)[2]).toBe("customer 2026-12-21T02:00:00.000Z");
   });
 
   it("counts the day of the form by Israel time", () => {
@@ -67,7 +81,7 @@ describe("reachedStages", () => {
     const late = lead({
       submittedAt: "2026-12-20T23:30:00Z",
       receivedAt: "2026-12-20T23:31:00Z",
-      sales: [{ day: "2026-12-20", recordedAt: "2026-12-21T02:00:00Z" }],
+      sales: [{ paidAt: "2026-12-20T10:00:00Z", arboxDay: "2026-12-20", recordedAt: "2026-12-21T02:00:00Z" }],
     });
     expect(summary(late)).toHaveLength(1);
   });

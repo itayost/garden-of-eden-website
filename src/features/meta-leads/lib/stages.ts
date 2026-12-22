@@ -13,8 +13,16 @@ export interface LeadProgress {
   answeredAt: readonly string[];
   /** When staff marked the lead closed; null while it is not. */
   closedAt: string | null;
-  /** Paid orders of the family: the day they bought and when the site knew. */
-  sales: readonly { day: string; recordedAt: string }[];
+  /** Paid orders of the family. */
+  sales: readonly LeadSale[];
+}
+
+export interface LeadSale {
+  paidAt: string;
+  /** The Israel day of an Arbox purchase, whose hour is not known; null for a sale of the site. */
+  arboxDay: string | null;
+  /** When the site knew of it. */
+  recordedAt: string;
 }
 
 export interface ReachedStage {
@@ -43,8 +51,8 @@ export function reachedStages(lead: LeadProgress): ReachedStage[] {
 
   const submittedDay = israelToday(new Date(submitted));
   const sales = lead.sales
-    .filter(({ day }) => day >= submittedDay)
-    // A sale dated the day of the form may have been recorded just before it.
+    .filter(({ paidAt, arboxDay }) => (arboxDay === null ? Date.parse(paidAt) >= submitted : arboxDay >= submittedDay))
+    // An Arbox purchase of the form's own day may have been recorded before it.
     .map(({ recordedAt }) => Math.max(submitted, Date.parse(recordedAt)));
   const customer = firstAfterForm([...(lead.closedAt ? [Date.parse(lead.closedAt)] : []), ...sales]);
   const answered = firstAfterForm(lead.answeredAt.map((time) => Date.parse(time)));

@@ -4,9 +4,8 @@ import { ARBOX_PLACEHOLDER_ILS } from "@/lib/plans/arbox-import-plan";
 import { typedFrom } from "@/lib/supabase/helpers";
 import { readAllPages, readInChunks } from "@/lib/supabase/in-chunks";
 import { groupBy, unique } from "@/lib/utils/collections";
-import { israelToday } from "@/lib/utils/tasks";
 import { normalizePhoneIL } from "@/lib/validations/common";
-import type { LeadProgress, LeadStage } from "./stages";
+import type { LeadProgress, LeadSale, LeadStage } from "./stages";
 
 export interface TrackedLead {
   metaLeadId: string;
@@ -39,7 +38,6 @@ interface ProfileRow {
   phone: string | null;
   guardian_phone: string | null;
 }
-type Sale = LeadProgress["sales"][number];
 
 /** Every lead of Meta's forms sent since `since` (test leads left out), with how far it got. */
 export async function loadTrackedLeads(db: SupabaseClient, since: Date): Promise<TrackedLead[]> {
@@ -94,7 +92,7 @@ export async function loadTrackedLeads(db: SupabaseClient, since: Date): Promise
  * the login phone, and the trainee's own and parent's phone. A Plan given free
  * is no sale, nor is an Arbox purchase with no known price.
  */
-async function loadSalesByPhone(db: SupabaseClient, since: Date): Promise<Map<string, Sale[]>> {
+async function loadSalesByPhone(db: SupabaseClient, since: Date): Promise<Map<string, LeadSale[]>> {
   const orders = rows(
     await readAllPages<OrderRow>(() =>
       typedFrom(db, "orders")
@@ -118,8 +116,9 @@ async function loadSalesByPhone(db: SupabaseClient, since: Date): Promise<Map<st
 
   const pairs = orders.flatMap((order) => {
     const profile = order.profile_id ? profileById.get(order.profile_id) : undefined;
-    const sale: Sale = {
-      day: order.arbox_purchased_on ?? israelToday(new Date(order.paid_at)),
+    const sale: LeadSale = {
+      paidAt: order.paid_at,
+      arboxDay: order.arbox_purchased_on,
       // An Arbox purchase is known only once the nightly import made its order.
       recordedAt: Date.parse(order.paid_at) > Date.parse(order.created_at) ? order.paid_at : order.created_at,
     };
