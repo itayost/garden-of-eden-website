@@ -2,6 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import { cookies } from "next/headers";
+import { isAccountBlocked } from "@/lib/auth/account-block";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSignedInUser } from "@/lib/supabase/current-user";
 import { isTraineeInScope, loadBranchIdsByProfile } from "@/features/branches/lib/memberships";
@@ -44,7 +45,7 @@ export async function checkViewAsTarget(
     console.error("[view-as] profile read failed:", (staffError ?? error)?.message);
     return { error: "שגיאה בטעינת השחקן" };
   }
-  if (!staff || staff.deleted_at !== null) return { error: "רק צוות יכול לצפות כשחקן" };
+  if (!staff || isAccountBlocked(staff)) return { error: "רק צוות יכול לצפות כשחקן" };
 
   let inScope = staff.role === "admin";
   if (!inScope && trainee && staff.role === "trainer") {

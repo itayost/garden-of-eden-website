@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import type { Profile } from "@/types/database";
 import { isValidUUID } from "@/lib/validations/common";
+import { isAccountBlocked } from "@/lib/auth/account-block";
 import { getCurrentUser } from "@/lib/supabase/current-user";
 
 interface DeleteGoalResult {
@@ -30,11 +31,11 @@ export async function deleteGoal(goalId: string): Promise<DeleteGoalResult> {
 
   const { data: profile } = (await supabase
     .from("profiles")
-    .select("role")
+    .select("role, is_active, deleted_at")
     .eq("id", user.id)
-    .single()) as { data: Pick<Profile, "role"> | null };
+    .single()) as { data: Pick<Profile, "role" | "is_active" | "deleted_at"> | null };
 
-  if (!profile?.role || !["trainer", "admin"].includes(profile.role)) {
+  if (!profile?.role || isAccountBlocked(profile) || !["trainer", "admin"].includes(profile.role)) {
     return { success: false, error: "רק מאמנים יכולים למחוק יעדים" };
   }
 

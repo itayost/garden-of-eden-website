@@ -8,6 +8,7 @@ import {
   loadManagedBranchIds,
   replaceProfileBranches,
 } from "@/features/branches/lib/memberships";
+import { syncSignInBan } from "@/lib/auth/sign-in-ban";
 import { verifyAdmin } from "@/lib/actions/shared";
 import { branchFieldChange } from "@/lib/branches/branch-change";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -49,12 +50,16 @@ export async function updateUserAccountAction(userId: string, input: UserAccount
     // Only a trainer manages a branch, so the flags go with the role.
     const managedIds = roleChanged && next.role !== "trainer" ? await loadManagedBranchIds(db, userId) : [];
 
+    const nextState = { ...next, deleted_at: target.deleted_at };
+    if (!(await syncSignInBan(db, userId, target, nextState))) return { error: "שגיאה בעדכון החשבון" };
+
     const { error: updateError } = await db
       .from("profiles")
       .update({ ...next, updated_at: new Date().toISOString() })
       .eq("id", userId);
     if (updateError) {
       console.error("Account update error:", updateError);
+      await syncSignInBan(db, userId, nextState, target);
       return { error: "שגיאה בעדכון החשבון" };
     }
 
