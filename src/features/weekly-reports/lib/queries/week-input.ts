@@ -45,7 +45,7 @@ export interface WeekTrainee {
 
 /**
  * Who trained, as the job already read it for the classifier (loadRosterAttendance
- * and loadArboxEntrances over five weeks). Passed in so the Arbox report is read
+ * and loadArboxEntrancesInSpans over five weeks). Passed in so the Arbox report is read
  * once a run and the sheet agrees with the classification; cut to the week here.
  */
 export interface LoadedTraining {

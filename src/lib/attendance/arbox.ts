@@ -71,19 +71,20 @@ const SPANS_AT_ONCE = 3;
 /**
  * loadArboxEntrances() over a long range, read in spans of `spanDays` at once,
  * so no single read nears the report's silent page cap (ARBOX_MAX_PAGES), and
- * SPANS_AT_ONCE spans at a time. Any failed span fails the whole read.
+ * SPANS_AT_ONCE spans at a time. Arbox refuses a range over 31 days (400), so
+ * a longer one must come through here. Any failed span fails the whole read.
  */
 export async function loadArboxEntrancesInSpans(
   profiles: readonly { id: string; arboxUserId: number | null }[],
   from: string,
   to: string,
-  spanDays = 7,
+  { spanDays = 7, patient = false }: { spanDays?: number; patient?: boolean } = {},
 ): Promise<ArboxEntrances> {
   const starts: string[] = [];
   for (let start = from; start <= to; start = addDays(start, spanDays)) starts.push(start);
   const readSpan = (start: string) => {
     const end = addDays(start, spanDays - 1);
-    return loadArboxEntrances(profiles, start, end < to ? end : to);
+    return loadArboxEntrances(profiles, start, end < to ? end : to, { patient });
   };
   let reads: readonly ArboxEntrances[] = [];
   for (let i = 0; i < starts.length; i += SPANS_AT_ONCE) {

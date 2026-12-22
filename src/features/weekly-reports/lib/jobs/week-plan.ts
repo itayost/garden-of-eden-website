@@ -11,7 +11,7 @@
 import "server-only";
 
 import { loadAudienceCandidates } from "@/features/surveys/lib/queries";
-import { loadArboxEntrances } from "@/lib/attendance/arbox";
+import { loadArboxEntrancesInSpans } from "@/lib/attendance/arbox";
 import { loadFreezeSpans } from "@/lib/attendance/freezes";
 import { loadOnlineWorkoutDays } from "@/lib/attendance/online";
 import { loadRosterAttendance } from "@/lib/attendance/roster";
@@ -76,7 +76,7 @@ export async function planWeek(db: Db, weekStart: string, settings: readonly Rep
   const [arboxIds, onlineBranchIds] = await Promise.all([readArboxIds(db, ids), readOnlineBranchIds(db)]);
   const [roster, arbox, freezes, online] = await Promise.all([
     loadRosterAttendance(db, ids, from, to),
-    loadArboxEntrances(
+    loadArboxEntrancesInSpans(
       ids.map((id) => ({ id, arboxUserId: arboxIds.get(id) ?? null })),
       from,
       to,
