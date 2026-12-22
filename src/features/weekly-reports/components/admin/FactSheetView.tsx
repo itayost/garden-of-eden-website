@@ -1,6 +1,7 @@
 import { GENDER_LABELS } from "@/lib/profile/gender";
 import { shortDate } from "@/lib/utils/iso-date";
 import type { BodyFacts, FactSheet, Habits } from "../../lib/fact-sheet/types";
+import { fillName } from "../../lib/fill-name";
 import { goalLine } from "../../lib/report-view";
 import { BodyBlock } from "../report/BodyBlock";
 
@@ -85,7 +86,7 @@ function Attendance({ attendance }: { attendance: FactSheet["attendance"] }) {
   );
 }
 
-function WorkedOn({ items }: { items: FactSheet["workedOn"] }) {
+function WorkedOn({ items, firstName }: { items: FactSheet["workedOn"]; firstName: string }) {
   return (
     <Section title="מה עשינו">
       {items.length === 0 ? (
@@ -95,7 +96,7 @@ function WorkedOn({ items }: { items: FactSheet["workedOn"] }) {
           {items.map((entry, index) => (
             <li key={index} className="space-y-0.5">
               {sourceLine(entry.source, entry.date)}
-              <Lines lines={entry.items} />
+              <Lines lines={entry.items.map((item) => fillName(item, firstName))} />
             </li>
           ))}
         </ul>
@@ -104,7 +105,7 @@ function WorkedOn({ items }: { items: FactSheet["workedOn"] }) {
   );
 }
 
-function Progress({ items }: { items: FactSheet["progress"] }) {
+function Progress({ items, firstName }: { items: FactSheet["progress"]; firstName: string }) {
   return (
     <Section title="התקדמות">
       {items.length === 0 ? (
@@ -118,11 +119,28 @@ function Progress({ items }: { items: FactSheet["progress"] }) {
                 <span className="font-medium">{item.label}</span>
                 {item.categories.length > 0 ? `: ${item.categories.join(", ")}` : ""}
               </p>
-              {item.details && <p className="whitespace-pre-line text-muted-foreground">{item.details}</p>}
+              {item.details && <p className="whitespace-pre-line text-muted-foreground">{fillName(item.details, firstName)}</p>}
             </li>
           ))}
         </ul>
       )}
+    </Section>
+  );
+}
+
+function EarlierNotes({ items, firstName }: { items: NonNullable<FactSheet["earlierNotes"]>; firstName: string }) {
+  if (items.length === 0) return null;
+  return (
+    <Section title="מה מאמנים כתבו בשבועות הקודמים">
+      <ul className="space-y-2">
+        {items.map((item, index) => (
+          <li key={index} className="space-y-0.5 text-sm">
+            {sourceLine(item.source, item.date)}
+            <p className="whitespace-pre-line">{fillName(item.text, firstName)}</p>
+            {item.told && <p className="text-muted-foreground">כבר יכלה להופיע בדוח קודם שנשלח</p>}
+          </li>
+        ))}
+      </ul>
     </Section>
   );
 }
@@ -133,7 +151,7 @@ function Assessment({ assessment }: { assessment: FactSheet["assessment"] }) {
     `מבדק מ-${shortDate(assessment.date)}${assessment.first ? " (ראשון)" : ""}`,
     ...assessment.improvements.map((item) => `${item.label}: ${item.change}`),
     assessment.first ? null : `ללא שינוי: ${assessment.unchanged} · ירידה: ${assessment.regressions}`,
-    assessment.rating === null ? null : `דירוג: ${assessment.rating}`,
+    typeof assessment.rating !== "number" ? null : `דירוג: ${assessment.rating}`,
   ].filter((line): line is string => line !== null);
   return (
     <Section title="מבדק">
@@ -153,19 +171,25 @@ function Goals({ goals }: { goals: FactSheet["goals"] }) {
 interface FactSheetViewProps {
   sheet: FactSheet;
   body: BodyFacts | null;
+  /** Shown where the sheet holds `{שם}`: the model never gets the name. */
+  firstName: string;
 }
 
 /**
  * The Fact sheet as the model saw it, in labelled sections, and apart from
  * it the body block, which code shows to the reader and the model never sees.
  */
-export function FactSheetView({ sheet, body }: FactSheetViewProps) {
+export function FactSheetView({ sheet, body, firstName }: FactSheetViewProps) {
   return (
     <div className="space-y-4">
       <PlayerLine player={sheet.player} />
       <Attendance attendance={sheet.attendance} />
-      <WorkedOn items={sheet.workedOn} />
-      <Progress items={sheet.progress} />
+      {sheet.trainingsSoFar && (
+        <p className="text-sm">{`${sheet.trainingsSoFar.count} אימונים מאז ${sheet.trainingsSoFar.since}`}</p>
+      )}
+      <WorkedOn items={sheet.workedOn} firstName={firstName} />
+      <Progress items={sheet.progress} firstName={firstName} />
+      <EarlierNotes items={sheet.earlierNotes ?? []} firstName={firstName} />
       <Section title="הרגלים">
         <Lines lines={sheet.habits ? habitLines(sheet.habits) : []} />
       </Section>
@@ -174,6 +198,14 @@ export function FactSheetView({ sheet, body }: FactSheetViewProps) {
       {sheet.drills.length > 0 && (
         <Section title="תרגילים מוצעים">
           <Lines lines={sheet.drills.map((drill) => (drill.goal ? `${drill.name} (ליעד: ${drill.goal})` : drill.name))} />
+        </Section>
+      )}
+      {sheet.nextTraining && (
+        <Section title="האימון הבא">
+          <p className="text-sm">
+            {`${sheet.nextTraining.weekday} ${shortDate(sheet.nextTraining.date)}`}
+            {sheet.nextTraining.focus ? ` · ${sheet.nextTraining.focus}` : ""}
+          </p>
         </Section>
       )}
       <Section title="משחק קרוב">

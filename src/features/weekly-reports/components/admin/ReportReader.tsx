@@ -269,7 +269,7 @@ export function ReportReader({ report, location, nextId, position }: ReportReade
               דף העובדות המלא
             </summary>
             <div className="border-t px-4 py-3">
-              <FactSheetView sheet={report.stored.sheet} body={report.stored.body} />
+              <FactSheetView sheet={report.stored.sheet} body={report.stored.body} firstName={report.firstName} />
             </div>
           </details>
         )}
