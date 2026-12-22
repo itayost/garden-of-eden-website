@@ -44,6 +44,8 @@ Warnings logged in development if missing. Features degrade gracefully.
 | `WHATSAPP_APP_SECRET` | Meta app secret (Settings > Basic); every incoming WhatsApp webhook must be signed with it, unset, all are refused | WhatsApp inbox |
 | `WHATSAPP_STAFF_REPLY_TEMPLATE_NAME` | Meta-approved Utility template, body `{{1}}` first name, text in `src/features/service-bot/lib/staff-reply.ts`; staff send it from `/admin/whatsapp` once 24 hours passed since the customer wrote; unset, the button is off | WhatsApp inbox |
 | `LEADS_WEBHOOK_API_KEY` | API key for leads webhook | Lead capture |
+| `META_LEADS_PAGE_TOKEN` | Page access token of the academy's Facebook Page with `leads_retrieval`, `pages_manage_ads`, `pages_read_engagement` and `ads_management`; reads the leads of its Meta forms, unset, they come only through the sheet | Lead capture |
+| `META_LEADS_VERIFY_TOKEN` | Token Meta sends when it checks the callback URL of `/api/webhooks/meta-leads`; unset, the check is refused | Lead capture |
 | `ANTHROPIC_API_KEY` | Anthropic API key (server only); unset, the weekly report write job logs and writes nothing, and the WhatsApp bot stays silent | Weekly report writer, WhatsApp bot |
 | `WEEKLY_REPORT_MODEL` | `claude-opus-5-5` (default) or `claude-sonnet-5-5`; any other value falls back to the default | Weekly report writer |
 | `SERVICE_BOT_MODEL` | `claude-sonnet-5-5` (default) or `claude-haiku-5-5`; any other value falls back to the default | WhatsApp bot |

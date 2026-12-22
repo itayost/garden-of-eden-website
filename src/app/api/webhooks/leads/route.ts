@@ -4,12 +4,8 @@ import { timingSafeEqual } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { typedFrom } from "@/lib/supabase/helpers";
 import { leadWebhookSchema } from "@/lib/validations/leads";
-import { sendFlowTemplate } from "@/lib/whatsapp/client";
-import {
-  isPerTabCampaign,
-  webhookLeadVerdict,
-  type ExistingLead,
-} from "@/lib/leads/webhook-duplicates";
+import { addAdLead } from "@/lib/leads/add-ad-lead";
+import { isPerTabCampaign } from "@/lib/leads/webhook-duplicates";
 import { tabByName, tabBySlug } from "@/lib/leads/webhook-tab";
 
 /**
@@ -19,7 +15,8 @@ import { tabByName, tabBySlug } from "@/lib/leads/webhook-tab";
  * Authenticates via x-api-key header, validates payload with Zod,
  * picks the tab (tab_slug, else tab_name, found or made, else the default),
  * refuses a duplicate (a phone in any tab, or in the same tab for a tab with
- * its own campaign: webhookLeadVerdict), and inserts into the leads table.
+ * its own campaign: webhookLeadVerdict), and inserts into the leads table
+ * (addAdLead, shared with Meta's forms).
  */
 export async function POST(request: NextRequest) {
   try {
@@ -100,97 +97,40 @@ export async function POST(request: NextRequest) {
     }
 
     // An ad lead whose phone is already in any tab is not added again; a tab
-    // with its own campaign refuses only a second copy in that tab. Staff may
-    // keep one phone in several tabs, so read every match, newest first.
-    const { data: existingRows, error: existingError } = await typedFrom(supabase, "leads")
-      .select("id, tab_id")
-      .eq("phone", phone)
-      .order("created_at", { ascending: false });
-
-    if (existingError) {
-      console.error("[Leads Webhook] Duplicate check error:", existingError);
-      return NextResponse.json(
-        { error: "Failed to create lead" },
-        { status: 500 }
-      );
-    }
-
-    const verdict = webhookLeadVerdict({
+    // with its own campaign refuses only a second copy in that tab. `source`
+    // records the acquisition channel and is independent of `tab_id` (the
+    // organizational bucket). Webhook traffic defaults to "paid" because
+    // that's the dominant channel; callers can send `source: "organic"`.
+    const result = await addAdLead(supabase, {
       perTab: isPerTabCampaign({ slug: requestedSlug, byName }),
-      targetTabId: tab_id,
-      existing: (existingRows ?? []) as ExistingLead[],
-    });
-
-    if (verdict.duplicateOf) {
-      return NextResponse.json(
-        { error: "Lead already exists", leadId: verdict.duplicateOf },
-        { status: 409 }
-      );
-    }
-
-    // Insert new lead. `source` records the acquisition channel and is
-    // independent of `tab_id` (the organizational bucket). Webhook traffic
-    // defaults to "paid" because that's the dominant channel; callers can
-    // override by sending `source: "organic"`.
-    const { data: newLead, error: insertError } = await typedFrom(supabase, "leads")
-      .insert({
-        phone,
-        name,
+      tabId: tab_id,
+      phone,
+      name,
+      fields: {
         is_from_haifa,
         note: note || null,
         source: source ?? "paid",
-        tab_id,
         club: club || null,
         birth_year: birth_year ?? null,
         additional_info: additional_info || null,
         // Sent only when the sheet has the column, so a lead without it never
         // depends on the column existing.
         ...(preferred_location ? { preferred_location } : {}),
-      })
-      .select("id")
-      .single();
+      },
+    });
 
-    // The same phone sent twice at once: the per-tab unique index refuses the second.
-    if (insertError?.code === "23505") {
+    if (result.status === "failed") {
+      return NextResponse.json({ error: "Failed to create lead" }, { status: 500 });
+    }
+    if (result.status === "duplicate") {
       return NextResponse.json(
-        { error: "Lead already exists" },
+        { error: "Lead already exists", ...(result.leadId ? { leadId: result.leadId } : {}) },
         { status: 409 }
       );
     }
 
-    if (insertError) {
-      console.error("[Leads Webhook] Insert error:", insertError);
-      return NextResponse.json(
-        { error: "Failed to create lead" },
-        { status: 500 }
-      );
-    }
-
-    // Send WhatsApp Flow and log the result. A phone another tab already
-    // holds got the flow when it first came in, so it is not sent twice.
-    if (verdict.sendFlow) {
-      try {
-        const flowResult = await sendFlowTemplate(phone, name);
-        if (flowResult.success) {
-          const { error: logError } = await typedFrom(supabase, "lead_sent_messages").insert({
-            lead_id: newLead.id,
-            message_id: flowResult.messageId ?? null,
-            message_type: "flow",
-            campaign: "webhook_creation",
-          });
-          if (logError) {
-            console.error("[Leads Webhook] Failed to log sent message:", logError);
-          }
-        } else {
-          console.error("[Leads Webhook] Flow send failed:", flowResult.error);
-        }
-      } catch (flowErr) {
-        console.error("[Leads Webhook] Flow send error:", flowErr);
-      }
-    }
-
     return NextResponse.json(
-      { success: true, leadId: newLead.id },
+      { success: true, leadId: result.leadId },
       { status: 201 }
     );
   } catch (error) {

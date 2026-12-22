@@ -68,6 +68,10 @@ const optionalServerVars = [
   // the token that also reports /join card purchases from the server.
   "NEXT_PUBLIC_META_PIXEL_ID",
   "META_CAPI_ACCESS_TOKEN",
+  // Leads straight from Meta's forms: the Page token that reads them (off
+  // while unset), and the token Meta sends when it checks the webhook's URL.
+  "META_LEADS_PAGE_TOKEN",
+  "META_LEADS_VERIFY_TOKEN",
 ] as const;
 
 /**
