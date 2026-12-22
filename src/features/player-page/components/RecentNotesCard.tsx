@@ -1,10 +1,13 @@
+import { TriangleAlert } from "lucide-react";
 import { getTraineeNotes } from "@/lib/actions/admin-user-notes";
 import { shortDate } from "@/lib/utils/iso-date";
-import { NOTE_CATEGORY_LABELS } from "@/lib/utils/trainee-notes";
-import { PlayerCard } from "./PlayerCard";
+import { NOTE_CATEGORY_LABELS, type NoteCategoryType } from "@/lib/utils/trainee-notes";
+import { PlayerCard, StateChip } from "./PlayerCard";
 import { OpenTabLink } from "./PlayerTabs";
 
 const REPORTS = 2;
+/** What a coach must know before the next training. */
+const MARKED: ReadonlySet<NoteCategoryType> = new Set(["injuries", "limitations"]);
 
 /** The overview's notes: what the coaches wrote in the latest shift reports. */
 export async function RecentNotesCard({ traineeId }: { traineeId: string }) {
@@ -24,6 +27,17 @@ export async function RecentNotesCard({ traineeId }: { traineeId: string }) {
               </p>
               {report.notes.map((note) => {
                 const text = [note.achievementCategories?.join(", "), note.details].filter(Boolean).join(" · ");
+                if (MARKED.has(note.type)) {
+                  return (
+                    <div key={note.type} className="space-y-1">
+                      <StateChip tone="attention">
+                        <TriangleAlert className="me-1 size-3.5" aria-hidden="true" />
+                        {NOTE_CATEGORY_LABELS[note.type]}
+                      </StateChip>
+                      {text && <p className="max-w-[65ch] whitespace-pre-line break-words text-[14.5px]">{text}</p>}
+                    </div>
+                  );
+                }
                 return (
                   <p key={note.type} className="max-w-[65ch] whitespace-pre-line break-words text-[14.5px]">
                     <span className="font-semibold">{NOTE_CATEGORY_LABELS[note.type]}</span>

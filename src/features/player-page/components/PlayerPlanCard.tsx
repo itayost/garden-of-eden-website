@@ -1,12 +1,14 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { Snowflake } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PlanActionsDialog } from "@/features/plans/components/admin/PlanActionsDialog";
 import { AgreementBadge } from "@/features/plans/components/staff/AgreementBadge";
 import type { AdminPlanRow } from "@/features/plans/lib/actions/admin-plans";
 import { cn } from "@/lib/utils";
-import { shortDate } from "@/lib/utils/iso-date";
+import { shortDate, shortDateIn } from "@/lib/utils/iso-date";
+import { israelToday } from "@/lib/utils/tasks";
 import type { PlanStatus } from "@/types/plans";
 import { MAX_CELLS, sessionCells, sessionLegend, type SessionCell } from "../lib/card-sessions";
 import { PlayerCard, StateChip, type ChipTone } from "./PlayerCard";
@@ -24,25 +26,32 @@ interface PlayerPlanCardProps {
   row: AdminPlanRow | null;
   /** Admin, or Branch manager of the plan's branch: the plan actions. */
   canManage: boolean;
-  /** On the overview: the way to the tab that lists every plan. */
-  linkToPlans?: boolean;
+  /** On the overview: how many plans the plans tab lists, for the link to it. */
+  linkedPlans?: number;
 }
 
 /** The trainee's plan for staff: what is left of it, until when, and its papers. */
-export function PlayerPlanCard({ row, canManage, linkToPlans = false }: PlayerPlanCardProps) {
+export function PlayerPlanCard({ row, canManage, linkedPlans = 0 }: PlayerPlanCardProps) {
   const [actionsOpen, setActionsOpen] = useState(false);
   if (!row) {
     return (
       <PlayerCard title="מסלול">
         <p className="text-sm text-muted-foreground">אין מסלול פעיל</p>
+        {linkedPlans > 0 && (
+          <div>
+            <OpenTabLink tab="plans">כל המסלולים ({linkedPlans})</OpenTabLink>
+          </div>
+        )}
       </PlayerCard>
     );
   }
 
   const { shown, sessionsLeft } = row;
   const status = STATUS[row.status];
-  const planCount = row.history?.length ?? 0;
   // The headline counts the whole queue, as every staff screen does.
+  const today = israelToday();
+  // An online Plan runs outside the queue, so a Freeze there does not hold it.
+  const frozen = row.plan.kind === "addon" ? null : row.queue.frozen;
   const inNextPlans = sessionsLeft === null ? 0 : sessionsLeft - (shown.sessionsLeft ?? 0);
 
   return (
@@ -58,15 +67,29 @@ export function PlayerPlanCard({ row, canManage, linkToPlans = false }: PlayerPl
       }
     >
       <div>
-        <StateChip tone={status.tone}>{status.label}</StateChip>
+        {frozen ? (
+          <StateChip tone="attention">
+            <Snowflake className="me-1 size-3.5" aria-hidden="true" />
+            {frozen.endsOn === null
+              ? `מוקפא מ-${shortDate(frozen.startsOn)}`
+              : `מוקפא, ${shortDate(frozen.startsOn)} עד ${shortDateIn(frozen.endsOn, today)}`}
+          </StateChip>
+        ) : (
+          <StateChip tone={status.tone}>{status.label}</StateChip>
+        )}
       </div>
-      <Sessions used={shown.used} booked={shown.booked} sessionsLeft={shown.sessionsLeft} />
+      {frozen && (
+        <p className="text-sm text-muted-foreground">
+          התוקף נדחה ביום על כל יום הקפאה, ואי אפשר להזמין אימונים עד שההקפאה מסתיימת.
+        </p>
+      )}
+      <Sessions used={shown.used} booked={shown.booked} sessionsLeft={shown.sessionsLeft} headline={sessionsLeft} />
       {inNextPlans > 0 && (
         <p className="text-sm text-muted-foreground">כולל {inNextPlans} במסלולים הבאים בתור</p>
       )}
       <dl className="grid grid-cols-2 gap-3.5 pt-1 xl:grid-cols-4">
         <Fact label="תוקף">
-          {shortDate(shown.startsOn)} עד {shortDate(shown.endsOn)}
+          {shortDateIn(shown.startsOn, today)} עד {shortDateIn(shown.endsOn, today)}
         </Fact>
         {row.agreementId && (
           <Fact label="הסכם">
@@ -87,14 +110,14 @@ export function PlayerPlanCard({ row, canManage, linkToPlans = false }: PlayerPl
           </Fact>
         )}
       </dl>
-      {(canManage || (linkToPlans && planCount > 1)) && (
+      {(canManage || linkedPlans > 1) && (
         <div className="flex items-center gap-4 border-t border-forest/10 pt-3.5">
           {canManage && (
             <Button variant="outline" size="tap" className="lg:h-10" onClick={() => setActionsOpen(true)}>
               פעולות
             </Button>
           )}
-          {linkToPlans && planCount > 1 && <OpenTabLink tab="plans">כל המסלולים ({planCount})</OpenTabLink>}
+          {linkedPlans > 1 && <OpenTabLink tab="plans">כל המסלולים ({linkedPlans})</OpenTabLink>}
         </div>
       )}
       {actionsOpen && <PlanActionsDialog row={row} onClose={() => setActionsOpen(false)} />}
@@ -119,10 +142,19 @@ const CELL: Record<SessionCell, string> = {
 };
 
 /** A Card's sessions drawn one by one; a large Card as a bar in proportion. */
-function Sessions(counts: { used: number; booked: number; sessionsLeft: number | null }) {
+function Sessions({
+  headline,
+  ...counts
+}: {
+  used: number;
+  booked: number;
+  sessionsLeft: number | null;
+  /** The number the card leads with. */
+  headline: number | null;
+}) {
   const cells = sessionCells(counts);
   if (!cells || cells.length === 0) return null;
-  const legend = sessionLegend(counts);
+  const legend = sessionLegend(counts, headline);
   const segments: { kind: SessionCell; size: number }[] =
     cells.length <= MAX_CELLS
       ? cells.map((kind) => ({ kind, size: 1 }))

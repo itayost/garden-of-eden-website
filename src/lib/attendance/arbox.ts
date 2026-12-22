@@ -67,9 +67,36 @@ export async function loadArboxEntrances(
 const SPANS_AT_ONCE = 3;
 
 /**
- * loadArboxEntrances() over a long range, read in spans of `spanDays` at once,
- * so no single read nears the report's silent page cap (ARBOX_MAX_PAGES), and
- * SPANS_AT_ONCE spans at a time. Any failed span fails the whole read.
+ * Runs `readSpan` over [from, to] in spans of `spanDays`, SPANS_AT_ONCE at a
+ * time, so no single read nears the report's silent page cap (ARBOX_MAX_PAGES).
+ * Stops with null at the first span that answers null.
+ */
+async function readInSpans<T>(
+  from: string,
+  to: string,
+  spanDays: number,
+  readSpan: (from: string, to: string) => Promise<T | null>,
+): Promise<T[] | null> {
+  const starts: string[] = [];
+  for (let start = from; start <= to; start = addDays(start, spanDays)) starts.push(start);
+  let reads: readonly T[] = [];
+  for (let i = 0; i < starts.length; i += SPANS_AT_ONCE) {
+    const batch = await Promise.all(
+      starts.slice(i, i + SPANS_AT_ONCE).map((start) => {
+        const end = addDays(start, spanDays - 1);
+        return readSpan(start, end < to ? end : to);
+      }),
+    );
+    const done = batch.filter((read): read is Awaited<T> & T => read !== null);
+    if (done.length < batch.length) return null;
+    reads = reads.concat(done);
+  }
+  return [...reads];
+}
+
+/**
+ * loadArboxEntrances() over a long range, read in spans. Any failed span fails
+ * the whole read.
  */
 export async function loadArboxEntrancesInSpans(
   profiles: readonly { id: string; arboxUserId: number | null }[],
@@ -77,22 +104,32 @@ export async function loadArboxEntrancesInSpans(
   to: string,
   spanDays = 7,
 ): Promise<ArboxEntrances> {
-  const starts: string[] = [];
-  for (let start = from; start <= to; start = addDays(start, spanDays)) starts.push(start);
-  const readSpan = (start: string) => {
-    const end = addDays(start, spanDays - 1);
-    return loadArboxEntrances(profiles, start, end < to ? end : to);
-  };
-  let reads: readonly ArboxEntrances[] = [];
-  for (let i = 0; i < starts.length; i += SPANS_AT_ONCE) {
-    const batch = await Promise.all(starts.slice(i, i + SPANS_AT_ONCE).map(readSpan));
-    if (batch.some((read) => read.failed)) return { byProfile: new Map(), failed: true };
-    reads = reads.concat(batch);
-  }
+  const reads = await readInSpans(from, to, spanDays, async (start, end) => {
+    const read = await loadArboxEntrances(profiles, start, end);
+    return read.failed ? null : read;
+  });
+  if (reads === null) return { byProfile: new Map(), failed: true };
   // Spans are in date order, so each profile's entrances stay in date order.
   const matched = reads.flatMap((read) => [...read.byProfile].flatMap(([id, list]) => list.map((e) => ({ id, e }))));
   return {
     byProfile: new Map([...groupBy(matched, (m) => m.id)].map(([id, items]) => [id, items.map((item) => item.e)])),
     failed: false,
   };
+}
+
+/** Every Arbox member's entrances over a range, by Arbox user id; null when Arbox could not be read. */
+export async function loadEntrancesByArboxUser(
+  from: string,
+  to: string,
+  spanDays = 7,
+): Promise<Record<string, ArboxEntrance[]> | null> {
+  const reads = await readInSpans(from, to, spanDays, readEntrances);
+  if (reads === null) return null;
+  const valid = reads.flat().filter((entry) => entry.user_id !== null && ISO_DAY.test(entry.date));
+  return Object.fromEntries(
+    [...groupBy(valid, (entry) => String(entry.user_id))].map(([userId, entries]) => [
+      userId,
+      entries.map((entry) => ({ date: entry.date.slice(0, 10), className: entry.class_name })),
+    ]),
+  );
 }

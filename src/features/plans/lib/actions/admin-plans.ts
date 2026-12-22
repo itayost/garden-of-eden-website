@@ -2,7 +2,7 @@
 
 import { getBranchScopeAction, verifyAdminOrTrainer } from "@/lib/actions/shared";
 import { assertTraineeInScope } from "@/lib/actions/shared/assert-trainee";
-import { visibleProfileIds } from "@/features/branches/lib/memberships";
+import { loadAllBranches, visibleProfileIds } from "@/features/branches/lib/memberships";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { typedFrom } from "@/lib/supabase/helpers";
 import { readInChunks } from "@/lib/supabase/in-chunks";
@@ -15,10 +15,13 @@ import type { EnrollmentAgreement, Order, PlanStatus } from "@/types/plans";
 import { resolvePlanQueue } from "@/lib/plans/plan-queue";
 import { daysBetween } from "@/lib/utils/iso-date";
 import { applyShrinkAfter } from "../apply-shrink";
+import { onlinePlanOf } from "@/lib/plans/online-plan";
 import { planHistory, type PlanHistoryRow } from "@/lib/plans/plan-history";
 import {
   loadPlanQueues,
   loadStoredPlans,
+  onlinePlanView,
+  planQueuesOf,
   type PlanQueueView,
   type StoredPlan,
 } from "../queries";
@@ -79,19 +82,53 @@ export async function getPlanForProfileAction(profileId: string): Promise<AdminP
   return { ...row, history: planHistory(plans.get(profileId) ?? [], row.queue) };
 }
 
+export interface PlayerPlans {
+  /** The plan to name; null when there is none. */
+  row: AdminPlanRow | null;
+  /** Every Plan the Trainee holds, also when there is none to name. */
+  history: PlanHistoryRow<StoredPlan>[];
+}
+
+/**
+ * One trainee's plans for the trainee page. Unlike the calendar's sheet it
+ * names the online Plan too, when no training Plan is running or waiting:
+ * that Plan is an Add-on, which the queue leaves out.
+ */
+export async function getPlayerPlansAction(profileId: string): Promise<PlayerPlans> {
+  const none: PlayerPlans = { row: null, history: [] };
+  const { error } = await verifyAdminOrTrainer();
+  if (error || !isValidUUID(profileId)) return none;
+  if (await assertTraineeInScope(profileId)) return none;
+
+  const db = createAdminClient();
+  const today = israelToday();
+  const plans = await loadStoredPlans(db, [profileId]);
+  const own = plans.get(profileId) ?? [];
+  if (own.length === 0) return none;
+  const [queues, branches] = await Promise.all([planQueuesOf(db, plans, today), loadAllBranches(db)]);
+  const training = queues.get(profileId) ?? null;
+  const queue = training?.queue ?? resolvePlanQueue(own, [], today);
+  const online = onlinePlanOf(own, new Set(branches.filter((b) => b.is_online).map((b) => b.id)), today);
+  const nameOnline = online !== null && (training === null || (online.live && training.queue.ahead.length === 0));
+  const view = nameOnline ? onlinePlanView(queue, online) : training;
+
+  const rows = view ? await toAdminRows(db, new Map([[profileId, view]])) : [];
+  return { row: rows[0] ?? null, history: planHistory(own, queue) };
+}
+
 async function loadAdminRows(
   db: ReturnType<typeof createAdminClient>,
   profileIds: readonly string[],
 ): Promise<AdminPlanRow[]> {
   if (profileIds.length === 0) return [];
-  const [plans, { data: profiles }] = await Promise.all([
-    loadPlanQueues(db, profileIds, israelToday()),
-    readInChunks(profileIds, "id", () =>
-      db.from("profiles").select("id, full_name, guardian_name, guardian_phone"),
-    ),
-  ]);
-  const profileById = new Map(profiles.map((p) => [p.id, p]));
+  return toAdminRows(db, await loadPlanQueues(db, profileIds, israelToday()));
+}
 
+/** The queues with who the trainee is and the papers behind each shown Plan. */
+async function toAdminRows(
+  db: ReturnType<typeof createAdminClient>,
+  plans: ReadonlyMap<string, PlanQueueView>,
+): Promise<AdminPlanRow[]> {
   const orderIds = [...plans.values()]
     .map((p) => p.plan.order_id)
     .filter((id): id is string => id !== null);
@@ -99,11 +136,17 @@ async function loadAdminRows(
     agreements: Pick<EnrollmentAgreement, "id" | "signed_at">[] | null;
     receiver: { full_name: string | null } | null;
   };
-  const { data: orders } = await readInChunks<OrderBits>(orderIds, "id", () =>
-    typedFrom(db, "orders").select(
-      "id, morning_document_url, received_by, agreements:enrollment_agreements(id, signed_at), receiver:profiles!orders_received_by_fkey(full_name)",
+  const [{ data: profiles }, { data: orders }] = await Promise.all([
+    readInChunks([...plans.keys()], "id", () =>
+      db.from("profiles").select("id, full_name, guardian_name, guardian_phone"),
     ),
-  );
+    readInChunks<OrderBits>(orderIds, "id", () =>
+      typedFrom(db, "orders").select(
+        "id, morning_document_url, received_by, agreements:enrollment_agreements(id, signed_at), receiver:profiles!orders_received_by_fkey(full_name)",
+      ),
+    ),
+  ]);
+  const profileById = new Map(profiles.map((p) => [p.id, p]));
   const byOrder = new Map(orders.map((o) => [o.id, o]));
 
   return [...plans.entries()]

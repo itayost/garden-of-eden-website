@@ -87,6 +87,8 @@ export function PlanActionsDialog({ row, onClose }: { row: AdminPlanRow; onClose
 
   // A new end date and an Adjustment only on a Plan still running.
   const live = row.plan.status === "active" && !row.plan.ended_on;
+  // An Add-on runs outside the queue: nothing waits behind it, and a Freeze moves only a queued Plan.
+  const inQueue = row.plan.kind !== "addon";
 
   if (freezing) return <FreezeDialog planId={row.plan.id} planName={row.product.name_he} onClose={onClose} />;
   if (voiding) return <VoidPlanDialog planId={row.plan.id} onClose={onClose} />;
@@ -101,7 +103,7 @@ export function PlanActionsDialog({ row, onClose }: { row: AdminPlanRow; onClose
           <DialogTitle>
             {row.traineeName}: {row.product.name_he}
           </DialogTitle>
-          <DialogDescription>שינוי תוקף, תיקון יתרה, הקפאה או ביטול המסלול</DialogDescription>
+          <DialogDescription>{inQueue ? "שינוי תוקף, תיקון יתרה, הקפאה או ביטול המסלול" : "שינוי תוקף או ביטול המסלול"}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-6 py-2">
@@ -153,7 +155,7 @@ export function PlanActionsDialog({ row, onClose }: { row: AdminPlanRow; onClose
             </div>
           )}
 
-          {live && !openFreeze && (
+          {live && inQueue && !openFreeze && (
             <Button variant="outline" className="w-full" disabled={pending} onClick={() => setFreezing(true)}>
               הקפאה רפואית
             </Button>
@@ -172,7 +174,7 @@ export function PlanActionsDialog({ row, onClose }: { row: AdminPlanRow; onClose
           )}
 
           {/* The dialog asks the server whether it can end today, and says why not. */}
-          {row.plan.status === "active" && !row.plan.ended_on && (
+          {live && inQueue && (
             <Button variant="outline" className="w-full" disabled={pending} onClick={() => setEndingEarly(true)}>
               סיום מוקדם (המסלול הבא יתחיל היום)
             </Button>

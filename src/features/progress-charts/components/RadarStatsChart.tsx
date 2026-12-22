@@ -20,7 +20,7 @@ interface RadarStatsChartProps {
     physical: number | null;
   };
   height?: number;
-  /** Writes each rating beside its name, and gives the longer labels room. */
+  /** Writes each rating beside its name, gives the longer labels room and drops the scale's own numbers. */
   showValues?: boolean;
 }
 
@@ -33,6 +33,8 @@ export function RadarStatsChart({ stats, height = 300, showValues = false }: Rad
     fullMark: 99,
   }));
 
+  const shape = showValues ? "var(--color-done-ink)" : "var(--color-grass)";
+
   return (
     <div dir="ltr" style={{ width: "100%", height }}>
       <ResponsiveContainer width="100%" height="100%">
@@ -44,14 +46,16 @@ export function RadarStatsChart({ stats, height = 300, showValues = false }: Rad
           />
           <PolarRadiusAxis
             angle={90}
-            domain={[0, 99]}
-            tick={{ fontSize: 10 }}
+            // To 100 the rings are evenly spaced; to 99 the last one is wider.
+            domain={[0, showValues ? 100 : 99]}
+            tick={showValues ? false : { fontSize: 10 }}
+            axisLine={!showValues}
           />
           <Radar
             name="Stats"
             dataKey="value"
-            stroke="var(--color-grass)"
-            fill="var(--color-grass)"
+            stroke={shape}
+            fill={shape}
             fillOpacity={0.3}
           />
         </RadarChart>

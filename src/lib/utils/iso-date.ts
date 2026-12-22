@@ -32,6 +32,12 @@ export function shortDate(date: string): string {
   return `${Number(day)}.${Number(month)}`;
 }
 
+/** shortDate() with the year added when it is not `today`'s: "20.1.2027". */
+export function shortDateIn(date: string, today: string): string {
+  const year = date.slice(0, 4);
+  return year === today.slice(0, 4) ? shortDate(date) : `${shortDate(date)}.${year}`;
+}
+
 /**
  * "2026-12-07" becomes "07/12/2026", how a date field reads in Israel; null for
  * an empty, partial or impossible value. The browser's own date control draws

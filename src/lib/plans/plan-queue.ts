@@ -148,6 +148,14 @@ export function addonRunsOn(plan: QueuePlan, day: string): boolean {
   return span.startsOn <= day && day <= last;
 }
 
+/** An Add-on in the queue's shape, for a screen that names it: its own days, no sessions charged. */
+export function addonEntry<P extends QueuePlan>(plan: P): PlanInQueue<P> {
+  const { startsOn, endsOn: ownEnd } = addonSpan(plan);
+  const cut = cutOf(plan);
+  const endsOn = cut !== null && cut < ownEnd ? cut : ownEnd;
+  return { plan, startsOn, endsOn, expiresOn: endsOn, charged: [], used: 0, booked: 0, sessionsLeft: null };
+}
+
 /** A voided Plan was never sold: nothing in the queue sees it. */
 const sold = <P extends QueuePlan>(plans: readonly P[]): P[] => plans.filter((p) => p.status !== "voided");
 

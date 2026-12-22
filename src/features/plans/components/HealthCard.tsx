@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PlayerCard } from "@/features/player-page/components/PlayerCard";
+import { sameContact } from "@/features/player-page/lib/contacts";
 import { formatPhoneToLocal } from "@/lib/validations/common";
 import { updateTraineeHealthAction, type TraineeHealth } from "../lib/actions/trainee-health";
 
@@ -52,6 +53,11 @@ export function HealthCard({ traineeId, health }: { traineeId: string; health: T
       setEditing(false);
       router.refresh();
     });
+
+  const shared = sameContact(
+    { name: health.guardianName, phone: health.guardianPhone },
+    { name: health.emergencyContactName, phone: health.emergencyContactPhone },
+  );
 
   return (
     <PlayerCard
@@ -99,8 +105,14 @@ export function HealthCard({ traineeId, health }: { traineeId: string; health: T
           </>
         ) : (
           <div className="divide-y divide-forest/10">
-            <ContactRow role="הורה" name={health.guardianName} phone={health.guardianPhone} />
-            <ContactRow role="איש קשר לחירום" name={health.emergencyContactName} phone={health.emergencyContactPhone} />
+            {shared ? (
+              <ContactRow role="הורה ואיש קשר לחירום" name={shared.name} phone={shared.phone} />
+            ) : (
+              <>
+                <ContactRow role="הורה" name={health.guardianName} phone={health.guardianPhone} />
+                <ContactRow role="איש קשר לחירום" name={health.emergencyContactName} phone={health.emergencyContactPhone} />
+              </>
+            )}
             {/* Written ones lead the page in their own banner. */}
             {!health.medicalNotes && <p className="py-3 text-muted-foreground">אין מגבלות רפואיות רשומות</p>}
           </div>

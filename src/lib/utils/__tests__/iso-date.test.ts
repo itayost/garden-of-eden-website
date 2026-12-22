@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { addDays, daysBetween, fieldDate, shortDate } from "../iso-date";
+import { addDays, daysBetween, fieldDate, shortDate, shortDateIn } from "../iso-date";
 
 describe("addDays", () => {
   test("moves one day forward", () => {
@@ -60,6 +60,13 @@ describe("daysBetween", () => {
 
   test("counts across a DST transition", () => {
     expect(daysBetween("2026-03-26", "2026-03-28")).toBe(2);
+  });
+});
+
+describe("shortDateIn", () => {
+  test("adds the year only when it is not this year's", () => {
+    expect(shortDateIn("2026-12-25", "2026-12-22")).toBe("25.12");
+    expect(shortDateIn("2027-01-20", "2026-12-22")).toBe("20.1.2027");
   });
 });
 

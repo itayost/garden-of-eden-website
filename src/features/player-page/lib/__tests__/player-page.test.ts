@@ -38,6 +38,11 @@ describe("sessionLegend", () => {
       "אחד נותר",
     ]);
   });
+  it("leaves out what is left when the headline says it, not when the headline counts more plans", () => {
+    const counts = { used: 7, booked: 1, sessionsLeft: 2 };
+    expect(sessionLegend(counts, 2).map((p) => p.kind)).toEqual(["used", "booked"]);
+    expect(sessionLegend(counts, 12).map((p) => p.kind)).toEqual(["used", "booked", "left"]);
+  });
 });
 
 describe("identityParts", () => {

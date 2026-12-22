@@ -34,12 +34,11 @@ export function PlayerHeader({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <h1 className="min-w-0 break-words text-2xl font-extrabold leading-tight lg:text-[30px]">{name}</h1>
+              {/* An active account is the rule and says nothing. */}
               {player.deleted_at !== null ? (
                 <StateChip tone="danger">נמחק</StateChip>
-              ) : player.is_active ? (
-                <StateChip tone="done">פעיל</StateChip>
               ) : (
-                <StateChip tone="danger">לא פעיל</StateChip>
+                !player.is_active && <StateChip tone="danger">לא פעיל</StateChip>
               )}
             </div>
             <p className="mt-0.5 text-sm text-muted-foreground lg:text-[15px]">

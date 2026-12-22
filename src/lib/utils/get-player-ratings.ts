@@ -4,6 +4,8 @@ import { calculateNeutralRatings } from "@/lib/assessment-to-rating";
 
 export interface PlayerRatingsResult {
   readonly ratings: CalculatedRatings;
+  /** The day of the assessment they come from; null before the first one. */
+  readonly assessedOn: string | null;
 }
 
 export interface RatingHistoryRow {
@@ -32,7 +34,7 @@ export async function getPlayerRatings(
 ): Promise<PlayerRatingsResult> {
   const { data, error } = await supabase
     .from("player_rating_snapshots")
-    .select("pace, shooting, passing, dribbling, defending, physical, overall_rating")
+    .select("assessment_date, pace, shooting, passing, dribbling, defending, physical, overall_rating")
     .eq("user_id", userId)
     .is("deleted_at", null)
     .order("assessment_date", { ascending: false })
@@ -40,9 +42,10 @@ export async function getPlayerRatings(
     .maybeSingle();
 
   if (error || !data) {
-    return { ratings: calculateNeutralRatings() };
+    return { ratings: calculateNeutralRatings(), assessedOn: null };
   }
-  return { ratings: data as CalculatedRatings };
+  const { assessment_date, ...ratings } = data;
+  return { ratings: ratings as CalculatedRatings, assessedOn: assessment_date };
 }
 
 /**
