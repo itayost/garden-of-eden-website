@@ -1,6 +1,8 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { waitUntil } from "@vercel/functions";
+import { reportPurchase } from "@/features/meta-ads/lib/order-signal";
 import { typedFrom } from "@/lib/supabase/helpers";
 import { fulfillOrder } from "./fulfillment";
 import { issueOrderInvoice } from "./invoice";
@@ -46,6 +48,9 @@ export async function completeCardPayment(
     return { status: "claim_failed", error: claim.error };
   }
   if (!claim.claimed) return { status: "already_paid" };
+
+  // The sale is made whatever happens to the plan; the report never throws and holds nothing up.
+  waitUntil(reportPurchase(db, orderId));
 
   const fulfilled = await fulfillOrder(db, orderId);
   // fulfillment_error is already set; the admin retries from /admin/orders.

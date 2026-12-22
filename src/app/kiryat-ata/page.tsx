@@ -10,6 +10,7 @@ import {
   Contact,
   Footer,
 } from "@/components/landing";
+import { MetaPixel } from "@/features/meta-ads/components/MetaPixel";
 import { MotionProvider } from "@/components/MotionProvider";
 import { loadLandingCatalog } from "@/features/enrollment/lib/catalog";
 import { KIRYAT_ATA_LANDING } from "../../../content/landing-kiryat-ata";
@@ -86,6 +87,7 @@ export default async function KiryatAtaPage() {
           }}
         />
         <Footer />
+        <MetaPixel />
       </main>
     </MotionProvider>
   );

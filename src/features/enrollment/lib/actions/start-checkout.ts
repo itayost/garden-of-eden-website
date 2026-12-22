@@ -15,6 +15,7 @@ import { israelToday } from "@/lib/utils/tasks";
 import { enrollmentSchema, type EnrollmentInput } from "@/lib/validations/enrollment";
 import { loadProductById } from "../catalog";
 import { termsVersionOf } from "../branch-terms";
+import { recordOrderSignal } from "@/features/meta-ads/lib/order-signal";
 import { resolveRenewalSubject } from "@/features/plans/lib/renewal-subject";
 
 /**
@@ -241,6 +242,9 @@ export async function startCheckoutAction(input: EnrollmentInput): Promise<Start
     await typedFrom(db, "orders").update({ status: "failed" }).eq("id", order.id);
     return { error: "שגיאה בשמירת ההסכם" };
   }
+
+  // A renewal is an existing customer, not something an ad brought.
+  if (!data.renewalToken) await recordOrderSignal(db, order.id, ip);
 
   return { payUrl: `/join/pay/${order.id}` };
 }

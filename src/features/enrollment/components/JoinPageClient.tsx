@@ -6,6 +6,7 @@ import type { EnrollmentInput } from "@/lib/validations/enrollment";
 import type { RenewalLocks } from "@/lib/plans/bound-renewal";
 import type { LandingBranchKey } from "@/lib/branches/landing-branches";
 import { branchTermsWithCatalog } from "../../../../content/terms";
+import { trackPixel } from "@/features/meta-ads/lib/fbq";
 import { startCheckoutAction } from "../lib/actions/start-checkout";
 import { AlreadyRenewedNotice } from "./AlreadyRenewedNotice";
 import { EnrollmentForm } from "./EnrollmentForm";
@@ -55,6 +56,9 @@ export function JoinPageClient({
   const handleSubmit = async (input: EnrollmentInput): Promise<{ error?: string }> => {
     const result = await startCheckoutAction(input);
     if ("payUrl" in result) {
+      if (!renewalToken && selected) {
+        trackPixel("InitiateCheckout", { currency: "ILS", value: selected.price_ils, content_ids: [selected.id], content_type: "product" });
+      }
       window.location.assign(result.payUrl);
       return {};
     }
