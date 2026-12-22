@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { signRenewalToken, signTraineeToken, verifyRenewalToken } from "@/lib/plans/renewal-token";
-import { REPORT_TOKEN_TTL_SECONDS, signReportToken, verifyReportToken } from "../report-token";
+import { REPORT_TOKEN_TTL_SECONDS, reportTokenOf, signReportToken, verifyReportToken } from "../report-token";
 
 const SECRET = "test-secret";
 const REPORT = "11111111-1111-4111-8111-111111111111";
@@ -132,5 +132,23 @@ describe("player report token", () => {
 
   it("is never a renewal link", () => {
     expect(verifyRenewalToken(signReportToken(REPORT, EXPIRES, SECRET, "player"), SECRET, NOW)).toBeNull();
+  });
+});
+
+describe("reportTokenOf", () => {
+  const token = signReportToken(REPORT, EXPIRES, SECRET, "player");
+
+  it("opens the link the player's WhatsApp button sends, with the template's placeholder in it", () => {
+    const segment = new URL(`https://www.edengarden.co.il/report/%7B%7B1%7D%7D${token}`).pathname.split("/")[2];
+    expect(verifyReportToken(reportTokenOf(decodeURIComponent(segment)), NOW, SECRET)).toEqual({
+      reportId: REPORT,
+      audience: "player",
+    });
+  });
+
+  it("leaves a clean token as it is, and drops the placeholder only once and only at the start", () => {
+    expect(reportTokenOf(token)).toBe(token);
+    expect(reportTokenOf(`{{1}}{{1}}${token}`)).toBe(`{{1}}${token}`);
+    expect(reportTokenOf(`${token}{{1}}`)).toBe(`${token}{{1}}`);
   });
 });
