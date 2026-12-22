@@ -4,7 +4,9 @@
  *
  * The bot stays silent (the message waits for staff, as the database already
  * marks it) without ANTHROPIC_API_KEY, while staff handle the conversation,
- * while a switch is off or the number is not a test number (bot/gate.ts),
+ * for a day after staff wrote in it or the bot handed it off, even once it
+ * was marked handled (heldForStaff), while a switch is off or the number is
+ * not a test number (bot/gate.ts),
  * and when another message came in while it worked: the run of that message
  * answers instead. Past 30 messages an hour from one phone the conversation
  * goes to staff. A message with no words gets a fixed reply. Otherwise the
@@ -35,12 +37,12 @@ import {
   loadBotSwitches,
   type BotConversationRead,
 } from "../queries";
-import { conversationsTable, messagesTable, openHandoffRpc } from "../tables";
+import { conversationsTable, handoffsTable, messagesTable, openHandoffRpc } from "../tables";
 import { runAgent, type AgentOutcome } from "../agent/run";
 import { botModel } from "../agent/request";
 import { branchIdOf } from "../agent/tool-result";
 import { contactNote } from "../identify";
-import { botSilence, testPhonesFrom } from "./gate";
+import { botSilence, heldForStaff, testPhonesFrom } from "./gate";
 import { botHistory, HISTORY_HOURS, HISTORY_LIMIT, unansweredHasText, type StoredMessage } from "./history";
 
 const must = mustRead("service bot");
@@ -97,6 +99,30 @@ async function hasBotMessage(db: Db, conversationId: string): Promise<boolean> {
     await messagesTable(db).select("id").eq("conversation_id", conversationId).eq("author", "bot").limit(1),
   );
   return rows.length > 0;
+}
+
+/** Whether staff took part in the conversation lately: their newest message and the bot's newest handoff. */
+async function isHeldForStaff(db: Db, conversationId: string): Promise<boolean> {
+  const [staff, handoffs] = await Promise.all([
+    messagesTable(db)
+      .select("sent_at")
+      .eq("conversation_id", conversationId)
+      .eq("author", "staff")
+      .order("sent_at", { ascending: false })
+      .limit(1),
+    handoffsTable(db)
+      .select("opened_at")
+      .eq("conversation_id", conversationId)
+      .order("opened_at", { ascending: false })
+      .limit(1),
+  ]);
+  const staffRows = must<{ sent_at: string }[]>("wa_messages staff", staff);
+  const handoffRows = must<{ opened_at: string }[]>("wa_handoffs newest", handoffs);
+  return heldForStaff({
+    lastStaffMessageAt: staffRows[0]?.sent_at ?? null,
+    lastHandoffAt: handoffRows[0]?.opened_at ?? null,
+    now: new Date(),
+  });
 }
 
 /** Whether the conversation is as the run found it: no new message, still the bot's. */
@@ -183,6 +209,8 @@ async function decide(db: Db, conversation: BotConversationRead, started: number
   };
   // The checks that need no branch first, so a silent bot reads no phone matches.
   if (botSilence({ ...gate, branchIds: [], activeBranchIds: [] })) return null;
+  // Staff talked to this customer today: what they send now is for staff.
+  if (await isHeldForStaff(db, conversation.id)) return null;
   const [contact, activeBranches] = await Promise.all([loadBotContact(db, conversation), loadActiveBranches(db)]);
   const activeBranchIds = activeBranches.map((branch) => branch.id);
   if (botSilence({ ...gate, branchIds: contact.branchIds, activeBranchIds })) return null;
