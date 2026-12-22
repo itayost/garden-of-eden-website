@@ -10,6 +10,7 @@ import {
 } from "@/lib/schedule/day-session-status";
 import {
   toRosterExercises,
+  type RosterExercise,
   type RosterSession,
   type SessionExerciseRow,
 } from "@/lib/schedule/roster-exercise";
@@ -46,6 +47,8 @@ type SummariesResult =
 type RosterSessionsResult =
   | { success: true; data: Record<string, RosterSession> }
   | { error: string };
+
+type SessionExercisesResult = { success: true; data: RosterExercise[] } | { error: string };
 
 type StatusesResult = { success: true; data: DaySessionStatuses } | { error: string };
 
@@ -246,6 +249,31 @@ export async function getRosterSessionsAction(
       ]),
     ),
   };
+}
+
+/** The exercise lines of one built session, for the trainee page's history: read when a row is opened. */
+export async function getSessionExercisesAction(traineeId: string, sessionId: string): Promise<SessionExercisesResult> {
+  const { error: authError } = await verifyAdminOrTrainer();
+  if (authError) return { error: authError };
+
+  if (!isValidUUID(traineeId)) return { error: "מזהה מתאמן לא תקין" };
+  if (!isValidUUID(sessionId)) return { error: "מזהה אימון לא תקין" };
+  const scopeError = await assertTraineeInScope(traineeId);
+  if (scopeError) return { error: scopeError };
+
+  const supabase = await createClient();
+  const { data, error } = await typedFrom(supabase, "training_sessions")
+    .select(ROSTER_SESSION_SELECT)
+    .eq("id", sessionId)
+    // The scope was checked for this trainee, so the session must be theirs.
+    .eq("trainee_id", traineeId)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Get session exercises error:", error);
+    return { error: "שגיאה בטעינת התרגילים" };
+  }
+  return { success: true, data: toRosterExercises((data?.exercises ?? []) as SessionExerciseRow[]) };
 }
 
 /**

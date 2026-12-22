@@ -50,11 +50,11 @@ import { PlayerNotices } from "@/features/player-page/components/PlayerNotices";
 import { PlayerPlanCard } from "@/features/player-page/components/PlayerPlanCard";
 import { PlayerTabs } from "@/features/player-page/components/PlayerTabs";
 import { RecentNotesCard } from "@/features/player-page/components/RecentNotesCard";
-import { RecentTrainingsCard, WeekWorkoutsLink } from "@/features/player-page/components/RecentTrainingsCard";
+import { RecentTrainingsCard } from "@/features/player-page/components/RecentTrainingsCard";
+import { TrainingsTabCards } from "@/features/player-page/components/TrainingsTabCards";
 import { UserSummaryCard } from "@/features/player-page/components/UserSummaryCard";
 import { playerTabFrom } from "@/features/player-page/lib/tabs";
 import { TraineeCheckinsCard } from "@/features/checkins/components/TraineeCheckinsCard";
-import { TrainingHistoryCard } from "@/features/training-history/components/TrainingHistoryCard";
 import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
 
 interface UserEditPageProps {
@@ -286,21 +286,16 @@ export default async function UserEditPage({ params, searchParams }: UserEditPag
             </div>
           ),
           trainings: (
-            <TwoColumns
-              main={<TrainingHistoryCard traineeId={userId} />}
-              side={
-                <>
-                  {isOnline && (
-                    <PlayerCard title="אימוני אונליין">
-                      <WeekWorkoutsLink traineeId={userId} />
-                    </PlayerCard>
-                  )}
-                  <Suspense fallback={<CardSkeleton title="הסרטון של השחקן" />}>
-                    <ClipPlaybackCard userId={userId} />
-                  </Suspense>
-                </>
-              }
-            />
+            <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-5">
+              <div className="contents lg:flex lg:flex-col lg:gap-5">
+                <Suspense fallback={<CardSkeleton title="מה היה" rows={6} />}>
+                  <TrainingsTabCards traineeId={userId} trainsOnline={isOnline} arboxUserId={userToEdit.arbox_user_id} />
+                </Suspense>
+              </div>
+              <Suspense fallback={<CardSkeleton title="הסרטון של השחקן" />}>
+                <ClipPlaybackCard userId={userId} />
+              </Suspense>
+            </div>
           ),
           plans: (
             <div className="flex flex-col gap-4 lg:gap-5">

@@ -12,6 +12,7 @@ const NOW = { date: "2026-10-23", minutes: 17 * 60 };
 
 const row = (overrides: Partial<HistoryRow>): HistoryRow => ({
   id: "r1",
+  slot_id: "s1",
   trainee_name: "יונתן כהן",
   schedule_date: "2026-10-20",
   start_time: "16:00:00",
