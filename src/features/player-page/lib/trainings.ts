@@ -1,10 +1,10 @@
 import type { BuiltSession } from "@/features/training-history/lib/queries";
 import type { ArboxEntrance } from "@/lib/attendance/types";
 import { RECENT_WINDOW_DAYS } from "@/lib/attendance/recent";
-import { HEBREW_MONTHS } from "@/lib/constants/hebrew-months";
 import type { HistoryEntry, HistoryStatus } from "@/lib/schedule/training-history";
 import { addDays } from "@/lib/utils/iso-date";
 import type { ChipTone } from "../components/PlayerCard";
+import { byMonth, type MonthOf } from "./months";
 
 /**
  * A training that already happened: a calendar row, an entrance Arbox
@@ -148,32 +148,14 @@ export function firstFullMonth(arbox: ArboxState, today: string): string | null 
   return addDays(`${windowStart.slice(0, 7)}-01`, 31).slice(0, 7);
 }
 
-export interface TrainingMonth {
-  key: string;
-  label: string;
+export interface TrainingMonth extends MonthOf<PastTraining> {
   /** Trainings done that month. */
   trained: number;
-  trainings: PastTraining[];
 }
 
 /** The history by month, newest first. */
 export function trainingMonths(past: readonly PastTraining[]): TrainingMonth[] {
-  const keys = [...new Set(past.map((t) => t.date.slice(0, 7)))];
-  return keys.map((key) => {
-    const [year, month] = key.split("-");
-    const trainings = past.filter((t) => t.date.startsWith(key));
-    return {
-      key,
-      label: `${HEBREW_MONTHS[Number(month) - 1] ?? month} ${year}`,
-      trained: trainings.filter(wasTrained).length,
-      trainings,
-    };
-  });
-}
-
-/** The newest months that hold at least `rows` rows together: a month is never cut. */
-export function wholeMonths(months: readonly TrainingMonth[], rows: number): TrainingMonth[] {
-  return months.filter((_, i) => months.slice(0, i).reduce((sum, m) => sum + m.trainings.length, 0) < rows);
+  return byMonth(past, (t) => t.date).map((month) => ({ ...month, trained: month.items.filter(wasTrained).length }));
 }
 
 const HISTORY_STATUS_CHIPS: Record<HistoryStatus, { label: string; tone: ChipTone }> = {

@@ -10,8 +10,8 @@ import {
   trainingsLine,
   trainingStats,
   upcomingTrainings,
-  wholeMonths,
 } from "../trainings";
+import { wholeMonths } from "../months";
 
 const TODAY = "2026-12-22";
 
@@ -151,7 +151,7 @@ describe("trainingMonths", () => {
   });
 
   it("groups by month and counts only the trainings done", () => {
-    expect(trainingMonths(past).map((m) => `${m.label}: ${m.trained}/${m.trainings.length}`)).toEqual([
+    expect(trainingMonths(past).map((m) => `${m.label}: ${m.trained}/${m.items.length}`)).toEqual([
       "דצמבר 2026: 2/3",
       "נובמבר 2026: 1/2",
       "דצמבר 2025: 1/1",

@@ -8,13 +8,13 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { agoText } from "@/features/absence/lib/labels";
 import { PastTrainingRow } from "@/features/player-page/components/TrainingRows";
+import { wholeMonths } from "@/features/player-page/lib/months";
 import {
   firstFullMonth,
   isUnchargedCancel,
   lastTrainedDay,
   trainingMonths,
   trainingStats,
-  wholeMonths,
   type ArboxState,
   type PastTraining,
 } from "@/features/player-page/lib/trainings";
@@ -99,7 +99,7 @@ export function TrainingHistoryList({ past, today, traineeId, branchNames, arbox
             )}
           </div>
           <ul className="divide-y divide-forest/10">
-            {month.trainings.map((training) => {
+            {month.items.map((training) => {
               const sessionId = opens(training);
               const branch = branchOf(training);
               return (

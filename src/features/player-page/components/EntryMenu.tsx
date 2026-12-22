@@ -1,0 +1,41 @@
+"use client";
+
+import { Ellipsis } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+
+interface EntryMenuProps {
+  /** What the entry is, for a screen reader: "פרגון, 20.12". */
+  name: string;
+  /** Left out where the viewer may not edit. */
+  onEdit?: () => void;
+  onDelete: () => void;
+}
+
+/** Editing and deleting one written entry, behind a quiet button at the row's end. */
+export function EntryMenu({ name, onEdit, onDelete }: EntryMenuProps) {
+  return (
+    <DropdownMenu dir="rtl">
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="tap"
+          className="w-11 shrink-0 px-0 has-[>svg]:px-0 lg:h-9 lg:w-9"
+          aria-label={`עריכה או מחיקה, ${name}`}
+        >
+          <Ellipsis aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-40">
+        {onEdit && (
+          <DropdownMenuItem className="min-h-11" onSelect={onEdit}>
+            עריכה
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem variant="destructive" className="min-h-11" onSelect={onDelete}>
+          מחיקה
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

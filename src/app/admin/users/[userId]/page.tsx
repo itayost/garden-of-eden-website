@@ -20,8 +20,6 @@ import { AccessTierCard } from "@/components/admin/users/AccessTierCard";
 import { CourseAccessCard } from "@/components/admin/users/CourseAccessCard";
 import { getCourseAccessContext } from "@/features/course/lib/course-access-context";
 import { TraineeImageSection } from "@/components/admin/users/TraineeImageSection";
-import { TraineeNotesCard } from "@/components/admin/users/TraineeNotesCard";
-import { CommunicationHistoryCard } from "@/components/admin/users/CommunicationHistoryCard";
 import { NextGameAdminCard } from "@/components/admin/NextGameAdminCard";
 import { ClipPlaybackCard } from "@/components/admin/ClipPlaybackCard";
 import { RadarStatsChartWrapper } from "./RadarStatsChartWrapper";
@@ -43,6 +41,7 @@ import { trackForUser } from "@/features/branches/lib/track";
 import { trainsOnline } from "@/lib/branches/track";
 import { intakeStatus } from "@/features/online-intake/lib/status";
 import { CardSkeleton } from "@/features/player-page/components/CardSkeleton";
+import { NotesTab } from "@/features/player-page/components/NotesTab";
 import { PlansTab } from "@/features/player-page/components/PlansTab";
 import { PlayerCard } from "@/features/player-page/components/PlayerCard";
 import { BackToUsers, PlayerHeader } from "@/features/player-page/components/PlayerHeader";
@@ -306,12 +305,7 @@ export default async function UserEditPage({ params, searchParams }: UserEditPag
               managedBranchIds={scopeResult.data.managedBranchIds}
             />
           ),
-          notes: (
-            <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-5">
-              <TraineeNotesCard traineeId={userId} currentUserId={currentUser.id} isAdmin={isAdmin} />
-              <CommunicationHistoryCard traineeId={userId} currentUserId={currentUser.id} isAdmin={isAdmin} />
-            </div>
-          ),
+          notes: <NotesTab traineeId={userId} currentUserId={currentUser.id} isAdmin={isAdmin} />,
           details: (
             <TwoColumns
               main={
