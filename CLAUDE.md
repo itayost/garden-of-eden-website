@@ -86,7 +86,7 @@ npm run test:run -- -t "test name pattern"    # By name
 
 Middleware (`src/middleware.ts`) refreshes Supabase sessions and gates routes. Server actions guard access via shared verify functions that return a discriminated union `{ error, user, profile }` — early-return on `error`, then use `user!` for TS narrowing.
 
-Who is shut out is `isAccountBlocked()` (`src/lib/auth/account-block.ts`, pure): a deleted user of any role, and a trainer or admin with `is_active = false`; a switched-off trainee still signs in. The middleware ends a blocked session on `/admin` and `/dashboard` (`/auth/login?blocked=1`), and the verify functions refuse it. A role, `is_active` or `deleted_at` change also bans or frees the Supabase Auth user (`signInBanChange()` / `syncSignInBan()` in `sign-in-ban.ts`). Code that reads the caller's role itself must check `isAccountBlocked()` too.
+Who is shut out is `isAccountBlocked()` (`src/lib/auth/account-block.ts`, pure): a deleted user of any role, and a trainer or admin with `is_active = false`; a switched-off trainee still signs in. The middleware ends a blocked session on `/admin` and `/dashboard` (`/auth/login?blocked=1`; RLS hides a deleted user's own profile row, so no row there means deleted), and the verify functions refuse it. A role, `is_active` or `deleted_at` change also bans or frees the Supabase Auth user (`signInBanChange()` / `syncSignInBan()` in `sign-in-ban.ts`). Code that reads the caller's role itself must check `isAccountBlocked()` too.
 
 ### Sign-in flow
 

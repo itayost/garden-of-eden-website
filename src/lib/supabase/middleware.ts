@@ -125,8 +125,10 @@ export async function updateSession(request: NextRequest) {
     profile = data;
 
     // A deleted user, or staff whose account was switched off: end the session
-    // on every device and say so on the login page.
-    if (profile && isAccountBlocked(profile)) {
+    // on every device and say so on the login page. RLS hides a deleted user's
+    // own row, so no row (with no error) is a deleted user: every live account
+    // has one, made by the on_auth_user_created trigger.
+    if (!profile || isAccountBlocked(profile)) {
       await supabase.auth.signOut();
       const blocked = NextResponse.redirect(new URL(BLOCKED_LOGIN_URL, request.nextUrl.origin));
       const session = request.cookies.getAll().map((cookie) => cookie.name).filter(isSessionCookie);
