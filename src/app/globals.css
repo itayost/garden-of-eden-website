@@ -132,6 +132,16 @@
 }
 
 /*
+ * One green across the site: the trainee area's leftover primary uses (the
+ * open bottom-menu item, ticked checkboxes, progress bars) take forest like
+ * the staff screens. On body so the trainee dialogs follow too.
+ */
+body:has(.trainee-area) {
+  --primary: #0A1F0A;
+  --primary-foreground: #FFFFFF;
+}
+
+/*
  * Every shadcn Card in the trainee area takes the home card's shape: 18px
  * radius and no shadow. Scoped here so the staff screens that share these
  * components (charts, rankings, nutrition) keep their own look.
