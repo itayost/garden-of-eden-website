@@ -141,6 +141,18 @@
   box-shadow: none;
 }
 
+/*
+ * A select inside a trainee form spans the field like the inputs around it;
+ * without this it shrinks to its placeholder ("בחר מאמן"). Matched by role:
+ * inside FormControl the trigger's data-slot becomes "form-control". Radix
+ * marks the trigger dir="ltr" (no DirectionProvider), so the value would sit
+ * at the left edge under right-aligned labels.
+ */
+.trainee-area form button[role="combobox"] {
+  width: 100%;
+  direction: rtl;
+}
+
 .dark {
   --background: oklch(0.1 0.03 145);
   --foreground: oklch(0.95 0.01 90);

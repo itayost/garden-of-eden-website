@@ -14,13 +14,13 @@ import { useFocusOnMount } from "./useFocusOnMount";
  */
 const CONFETTI: readonly { x: number; y: number; color: string; tilt: number }[] = [
   { x: -14, y: 4, color: "bg-brand-lime", tilt: -18 },
-  { x: 118, y: 14, color: "bg-[#F2F5EA]", tilt: 24 },
+  { x: 118, y: 14, color: "bg-forest", tilt: 24 },
   { x: -30, y: 62, color: "bg-gold", tilt: 40 },
   { x: 130, y: 70, color: "bg-brand-lime", tilt: -30 },
-  { x: 10, y: 112, color: "bg-[#F2F5EA]", tilt: 12 },
+  { x: 10, y: 112, color: "bg-forest", tilt: 12 },
   { x: 96, y: 116, color: "bg-gold", tilt: -12 },
   { x: 52, y: -22, color: "bg-brand-lime", tilt: 8 },
-  { x: -40, y: 26, color: "bg-[#F2F5EA]", tilt: 60 },
+  { x: -40, y: 26, color: "bg-forest", tilt: 60 },
 ];
 
 const CONFETTI_FIRST_DELAY_S = 0.15;
@@ -42,7 +42,7 @@ function Win() {
           }}
         />
       ))}
-      <span className="survey-check absolute inset-0 grid place-items-center rounded-full bg-brand-lime text-forest shadow-[0_18px_30px_-14px_rgb(0_0_0/0.6)]">
+      <span className="survey-check absolute inset-0 grid place-items-center rounded-full bg-brand-lime text-forest">
         <svg
           viewBox="0 0 24 24"
           fill="none"

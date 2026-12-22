@@ -25,15 +25,15 @@ function tileState(index: number, current: number): TileState {
 }
 
 const TILE_STATE: Record<TileState, string> = {
-  done: "border border-brand-lime bg-brand-lime text-forest",
-  now: "border-2 border-brand-lime bg-[#1B341B] text-brand-lime",
+  done: "border border-forest bg-forest text-brand-lime",
+  now: "border-2 border-forest bg-card text-forest",
   ahead: `${RAISED} ${FAINT_TEXT}`,
 };
 
 const SEGMENT_STATE: Record<TileState, string> = {
-  done: "bg-brand-lime",
-  now: "border-2 border-brand-lime bg-forest-light",
-  ahead: "bg-brand-lime/15",
+  done: "bg-forest",
+  now: "border-2 border-forest bg-card",
+  ahead: "bg-forest/10",
 };
 
 interface LevelPathProps {
@@ -92,7 +92,7 @@ export function LevelPath({ questions, current, size = "small", className }: Lev
                 className={cn(
                   "h-0.5 flex-none",
                   size === "large" ? "w-[18px]" : "w-3",
-                  index <= current ? "bg-brand-lime" : "bg-brand-lime/15",
+                  index <= current ? "bg-forest" : "bg-forest/10",
                 )}
               />
             )}

@@ -15,7 +15,7 @@ import { SheetBody, SheetButton, SheetFooter } from "./SheetParts";
 function Chip({ icon: Icon, children }: { icon: LucideIcon; children: string }) {
   return (
     <span className={cn("inline-flex h-[30px] items-center gap-1.5 rounded-full px-[11px] text-[13px]", RAISED, SOFT_TEXT)}>
-      <Icon className="size-3.5 text-brand-lime" aria-hidden="true" />
+      <Icon className="size-3.5 text-forest" aria-hidden="true" />
       {children}
     </span>
   );
@@ -50,7 +50,7 @@ export function IntroScreen({
             <Chip icon={CalendarClock}>{`פתוח עד ${shortDate(survey.closesOn)}`}</Chip>
           )}
         </div>
-        <div className="mb-5 border-t border-brand-lime/15 pt-4">
+        <div className="mb-5 border-t border-forest/10 pt-4">
           <LevelPath questions={survey.questions} current={0} size="large" />
           <div className={cn("mt-2.5 flex justify-between px-1 text-xs", FAINT_TEXT)}>
             <span>שאלה ראשונה</span>

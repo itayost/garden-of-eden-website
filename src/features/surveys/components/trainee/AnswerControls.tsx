@@ -12,7 +12,7 @@ import { CHOSEN, FAINT_TEXT, RAISED_TARGET, SHEET_TEXT } from "./sheet-styles";
 const ROW =
   "flex min-h-[58px] w-full items-center gap-3 rounded-2xl px-4 text-start text-base font-semibold";
 
-const MARK_OFF = "border-[#F2F5EA]/35";
+const MARK_OFF = "border-forest/30";
 
 interface ChoiceProps {
   question: SurveyQuestion;
@@ -44,10 +44,10 @@ export function SingleChoice({
               aria-hidden="true"
               className={cn(
                 "grid size-[26px] flex-none place-items-center rounded-full border-2",
-                on ? "border-brand-lime" : MARK_OFF,
+                on ? "border-forest" : MARK_OFF,
               )}
             >
-              {on && <span className="size-3 rounded-full bg-brand-lime" />}
+              {on && <span className="size-3 rounded-full bg-forest" />}
             </span>
             {option.label}
           </button>
@@ -73,7 +73,7 @@ export function MultiChoice({
             key={option.id}
             className={cn(
               ROW,
-              "cursor-pointer transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-lime",
+              "cursor-pointer transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-forest",
               on ? CHOSEN : RAISED_TARGET,
             )}
           >
@@ -86,8 +86,8 @@ export function MultiChoice({
             <span
               aria-hidden="true"
               className={cn(
-                "grid size-[26px] flex-none place-items-center rounded-lg border-2 text-forest",
-                on ? "border-brand-lime bg-brand-lime" : MARK_OFF,
+                "grid size-[26px] flex-none place-items-center rounded-lg border-2 text-brand-lime",
+                on ? "border-forest bg-forest" : MARK_OFF,
               )}
             >
               {on && <Check className="size-4" strokeWidth={3} />}
@@ -127,7 +127,7 @@ export function RatingScale({
               className={cn(
                 "h-[76px] rounded-2xl font-[family-name:var(--font-bebas)] text-[38px] leading-none tracking-[0.02em] transition-colors",
                 on
-                  ? "-translate-y-[3px] border border-brand-lime bg-brand-lime text-forest shadow-[0_10px_18px_-10px_rgb(0_0_0/0.55)]"
+                  ? "border border-forest bg-forest text-brand-lime"
                   : cn(RAISED_TARGET, SHEET_TEXT),
               )}
             >
@@ -164,7 +164,7 @@ export function FreeText({
         maxLength={SURVEY_LIMITS.textAnswerMax}
         onChange={(event) => onChange(event.target.value)}
         className={cn(
-          "max-h-[40svh] min-h-[168px] resize-none rounded-2xl border-brand-lime/50 bg-forest-light px-4 py-3.5 text-[17px] leading-[1.55] shadow-none md:text-[17px]",
+          "max-h-[40svh] min-h-[168px] resize-none rounded-2xl border-forest/15 bg-paper px-4 py-3.5 text-[17px] leading-[1.55] shadow-none md:text-[17px]",
           SHEET_TEXT,
         )}
       />

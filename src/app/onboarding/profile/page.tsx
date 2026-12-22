@@ -32,14 +32,12 @@ export default async function OnboardingProfilePage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#0A1F0A] to-[#142814] p-4">
-      <ProfileCompletionForm
-        fullName={profile?.full_name || ""}
-        initialData={{
-          birthdate: profile?.birthdate,
-          position: profile?.position,
-        }}
-      />
-    </div>
+    <ProfileCompletionForm
+      fullName={profile?.full_name || ""}
+      initialData={{
+        birthdate: profile?.birthdate,
+        position: profile?.position,
+      }}
+    />
   );
 }

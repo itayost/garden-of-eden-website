@@ -208,7 +208,7 @@ function PremiumCard({ drill, card, isDone }: PremiumCardProps) {
               </span>
             )}
             {card.levelLabel && (
-              <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold bg-attention-chip text-attention-ink">
+              <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold bg-chip text-forest">
                 {card.levelLabel}
               </span>
             )}
@@ -239,7 +239,7 @@ function PremiumCard({ drill, card, isDone }: PremiumCardProps) {
 
       {/* Golden rule */}
       {card.goldenRuleHe && (
-        <div className="rounded-2xl border border-attention-border bg-attention p-5 text-center text-attention-ink">
+        <div className="rounded-2xl border border-forest/10 bg-chip p-5 text-center text-forest">
           <p className="text-[13px] font-bold text-muted-foreground mb-2">
             חוק הזהב — Garden of Eden
           </p>
@@ -303,7 +303,7 @@ function BasicDrillView({ drill, isDone }: BasicDrillViewProps) {
                   </span>
                 )}
             {drill.setsHe && (
-              <span className="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold bg-attention-chip text-attention-ink">
+              <span className="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold bg-chip text-forest">
                 {drill.setsHe}
               </span>
             )}

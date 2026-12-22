@@ -46,7 +46,7 @@ export function SurveyPopup({ survey, firstName, mode, open, onOpenChange, onSen
       <SheetDialogContent
         showCloseButton={false}
         aria-describedby={undefined}
-        className={`${SHEET_TEXT} [--ring:#CDEA68] rounded-t-[28px] border-0 bg-forest shadow-[0_-18px_40px_-12px_rgb(0_0_0/0.55)] sm:rounded-3xl sm:shadow-[0_40px_80px_-30px_rgb(0_0_0/0.6)]`}
+        className={`${SHEET_TEXT} rounded-t-[28px] border-0 bg-card shadow-[0_-18px_40px_-12px_rgb(0_0_0/0.18)] sm:rounded-3xl sm:shadow-[0_40px_80px_-30px_rgb(0_0_0/0.25)]`}
       >
         <PitchMark />
         <SurveyFlow
