@@ -21,6 +21,16 @@ describe("maskName", () => {
     expect(maskName("בגיל הזה לגיל יש קצב", "גיל")).toBe("בגיל הזה ל{שם} יש קצב");
   });
 
+  test("masks a first name cut short, or spelled the other way", () => {
+    expect(maskName("אלכס מקשיב, ולאלכס יש קצב", "אלכסנדר כהן")).toBe("{שם} מקשיב, ול{שם} יש קצב");
+    expect(maskName("יונתן בלט", "יהונתן לוי")).toBe("{שם} בלט");
+  });
+
+  test("a cut name that is a word of its own stays, and a last name is never cut", () => {
+    expect(maskName("התרגילים האלו, אלו טובים", "אלון ישראלי")).toBe("התרגילים האלו, אלו טובים");
+    expect(maskName("רץ ישר לשער", "נועם ישראלי")).toBe("רץ ישר לשער");
+  });
+
   test("masks both children of a shared account", () => {
     expect(maskName("נועה ואיתי הגיעו", "נועה + איתי כהן")).toBe("{שם} ו{שם} הגיעו");
   });

@@ -137,6 +137,7 @@ function EarlierNotes({ items, firstName }: { items: NonNullable<FactSheet["earl
           <li key={index} className="space-y-0.5 text-sm">
             {sourceLine(item.source, item.date)}
             <p className="whitespace-pre-line">{fillName(item.text, firstName)}</p>
+            {item.told && <p className="text-muted-foreground">כבר יכלה להופיע בדוח קודם שנשלח</p>}
           </li>
         ))}
       </ul>

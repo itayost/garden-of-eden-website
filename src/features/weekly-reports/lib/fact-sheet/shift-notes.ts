@@ -17,12 +17,15 @@ import {
   type PerTraineeEntries,
   type ShiftReportForNotes,
 } from "@/lib/utils/trainee-notes";
+import { addDays } from "@/lib/utils/iso-date";
 import { ACHIEVEMENT_CATEGORIES, WORK_TOPICS } from "@/lib/validations/shift-report";
 import { isMedicalText } from "../forbidden-words";
 import { byDate, firstWord, holdDate, textOrNull } from "./format";
+import { reportWeekEnd } from "../report-week";
+import { monthOf } from "./history";
 import { maskName } from "./mask-name";
 import { noteHandling } from "./sensitive";
-import type { EarlierNote, HoldReason, ProgressFact, WorkedOnFact } from "./types";
+import type { EarlierNote, HoldReason, ProgressFact, TraineeWeekInput, WorkedOnFact } from "./types";
 
 export type CategoryColumn = (typeof CATEGORY_COLUMNS)[number];
 
@@ -137,16 +140,21 @@ function medicalHolds(written: readonly Mention[], traineeId: string): HoldReaso
 }
 
 const MAX_EARLIER_NOTES = 3;
+/** Notes older than this before the week are named by their month. */
+const RECENT_NOTE_DAYS = 21;
 
 /**
  * What coaches wrote about the Trainee before this week, newest first. A
- * report that also names them in a sensitive category gives nothing.
+ * report that also names them in a sensitive category gives nothing. A note the
+ * last sent report could already use is marked `told`, so a family does not
+ * read the same praise two weeks in a row.
  */
 export function earlierNotes(
   reports: readonly ShiftReportForNotes[],
-  traineeId: string,
-  fullName: string | null,
+  { traineeId, fullName, weekStart, lastSentWeek }: Pick<TraineeWeekInput, "traineeId" | "fullName" | "weekStart" | "lastSentWeek">,
 ): EarlierNote[] {
+  const toldUntil = lastSentWeek === null ? null : reportWeekEnd(lastSentWeek);
+  const recentFrom = addDays(weekStart, -RECENT_NOTE_DAYS);
   const mentions = mentionsOf(reports, traineeId);
   const sensitive = new Set(
     mentions.filter((m) => noteHandling(m.column.type) === "sensitive").map((m) => m.report.id),
@@ -155,7 +163,10 @@ export function earlierNotes(
     .filter((m) => noteHandling(m.column.type) === "written" && !sensitive.has(m.report.id))
     .flatMap((m) => {
       const text = safeDetails(m, traineeId, fullName);
-      return text === null ? [] : [{ date: m.report.report_date, source: sourceOf(m.report), text }];
+      const date = m.report.report_date;
+      const when = date >= recentFrom ? "בשבועות האחרונים" : `ב${monthOf(date, reportWeekEnd(weekStart))}`;
+      const told = toldUntil !== null && date <= toldUntil;
+      return text === null ? [] : [{ date, source: sourceOf(m.report), text, when, told }];
     })
     .reverse()
     .slice(0, MAX_EARLIER_NOTES);

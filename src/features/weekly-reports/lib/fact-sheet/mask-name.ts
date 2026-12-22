@@ -31,9 +31,31 @@ const EVERYDAY_WORDS: ReadonlySet<string> = new Set([
   "האור",
 ]);
 
-/** The letters-only words of a full name; "X + Y" gives both names. */
-function nameWords(fullName: string): string[] {
-  return (fullName.match(/[\p{L}\p{M}'׳"״-]+/gu) ?? []).filter((word) => word.length > 1);
+/** A first name cut shorter than this is no longer a name. */
+const MIN_SHORT_FORM = 3;
+/** Cut names that are words of their own ("אלו" is not אלון, "על ידי" is not ידין). */
+const NOT_SHORT_FORMS: ReadonlySet<string> = new Set(["אלו", "כפי", "בני", "אבי", "אור", "אופי", "ידי", "עמי"]);
+
+/** The letters-only words of a name; a single letter is no name. */
+function nameWords(name: string): string[] {
+  return (name.match(/[\p{L}\p{M}'׳"״-]+/gu) ?? []).filter((word) => word.length > 1);
+}
+
+/**
+ * Other ways a coach writes a first name: cut short ("אלכס" for אלכסנדר),
+ * longest first, or in the other spelling of a name that opens with "יהו"
+ * (יהונתן, יונתן).
+ */
+function shortForms(first: string): string[] {
+  const other = first.startsWith("יהו") ? [`יו${first.slice(3)}`] : first.startsWith("יו") ? [`יהו${first.slice(2)}`] : [];
+  const cuts = Array.from({ length: Math.max(0, first.length - MIN_SHORT_FORM) }, (_, i) => first.slice(0, -1 - i));
+  return [...other, ...cuts.filter((cut) => !NOT_SHORT_FORMS.has(cut))];
+}
+
+/** Every word to take out for a full name: the whole names first; "X + Y" gives both children. */
+function wordsToMask(fullName: string): string[] {
+  const names = fullName.split("+").map(nameWords);
+  return [...names.flat(), ...names.flatMap(([first]) => (first === undefined ? [] : shortForms(first)))];
 }
 
 function wholeWord(name: string): RegExp {
@@ -44,7 +66,7 @@ function wholeWord(name: string): RegExp {
 
 /** The text with the player's names replaced by `{שם}`, a prefix letter kept, a full name once. */
 export function maskName(text: string, fullName: string | null): string {
-  const masked = nameWords(fullName ?? "").reduce(
+  const masked = wordsToMask(fullName ?? "").reduce(
     (current, name) =>
       current.replace(wholeWord(name), (word: string, prefix: string) =>
         EVERYDAY_WORDS.has(word) ? word : `${prefix}${NAME_PLACEHOLDER}`,

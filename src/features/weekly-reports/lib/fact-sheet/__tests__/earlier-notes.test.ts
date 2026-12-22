@@ -3,6 +3,7 @@ import { earlierNotes, shiftReportFacts } from "../shift-notes";
 import { ME, OTHER, shiftReport } from "./fixtures";
 
 const NAME = "אורי ישראלי";
+const TRAINEE = { traineeId: ME, fullName: NAME, weekStart: "2026-11-13", lastSentWeek: null };
 const note = (id: string, date: string, details: string) =>
   shiftReport({ id, report_date: date, worked_on_trainee_ids: [ME], worked_on_per_trainee: { [ME]: { details } } });
 
@@ -15,8 +16,7 @@ describe("earlierNotes", () => {
         note("c", "2026-10-25", "שלישי"),
         note("d", "2026-11-01", "אורי שחקן טכני"),
       ],
-      ME,
-      NAME,
+      TRAINEE,
     );
     expect(notes.map((n) => n.text)).toEqual(["{שם} שחקן טכני", "שלישי", "שני"]);
     expect(notes[0]).toMatchObject({ date: "2026-11-01", source: "דוח משמרת, המאמן יוסי" });
@@ -29,10 +29,21 @@ describe("earlierNotes", () => {
         shiftReport({ id: "b", report_date: "2026-10-12", worked_on_trainee_ids: [ME, OTHER], worked_on_details: "על שניהם" }),
         { ...note("c", "2026-10-13", "עבד יפה"), mental_state_trainee_ids: [ME] },
       ],
-      ME,
-      NAME,
+      TRAINEE,
     );
     expect(notes).toEqual([]);
+  });
+
+  test("says when each was written, and whether a sent report could already use it", () => {
+    const notes = earlierNotes(
+      [note("a", "2026-10-22", "ישן"), note("b", "2026-10-23", "עוד שבוע"), note("c", "2026-11-06", "חדש")],
+      { ...TRAINEE, lastSentWeek: "2026-10-30" },
+    );
+    expect(notes.map((n) => [n.text, n.when, n.told])).toEqual([
+      ["חדש", "בשבועות האחרונים", false],
+      ["עוד שבוע", "בשבועות האחרונים", true],
+      ["ישן", "באוקטובר", true],
+    ]);
   });
 });
 

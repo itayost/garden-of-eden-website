@@ -52,7 +52,7 @@ export function buildFactSheet(input: TraineeWeekInput): BuiltSheet {
     hasDietitianNote: body?.dietitianNote != null,
     trainingsSoFar: input.rosterSoFar === null ? null : trainingsSoFar(input.rosterSoFar, weekEnd),
     nextTraining: nextTraining(input.rosterAhead, weekEnd, input.today),
-    earlierNotes: earlierNotes(input.earlierShiftReports, input.traineeId, input.fullName),
+    earlierNotes: earlierNotes(input.earlierShiftReports, input),
   };
   const genderHold = input.profile.gender === null ? [MISSING_GENDER_HOLD] : [];
   return { sheet, body, holds: uniqueHolds([...shift.holds, ...genderHold]) };

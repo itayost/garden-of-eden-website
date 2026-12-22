@@ -29,6 +29,7 @@ import {
   type ProfileRead,
 } from "./player-reads";
 import { type Db, unique } from "./read";
+import { readLastSentWeeks } from "./rows";
 import {
   readCheckins,
   readPostForms,
@@ -126,6 +127,7 @@ async function readWeekParts(db: Db, ids: readonly string[], branchIds: readonly
     earlierShiftReports,
     rosterSoFar,
     rosterAhead,
+    lastSentWeeks,
   ] = await Promise.all([
     readProfiles(db, ids),
     readBranchNames(db, branchIds),
@@ -144,6 +146,7 @@ async function readWeekParts(db: Db, ids: readonly string[], branchIds: readonly
     readShiftReports(db, { from: addDays(range.from, -EARLIER_NOTES_DAYS), to: addDays(range.from, -1) }),
     loadRosterAttendance(db, ids, CALENDAR_START, range.to),
     loadRosterAttendance(db, ids, ahead.from, ahead.to),
+    readLastSentWeeks(db, ids, range.from),
   ]);
   return {
     profiles,
@@ -163,6 +166,7 @@ async function readWeekParts(db: Db, ids: readonly string[], branchIds: readonly
     earlierShiftReports,
     rosterSoFar,
     rosterAhead,
+    lastSentWeeks,
   };
 }
 
@@ -201,6 +205,7 @@ function inputOf(
       : [],
     shiftReports: parts.shiftReports.filter((report) => namesTrainee(report, id)),
     earlierShiftReports: parts.earlierShiftReports.filter((report) => namesTrainee(report, id)),
+    lastSentWeek: parts.lastSentWeeks.get(id) ?? null,
     rosterSoFar: training.partialCalendar.has(id) ? null : (parts.rosterSoFar.get(id) ?? []),
     rosterAhead: parts.rosterAhead.get(id) ?? [],
     today,

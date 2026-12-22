@@ -126,6 +126,7 @@ export function emptyWeek(overrides: Partial<TraineeWeekInput> = {}): TraineeWee
     onlineDates: [],
     shiftReports: [],
     earlierShiftReports: [],
+    lastSentWeek: null,
     rosterSoFar: [],
     rosterAhead: [],
     today: "2026-11-20",

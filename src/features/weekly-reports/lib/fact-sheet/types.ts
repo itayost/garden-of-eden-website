@@ -108,6 +108,8 @@ export interface TraineeWeekInput {
   shiftReports: ShiftReportForNotes[];
   /** Shift reports of the weeks before that name the Trainee. */
   earlierShiftReports: ShiftReportForNotes[];
+  /** The Friday of the last Weekly report the family got before this week. */
+  lastSentWeek: string | null;
   /** Every calendar day up to the week's end; null when the calendar does not hold them all. */
   rosterSoFar: RosterAttendance[] | null;
   /** Roster rows of the week the report is read in. */
@@ -176,6 +178,10 @@ export interface EarlierNote {
   date: string;
   source: string;
   text: string;
+  /** How to say when it was written: "בשבועות האחרונים", or its month. */
+  when: string;
+  /** The family already got a Weekly report written after it. */
+  told: boolean;
 }
 
 export interface Habits {

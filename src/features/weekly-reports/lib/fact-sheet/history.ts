@@ -20,7 +20,8 @@ export function nextTrainingRange(weekEnd: string): { from: string; to: string }
   return { from: addDays(weekEnd, 3), to: addDays(weekEnd, 9) };
 }
 
-function monthOf(date: string, weekEnd: string): string {
+/** The month in words, with its year when far back. */
+export function monthOf(date: string, weekEnd: string): string {
   const withYear = date < addDays(weekEnd, -MONTH_ALONE_DAYS);
   return new Intl.DateTimeFormat("he-IL", {
     month: "long",
