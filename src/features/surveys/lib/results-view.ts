@@ -5,19 +5,12 @@
  */
 import { daysBetween, shortDate } from "@/lib/utils/iso-date";
 import { israelClock, israelDateStr } from "@/lib/utils/israel-time";
+import { progressPercent } from "@/lib/utils/math";
 import { joinDot } from "./format";
-import type { QuestionSummary, SurveyReport } from "./report";
-import { SURVEY_PAGE_SIZE, type SurveyRecord, type SurveyState } from "./types";
+import type { GridRow, QuestionSummary, ReportIdentity, SurveyReport } from "./report";
+import { SURVEY_PAGE_SIZE, type SurveyQuestion, type SurveyRecord, type SurveyState } from "./types";
 
-/** The first letters of the first two words of a name; "?" for a blank one. */
-export function initialsOf(fullName: string): string {
-  const words = fullName.trim().split(/\s+/).filter((word) => word !== "");
-  if (words.length === 0) return "?";
-  return words
-    .slice(0, 2)
-    .map((word) => Array.from(word)[0])
-    .join("");
-}
+const MAX_RATING = 5;
 
 /** The name to show: a Response keeps no name of its own, so a profile that is gone reads as nameless. */
 export function displayName(fullName: string): string {
@@ -104,25 +97,69 @@ export function yearOptions(birthYears: readonly number[], selected: number | nu
   return [...years].sort((a, b) => b - a);
 }
 
-type ChoiceOptions = Extract<QuestionSummary, { kind: "single_choice" | "multi_choice" }>["options"];
-
-/** The options picked most, most first (ties keep the authored order); never one nobody picked. */
-export function topOptions(options: ChoiceOptions, count: number): ChoiceOptions {
-  // Not toSorted: this runs in the browser, and older iOS and Chrome lack it.
-  // filter() hands back a new array, so sorting it leaves `options` alone, and
-  // the sort is stable, so ties keep the authored order.
-  return options
-    .filter((option) => option.count > 0)
-    .sort((a, b) => b.count - a.count)
-    .slice(0, count);
+/** One line of a Question's distribution: an answer, how many gave it and their share of those who answered. */
+export interface DistributionRow {
+  key: string;
+  label: string;
+  count: number;
+  pct: number;
 }
 
-/** Bar heights in pixels: the tallest count is `maxPx`, nothing is shorter than `minPx`. */
-export function scaledHeights(counts: readonly number[], maxPx: number, minPx: number): number[] {
-  const tallest = Math.max(...counts);
-  return counts.map((count) =>
-    tallest === 0 ? minPx : Math.max(minPx, Math.round((count / tallest) * maxPx)),
-  );
+/** "5, מאוד" at the ends of the scale that have a label, the number alone elsewhere. */
+function ratingLabel(rating: number, question: Pick<SurveyQuestion, "lowLabel" | "highLabel">): string {
+  const end = rating === MAX_RATING ? question.highLabel : rating === 1 ? question.lowLabel : null;
+  return end === null || end.trim() === "" ? String(rating) : `${rating}, ${end}`;
+}
+
+/** How the answers of a Question split: ratings from 5 down, options in the order they were asked, none for free text. */
+export function distributionRows(question: SurveyQuestion, summary: QuestionSummary): DistributionRow[] {
+  if (summary.kind === "text") return [];
+  if (summary.kind === "rating") {
+    return summary.counts
+      .map((count, index) => ({
+        key: String(index + 1),
+        label: ratingLabel(index + 1, question),
+        count,
+        pct: progressPercent(count, summary.answered),
+      }))
+      .reverse();
+  }
+  return summary.options.map(({ optionId, label, count, pct }) => ({ key: optionId, label, count, pct }));
+}
+
+/** Everyone who gave one answer. */
+export interface AnswerGroup {
+  key: string;
+  label: string;
+  people: ReportIdentity[];
+}
+
+/**
+ * Who answered what: the lines of the distribution somebody chose, each with
+ * its Trainees by name. Free text has no groups, each answer carries its writer.
+ */
+export function answerGroups(
+  question: SurveyQuestion,
+  summary: QuestionSummary,
+  rows: readonly GridRow[],
+): AnswerGroup[] {
+  const optionLabel = new Map(question.options.map((option) => [option.id, option.label]));
+  const gave = (row: GridRow, key: string): boolean => {
+    const answer = row.answers[question.id];
+    if (answer === undefined) return false;
+    if (answer.rating !== null) return String(answer.rating) === key;
+    return answer.optionLabels.includes(optionLabel.get(key) ?? "");
+  };
+  return distributionRows(question, summary)
+    .filter((line) => line.count > 0)
+    .map(({ key, label }) => ({
+      key,
+      label,
+      people: rows
+        .filter((row) => gave(row, key))
+        .map(({ profileId, fullName, branchNames, birthYear }) => ({ profileId, fullName, branchNames, birthYear }))
+        .sort((a, b) => a.fullName.localeCompare(b.fullName, "he")),
+    }));
 }
 
 /** A rating average to one decimal ("4.0"), or a dash when nobody rated. */
@@ -130,14 +167,18 @@ export function averageText(average: number | null): string {
   return average === null ? "–" : average.toFixed(1);
 }
 
-/** What a Question got, in a few words: the phone summary list's right-hand side. */
-export function summaryValueText(summary: QuestionSummary): string {
-  if (summary.kind === "rating") {
-    return summary.average === null ? "אין דירוגים" : `${averageText(summary.average)} מתוך 5`;
-  }
-  if (summary.kind === "text") return `${summary.answered} כתבו`;
-  const [top] = topOptions(summary.options, 1);
-  return top === undefined ? "אין תשובות" : `${top.label} · ${top.pct}%`;
+/** "ענו 41 · ממוצע 4.1": what a Question got, in a few words. */
+export function answeredLine(summary: QuestionSummary): string {
+  const average = summary.kind === "rating" && summary.average !== null ? `ממוצע ${averageText(summary.average)}` : "";
+  return joinDot([`ענו ${summary.answered}`, average]);
+}
+
+/** "מתוך 58 שראו. עוד 34 לא ראו את הסקר": the rest of the sentence after how many answered. */
+export function reachSentence(totals: SurveyReport["totals"]): string {
+  const { unseen } = segmentCounts(totals);
+  const seen = `מתוך ${totals.seen} שראו`;
+  if (unseen === 0) return `${seen}. כולם ראו את הסקר`;
+  return unseen === 1 ? `${seen}. עוד אחד לא ראה את הסקר` : `${seen}. עוד ${unseen} לא ראו את הסקר`;
 }
 
 /** The delete confirmation's body: how many Responses go with the Survey. */

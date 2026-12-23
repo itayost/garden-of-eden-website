@@ -59,7 +59,7 @@ export function MuscleMultiSelect({
           variant="outline"
           role="combobox"
           aria-expanded={open}
-          className="w-full min-w-[120px] justify-between gap-2 font-normal"
+          className="h-11 w-full min-w-[120px] justify-between gap-2 rounded-xl font-normal"
         >
           <span className="truncate text-start">
             {label}

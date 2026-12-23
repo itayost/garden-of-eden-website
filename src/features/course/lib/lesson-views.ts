@@ -7,12 +7,16 @@
  * COMPLETION_RATIO). Started is any time played, a finished lesson included.
  */
 
+import { groupBy } from "@/lib/utils/collections";
+
 /** One trainee's stored progress on one lesson. */
 export interface LessonProgressRow {
   readonly lessonId: string;
   readonly userId: string;
   readonly watchedSec: number;
   readonly completedAt: string | null;
+  /** When the trainee last played it. */
+  readonly viewedAt: string;
 }
 
 /** A published lesson, named with its chapter, in course order. */
@@ -41,15 +45,28 @@ export interface LessonViews {
   readonly viewers: readonly LessonViewer[];
 }
 
+export interface ChapterProgress {
+  readonly chapterId: string;
+  readonly titleHe: string;
+  readonly doneCount: number;
+  readonly lessonCount: number;
+  /** The place in the chapter of the lesson left in the middle, the furthest one; null when there is none. */
+  readonly startedLesson: number | null;
+}
+
 export interface TraineeCourseProgress {
-  userId: string;
-  fullName: string;
+  readonly userId: string;
+  readonly fullName: string;
+  /** Their branches' names. */
+  readonly branches: readonly string[];
   /** Published lessons this trainee has finished. */
-  doneCount: number;
+  readonly doneCount: number;
   /** Played any published lesson, by the same rule as the per-lesson view. */
-  hasStarted: boolean;
-  /** ISO timestamp of their most recent completion, or null if they never finished one. */
-  lastActivityAt: string | null;
+  readonly hasStarted: boolean;
+  /** ISO timestamp of the last time they played a published lesson, or null. */
+  readonly lastViewedAt: string | null;
+  /** Chapter by chapter; empty for someone who has not started. */
+  readonly chapters: readonly ChapterProgress[];
 }
 
 export interface ChapterLessonViews {
@@ -137,37 +154,74 @@ export function tallyLessonViews(
   });
 }
 
-/**
- * Per trainee, the published lessons finished, whether they played any, and
- * the latest finish. A lesson no longer published does not count, so nobody
- * shows "12 of 11".
- */
-export function tallyTraineeProgress(
-  trainees: readonly { userId: string; fullName: string }[],
-  publishedLessonIds: ReadonlySet<string>,
-  rows: readonly LessonProgressRow[],
-): TraineeCourseProgress[] {
-  const doneByUser = new Map<string, { count: number; last: string }>();
-  const startedUsers = new Set<string>();
-  for (const row of rows) {
-    if (!publishedLessonIds.has(row.lessonId)) continue;
-    if (isStarted(row)) startedUsers.add(row.userId);
-    if (row.completedAt === null) continue;
-    const entry = doneByUser.get(row.userId);
-    doneByUser.set(row.userId, {
-      count: (entry?.count ?? 0) + 1,
-      last: entry && entry.last > row.completedAt ? entry.last : row.completedAt,
-    });
-  }
-
-  return trainees.map((trainee) => {
-    const entry = doneByUser.get(trainee.userId);
+/** One trainee's chapters, from their played rows by lesson id. */
+function chapterProgress(
+  lessons: readonly ReportLesson[],
+  rowByLesson: ReadonlyMap<string, LessonProgressRow>,
+): ChapterProgress[] {
+  return [...groupBy(lessons, (lesson) => lesson.chapterId).values()].map((chapter) => {
+    const rows = chapter.map((lesson) => rowByLesson.get(lesson.id));
+    const started = rows.findLastIndex((row) => row !== undefined && !isFinished(row));
     return {
-      userId: trainee.userId,
-      fullName: trainee.fullName,
-      doneCount: entry?.count ?? 0,
-      hasStarted: startedUsers.has(trainee.userId),
-      lastActivityAt: entry?.last ?? null,
+      chapterId: chapter[0].chapterId,
+      titleHe: chapter[0].chapterTitleHe,
+      doneCount: rows.filter((row) => row !== undefined && isFinished(row)).length,
+      lessonCount: chapter.length,
+      startedLesson: started === -1 ? null : started + 1,
     };
   });
+}
+
+/**
+ * Per trainee, the published lessons finished, whether they played any, when
+ * they last did, and each chapter; who finished most comes first, then by
+ * name. A lesson no longer published does not count, so nobody shows "12 of 11".
+ */
+export function tallyTraineeProgress(
+  trainees: readonly { userId: string; fullName: string; branches: readonly string[] }[],
+  lessons: readonly ReportLesson[],
+  rows: readonly LessonProgressRow[],
+): TraineeCourseProgress[] {
+  const published = new Set(lessons.map((lesson) => lesson.id));
+  const played = groupBy(
+    rows.filter((row) => published.has(row.lessonId) && isStarted(row)),
+    (row) => row.userId,
+  );
+
+  return trainees
+    .map((trainee) => {
+      const own = played.get(trainee.userId) ?? [];
+      return {
+        ...trainee,
+        doneCount: own.filter(isFinished).length,
+        hasStarted: own.length > 0,
+        lastViewedAt: own.reduce<string | null>(
+          (last, row) => (last === null || row.viewedAt > last ? row.viewedAt : last),
+          null,
+        ),
+        chapters:
+          own.length === 0 ? [] : chapterProgress(lessons, new Map(own.map((row) => [row.lessonId, row]))),
+      };
+    })
+    .sort((a, b) => b.doneCount - a.doneCount || hebrewNames.compare(a.fullName, b.fullName));
+}
+
+/** "4 מ-4", or with the lesson they stopped in: "0 מ-3, התחיל את שיעור 1". */
+export function chapterProgressLabel(chapter: ChapterProgress): string {
+  const done = `${chapter.doneCount} מ-${chapter.lessonCount}`;
+  return chapter.startedLesson === null ? done : `${done}, באמצע שיעור ${chapter.startedLesson}`;
+}
+
+/** The course's numbers in one sentence, in two parts so the first can stand out. */
+export function progressSentence(
+  trainees: readonly TraineeCourseProgress[],
+  lessonTotal: number,
+): { started: string; finished: string } {
+  const started = trainees.filter((trainee) => trainee.hasStarted).length;
+  const finished = lessonTotal === 0 ? 0 : trainees.filter((trainee) => trainee.doneCount >= lessonTotal).length;
+  const lessons = lessonTotal === 1 ? "את השיעור היחיד" : `את כל ${lessonTotal} השיעורים`;
+  return {
+    started: `${started} מ-${trainees.length} מתאמנים התחילו`,
+    finished: lessonTotal === 0 ? "עוד אין בקורס שיעורים מפורסמים" : `${finished} סיימו ${lessons}`,
+  };
 }

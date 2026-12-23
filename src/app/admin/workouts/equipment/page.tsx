@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { EquipmentManager } from "@/components/admin/equipment/EquipmentManager";
+import { EquipmentClient } from "@/components/admin/equipment/EquipmentClient";
+import { AttentionNote } from "@/components/admin/lists/AttentionNote";
 import { listEquipmentWithUsageAction } from "@/lib/actions/equipment";
 import { verifyAdminOrTrainer } from "@/lib/actions/shared";
 
@@ -14,23 +15,17 @@ export default async function EquipmentPage() {
   if (authError) redirect("/dashboard");
 
   const result = await listEquipmentWithUsageAction();
-  const equipment = "success" in result ? result.data : [];
-  const loadError = "error" in result ? result.error : null;
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold mb-2">קטלוג הציוד</h1>
-        <p className="text-muted-foreground">
-          המכשירים במכון, מה כל אחד מודד, ומדבקות ה-QR שלהם
-        </p>
-      </div>
-
-      <EquipmentManager
-        equipment={equipment}
-        loadError={loadError}
-        isAdmin={profile!.role === "admin"}
-      />
-    </div>
+    <>
+      <h1 className="sr-only">קטלוג הציוד</h1>
+      {"error" in result ? (
+        <AttentionNote role="alert" title={result.error}>
+          רעננו את הדף. אם זה חוזר, נסו שוב בעוד כמה דקות.
+        </AttentionNote>
+      ) : (
+        <EquipmentClient equipment={result.data} isAdmin={profile!.role === "admin"} />
+      )}
+    </>
   );
 }

@@ -90,7 +90,7 @@ export function DrillPhasesEditor({ phases, onChange }: DrillPhasesEditorProps) 
       {phases.map((phase, index) => (
         <div
           key={index}
-          className="border rounded-lg p-4 space-y-4 bg-muted/30"
+          className="space-y-4 rounded-xl border border-forest/10 bg-chip/40 p-4 [&_input]:bg-white [&_textarea]:bg-white"
         >
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium text-muted-foreground">
@@ -100,29 +100,29 @@ export function DrillPhasesEditor({ phases, onChange }: DrillPhasesEditorProps) 
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-sm"
+                size="icon"
                 onClick={() => handleMoveUp(index)}
                 disabled={index === 0}
-                aria-label="הזז למעלה"
+                aria-label="העברה למעלה"
               >
                 <ChevronUp />
               </Button>
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-sm"
+                size="icon"
                 onClick={() => handleMoveDown(index)}
                 disabled={index === phases.length - 1}
-                aria-label="הזז למטה"
+                aria-label="העברה למטה"
               >
                 <ChevronDown />
               </Button>
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-sm"
+                size="icon"
                 onClick={() => handleDelete(index)}
-                aria-label="מחק שלב"
+                aria-label="מחיקת שלב"
                 className="text-destructive hover:text-destructive"
               >
                 <Trash2 />
@@ -181,6 +181,7 @@ export function DrillPhasesEditor({ phases, onChange }: DrillPhasesEditorProps) 
               columns={POINT_COLUMNS}
               onChange={(pts) => handleFieldChange(index, "points", pts)}
               newRow={newPointRow}
+              addLabel="הוספת נקודה"
             />
           </div>
         </div>
@@ -189,12 +190,12 @@ export function DrillPhasesEditor({ phases, onChange }: DrillPhasesEditorProps) 
       <Button
         type="button"
         variant="outline"
-        size="sm"
+        size="tap"
         onClick={handleAdd}
-        className="self-start"
+        className="self-start lg:h-10"
       >
-        <Plus className="size-4 ms-1" />
-        הוסף שלב
+        <Plus aria-hidden="true" />
+        הוספת שלב
       </Button>
     </div>
   );

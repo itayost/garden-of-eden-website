@@ -15,7 +15,7 @@ interface CollapsibleSectionProps {
   children: ReactNode;
 }
 
-const HEADING = "text-sm font-bold";
+const HEADING = "text-[15px] font-bold";
 
 /**
  * A section of the settings column. From lg it is a plain heading over its
@@ -25,13 +25,13 @@ const HEADING = "text-sm font-bold";
  */
 export function CollapsibleSection({ title, icon, summary, open, onToggle, children }: CollapsibleSectionProps) {
   return (
-    <section className="flex flex-col gap-3 border-t px-4 py-3.5 first:border-t-0 lg:gap-3.5 lg:px-[18px] lg:py-4">
+    <section className="flex flex-col gap-1 border-t border-forest/10 px-4 py-2.5 lg:gap-3.5 lg:px-5 lg:py-4">
       <h3 className="lg:hidden">
         <button
           type="button"
           aria-expanded={open}
           onClick={onToggle}
-          className={cn(HEADING, "flex w-full items-center gap-2 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring")}
+          className={cn(HEADING, "flex min-h-11 w-full items-center gap-2 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring")}
         >
           {icon}
           {title}
@@ -42,8 +42,8 @@ export function CollapsibleSection({ title, icon, summary, open, onToggle, child
         </button>
       </h3>
       <h3 className={cn(HEADING, "hidden lg:block")}>{title}</h3>
-      {!open && <p className="text-[13px] text-muted-foreground lg:hidden">{summary}</p>}
-      <div className={cn(open ? "flex" : "hidden", "flex-col gap-3.5 lg:flex")}>{children}</div>
+      {!open && <p className="pb-1 text-[13.5px] text-muted-foreground lg:hidden">{summary}</p>}
+      <div className={cn(open ? "flex" : "hidden", "flex-col gap-3.5 max-lg:pb-2 lg:flex")}>{children}</div>
     </section>
   );
 }

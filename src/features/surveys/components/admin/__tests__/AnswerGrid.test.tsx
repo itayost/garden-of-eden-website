@@ -20,7 +20,7 @@ function renderGrid(over: { rowCount?: number; page?: number; rows?: typeof repo
         questions={questions}
         summaries={report.questions}
         rows={over.rows ?? report.rows}
-        answeredTotal={report.totals.answered}
+        allRows={report.allRows}
         rowCount={over.rowCount ?? report.rowCount}
         page={over.page ?? 1}
       />
@@ -32,29 +32,29 @@ function renderGrid(over: { rowCount?: number; page?: number; rows?: typeof repo
 const table = () => screen.getByRole("table");
 
 describe("AnswerGrid: the table", () => {
-  test("a column per Question, headed by its number, text and kind, and the sent column", () => {
+  test("a column per Question, headed by its number and text, and the sent column", () => {
     renderGrid();
     const headers = within(table()).getAllByRole("columnheader");
     expect(headers).toHaveLength(6);
     expect(headers[0]).toHaveTextContent("חניך");
-    expect(headers[1]).toHaveTextContent("1כמה נהנית?דירוג 1 עד 5");
-    expect(headers[2]).toHaveTextContent("2כמה פעמים?בחירה אחת");
-    expect(headers[3]).toHaveTextContent("3מה עוזר?כמה תשובות");
-    expect(headers[4]).toHaveTextContent("4מה לשנות?טקסט חופשי");
+    expect(headers[1]).toHaveTextContent("1. כמה נהנית?");
+    expect(headers[2]).toHaveTextContent("2. כמה פעמים?");
+    expect(headers[3]).toHaveTextContent("3. מה עוזר?");
+    expect(headers[4]).toHaveTextContent("4. מה לשנות?");
     expect(headers[5]).toHaveTextContent("נשלח");
   });
 
   test("a row per Response: the Trainee, the answers and when it was sent", () => {
     renderGrid();
     const rows = within(table()).getAllByRole("row");
-    // The header, the summary row, then the three Responses newest first.
-    expect(rows).toHaveLength(5);
-    const first = within(rows[2]);
+    // The header, then the three Responses newest first.
+    expect(rows).toHaveLength(4);
+    const first = within(rows[1]);
     expect(first.getByText("יונתן לוי")).toBeTruthy();
     expect(first.getByText("קריית אתא · 2014")).toBeTruthy();
     expect(first.getByText("פעמיים")).toBeTruthy();
-    expect(first.getByText("תרגילי כדור")).toBeTruthy();
-    expect(first.getByText("משחקונים")).toBeTruthy();
+    expect(first.getByText("5 מ-5")).toBeTruthy();
+    expect(first.getByText("תרגילי כדור, משחקונים")).toBeTruthy();
     expect(first.getByText("יותר משחקים")).toBeTruthy();
     expect(first.getByText("28.10 · 17:42")).toBeTruthy();
   });
@@ -62,75 +62,17 @@ describe("AnswerGrid: the table", () => {
   test("a Question left unanswered says so in its cell", () => {
     renderGrid();
     // אורי skipped the optional free-text Question.
-    const row = within(within(table()).getAllByRole("row")[3]);
+    const row = within(within(table()).getAllByRole("row")[2]);
     expect(row.getByText("אורי בן דוד")).toBeTruthy();
     expect(row.getByText("לא ענה")).toBeTruthy();
   });
 
-  test("the summary row sums up every Response, not only the page", () => {
+  test("a Question's heading opens its full results", async () => {
     renderGrid();
-    const summary = within(within(table()).getAllByRole("row")[1]);
-    expect(summary.getByText("סיכום")).toBeTruthy();
-    expect(summary.getByText("כל 3 העונים")).toBeTruthy();
-    // Ratings 5, 4 and 2 average 3.67.
-    expect(summary.getByText("3.7")).toBeTruthy();
-    // Two of the three picked "פעמיים" for the single choice Question, one picked "פעם אחת".
-    const choice = within(summary.getAllByRole("cell")[2]);
-    expect(choice.getByText("67%")).toBeTruthy();
-    expect(choice.getByText("33%")).toBeTruthy();
-    expect(summary.getAllByRole("cell")[4]).toHaveTextContent("1 כתבו");
-  });
-});
-
-describe("AnswerGrid: a Question's full results", () => {
-  const openQuestion = (name: RegExp) =>
-    fireEvent.click(within(table()).getByRole("button", { name }));
-
-  test("a choice Question lists every option with its count and share", async () => {
-    renderGrid();
-    openQuestion(/כמה פעמים\?/);
+    fireEvent.click(within(table()).getByRole("button", { name: /מה לשנות\?/ }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("כמה פעמים?")).toBeTruthy();
-    expect(within(dialog).getByText("פעם אחת")).toBeTruthy();
-    expect(within(dialog).getByText("33%")).toBeTruthy();
-    expect(within(dialog).getByText("פעמיים")).toBeTruthy();
-    expect(within(dialog).getByText("67%")).toBeTruthy();
-    expect(within(dialog).queryByText(/ולכן האחוזים מסתכמים ביותר מ-100%/)).toBeNull();
-  });
-
-  test("a multiple choice Question says its shares add up past 100%", async () => {
-    renderGrid();
-    openQuestion(/מה עוזר\?/);
-    const dialog = await screen.findByRole("dialog");
-    expect(
-      within(dialog).getByText("אפשר היה לבחור כמה תשובות, ולכן האחוזים מסתכמים ביותר מ-100%."),
-    ).toBeTruthy();
-  });
-
-  test("a rating shows its average, the five counts and the end labels", async () => {
-    renderGrid();
-    openQuestion(/כמה נהנית\?/);
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("3.7")).toBeTruthy();
-    expect(within(dialog).getByText("ממוצע מתוך 5")).toBeTruthy();
-    expect(within(dialog).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-      "01",
-      "12",
-      "03",
-      "14",
-      "15",
-    ]);
-    expect(within(dialog).getByText("בכלל לא")).toBeTruthy();
-    expect(within(dialog).getByText("מאוד")).toBeTruthy();
-  });
-
-  test("a free text Question lists every answer with who wrote it", async () => {
-    renderGrid();
-    openQuestion(/מה לשנות\?/);
-    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "4. מה לשנות?" })).toBeTruthy();
     expect(within(dialog).getByText("יותר משחקים")).toBeTruthy();
-    expect(within(dialog).getByText("יונתן לוי")).toBeTruthy();
-    expect(within(dialog).getByText(/קריית אתא · 2014 · 28\.10/)).toBeTruthy();
   });
 });
 
@@ -142,9 +84,9 @@ describe("AnswerGrid: one Response", () => {
 
     expect(within(dialog).getByText("יונתן לוי")).toBeTruthy();
     expect(within(dialog).getByText(/נשלח 28\.10 · 17:42/)).toBeTruthy();
-    for (const question of questions) {
-      expect(within(dialog).getByText(question.text)).toBeTruthy();
-    }
+    questions.forEach((question, index) => {
+      expect(within(dialog).getByText(`${index + 1}. ${question.text}`)).toBeTruthy();
+    });
     expect(within(dialog).getByText("יותר משחקים")).toBeTruthy();
     expect(within(dialog).getByRole("link", { name: "לדף החניך" })).toHaveAttribute(
       "href",
@@ -167,11 +109,11 @@ describe("AnswerGrid: the phone cards", () => {
     expect(articles).toHaveLength(3);
     const first = within(articles[0]);
     expect(first.getByText("יונתן לוי")).toBeTruthy();
-    expect(first.getAllByText(/שאלה [1-4]/).map((label) => label.textContent)).toEqual([
-      "שאלה 1",
-      "שאלה 2",
-      "שאלה 3",
-      "שאלה 4",
+    expect(first.getAllByRole("term").map((label) => label.textContent)).toEqual([
+      "שאלה 1.",
+      "שאלה 2.",
+      "שאלה 3.",
+      "שאלה 4.",
     ]);
     expect(first.getByText("28.10 · 17:42")).toBeTruthy();
   });

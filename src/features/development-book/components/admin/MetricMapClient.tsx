@@ -1,213 +1,107 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-import { Loader2, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { MAX_METRIC_PARAMETERS } from "@/lib/validations/book-metric-map";
-import { saveMetricParametersAction } from "../../lib/actions/admin-book-metrics";
-import { byBookOrder, parameterWarnings, type MapParameter, type MetricMapRow } from "../../lib/metric-map";
+import { useState } from "react";
+import { FilterChips } from "@/components/admin/lists/FilterChips";
+import { LIST_CARD_CLASS, LIST_EMPTY_CLASS } from "@/components/admin/lists/list-styles";
+import { ListWithPanel } from "@/components/admin/lists/ListWithPanel";
+import { NeedsLook } from "@/components/admin/lists/NeedsLook";
+import { useEditPanel } from "@/hooks/useEditPanel";
+import { cn } from "@/lib/utils";
+import { drillCountLabel } from "../../lib/book-tree";
+import { mappedDrillCount, metricNotes, type MapParameter, type MetricMapRow } from "../../lib/metric-map";
+import { BookTabs } from "./BookTabs";
+import { MetricMapForm } from "./MetricMapForm";
 
-interface CategoryGroup {
-  name: string;
-  parameters: MapParameter[];
-}
+const rowId = (id: string) => `metric-${id}`;
 
-/** The parameters by category, each category where its first parameter falls in the book. */
-function groupByCategory(parameters: readonly MapParameter[]): CategoryGroup[] {
-  const names = [...new Set(parameters.map((parameter) => parameter.categoryName))];
-  return names.map((name) => ({
-    name: name || "ללא קטגוריה",
-    parameters: parameters.filter((parameter) => parameter.categoryName === name),
-  }));
-}
-
-function sameIds(a: readonly string[], b: readonly string[]): boolean {
-  const set = new Set(a);
-  return a.length === b.length && b.every((id) => set.has(id));
-}
-
-function drillCountText(count: number): string | null {
-  if (count === 0) return null;
-  return count === 1 ? "תרגיל אחד" : `${count} תרגילים`;
-}
-
-interface ParameterChipProps {
-  parameter: MapParameter;
-  disabled: boolean;
-  onRemove: () => void;
-}
-
-function ParameterChip({ parameter, disabled, onRemove }: ParameterChipProps) {
-  const details = [parameter.categoryName, drillCountText(parameter.drillCount)].filter(Boolean).join(" · ");
-  return (
-    <li className="flex min-w-0 max-w-full items-start gap-1 rounded-lg border bg-muted/40 py-1.5 ps-3 pe-1">
-      <div className="min-w-0 flex-1 py-1">
-        <p className="break-words text-sm font-medium">{parameter.nameHe}</p>
-        {details && <p className="text-xs text-muted-foreground">{details}</p>}
-        {parameterWarnings(parameter).map((warning) => (
-          <p key={warning} className="text-xs text-warning-emphasis">
-            {warning}
-          </p>
-        ))}
-      </div>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="shrink-0"
-        disabled={disabled}
-        onClick={onRemove}
-        aria-label={`הסרת ${parameter.nameHe}`}
-      >
-        <X className="h-4 w-4" aria-hidden="true" />
-      </Button>
-    </li>
-  );
-}
-
-interface MetricCardProps {
-  row: MetricMapRow;
-  byId: ReadonlyMap<string, MapParameter>;
-  groups: readonly CategoryGroup[];
-}
-
-/** One Goal metric: its parameters, the list to add one, and its own save. */
-function MetricCard({ row, byId, groups }: MetricCardProps) {
-  const router = useRouter();
-  const saved = useMemo(() => row.parameters.map((parameter) => parameter.id), [row.parameters]);
-  const [ids, setIds] = useState<string[]>(saved);
-  const [pending, startTransition] = useTransition();
-
-  const chosen = ids
-    .flatMap((id) => {
-      const parameter = byId.get(id);
-      return parameter ? [parameter] : [];
-    })
-    .sort(byBookOrder);
-  const available = groups
-    .map((group) => ({ ...group, parameters: group.parameters.filter((parameter) => !ids.includes(parameter.id)) }))
-    .filter((group) => group.parameters.length > 0);
-  const changed = !sameIds(ids, saved);
-  const full = ids.length >= MAX_METRIC_PARAMETERS;
-
-  const add = (id: string) => setIds((current) => (current.includes(id) ? current : [...current, id]));
-  const remove = (id: string) => setIds((current) => current.filter((existing) => existing !== id));
-
-  const save = () => {
-    startTransition(async () => {
-      const result = await saveMetricParametersAction({ metricKey: row.metricKey, parameterIds: ids });
-      if ("error" in result) {
-        toast.error(result.error);
-        return;
-      }
-      toast.success(`המיפוי של ${row.label} נשמר`);
-      router.refresh();
-    });
-  };
-
-  return (
-    <Card className="gap-4 py-4">
-      <CardHeader className="px-4 sm:px-6">
-        <CardTitle className="flex flex-wrap items-baseline gap-x-2 gap-y-1 leading-snug">
-          <span>{row.label}</span>
-          <span className="text-xs font-normal text-muted-foreground">{row.unit}</span>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3 px-4 sm:px-6">
-        {chosen.length === 0 ? (
-          <p className="text-sm text-muted-foreground">אין פרמטרים. בלי פרמטר אין תרגילים למדד הזה.</p>
-        ) : (
-          <ul className="flex flex-wrap gap-2">
-            {chosen.map((parameter) => (
-              <ParameterChip
-                key={parameter.id}
-                parameter={parameter}
-                disabled={pending}
-                onRemove={() => remove(parameter.id)}
-              />
-            ))}
-          </ul>
-        )}
-
-        <Select value="" onValueChange={add} disabled={pending || full || available.length === 0}>
-          <SelectTrigger className="w-full sm:w-80" aria-label={`הוספת פרמטר ל${row.label}`}>
-            <SelectValue placeholder="הוספת פרמטר" />
-          </SelectTrigger>
-          <SelectContent>
-            {available.map((group) => (
-              <SelectGroup key={group.name}>
-                <SelectLabel>{group.name}</SelectLabel>
-                {group.parameters.map((parameter) => (
-                  <SelectItem key={parameter.id} value={parameter.id}>
-                    {parameter.nameHe}
-                    {parameter.drillCount === 0 ? " (אין תרגילים)" : ""}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            ))}
-          </SelectContent>
-        </Select>
-        {full && <p className="text-xs text-muted-foreground">אפשר לבחור עד {MAX_METRIC_PARAMETERS} פרמטרים למדד</p>}
-
-        {changed && (
-          <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-            <Button type="button" onClick={save} disabled={pending} className="min-h-10">
-              {pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-              שמירה
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setIds(saved)}
-              disabled={pending}
-              className="min-h-10"
-            >
-              ביטול
-            </Button>
-            <span className="text-xs text-muted-foreground">יש שינויים שלא נשמרו</span>
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
+/** Metric, its parameters, their drills: one line on a computer, stacked on a phone. */
+const COLUMNS = "lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_110px] lg:items-center lg:gap-4";
 
 interface MetricMapClientProps {
   rows: readonly MetricMapRow[];
   parameters: readonly MapParameter[];
 }
 
-/**
- * The metric-to-book map editor: one card per Goal metric, each saved on its
- * own. A card remounts when its saved list changes, so the page's refresh
- * after a save never leaves a stale draft.
- */
+/** The metric-to-book map in one list, the picked metric's parameters beside it. */
 export function MetricMapClient({ rows, parameters }: MetricMapClientProps) {
-  const byId = useMemo(() => new Map(parameters.map((parameter) => [parameter.id, parameter])), [parameters]);
-  const groups = useMemo(() => groupByCategory(parameters), [parameters]);
+  const [filter, setFilter] = useState<"all" | "look">("all");
+  const { openId, open, close, onDirty, panel } = useEditPanel(rowId);
+  const needLook = rows.filter((row) => metricNotes(row).length > 0);
+  const shown = filter === "all" ? rows : needLook;
+  const editing = rows.find((row) => row.metricKey === openId) ?? null;
+
+  const list = (
+    <div className="space-y-3">
+      <FilterChips
+        label="סינון המדדים"
+        chips={[
+          { key: "all", label: "הכל", count: rows.length },
+          { key: "look", label: "דורשים טיפול", count: needLook.length },
+        ]}
+        picked={filter}
+        onPick={setFilter}
+      />
+      <div className={LIST_CARD_CLASS}>
+        <div className={cn("hidden px-4 py-3 text-[13px] text-muted-foreground", COLUMNS)} aria-hidden="true">
+          <span>מדד</span>
+          <span>פרמטרים מהספר</span>
+          <span>תרגילים</span>
+        </div>
+        {shown.length === 0 && <p className={LIST_EMPTY_CLASS}>לכל המדדים יש פרמטרים עם תרגילים.</p>}
+        <ul className="divide-y divide-forest/10 lg:border-t lg:border-forest/10">
+          {shown.map((row) => (
+            <li key={row.metricKey} id={rowId(row.metricKey)}>
+              <button
+                type="button"
+                onClick={() => open(row.metricKey)}
+                aria-pressed={row.metricKey === openId}
+                className={cn(
+                  "block min-h-14 w-full px-4 py-2.5 text-start text-[14.5px] leading-snug outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  COLUMNS,
+                  row.metricKey === openId ? "bg-chip" : "hover:bg-chip/40",
+                )}
+              >
+                <span className="block font-bold">
+                  {row.label} <span className="text-[13px] font-normal text-muted-foreground">{row.unit}</span>
+                </span>
+                <span className="block min-w-0">
+                  <span className={cn("block break-words", row.parameters.length === 0 && "text-muted-foreground")}>
+                    {row.parameters.map((parameter) => parameter.nameHe).join(", ") || "לא מופה"}
+                  </span>
+                  {metricNotes(row).map((note) => (
+                    <NeedsLook key={note} className="flex">
+                      {note}
+                    </NeedsLook>
+                  ))}
+                </span>
+                <span className="block text-[13px] text-muted-foreground lg:text-[14.5px] lg:text-foreground">
+                  {drillCountLabel(mappedDrillCount(row)) ?? "0"}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      {rows.map((row) => (
-        <MetricCard
-          key={`${row.metricKey}:${row.parameters.map((parameter) => parameter.id).join(",")}`}
-          row={row}
-          byId={byId}
-          groups={groups}
-        />
-      ))}
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
+        <BookTabs active="metrics" isAdmin />
+        <p className="text-sm text-muted-foreground">
+          הפרמטרים שמאמנים כל מדד. מכאן נבחרים התרגילים לדוח השבועי ולהצעות היעד.
+        </p>
+      </div>
+      <ListWithPanel
+        list={list}
+        panelRef={panel}
+        panel={
+          editing && (
+            <MetricMapForm key={editing.metricKey} row={editing} parameters={parameters} onDirty={onDirty} onClose={close} />
+          )
+        }
+      />
     </div>
   );
 }

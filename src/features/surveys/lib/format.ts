@@ -1,20 +1,8 @@
 /**
- * Display helpers for Surveys: audience wording, short dates and rating tones.
+ * Display helpers for Surveys: audience wording and short dates.
  * Pure, so the admin and Trainee client components can import them.
  */
 import { shortDate } from "@/lib/utils/iso-date";
-
-export type RatingTone = "high" | "mid" | "soft" | "low";
-
-/** The lowest rating in each tone; anything below the soft floor is low. */
-const TONE_FLOOR = { high: 5, mid: 4, soft: 3 } as const;
-
-export function ratingTone(rating: number): RatingTone {
-  if (rating >= TONE_FLOOR.high) return "high";
-  if (rating >= TONE_FLOOR.mid) return "mid";
-  if (rating >= TONE_FLOOR.soft) return "soft";
-  return "low";
-}
 
 /** "שאלה אחת", or "<n> שאלות". */
 export function questionCountLabel(count: number): string {
@@ -93,11 +81,6 @@ export function reachText(count: number): string {
 /** "<n> חניכים כבר ענו", and the singular for one. */
 export function answeredText(count: number): string {
   return count === 1 ? "חניך אחד כבר ענה" : `${count} חניכים כבר ענו`;
-}
-
-/** "דבר אחד לתקן", or "<n> דברים לתקן". */
-export function fixCountText(count: number): string {
-  return count === 1 ? "דבר אחד לתקן" : `${count} דברים לתקן`;
 }
 
 /** "נפתח 22.10 · נסגר 5.11"; the close part is left out when there is no close date. */

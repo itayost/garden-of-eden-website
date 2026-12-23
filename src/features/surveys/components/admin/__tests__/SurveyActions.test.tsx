@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
+import { TopBarActionsSlot } from "@/components/layout/TopBarActions";
 import { SurveyActions } from "../SurveyActions";
 
 // Only the router, the toasts and the two server actions are stubbed.
@@ -25,18 +26,29 @@ const ROWS = [{ "שם": "יונתן", "שנתון": "2014" }];
 
 function renderActions(over: Partial<Parameters<typeof SurveyActions>[0]> = {}) {
   return render(
-    <SurveyActions
-      surveyId={SURVEY_ID}
-      canEdit
-      canClose
-      canDelete
-      responseCount={78}
-      csvRows={ROWS}
-      csvFileName="survey-2026-10-29.csv"
-      {...over}
-    />,
+    <>
+      <TopBarActionsSlot />
+      <SurveyActions
+        surveyId={SURVEY_ID}
+        canEdit
+        canClose
+        canDelete
+        responseCount={78}
+        csvRows={ROWS}
+        csvFileName="survey-2026-10-29.csv"
+        {...over}
+      />
+    </>,
   );
 }
+
+/** Opens "...", which also holds, for a phone, the actions a computer shows as buttons. */
+async function openMenu() {
+  fireEvent.keyDown(screen.getByRole("button", { name: "עוד פעולות" }), { key: "Enter" });
+  return within(await screen.findByRole("menu"));
+}
+
+const pick = async (name: string) => fireEvent.click((await openMenu()).getByRole("menuitem", { name }));
 
 beforeEach(() => {
   closeSurvey.mockResolvedValue({ success: true });
@@ -49,38 +61,37 @@ afterEach(() => {
 });
 
 describe("SurveyActions: what is offered", () => {
-  test("everything an Admin may do to an open Survey, in the order edit, close, delete, CSV", () => {
+  const items = (menu: Awaited<ReturnType<typeof openMenu>>) => menu.getAllByRole("menuitem").map((item) => item.textContent);
+
+  test("everything an Admin may do to an open Survey", async () => {
     renderActions();
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
-      "סגירה עכשיו",
-      "מחיקה",
-      "CSV",
-    ]);
-    expect(screen.getByRole("link", { name: "עריכה" })).toHaveAttribute(
-      "href",
-      `/admin/surveys/${SURVEY_ID}/edit`,
-    );
+    expect(screen.getByRole("link", { name: "עריכה" })).toHaveAttribute("href", `/admin/surveys/${SURVEY_ID}/edit`);
+    expect(screen.getByRole("button", { name: "ייצוא לאקסל" })).toBeEnabled();
+    expect(items(await openMenu())).toEqual(["עריכה", "ייצוא לאקסל", "סגירה עכשיו", "מחיקה"]);
   });
 
-  test("a viewer who may not edit gets only the export", () => {
+  test("a viewer who may not edit gets only the export", async () => {
     renderActions({ canEdit: false, canClose: false, canDelete: false });
     expect(screen.queryByRole("link", { name: "עריכה" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "סגירה עכשיו" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "מחיקה" })).toBeNull();
-    expect(screen.getByRole("button", { name: "CSV" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "ייצוא לאקסל" })).toBeTruthy();
+    expect(items(await openMenu())).toEqual(["ייצוא לאקסל"]);
   });
 
-  test("an ended Survey cannot be closed again", () => {
+  test("an ended Survey cannot be closed again", async () => {
     renderActions({ canClose: false });
-    expect(screen.queryByRole("button", { name: "סגירה עכשיו" })).toBeNull();
-    expect(screen.getByRole("button", { name: "מחיקה" })).toBeTruthy();
+    expect(items(await openMenu())).toEqual(["עריכה", "ייצוא לאקסל", "מחיקה"]);
+  });
+
+  test("with no Response there is nothing to export", () => {
+    renderActions({ csvRows: [] });
+    expect(screen.getByRole("button", { name: "ייצוא לאקסל" })).toBeDisabled();
   });
 });
 
 describe("SurveyActions: closing now", () => {
   test("asks first, then closes the Survey and refreshes the page", async () => {
     renderActions();
-    fireEvent.click(screen.getByRole("button", { name: "סגירה עכשיו" }));
+    await pick("סגירה עכשיו");
     const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText("לסגור את הסקר עכשיו?")).toBeTruthy();
     expect(closeSurvey).not.toHaveBeenCalled();
@@ -93,7 +104,7 @@ describe("SurveyActions: closing now", () => {
 
   test("cancelling closes nothing", async () => {
     renderActions();
-    fireEvent.click(screen.getByRole("button", { name: "סגירה עכשיו" }));
+    await pick("סגירה עכשיו");
     fireEvent.click(await screen.findByRole("button", { name: "ביטול" }));
     expect(closeSurvey).not.toHaveBeenCalled();
   });
@@ -101,7 +112,7 @@ describe("SurveyActions: closing now", () => {
   test("a refusal keeps the page where it is", async () => {
     closeSurvey.mockResolvedValue({ error: "הסקר כבר נסגר" });
     renderActions();
-    fireEvent.click(screen.getByRole("button", { name: "סגירה עכשיו" }));
+    await pick("סגירה עכשיו");
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "סגירה" }));
     await waitFor(() => expect(closeSurvey).toHaveBeenCalled());
     expect(refresh).not.toHaveBeenCalled();
@@ -111,7 +122,7 @@ describe("SurveyActions: closing now", () => {
 describe("SurveyActions: deleting", () => {
   test("says how many Responses go with the Survey, then deletes it and goes back to the list", async () => {
     renderActions({ responseCount: 78 });
-    fireEvent.click(screen.getByRole("button", { name: "מחיקה" }));
+    await pick("מחיקה");
     const dialog = await screen.findByRole("alertdialog");
     expect(
       within(dialog).getByText("הסקר, השאלות שלו ו-78 התשובות שנשלחו אליו יימחקו, ואי אפשר לשחזר אותם."),
@@ -125,7 +136,7 @@ describe("SurveyActions: deleting", () => {
 
   test("a Survey nobody answered says only the Survey goes", async () => {
     renderActions({ responseCount: 0 });
-    fireEvent.click(screen.getByRole("button", { name: "מחיקה" }));
+    await pick("מחיקה");
     expect(
       within(await screen.findByRole("alertdialog")).getByText("הסקר והשאלות שלו יימחקו, ואי אפשר לשחזר אותם."),
     ).toBeTruthy();
@@ -134,7 +145,7 @@ describe("SurveyActions: deleting", () => {
   test("a refusal stays on the page", async () => {
     deleteSurvey.mockResolvedValue({ error: "אי אפשר למחוק סקר שיש עליו תשובות" });
     renderActions();
-    fireEvent.click(screen.getByRole("button", { name: "מחיקה" }));
+    await pick("מחיקה");
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "מחיקה" }));
     await waitFor(() => expect(deleteSurvey).toHaveBeenCalled());
     expect(push).not.toHaveBeenCalled();

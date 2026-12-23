@@ -1,62 +1,6 @@
 import { redirect } from "next/navigation";
-import Link from "next/link";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { ArrowRight, Video } from "lucide-react";
-import { VideoCreateForm } from "@/components/admin/videos/VideoCreateForm";
-import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
 
-export default async function AdminCreateVideoPage() {
-  // Verify admin role
-  const user = await getCurrentUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  const profile = await getCurrentProfile();
-
-  if (profile?.role !== "admin" && profile?.role !== "trainer") {
-    redirect("/dashboard");
-  }
-
-  return (
-    <div className="max-w-2xl mx-auto space-y-6">
-      {/* Back button */}
-      <Button variant="ghost" asChild>
-        <Link href="/admin/videos">
-          <ArrowRight className="h-4 w-4 me-2" />
-          חזרה לרשימת סרטונים
-        </Link>
-      </Button>
-
-      {/* Page header */}
-      <div>
-        <h1 className="text-3xl font-bold mb-2">הוספת סרטון חדש</h1>
-        <p className="text-muted-foreground">
-          מלא את הפרטים להוספת סרטון תרגיל חדש
-        </p>
-      </div>
-
-      {/* Form card */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Video className="h-5 w-5" />
-            פרטי הסרטון
-          </CardTitle>
-          <CardDescription>הזן את פרטי הסרטון החדש</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <VideoCreateForm />
-        </CardContent>
-      </Card>
-    </div>
-  );
+/** A new video is added beside the list; this address keeps older links working. */
+export default function AdminCreateVideoPage() {
+  redirect("/admin/videos?new=1");
 }

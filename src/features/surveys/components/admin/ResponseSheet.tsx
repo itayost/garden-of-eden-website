@@ -17,7 +17,6 @@ import type { GridRow } from "../../lib/report";
 import { branchYearText, displayName, sentAtText } from "../../lib/results-view";
 import type { SurveyQuestion } from "../../lib/types";
 import { AnswerCell } from "./AnswerCell";
-import { QuestionChip } from "./QuestionChip";
 import { useLastShown } from "./useLastShown";
 
 interface ResponseSheetProps {
@@ -36,27 +35,26 @@ export function ResponseSheet({ questions, row, onClose }: ResponseSheetProps) {
       <SheetContent side="left" className="w-full gap-0 overflow-y-auto sm:max-w-lg">
         {shown !== null && (
           <>
-            <SheetHeader className="border-b pe-12 text-start">
-              <SheetTitle className="text-base font-bold">{displayName(shown.fullName)}</SheetTitle>
-              <SheetDescription className="text-xs">
+            <SheetHeader className="border-b border-forest/10 pe-12 text-start">
+              <SheetTitle className="text-lg font-bold">{displayName(shown.fullName)}</SheetTitle>
+              <SheetDescription className="text-[13.5px]">
                 {joinDot([branchYearText(shown.branchNames, shown.birthYear), `נשלח ${sentAtText(shown.submittedAt)}`])}
               </SheetDescription>
             </SheetHeader>
-            <ol className="divide-y px-4">
+            <ol className="divide-y divide-forest/10 px-4">
               {questions.map((question, index) => (
-                <li key={question.id} className="flex gap-2.5 py-3.5">
-                  <QuestionChip number={index + 1} className="mt-0.5" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold leading-snug">{question.text}</p>
-                    <div className="mt-1.5">
-                      <AnswerCell kind={question.kind} cell={shown.answers[question.id]} />
-                    </div>
+                <li key={question.id} className="py-3.5">
+                  <p className="break-words font-semibold leading-snug">
+                    {index + 1}. {question.text}
+                  </p>
+                  <div className="mt-1">
+                    <AnswerCell cell={shown.answers[question.id]} />
                   </div>
                 </li>
               ))}
             </ol>
-            <SheetFooter className="border-t">
-              <Button asChild variant="outline">
+            <SheetFooter className="border-t border-forest/10">
+              <Button asChild variant="outline" size="tap">
                 <Link href={`/admin/users/${shown.profileId}`}>
                   <ExternalLink aria-hidden="true" />
                   לדף החניך

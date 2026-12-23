@@ -39,6 +39,7 @@ function questionCountProblems(count: number): string[] {
 
 function questionTextProblems(text: string): string[] {
   const length = text.trim().length;
+  if (length === 0) return ["חסר טקסט"];
   const inRange =
     length >= SURVEY_LIMITS.questionTextMin && length <= SURVEY_LIMITS.questionTextMax;
   return problemIf(
@@ -84,14 +85,13 @@ function labelProblems(question: DraftQuestion): string[] {
   return problemIf(tooLong, `תווית ארוכה מ-${SURVEY_LIMITS.labelMax} תווים`);
 }
 
-/** Problems with one Question, prefixed with its 1-based number. */
-function questionProblems(question: DraftQuestion, number: number): string[] {
-  const problems = [
+/** Problems with one Question, in the order its fields are drawn; empty when it is ready. */
+export function questionProblems(question: DraftQuestion): string[] {
+  return [
     ...questionTextProblems(question.text),
     ...(isChoiceKind(question.kind) ? optionProblems(question.options) : []),
     ...labelProblems(question),
   ];
-  return problems.map((problem) => `שאלה ${number}: ${problem}`);
 }
 
 function dateProblems(draft: SurveyDraft, today: string): string[] {
@@ -125,7 +125,9 @@ export function publishProblemGroups(draft: SurveyDraft, today: string): Publish
     ],
     questions: [
       ...questionCountProblems(draft.questions.length),
-      ...draft.questions.flatMap((question, index) => questionProblems(question, index + 1)),
+      ...draft.questions.flatMap((question, index) =>
+        questionProblems(question).map((problem) => `שאלה ${index + 1}: ${problem}`),
+      ),
     ],
     dates: dateProblems(draft, today),
   };

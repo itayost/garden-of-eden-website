@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { ChevronUp, ChevronDown, Trash2 } from "lucide-react";
+import { ChevronUp, ChevronDown, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,6 +20,7 @@ type RepeatableRowsProps<T extends Record<string, unknown>> = {
   columns: ColumnDef<T>[];
   onChange: (rows: T[]) => void;
   newRow: () => T;
+  addLabel?: string;
 };
 
 export function RepeatableRows<T extends Record<string, unknown>>({
@@ -27,6 +28,7 @@ export function RepeatableRows<T extends Record<string, unknown>>({
   columns,
   onChange,
   newRow,
+  addLabel = "הוספת שורה",
 }: RepeatableRowsProps<T>) {
   const isMobile = useIsMobile();
 
@@ -117,30 +119,32 @@ export function RepeatableRows<T extends Record<string, unknown>>({
       <Button
         type="button"
         variant="ghost"
-        size="icon-sm"
+        size="icon"
+        className="max-lg:size-11"
         onClick={() => handleMoveUp(index)}
         disabled={index === 0}
-        aria-label="הזז למעלה"
+        aria-label="העברה למעלה"
       >
         <ChevronUp />
       </Button>
       <Button
         type="button"
         variant="ghost"
-        size="icon-sm"
+        size="icon"
+        className="max-lg:size-11"
         onClick={() => handleMoveDown(index)}
         disabled={index === rows.length - 1}
-        aria-label="הזז למטה"
+        aria-label="העברה למטה"
       >
         <ChevronDown />
       </Button>
       <Button
         type="button"
         variant="ghost"
-        size="icon-sm"
+        size="icon"
         onClick={() => handleDelete(index)}
-        aria-label="מחק שורה"
-        className="text-destructive hover:text-destructive"
+        aria-label="מחיקת שורה"
+        className="text-destructive hover:text-destructive max-lg:size-11"
       >
         <Trash2 />
       </Button>
@@ -172,7 +176,7 @@ export function RepeatableRows<T extends Record<string, unknown>>({
           /* Mobile layout: stacked card per row */
           <div
             key={(row as { id?: string }).id ?? index}
-            className="border rounded-lg p-3 flex flex-col gap-3"
+            className="border border-forest/10 rounded-xl p-3 flex flex-col gap-3"
           >
             {columns.map((col) => (
               <div key={String(col.key)} className="flex flex-col gap-1">
@@ -208,11 +212,12 @@ export function RepeatableRows<T extends Record<string, unknown>>({
       <Button
         type="button"
         variant="outline"
-        size="sm"
+        size="tap"
         onClick={handleAdd}
-        className="self-start mt-1"
+        className="self-start mt-1 lg:h-10"
       >
-        הוסף שורה
+        <Plus aria-hidden="true" />
+        {addLabel}
       </Button>
     </div>
   );

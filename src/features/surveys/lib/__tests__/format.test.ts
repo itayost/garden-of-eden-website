@@ -4,10 +4,8 @@ import {
   audienceSummary,
   audienceText,
   datesSummary,
-  fixCountText,
   joinDot,
   questionCountLabel,
-  ratingTone,
   reachCount,
   reachText,
   yearChoices,
@@ -59,12 +57,6 @@ describe("joinDot", () => {
     expect(joinDot(["חיפה"])).toBe("חיפה");
     expect(joinDot([])).toBe("");
     expect(joinDot(["", ""])).toBe("");
-  });
-});
-
-describe("ratingTone", () => {
-  test("5 is high, 4 mid, 3 soft, 2 and 1 low", () => {
-    expect([5, 4, 3, 2, 1].map(ratingTone)).toEqual(["high", "mid", "soft", "low", "low"]);
   });
 });
 
@@ -138,13 +130,6 @@ describe("answeredText", () => {
 
   test("the singular for one", () => {
     expect(answeredText(1)).toBe("חניך אחד כבר ענה");
-  });
-});
-
-describe("fixCountText", () => {
-  test("how many things are left to fix, and the singular for one", () => {
-    expect(fixCountText(1)).toBe("דבר אחד לתקן");
-    expect(fixCountText(3)).toBe("3 דברים לתקן");
   });
 });
 

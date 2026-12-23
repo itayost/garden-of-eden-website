@@ -1,6 +1,10 @@
 import { z } from "zod";
 
-const AGE_GROUPS = ["U10-12", "U13-14", "U15-16", "U17+"] as const;
+/** The groups staff pick from. */
+export const AGE_GROUPS = ["U10-12", "U13-14", "U15-16", "U17+"] as const;
+
+/** An older row for everyone from 15 up: still read and saved, no longer offered. */
+export const LEGACY_AGE_GROUP = "U15+";
 
 export const parameterBaseSchema = z.object({
   name_he: z.string().min(1, "נדרש שם פרמטר").max(200, "שם ארוך מדי"),
@@ -35,7 +39,7 @@ export const drillsInputSchema = z.array(drillRowSchema);
 
 export const ageRowInputSchema = z.object({
   id: z.string().uuid().optional(),
-  age_group: z.enum(AGE_GROUPS),
+  age_group: z.enum([...AGE_GROUPS, LEGACY_AGE_GROUP]),
   what_he: z.string().max(500).optional().nullable(),
   metric_value_he: z.string().max(200).optional().nullable(),
   recovery_he: z.string().max(500).optional().nullable(),

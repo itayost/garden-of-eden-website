@@ -5,6 +5,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { typedFrom } from "@/lib/supabase/helpers";
 import { verifyAdminOrTrainer } from "@/lib/actions/shared";
 import { isValidUUID } from "@/lib/validations/common";
+import { readAllPages } from "@/lib/supabase/in-chunks";
+import { countBy } from "@/lib/utils/collections";
+import { drillName } from "../drill-candidates";
 import { categorySchema } from "@/lib/validations/book-category";
 import type { CategoryInput } from "@/lib/validations/book-category";
 
@@ -50,6 +53,8 @@ export interface AdminBookParameter {
   slug: string;
   nameHe: string;
   orderIndex: number;
+  /** Drills with a name: only those are ever offered to a player. */
+  drillCount: number;
 }
 
 export interface AdminBookCategory {
@@ -79,7 +84,7 @@ function mapCategory(
   };
 }
 
-function mapParameter(raw: RawAdminParameter): AdminBookParameter {
+function mapParameter(raw: RawAdminParameter, drillCount: number): AdminBookParameter {
   return {
     id: raw.id,
     categoryId: raw.category_id,
@@ -87,6 +92,7 @@ function mapParameter(raw: RawAdminParameter): AdminBookParameter {
     slug: raw.slug,
     nameHe: raw.name_he,
     orderIndex: raw.order_index,
+    drillCount,
   };
 }
 
@@ -100,22 +106,34 @@ export async function listBookAdminTree(): Promise<AdminBookCategory[]> {
 
   const adminClient = createAdminClient();
 
-  const [catsResult, paramsResult] = await Promise.all([
+  const [catsResult, paramsResult, drillsResult] = await Promise.all([
     typedFrom(adminClient, "book_categories")
       .select("id, name_he, slug, icon, order_index")
       .order("order_index") as Promise<{ data: RawAdminCategory[] | null; error: unknown }>,
     typedFrom(adminClient, "book_parameters")
       .select("id, category_id, number, slug, name_he, order_index")
-      .order("order_index") as Promise<{ data: RawAdminParameter[] | null; error: unknown }>,
+      .order("order_index")
+      .order("id") as Promise<{ data: RawAdminParameter[] | null; error: unknown }>,
+    readAllPages(() => adminClient.from("book_drills").select("id, parameter_id, name_he, name_en").order("id")),
   ]);
+  if (catsResult.error || paramsResult.error || drillsResult.error) {
+    console.error("listBookAdminTree read failed:", catsResult.error ?? paramsResult.error ?? drillsResult.error);
+    throw new Error("Development book: tree read failed");
+  }
 
   const rawCategories: RawAdminCategory[] = catsResult.data ?? [];
   const rawParameters: RawAdminParameter[] = paramsResult.data ?? [];
 
+  const drillCounts = countBy(
+    (drillsResult.data ?? [])
+      .filter((drill) => drillName(drill.name_he, drill.name_en) !== null)
+      .map((drill) => drill.parameter_id),
+  );
+
   const paramsByCategory = rawParameters.reduce<Record<string, AdminBookParameter[]>>(
     (acc, raw) => {
       const existing = acc[raw.category_id] ?? [];
-      return { ...acc, [raw.category_id]: [...existing, mapParameter(raw)] };
+      return { ...acc, [raw.category_id]: [...existing, mapParameter(raw, drillCounts.get(raw.id) ?? 0)] };
     },
     {}
   );
@@ -316,6 +334,50 @@ export async function reorderCategory(
     console.error("reorderCategory error:", err);
     return { error: "שגיאה בסידור מחדש של קטגוריה" };
   }
+}
+
+// ---------------------------------------------------------------------------
+// reorderParameters — the whole category in its new order
+// ---------------------------------------------------------------------------
+
+export async function reorderParameters(
+  categoryId: string,
+  ids: string[]
+): Promise<ActionResult> {
+  const { error: authError } = await verifyAdminOrTrainer();
+  if (authError) return { error: authError };
+
+  if (!isValidUUID(categoryId) || !ids.every(isValidUUID)) return { error: "רשימה לא תקינה" };
+
+  const adminClient = createAdminClient();
+  const { data: stored, error: readError } = await adminClient
+    .from("book_parameters")
+    .select("id, order_index")
+    .eq("category_id", categoryId);
+  if (readError) {
+    console.error("reorderParameters read error:", readError);
+    return { error: "שגיאה בסידור הפרמטרים" };
+  }
+
+  // A list read before another change would drop or resurrect a parameter's place.
+  const current = new Map(stored.map((row) => [row.id, row.order_index]));
+  if (new Set(ids).size !== current.size || !ids.every((id) => current.has(id))) {
+    return { error: "הרשימה השתנתה, רעננו את הדף" };
+  }
+
+  const moved = ids.map((id, index) => ({ id, order: index + 1 })).filter(({ id, order }) => current.get(id) !== order);
+  const results = await Promise.all(
+    moved.map(({ id, order }) => adminClient.from("book_parameters").update({ order_index: order }).eq("id", id)),
+  );
+  const failed = results.find((result) => result.error);
+  if (failed) {
+    console.error("reorderParameters update error:", failed.error);
+    return { error: "שגיאה בסידור הפרמטרים" };
+  }
+
+  revalidatePath("/admin/book");
+  revalidatePath("/dashboard/book");
+  return { success: true };
 }
 
 // ---------------------------------------------------------------------------

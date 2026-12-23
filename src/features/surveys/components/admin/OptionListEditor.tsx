@@ -1,11 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Plus, TriangleAlert, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
 import { moveItem } from "../../lib/draft";
 import { blankOption, type EditorOption } from "../../lib/editor-model";
 import { ADD_OPTION_FOCUS, focusAfterMove, focusAfterRemove, focusId } from "../../lib/focus-targets";
@@ -28,7 +27,6 @@ function OptionTools({ number, where, isFirst, isLast, onMove, onRemove }: Optio
   return (
     <div className="flex">
       <ToolButton
-        compact
         label={`הזזת תשובה ${number} למעלה ${where}`}
         focusId={focusId("option", index, "up")}
         disabled={isFirst}
@@ -37,7 +35,6 @@ function OptionTools({ number, where, isFirst, isLast, onMove, onRemove }: Optio
         <ArrowUp />
       </ToolButton>
       <ToolButton
-        compact
         label={`הזזת תשובה ${number} למטה ${where}`}
         focusId={focusId("option", index, "down")}
         disabled={isLast}
@@ -46,7 +43,6 @@ function OptionTools({ number, where, isFirst, isLast, onMove, onRemove }: Optio
         <ArrowDown />
       </ToolButton>
       <ToolButton
-        compact
         label={`מחיקת תשובה ${number} ${where}`}
         focusId={focusId("option", index, "remove")}
         onClick={onRemove}
@@ -63,7 +59,6 @@ interface OptionRowProps {
   count: number;
   /** "בשאלה 3": which Question the row is in. */
   where: string;
-  multi: boolean;
   blank: boolean;
   autoFocus: boolean;
   onEdit: (label: string) => void;
@@ -71,14 +66,10 @@ interface OptionRowProps {
   onRemove: () => void;
 }
 
-function OptionRow({ option, index, count, where, multi, blank, autoFocus, onEdit, onMove, onRemove }: OptionRowProps) {
+function OptionRow({ option, index, count, where, blank, autoFocus, onEdit, onMove, onRemove }: OptionRowProps) {
   const number = index + 1;
   return (
-    <div className="grid grid-cols-[1rem_minmax(0,1fr)_auto] items-start gap-2.5">
-      <span
-        aria-hidden="true"
-        className={cn("mt-2.5 size-4 border-[1.5px] border-border", multi ? "rounded-[4px]" : "rounded-full")}
-      />
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-1">
       <div className="min-w-0">
         <Input
           value={option.label}
@@ -87,11 +78,11 @@ function OptionRow({ option, index, count, where, multi, blank, autoFocus, onEdi
           aria-label={`תשובה ${number} ${where}`}
           aria-invalid={blank || undefined}
           autoFocus={autoFocus}
+          className="h-11 rounded-xl bg-card lg:h-10"
           onChange={(event) => onEdit(event.target.value)}
         />
         {blank && (
-          <p className="mt-1 flex items-center gap-1 text-xs text-destructive">
-            <TriangleAlert aria-hidden="true" className="size-3.5" />
+          <p className="mt-1 text-[13px] text-destructive">
             צריך למלא את התשובה או למחוק אותה
           </p>
         )}
@@ -112,8 +103,6 @@ interface OptionListEditorProps {
   /** The Question's number, so each control says which Question it belongs to. */
   questionNumber: number;
   options: readonly EditorOption[];
-  /** Checkbox marks for several answers, radio marks for one. */
-  multi: boolean;
   /** Outlines a blank option once the person has tried to publish. */
   showProblems: boolean;
   onChange: (next: EditorOption[]) => void;
@@ -148,11 +137,12 @@ function useOptionList(options: readonly EditorOption[], onChange: (next: Editor
 }
 
 /** A Question's answers: type, add, remove and move them. */
-export function OptionListEditor({ questionNumber, options, multi, showProblems, onChange }: OptionListEditorProps) {
+export function OptionListEditor({ questionNumber, options, showProblems, onChange }: OptionListEditorProps) {
   const { listRef, addedKey, add, edit, move, remove } = useOptionList(options, onChange);
 
   return (
-    <div ref={listRef} className="flex flex-col gap-1.5">
+    <div ref={listRef} className="flex flex-col gap-2">
+      <span className="text-sm font-medium">תשובות</span>
       {options.map((option, index) => (
         <OptionRow
           key={option.key}
@@ -160,7 +150,6 @@ export function OptionListEditor({ questionNumber, options, multi, showProblems,
           index={index}
           count={options.length}
           where={`בשאלה ${questionNumber}`}
-          multi={multi}
           blank={showProblems && option.label.trim() === ""}
           autoFocus={option.key === addedKey}
           onEdit={(label) => edit(option.key, label)}
@@ -171,14 +160,14 @@ export function OptionListEditor({ questionNumber, options, multi, showProblems,
       <Button
         type="button"
         variant="ghost"
-        size="sm"
-        className="self-start text-primary"
+        size="tap"
+        className="self-start font-bold"
         disabled={options.length >= SURVEY_LIMITS.optionsMax}
         data-focus-id={ADD_OPTION_FOCUS}
         onClick={add}
       >
         <Plus aria-hidden="true" />
-        הוספת תשובה
+        עוד תשובה
       </Button>
     </div>
   );

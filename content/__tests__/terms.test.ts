@@ -8,7 +8,7 @@ import {
   validityTermsLine,
   withCatalogValidity,
 } from "../terms";
-import { EMERGENCY_NUMBERS, SAFETY_SECTIONS } from "../safety-protocol";
+import { EMERGENCY_NUMBERS, MEDICAL_EMERGENCY, SAFETY_SECTIONS } from "../safety-protocol";
 import { CANCELLATION_POLICY_VERSION, CANCELLATION_SECTIONS } from "../cancellation-policy";
 
 describe("terms content", () => {
@@ -61,7 +61,8 @@ describe("cancellation policy content", () => {
 
 describe("safety protocol content", () => {
   it("has the seven sections of the PDF and the three emergency numbers", () => {
-    expect(SAFETY_SECTIONS).toHaveLength(7);
+    // The medical emergency stands apart, first on the screen.
+    expect([MEDICAL_EMERGENCY, ...SAFETY_SECTIONS]).toHaveLength(7);
     expect(EMERGENCY_NUMBERS.map((n) => n.number)).toEqual(["101", "100", "102"]);
   });
 });

@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { renderToString } from "react-dom/server";
 import { toast } from "sonner";
 
+import { TopBarActionsSlot } from "@/components/layout/TopBarActions";
 import { emptyQuestion, newDraft } from "../../../lib/draft";
 import type { SurveyDraft, SurveyState } from "../../../lib/types";
 import { SurveyBuilder } from "../SurveyBuilder";
@@ -59,13 +60,16 @@ const COMPLETE: SurveyDraft = {
 
 function renderBuilder(over: { surveyId?: string | null; initial?: SurveyDraft; state?: SurveyState } = {}) {
   return render(
-    <SurveyBuilder
-      surveyId={over.surveyId ?? null}
-      initial={over.initial ?? newDraft(TODAY)}
-      state={over.state ?? "draft"}
-      branches={BRANCHES}
-      today={TODAY}
-    />,
+    <>
+      <TopBarActionsSlot />
+      <SurveyBuilder
+        surveyId={over.surveyId ?? null}
+        initial={over.initial ?? newDraft(TODAY)}
+        state={over.state ?? "draft"}
+        branches={BRANCHES}
+        today={TODAY}
+      />
+    </>,
   );
 }
 
@@ -73,11 +77,24 @@ const type = (name: string | RegExp, value: string) =>
   fireEvent.change(screen.getByRole("textbox", { name }), { target: { value } });
 const click = (name: string | RegExp, index = 0) =>
   fireEvent.click(screen.getAllByRole("button", { name })[index]);
-/** The header's button; the phone bar repeats each one after it. */
-const headerButton = (name: string) => click(name, 0);
-const questionTexts = () =>
-  screen.getAllByRole("textbox", { name: /^טקסט שאלה/ }).map((input) => (input as HTMLInputElement).value);
-const checklist = () => within(screen.getByRole("list", { name: "לפני פרסום" }));
+/** A button of the bar at the bottom, or of the top bar. */
+const press = (name: string) => click(name);
+/** The row of a Question; pressing it opens or folds it, and one Question is open at a time. */
+const row = (number: number) => screen.getByRole("button", { name: new RegExp(`^שאלה ?${number}(?!\\d)`) });
+const openRow = (number: number) => {
+  if (row(number).getAttribute("aria-expanded") === "false") fireEvent.click(row(number));
+};
+const typeQuestion = (number: number, value: string) => {
+  openRow(number);
+  type("השאלה", value);
+};
+/** What the Questions' rows say, all of them folded. */
+const rowTexts = () => {
+  const list = within(screen.getByRole("region", { name: /^שאלות/ }));
+  list.queryAllByRole("button", { expanded: true }).forEach((button) => fireEvent.click(button));
+  return list.queryAllByRole("button", { expanded: false }).map((button) => button.textContent);
+};
+const openMenu = () => fireEvent.keyDown(screen.getByRole("button", { name: "עוד פעולות" }), { key: "Enter" });
 
 beforeEach(() => {
   for (const mock of [push, replace, refresh, save, publish, unpublish, audienceYears, deleteSurvey]) {
@@ -102,31 +119,33 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-describe("SurveyBuilder: the publish checklist", () => {
-  test("a new draft lists what it lacks, and each part turns to a check as it is filled", () => {
+describe("SurveyBuilder: what is missing before publishing", () => {
+  test("a new draft names the first two things it lacks and counts the rest, until nothing is missing", () => {
     renderBuilder();
-    const list = checklist();
-    expect(list.getByText("צריך כותרת של 2 עד 120 תווים")).toBeTruthy();
-    expect(list.getByText("צריך לבחור לפחות סניף אחד")).toBeTruthy();
-    expect(list.getByText("צריך לפחות שאלה אחת")).toBeTruthy();
-    expect(list.getByText("תאריכים")).toBeTruthy();
+    const note = () => screen.getByText("לפני פרסום:").closest("p");
+    expect(note()).toHaveTextContent("לפני פרסום: צריך כותרת של 2 עד 120 תווים · צריך לבחור לפחות סניף אחד ועוד 1");
 
     type("כותרת", "איך היה לך באקדמיה?");
     fireEvent.click(screen.getByRole("checkbox", { name: "קריית אתא" }));
-    expect(list.getByText("כותרת וקהל")).toBeTruthy();
+    expect(note()).toHaveTextContent("לפני פרסום: צריך לפחות שאלה אחת");
 
     click("דירוג 1 עד 5");
-    expect(list.getByText("שאלה 1: צריך טקסט של 2 עד 300 תווים")).toBeTruthy();
-    type("טקסט שאלה 1", "כמה נהנית?");
-    expect(list.getByText("שאלה אחת")).toBeTruthy();
+    expect(note()).toHaveTextContent("שאלה 1: חסר טקסט");
+    typeQuestion(1, "כמה נהנית?");
+    expect(screen.queryByText("לפני פרסום:")).toBeNull();
+    expect(screen.getByText("מוכן לפרסום")).toBeTruthy();
   });
 
-  test("a blank option is named in the checklist", () => {
+  test("a folded Question says on its own row what it lacks", () => {
     renderBuilder();
     click("בחירה אחת");
-    type("טקסט שאלה 1", "כמה פעמים?");
+    expect(rowTexts()).toEqual(["שאלה 1שאלה בלי טקסטבחירה אחתחסר טקסט"]);
+    typeQuestion(1, "כמה פעמים?");
     type("תשובה 1 בשאלה 1", "פעם אחת");
-    expect(checklist().getByText("שאלה 1: תשובה ריקה")).toBeTruthy();
+    expect(rowTexts()).toEqual(["שאלה 1כמה פעמים?בחירה אחתתשובה ריקה"]);
+    openRow(1);
+    type("תשובה 2 בשאלה 1", "פעמיים");
+    expect(rowTexts()).toEqual(["שאלה 1כמה פעמים?בחירה אחת"]);
   });
 });
 
@@ -152,57 +171,76 @@ describe("SurveyBuilder: server render", () => {
 
   test("controls carry their focus ids by place, not by key", () => {
     expect(html()).toContain('data-focus-id="question-0:up"');
-    expect(html()).toContain('data-focus-id="option-1:remove"');
+    expect(html()).toContain('data-focus-id="question-1:summary"');
   });
 });
 
 describe("SurveyBuilder: Questions", () => {
-  test("adds a Question of each kind, in order, and the new one takes focus", () => {
+  /** A draft of free text Questions with these texts. */
+  const withTexts = (...texts: string[]) =>
+    renderBuilder({
+      initial: { ...newDraft(TODAY), questions: texts.map((text) => ({ ...emptyQuestion("text"), text })) },
+    });
+
+  test("adds a Question of each kind, in order, and the new one opens and takes focus", () => {
     renderBuilder();
     click("דירוג 1 עד 5");
-    click("בחירה אחת");
-    click("כמה תשובות");
-    click("טקסט חופשי");
-    expect(screen.getByText("(4)")).toBeTruthy();
-    expect(questionTexts()).toEqual(["", "", "", ""]);
-    expect(screen.getByRole("textbox", { name: "טקסט שאלה 4" })).toHaveFocus();
+    click("בחירה אחת", 1);
+    click("כמה תשובות", 1);
+    click("טקסט חופשי", 1);
+    expect(screen.getByRole("region", { name: "שאלות 4" })).toBeTruthy();
+    expect(row(4)).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("textbox", { name: "השאלה" })).toHaveFocus();
     expect(screen.getByText("החניך כותב עד 1000 תווים")).toBeTruthy();
+    expect(rowTexts()).toEqual([
+      "שאלה 1שאלה בלי טקסטדירוג 1 עד 5חסר טקסט",
+      "שאלה 2שאלה בלי טקסטבחירה אחתחסר טקסט",
+      "שאלה 3שאלה בלי טקסטכמה תשובותחסר טקסט",
+      "שאלה 4שאלה בלי טקסטטקסט חופשיחסר טקסט",
+    ]);
+  });
+
+  test("one Question is open at a time, and a second press folds it", () => {
+    withTexts("ראשונה", "שנייה");
+    expect(screen.queryByRole("textbox", { name: "השאלה" })).toBeNull();
+    fireEvent.click(row(1));
+    fireEvent.click(row(2));
+    expect(screen.getByRole("textbox", { name: "השאלה" })).toHaveValue("שנייה");
+    expect(row(1)).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(row(2));
+    expect(screen.queryByRole("textbox", { name: "השאלה" })).toBeNull();
+  });
+
+  test("the kind is picked from the four in view, and keeps the text", () => {
+    withTexts("מה עוזר?");
+    fireEvent.click(row(1));
+    const kinds = within(screen.getByRole("group", { name: "סוג שאלה 1" }));
+    expect(kinds.getByRole("button", { pressed: true })).toHaveTextContent("טקסט חופשי");
+    fireEvent.click(kinds.getByRole("button", { name: "כמה תשובות" }));
+    expect(kinds.getByRole("button", { pressed: true })).toHaveTextContent("כמה תשובות");
+    expect(screen.getAllByRole("textbox", { name: /^תשובה \d+ בשאלה 1$/ })).toHaveLength(2);
+    expect(screen.getByRole("textbox", { name: "השאלה" })).toHaveValue("מה עוזר?");
   });
 
   test("moves a Question up and down, and what was typed moves with it", () => {
-    renderBuilder();
-    click("טקסט חופשי");
-    click("טקסט חופשי");
-    type("טקסט שאלה 1", "ראשונה");
-    type("טקסט שאלה 2", "שנייה");
+    withTexts("", "");
+    typeQuestion(1, "ראשונה");
+    typeQuestion(2, "שנייה");
 
     click("הזזת שאלה 2 למעלה");
-    expect(questionTexts()).toEqual(["שנייה", "ראשונה"]);
+    expect(rowTexts()).toEqual(["שאלה 1שנייהטקסט חופשי", "שאלה 2ראשונהטקסט חופשי"]);
     click("הזזת שאלה 1 למטה");
-    expect(questionTexts()).toEqual(["ראשונה", "שנייה"]);
+    expect(rowTexts()).toEqual(["שאלה 1ראשונהטקסט חופשי", "שאלה 2שנייהטקסט חופשי"]);
   });
 
   test("the first Question cannot move up and the last cannot move down", () => {
-    renderBuilder();
-    click("טקסט חופשי");
-    click("טקסט חופשי");
+    withTexts("ראשונה", "שנייה");
     expect(screen.getByRole("button", { name: "הזזת שאלה 1 למעלה" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "הזזת שאלה 2 למטה" })).toBeDisabled();
   });
 
-  test("deletes the Question it was pressed on", () => {
-    renderBuilder();
-    click("טקסט חופשי");
-    click("טקסט חופשי");
-    type("טקסט שאלה 1", "ראשונה");
-    type("טקסט שאלה 2", "שנייה");
-    click("מחיקת שאלה 1");
-    expect(questionTexts()).toEqual(["שנייה"]);
-  });
-
   test("a moved Question keeps focus on the arrow that was pressed, at its new place", () => {
-    renderBuilder();
-    for (let count = 0; count < 3; count += 1) click("טקסט חופשי");
+    withTexts("א", "ב", "ג");
     click("הזזת שאלה 1 למטה");
     expect(screen.getByRole("button", { name: "הזזת שאלה 2 למטה" })).toHaveFocus();
     click("הזזת שאלה 3 למעלה");
@@ -210,8 +248,7 @@ describe("SurveyBuilder: Questions", () => {
   });
 
   test("a Question that reaches an end passes focus to the other arrow, which still works", () => {
-    renderBuilder();
-    for (let count = 0; count < 3; count += 1) click("טקסט חופשי");
+    withTexts("א", "ב", "ג");
     click("הזזת שאלה 2 למטה");
     expect(screen.getByRole("button", { name: "הזזת שאלה 3 למטה" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "הזזת שאלה 3 למעלה" })).toHaveFocus();
@@ -221,33 +258,19 @@ describe("SurveyBuilder: Questions", () => {
     expect(screen.getByRole("button", { name: "הזזת שאלה 1 למטה" })).toHaveFocus();
   });
 
-  test("deleting a Question puts focus on the delete button of the one that took its place", () => {
-    renderBuilder();
-    for (let count = 0; count < 3; count += 1) click("טקסט חופשי");
-    click("מחיקת שאלה 1");
-    expect(screen.getByRole("button", { name: "מחיקת שאלה 1" })).toHaveFocus();
-    expect(questionTexts()).toHaveLength(2);
+  test("deletes the open Question, and focus goes to the row that took its place", () => {
+    withTexts("ראשונה", "שנייה");
+    fireEvent.click(row(1));
+    click("מחיקת השאלה");
+    expect(row(1)).toHaveFocus();
+    expect(rowTexts()).toEqual(["שאלה 1שנייהטקסט חופשי"]);
   });
 
   test("deleting the last Question puts focus on the add row", () => {
-    renderBuilder();
-    click("טקסט חופשי");
-    click("טקסט חופשי");
-    click("מחיקת שאלה 2");
+    withTexts("ראשונה", "שנייה");
+    fireEvent.click(row(2));
+    click("מחיקת השאלה");
     expect(screen.getByRole("button", { name: "דירוג 1 עד 5" })).toHaveFocus();
-  });
-
-  test("at lg the tools come right after the kind, before the answers and the required switch", () => {
-    renderBuilder();
-    click("בחירה אחת");
-    const kind = screen.getByRole("combobox", { name: "סוג שאלה 1" });
-    const up = screen.getByRole("button", { name: "הזזת שאלה 1 למעלה" });
-    const firstOption = screen.getByRole("textbox", { name: "תשובה 1 בשאלה 1" });
-    const required = screen.getByRole("switch", { name: "חובה לענות" });
-    const follows = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(follows(kind, up)).toBe(true);
-    expect(follows(up, firstOption)).toBe(true);
-    expect(follows(firstOption, required)).toBe(true);
   });
 
   test("stops offering new Questions at 20", () => {
@@ -261,7 +284,8 @@ describe("SurveyBuilder: Questions", () => {
     }
 
     click("טקסט חופשי");
-    expect(screen.getByText("(20)")).toBeTruthy();
+    fireEvent.click(row(20));
+    expect(screen.getByRole("region", { name: "שאלות 20" })).toBeTruthy();
     for (const kind of ["דירוג 1 עד 5", "בחירה אחת", "כמה תשובות", "טקסט חופשי"]) {
       expect(screen.getByRole("button", { name: kind })).toBeDisabled();
     }
@@ -290,19 +314,19 @@ describe("SurveyBuilder: options", () => {
   test("a choice Question starts with two options and a rating with none", () => {
     renderBuilder();
     click("בחירה אחת");
-    click("דירוג 1 עד 5");
     expect(screen.getAllByRole("textbox", { name: /^תשובה \d+ בשאלה 1$/ })).toHaveLength(2);
+    click("דירוג 1 עד 5", 1);
     expect(screen.queryByRole("textbox", { name: /^תשובה \d+ בשאלה 2$/ })).toBeNull();
     expect(screen.getByRole("textbox", { name: "תווית לדירוג 1 בשאלה 2" })).toBeTruthy();
   });
 
   test("adds an option, which takes focus, up to ten", () => {
     withChoice();
-    click("הוספת תשובה");
+    click("עוד תשובה");
     expect(screen.getByRole("textbox", { name: "תשובה 3 בשאלה 1" })).toHaveFocus();
-    for (let count = 3; count < 10; count += 1) click("הוספת תשובה");
+    for (let count = 3; count < 10; count += 1) click("עוד תשובה");
     expect(optionTexts()).toHaveLength(10);
-    expect(screen.getByRole("button", { name: "הוספת תשובה" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "עוד תשובה" })).toBeDisabled();
   });
 
   test("moves an option, and what was typed moves with it", () => {
@@ -320,7 +344,7 @@ describe("SurveyBuilder: options", () => {
 
   test("a moved option keeps focus on the arrow that was pressed, or the other one at an end", () => {
     withChoice();
-    click("הוספת תשובה");
+    click("עוד תשובה");
     click("הזזת תשובה 1 למטה בשאלה 1");
     expect(screen.getByRole("button", { name: "הזזת תשובה 2 למטה בשאלה 1" })).toHaveFocus();
     click("הזזת תשובה 2 למטה בשאלה 1");
@@ -329,7 +353,7 @@ describe("SurveyBuilder: options", () => {
 
   test("deleting an option puts focus on the delete button of the one that took its place", () => {
     withChoice();
-    click("הוספת תשובה");
+    click("עוד תשובה");
     click("מחיקת תשובה 1 בשאלה 1");
     expect(screen.getByRole("button", { name: "מחיקת תשובה 1 בשאלה 1" })).toHaveFocus();
   });
@@ -337,7 +361,7 @@ describe("SurveyBuilder: options", () => {
   test("deleting the last option puts focus on the add button", () => {
     withChoice();
     click("מחיקת תשובה 2 בשאלה 1");
-    expect(screen.getByRole("button", { name: "הוספת תשובה" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "עוד תשובה" })).toHaveFocus();
   });
 
   test("a rating's end labels are typed beside the scale; a blank one is no label", () => {
@@ -352,9 +376,9 @@ describe("SurveyBuilder: options", () => {
 
   test("a blank option is outlined only after a publish was tried", () => {
     withChoice();
-    click("הוספת תשובה");
+    click("עוד תשובה");
     expect(screen.queryByText("צריך למלא את התשובה או למחוק אותה")).toBeNull();
-    headerButton("פרסום");
+    press("פרסום");
     expect(screen.getByText("צריך למלא את התשובה או למחוק אותה")).toBeTruthy();
     expect(screen.getByRole("textbox", { name: "תשובה 3 בשאלה 1" })).toHaveAttribute("aria-invalid", "true");
   });
@@ -414,7 +438,7 @@ describe("SurveyBuilder: the audience", () => {
 describe("SurveyBuilder: saving a draft", () => {
   test("saves the draft as typed, without publishing", async () => {
     renderBuilder({ initial: COMPLETE });
-    headerButton("שמירה כטיוטה");
+    press("שמירה כטיוטה");
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(save).toHaveBeenCalledWith(null, COMPLETE);
     expect(publish).not.toHaveBeenCalled();
@@ -423,11 +447,11 @@ describe("SurveyBuilder: saving a draft", () => {
 
   test("the first save replaces the page with the edit page, and the next save goes to the same Survey", async () => {
     renderBuilder({ initial: COMPLETE });
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("סקר חדש");
-    headerButton("שמירה כטיוטה");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("איך היה לך באקדמיה?");
+    press("שמירה כטיוטה");
     await waitFor(() => expect(replace).toHaveBeenCalledWith(`/admin/surveys/${SURVEY_ID}/edit`));
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("עריכת סקר");
-    headerButton("שמירה כטיוטה");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("איך היה לך באקדמיה?");
+    press("שמירה כטיוטה");
     await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
     expect(save).toHaveBeenLastCalledWith(SURVEY_ID, COMPLETE);
     expect(replace).toHaveBeenCalledTimes(1);
@@ -436,7 +460,7 @@ describe("SurveyBuilder: saving a draft", () => {
   test("the address is the router's to change: the history is never written to directly", async () => {
     const replaceState = vi.spyOn(window.history, "replaceState");
     renderBuilder({ initial: COMPLETE });
-    headerButton("שמירה כטיוטה");
+    press("שמירה כטיוטה");
     await waitFor(() => expect(replace).toHaveBeenCalled());
     expect(replaceState).not.toHaveBeenCalled();
     replaceState.mockRestore();
@@ -444,7 +468,7 @@ describe("SurveyBuilder: saving a draft", () => {
 
   test("saving a Survey that already exists stays on its page and refreshes it", async () => {
     renderBuilder({ surveyId: SURVEY_ID, initial: COMPLETE });
-    headerButton("שמירה כטיוטה");
+    press("שמירה כטיוטה");
     await waitFor(() => expect(save).toHaveBeenCalledWith(SURVEY_ID, COMPLETE));
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
     expect(replace).not.toHaveBeenCalled();
@@ -452,14 +476,14 @@ describe("SurveyBuilder: saving a draft", () => {
 
   test("saving a published Survey refreshes the page so its state badge is current", async () => {
     renderBuilder({ surveyId: SURVEY_ID, initial: COMPLETE, state: "open" });
-    headerButton("שמירה");
+    press("שמירה");
     await waitFor(() => expect(save).toHaveBeenCalledWith(SURVEY_ID, COMPLETE));
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
   });
 
   test("the first save of a new Survey moves the address and does not also refresh", async () => {
     renderBuilder({ initial: COMPLETE });
-    headerButton("שמירה כטיוטה");
+    press("שמירה כטיוטה");
     await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
     expect(refresh).not.toHaveBeenCalled();
   });
@@ -467,7 +491,7 @@ describe("SurveyBuilder: saving a draft", () => {
   test("a save that fails refreshes nothing", async () => {
     save.mockResolvedValue({ error: "השמירה נכשלה. נסו שוב." });
     renderBuilder({ surveyId: SURVEY_ID, initial: COMPLETE, state: "open" });
-    headerButton("שמירה");
+    press("שמירה");
     await screen.findByRole("alert");
     expect(refresh).not.toHaveBeenCalled();
   });
@@ -475,21 +499,21 @@ describe("SurveyBuilder: saving a draft", () => {
   test("a save that fails does not leave the page", async () => {
     save.mockResolvedValue({ error: "השמירה נכשלה. נסו שוב." });
     renderBuilder({ initial: COMPLETE });
-    headerButton("שמירה כטיוטה");
+    press("שמירה כטיוטה");
     await screen.findByRole("alert");
     expect(replace).not.toHaveBeenCalled();
   });
 
   test("a draft can be saved while it is still incomplete", async () => {
     renderBuilder();
-    headerButton("שמירה כטיוטה");
+    press("שמירה כטיוטה");
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
   });
 
   test("a refusal is shown, and cleared when something is edited", async () => {
     save.mockResolvedValue({ error: "השמירה נכשלה. נסו שוב." });
     renderBuilder({ initial: COMPLETE });
-    headerButton("שמירה כטיוטה");
+    press("שמירה כטיוטה");
     expect(await screen.findByRole("alert")).toHaveTextContent("השמירה נכשלה. נסו שוב.");
     type("כותרת", "איך היה לך באקדמיה, באמת?");
     expect(screen.queryByRole("alert")).toBeNull();
@@ -498,7 +522,7 @@ describe("SurveyBuilder: saving a draft", () => {
   test("a save that throws reads as a failed save", async () => {
     save.mockRejectedValue(new Error("network"));
     renderBuilder({ initial: COMPLETE });
-    headerButton("שמירה כטיוטה");
+    press("שמירה כטיוטה");
     expect(await screen.findByRole("alert")).toHaveTextContent("השמירה נכשלה. נסו שוב.");
   });
 });
@@ -506,7 +530,7 @@ describe("SurveyBuilder: saving a draft", () => {
 describe("SurveyBuilder: publishing", () => {
   test("with something missing, nothing is sent and every problem is listed", () => {
     renderBuilder();
-    headerButton("פרסום");
+    press("פרסום");
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent("צריך כותרת של 2 עד 120 תווים");
     expect(alert).toHaveTextContent("צריך לבחור לפחות סניף אחד");
@@ -517,7 +541,7 @@ describe("SurveyBuilder: publishing", () => {
 
   test("saves, then publishes, then opens the Survey's page", async () => {
     renderBuilder({ initial: COMPLETE });
-    headerButton("פרסום");
+    press("פרסום");
     await waitFor(() => expect(push).toHaveBeenCalledWith(`/admin/surveys/${SURVEY_ID}`));
     expect(save).toHaveBeenCalledWith(null, COMPLETE);
     expect(publish).toHaveBeenCalledWith(SURVEY_ID);
@@ -528,8 +552,8 @@ describe("SurveyBuilder: publishing", () => {
 
   test("a second press while it is going does nothing", async () => {
     renderBuilder({ initial: COMPLETE });
-    headerButton("פרסום");
-    headerButton("פרסום");
+    press("פרסום");
+    press("פרסום");
     await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
     expect(save).toHaveBeenCalledTimes(1);
   });
@@ -537,7 +561,7 @@ describe("SurveyBuilder: publishing", () => {
   test("every problem the server refuses with is listed, and nothing is opened", async () => {
     publish.mockResolvedValue({ error: "צריך כותרת של 2 עד 120 תווים · צריך לפחות שאלה אחת" });
     renderBuilder({ initial: COMPLETE });
-    headerButton("פרסום");
+    press("פרסום");
     const alert = await screen.findByRole("alert");
     expect(within(alert).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       "צריך כותרת של 2 עד 120 תווים",
@@ -549,7 +573,7 @@ describe("SurveyBuilder: publishing", () => {
   test("a failed save stops before publishing", async () => {
     save.mockResolvedValue({ error: "אין הרשאה לסקר הזה" });
     renderBuilder({ initial: COMPLETE });
-    headerButton("פרסום");
+    press("פרסום");
     expect(await screen.findByRole("alert")).toHaveTextContent("אין הרשאה לסקר הזה");
     expect(publish).not.toHaveBeenCalled();
   });
@@ -557,7 +581,7 @@ describe("SurveyBuilder: publishing", () => {
   test("a publish that fails after the first save moves the address to the saved draft", async () => {
     publish.mockResolvedValueOnce({ error: "הסקר השתנה בינתיים. נסו שוב." });
     renderBuilder({ initial: COMPLETE });
-    headerButton("פרסום");
+    press("פרסום");
     await screen.findByRole("alert");
     expect(replace).toHaveBeenCalledTimes(1);
     expect(replace).toHaveBeenCalledWith(`/admin/surveys/${SURVEY_ID}/edit`);
@@ -567,7 +591,7 @@ describe("SurveyBuilder: publishing", () => {
   test("the refusal also reaches a toast, because the page that lists it is replaced", async () => {
     publish.mockResolvedValueOnce({ error: "צריך כותרת של 2 עד 120 תווים · צריך לפחות שאלה אחת" });
     renderBuilder({ initial: COMPLETE });
-    headerButton("פרסום");
+    press("פרסום");
     await screen.findByRole("alert");
     expect(toast.error).toHaveBeenCalledWith("צריך כותרת של 2 עד 120 תווים · צריך לפחות שאלה אחת");
   });
@@ -575,7 +599,7 @@ describe("SurveyBuilder: publishing", () => {
   test("a publish that fails for a Survey that was already saved leaves the address alone", async () => {
     publish.mockResolvedValueOnce({ error: "הסקר השתנה בינתיים. נסו שוב." });
     renderBuilder({ surveyId: SURVEY_ID, initial: COMPLETE });
-    headerButton("פרסום");
+    press("פרסום");
     await screen.findByRole("alert");
     expect(replace).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
@@ -584,9 +608,9 @@ describe("SurveyBuilder: publishing", () => {
   test("a publish that fails after the first save keeps the saved Survey for the next try", async () => {
     publish.mockResolvedValueOnce({ error: "הסקר השתנה בינתיים. נסו שוב." });
     renderBuilder({ initial: COMPLETE });
-    headerButton("פרסום");
+    press("פרסום");
     await screen.findByRole("alert");
-    headerButton("פרסום");
+    press("פרסום");
     await waitFor(() => expect(push).toHaveBeenCalledWith(`/admin/surveys/${SURVEY_ID}`));
     expect(save).toHaveBeenNthCalledWith(2, SURVEY_ID, COMPLETE);
   });
@@ -602,14 +626,14 @@ describe("SurveyBuilder: a Survey that is already published", () => {
 
   test("returning to draft asks the server and refreshes the page", async () => {
     renderBuilder({ surveyId: SURVEY_ID, initial: COMPLETE, state: "open" });
-    headerButton("החזרה לטיוטה");
+    press("החזרה לטיוטה");
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     expect(unpublish).toHaveBeenCalledWith(SURVEY_ID);
   });
 
   test("saving keeps it published: nothing is published again", async () => {
     renderBuilder({ surveyId: SURVEY_ID, initial: COMPLETE, state: "open" });
-    headerButton("שמירה");
+    press("שמירה");
     await waitFor(() => expect(save).toHaveBeenCalledWith(SURVEY_ID, COMPLETE));
     expect(publish).not.toHaveBeenCalled();
   });
@@ -623,7 +647,7 @@ describe("SurveyBuilder: preview and delete", () => {
 
   test("the preview opens the popup with the draft and sends nothing", () => {
     renderBuilder({ initial: COMPLETE });
-    headerButton("תצוגה מקדימה");
+    press("תצוגה מקדימה");
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("איך היה לך באקדמיה?")).toBeTruthy();
     expect(save).not.toHaveBeenCalled();
@@ -631,14 +655,15 @@ describe("SurveyBuilder: preview and delete", () => {
 
   test("a new Survey has nothing to delete yet", () => {
     renderBuilder();
-    expect(screen.queryByRole("button", { name: "מחיקת הסקר" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "עוד פעולות" })).toBeNull();
   });
 
   test("deleting asks first, then removes the Survey and goes back to the list", async () => {
     renderBuilder({ surveyId: SURVEY_ID, initial: COMPLETE });
-    fireEvent.click(screen.getByRole("button", { name: "מחיקת הסקר" }));
+    openMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "מחיקת הטיוטה" }));
     expect(deleteSurvey).not.toHaveBeenCalled();
-    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "מחיקה" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "מחיקה" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/admin/surveys"));
     expect(deleteSurvey).toHaveBeenCalledWith(SURVEY_ID);
   });

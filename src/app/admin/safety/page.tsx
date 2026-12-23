@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { ShieldAlert } from "lucide-react";
 import { verifyAdminOrTrainer, getBranchScopeAction } from "@/lib/actions/shared";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadAllBranches } from "@/features/branches/lib/memberships";
@@ -25,18 +24,10 @@ export default async function SafetyPage() {
   );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-3xl font-bold">
-            <ShieldAlert className="h-7 w-7 text-destructive" />
-            נוהל בטיחות וחירום
-          </h1>
-          <p className="text-muted-foreground">מסמך פנימי לצוות האימון</p>
-        </div>
-        <PrintButton />
-      </div>
+    <>
+      <h1 className="sr-only">נוהל בטיחות וחירום</h1>
+      <PrintButton />
       <SafetyProtocol branches={branches} />
-    </div>
+    </>
   );
 }

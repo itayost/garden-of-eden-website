@@ -12,13 +12,44 @@ export const EMERGENCY_NUMBERS: readonly EmergencyNumber[] = [
 ];
 
 export interface SafetySection {
+  /** Its place on the page, for the contents list. */
+  id: string;
   title: string;
   subtitle: string;
   items: readonly string[];
 }
 
+/** What to do when a trainee is badly hurt: first on the page, since it is opened in a hurry. */
+export const MEDICAL_EMERGENCY: SafetySection = {
+  id: "medical-emergency",
+  title: "פציעה חמורה / חירום רפואי",
+  subtitle: "חבלת ראש, שבר, איבוד הכרה, קושי נשימה",
+  items: [
+    "עצירה מיידית של האימון כולו",
+    "המאמן הראשי מטפל בנפגע. אין להזיז אותו ללא צורך",
+    "מאמן או עוזר שני מרחיק ומרגיע את שאר הקבוצה",
+    'התקשרות מיידית למד"א (101) בכל ספק',
+    "התקשרות מיידית להורה או לאפוטרופוס באותם רגעים",
+    "פינוי מבוקר אך ורק לפי הנחיית צוות רפואי",
+  ],
+};
+
+/** The rest of the protocol, an injury first. */
 export const SAFETY_SECTIONS: readonly SafetySection[] = [
   {
+    id: "minor-injury",
+    title: "פציעה קלה",
+    subtitle: "שפשופים, נקעים קלים, חבלות משטחיות",
+    items: [
+      "הפסקת השתתפות המתאמן באימון עד להערכה",
+      "טיפול ראשוני במקום: ניקוי, קירור, חבישה",
+      "מעקב אחר המתאמן עד סיום האימון",
+      "דיווח מיידי להורה בסיום האימון",
+      "תיעוד קצר ביומן האירועים של המועדון",
+    ],
+  },
+  {
+    id: "before-training",
     title: "לפני כל אימון",
     subtitle: "בדיקות מוקדמות ומניעה",
     items: [
@@ -31,6 +62,7 @@ export const SAFETY_SECTIONS: readonly SafetySection[] = [
     ],
   },
   {
+    id: "warm-up",
     title: "חימום ומניעת פציעות",
     subtitle: "שגרת פתיחה וסיום מובנית",
     items: [
@@ -43,29 +75,7 @@ export const SAFETY_SECTIONS: readonly SafetySection[] = [
     ],
   },
   {
-    title: "פציעה קלה",
-    subtitle: "שפשופים, נקעים קלים, חבלות משטחיות",
-    items: [
-      "הפסקת השתתפות המתאמן באימון עד להערכה",
-      "טיפול ראשוני במקום: ניקוי, קירור, חבישה",
-      "מעקב אחר המתאמן עד סיום האימון",
-      "דיווח מיידי להורה בסיום האימון",
-      "תיעוד קצר ביומן האירועים של המועדון",
-    ],
-  },
-  {
-    title: "פציעה חמורה / חירום רפואי",
-    subtitle: "חבלת ראש, שבר, איבוד הכרה, קושי נשימה",
-    items: [
-      "עצירה מיידית של האימון כולו",
-      "המאמן הראשי מטפל בנפגע. אין להזיז אותו ללא צורך",
-      "מאמן או עוזר שני מרחיק ומרגיע את שאר הקבוצה",
-      'התקשרות מיידית למד"א (101) בכל ספק',
-      "התקשרות מיידית להורה או לאפוטרופוס באותם רגעים",
-      "פינוי מבוקר אך ורק לפי הנחיית צוות רפואי",
-    ],
-  },
-  {
+    id: "extreme-weather",
     title: "מזג אוויר קיצוני",
     subtitle: "קבלת החלטות בשטח",
     items: [
@@ -76,6 +86,7 @@ export const SAFETY_SECTIONS: readonly SafetySection[] = [
     ],
   },
   {
+    id: "roles",
     title: "אחריות ותפקידים",
     subtitle: "מי עושה מה בזמן אירוע",
     items: [
@@ -85,6 +96,7 @@ export const SAFETY_SECTIONS: readonly SafetySection[] = [
     ],
   },
   {
+    id: "after-event",
     title: "דיווח לאחר אירוע",
     subtitle: "תיעוד וסגירת מעגל",
     items: [

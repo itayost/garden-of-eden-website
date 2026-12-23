@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { LIST_CARD_CLASS, LIST_EMPTY_CLASS } from "@/components/admin/lists/list-styles";
 import { Button } from "@/components/ui/button";
 import { moveItem } from "../../lib/draft";
 import { newEditorQuestion, type EditorQuestion } from "../../lib/editor-model";
@@ -19,8 +20,8 @@ interface QuestionListEditorProps {
 
 function AddQuestionRow({ atLimit, onAdd }: { atLimit: boolean; onAdd: (kind: QuestionKind) => void }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t border-dashed bg-muted/40 px-4 py-3.5 lg:px-[18px]">
-      <span className="me-1.5 text-[13px] font-semibold">הוספת שאלה</span>
+    <div className="flex flex-wrap items-center gap-1.5 border-t border-forest/10 px-4 py-3">
+      <span className="me-1.5 text-sm text-muted-foreground max-lg:w-full">הוספת שאלה</span>
       {KIND_ORDER.map((kind, index) => {
         const { Icon, label } = KIND_META[kind];
         return (
@@ -28,7 +29,7 @@ function AddQuestionRow({ atLimit, onAdd }: { atLimit: boolean; onAdd: (kind: Qu
             key={kind}
             type="button"
             variant="outline"
-            size="sm"
+            className="h-11 rounded-xl lg:h-10"
             disabled={atLimit}
             // Where focus lands when the last Question is deleted.
             data-focus-id={index === 0 ? ADD_QUESTION_FOCUS : undefined}
@@ -39,17 +40,6 @@ function AddQuestionRow({ atLimit, onAdd }: { atLimit: boolean; onAdd: (kind: Qu
           </Button>
         );
       })}
-    </div>
-  );
-}
-
-function QuestionListHeader({ count }: { count: number }) {
-  return (
-    <div className="flex items-center justify-between border-b px-4 py-3.5 lg:px-[18px]">
-      <h2 id="questions-heading" className="text-[15px] font-bold">
-        שאלות <span className="font-normal text-muted-foreground">({count})</span>
-      </h2>
-      <span className="text-xs text-muted-foreground">עד {SURVEY_LIMITS.questionsMax} שאלות</span>
     </div>
   );
 }
@@ -78,8 +68,7 @@ function useQuestionList(questions: readonly EditorQuestion[], onChange: (next: 
   };
   const remove = (index: number) => {
     if (openKey === questions[index].key) setOpenKey(null);
-    // A folded row on a phone cannot take focus on its delete button; its summary row can.
-    restoreFocus(focusAfterRemove("question", index, questions.length, ["remove", "summary"], ADD_QUESTION_FOCUS));
+    restoreFocus(focusAfterRemove("question", index, questions.length, ["summary"], ADD_QUESTION_FOCUS));
     onChange(questions.filter((_, position) => position !== index));
   };
   const toggle = (key: string) => setOpenKey(openKey === key ? null : key);
@@ -88,9 +77,8 @@ function useQuestionList(questions: readonly EditorQuestion[], onChange: (next: 
 }
 
 /**
- * The Questions in order, each with its own move and delete, and a row to add
- * one of each kind. On a phone only one Question is open at a time: adding
- * one opens it and the text field takes focus.
+ * The Questions in order, one open at a time, and a row to add one of each
+ * kind: adding one opens it and its text field takes focus.
  */
 export function QuestionListEditor({ questions, showProblems, onChange }: QuestionListEditorProps) {
   const { listRef, openKey, addedKey, add, replace, move, remove, toggle } = useQuestionList(questions, onChange);
@@ -100,12 +88,15 @@ export function QuestionListEditor({ questions, showProblems, onChange }: Questi
     <section
       ref={listRef}
       aria-labelledby="questions-heading"
-      className="overflow-hidden rounded-xl border bg-card shadow-sm"
+      className={LIST_CARD_CLASS}
     >
-      <QuestionListHeader count={questions.length} />
-      {questions.length === 0 && (
-        <p className="px-4 py-8 text-center text-sm text-muted-foreground">עוד אין שאלות</p>
-      )}
+      <div className="flex items-baseline justify-between gap-3 p-4">
+        <h2 id="questions-heading" className="text-lg font-bold">
+          שאלות {questions.length > 0 && <span className="font-medium text-muted-foreground">{questions.length}</span>}
+        </h2>
+        <span className="text-[13px] text-muted-foreground">עד {SURVEY_LIMITS.questionsMax} שאלות</span>
+      </div>
+      {questions.length === 0 && <p className={LIST_EMPTY_CLASS}>עוד אין שאלות</p>}
       <ol>
         {questions.map((question, index) => (
           <QuestionEditor

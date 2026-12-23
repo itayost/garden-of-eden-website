@@ -1,113 +1,104 @@
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { shortDate } from "@/lib/utils/iso-date";
-import { audienceText } from "../../lib/format";
-import type { SurveyListRow } from "../../lib/queries";
-import { SurveyStateBadge } from "./SurveyStateBadge";
 
-/** Columns that give way on a phone, so the rows stay readable without scrolling sideways. */
-const WIDE_ONLY = "hidden md:table-cell";
+import { LIST_TABLE_CLASS } from "@/components/admin/lists/list-styles";
+import { NeedsLook } from "@/components/admin/lists/NeedsLook";
+import { BrandProgress } from "@/components/ui/brand-progress";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
+import { audienceText } from "../../lib/format";
+import { surveyTiming } from "../../lib/list-view";
+import type { SurveyListRow } from "../../lib/queries";
 
 /** A draft has no results yet, so it opens in the builder. */
 function rowHref(row: SurveyListRow): string {
   return row.state === "draft" ? `/admin/surveys/${row.id}/edit` : `/admin/surveys/${row.id}`;
 }
 
-/** How many of the Trainees who saw the Survey answered it. The ratePct is the results page's own figure. */
-function AnsweredCell({ row }: { row: SurveyListRow }) {
-  if (row.state === "draft") {
-    return <span className="text-muted-foreground">עוד לא נשלח</span>;
-  }
-  if (row.state === "scheduled") {
-    return <span className="text-muted-foreground">ייפתח ב-{shortDate(row.opensOn)}</span>;
-  }
-  if (row.seen === 0) {
-    return <span className="text-muted-foreground">עוד אף אחד לא ראה</span>;
-  }
+const wasSent = (row: SurveyListRow) => row.state === "open" || row.state === "ended";
+
+/** How many of the Trainees who saw the Survey answered it; nothing before it opened. */
+function Answered({ row, bar }: { row: SurveyListRow; bar?: boolean }) {
+  if (!wasSent(row)) return null;
+  if (row.seen === 0) return <span className="text-muted-foreground">עוד אף אחד לא ראה</span>;
+  const text = `${row.answered} מ-${row.seen} שראו`;
+  if (!bar) return <span className="tabular-nums">{text}</span>;
   return (
-    <div className="w-28 md:w-40">
-      <div className="flex items-baseline gap-1.5">
-        <span className="font-bold tabular-nums">{row.answered}</span>
-        <span className="text-xs text-muted-foreground">
-          מתוך {row.seen} שראו · {row.ratePct}%
-        </span>
-      </div>
-      <div aria-hidden className="mt-1.5 h-1 overflow-hidden rounded-full bg-muted">
-        <div className="h-full rounded-full bg-primary" style={{ inlineSize: `${row.ratePct}%` }} />
-      </div>
-    </div>
+    <span className="flex items-center gap-2.5">
+      <BrandProgress value={row.answered} max={row.seen} size="sm" className="max-w-28" label={`ענו ${text}`} />
+      <span className="shrink-0 whitespace-nowrap tabular-nums">{text}</span>
+    </span>
   );
 }
 
-function SurveyRow({ row }: { row: SurveyListRow }) {
+/** Where the Survey stands; the only colour in the list is on one about to close. */
+function Timing({ row, today }: { row: SurveyListRow; today: string }) {
+  const { text, tone } = surveyTiming(row, today);
+  if (tone === "soon") return <NeedsLook className="text-sm">{text}</NeedsLook>;
+  return <span className={cn(tone === "past" && "text-muted-foreground")}>{text}</span>;
+}
+
+function TitleLink({ row, children }: { row: SurveyListRow; children?: React.ReactNode }) {
   const audience = audienceText(row.branchNames, row.birthYears);
   return (
-    <TableRow className="relative">
-      <TableCell className="max-w-sm whitespace-normal md:min-w-48">
-        {/* The link's ::after covers the whole row, so the row is the click target. */}
-        <Link
-          href={rowHref(row)}
-          className="font-semibold outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
-        >
-          {row.title}
-        </Link>
-        {audience !== "" && <span className="block text-xs text-muted-foreground">{audience}</span>}
-      </TableCell>
-      <TableCell>
-        <SurveyStateBadge state={row.state} />
-      </TableCell>
-      <TableCell>
-        <AnsweredCell row={row} />
-      </TableCell>
-      <TableCell className={`${WIDE_ONLY} tabular-nums`}>{row.audience}</TableCell>
-      <TableCell className={`${WIDE_ONLY} tabular-nums`}>
-        {row.closesOn === null ? (
-          <span className="text-muted-foreground">ללא</span>
-        ) : (
-          shortDate(row.closesOn)
-        )}
-      </TableCell>
-      <TableCell className={WIDE_ONLY}>
-        {row.writerName === "" ? <span className="text-muted-foreground">-</span> : row.writerName}
-      </TableCell>
-      <TableCell className="w-10">
-        <ChevronLeft aria-hidden className="size-4 text-muted-foreground" />
-      </TableCell>
-    </TableRow>
+    // The link's ::after covers the whole row, so the row is the click target.
+    <Link
+      href={rowHref(row)}
+      className="block min-w-0 leading-snug outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
+    >
+      <span className="block break-words font-semibold">{row.title}</span>
+      {audience !== "" && <span className="block text-[13px] text-muted-foreground">{audience}</span>}
+      {children}
+    </Link>
   );
 }
 
-export function SurveyListTable({ rows }: { rows: readonly SurveyListRow[] }) {
+/** One row per Survey: who it went to, how many of those who saw it answered, and where it stands. */
+export function SurveyListTable({ rows, today }: { rows: readonly SurveyListRow[]; today: string }) {
   return (
-    <div className="rounded-xl border bg-card">
-      <Table>
+    <>
+      <Table className={cn(LIST_TABLE_CLASS, "hidden lg:table")}>
         <TableHeader>
           <TableRow>
             <TableHead>סקר</TableHead>
-            <TableHead>מצב</TableHead>
-            <TableHead>ענו</TableHead>
-            <TableHead className={WIDE_ONLY}>נשלח ל</TableHead>
-            <TableHead className={WIDE_ONLY}>נסגר</TableHead>
-            <TableHead className={WIDE_ONLY}>נכתב ע״י</TableHead>
-            <TableHead className="w-10">
-              <span className="sr-only">פתיחה</span>
-            </TableHead>
+            <TableHead className="w-[28%]">ענו</TableHead>
+            <TableHead className="w-[19%]">מצב</TableHead>
+            <TableHead className="w-[15%]">נכתב על ידי</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {rows.map((row) => (
-            <SurveyRow key={row.id} row={row} />
+            <TableRow key={row.id} className="relative">
+              <TableCell className="whitespace-normal">
+                <TitleLink row={row} />
+              </TableCell>
+              <TableCell>
+                <Answered row={row} bar />
+              </TableCell>
+              <TableCell className="whitespace-normal">
+                <Timing row={row} today={today} />
+              </TableCell>
+              <TableCell className="whitespace-normal text-muted-foreground">{row.writerName}</TableCell>
+            </TableRow>
           ))}
         </TableBody>
       </Table>
-    </div>
+
+      <ul className="divide-y divide-forest/10 border-t border-forest/10 lg:hidden">
+        {rows.map((row) => (
+          <li key={row.id} className="relative flex items-center gap-3 px-4 py-3">
+            <div className="min-w-0 flex-1">
+              <TitleLink row={row}>
+                <span className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-sm">
+                  <Timing row={row} today={today} />
+                  <Answered row={row} />
+                </span>
+              </TitleLink>
+            </div>
+            <ChevronLeft aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

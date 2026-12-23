@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 import type { GridRow, QuestionSummary } from "../../lib/report";
 import type { SurveyQuestion } from "../../lib/types";
@@ -15,8 +15,8 @@ interface AnswerGridProps {
   summaries: readonly QuestionSummary[];
   /** The current page of Responses. */
   rows: readonly GridRow[];
-  /** How many Responses the summary row sums up. */
-  answeredTotal: number;
+  /** Every Response in view, for a Question's full results. */
+  allRows: readonly GridRow[];
   /** How many Responses match the search, for the pager. */
   rowCount: number;
   /** The 1-based page being shown. */
@@ -24,39 +24,27 @@ interface AnswerGridProps {
 }
 
 /**
- * The answers: a spreadsheet on a desktop, a card per Trainee on a phone. A
- * Question header opens that Question's full results and a row opens that
- * Trainee's Response; both are sheets over the page.
+ * The answers Trainee by Trainee: a table on a computer, a card each on a
+ * phone. A Question header opens that Question's full results and a row opens
+ * that Trainee's Response; both are sheets over the page.
  */
-export function AnswerGrid({ questions, summaries, rows, answeredTotal, rowCount, page }: AnswerGridProps) {
+export function AnswerGrid({ questions, summaries, rows, allRows, rowCount, page }: AnswerGridProps) {
   const [questionId, setQuestionId] = useState<string | null>(null);
   const [row, setRow] = useState<GridRow | null>(null);
-  const summaryById = useMemo(
-    () => new Map(summaries.map((summary) => [summary.questionId, summary])),
-    [summaries],
-  );
 
   return (
     <>
-      <div className="overflow-hidden rounded-xl border bg-card">
-        <div className="hidden md:block">
-          <GridTable
-            questions={questions}
-            summaries={summaryById}
-            rows={rows}
-            answeredTotal={answeredTotal}
-            onOpenQuestion={setQuestionId}
-            onOpenRow={setRow}
-          />
-        </div>
-        <div className="md:hidden">
-          <PhoneCards questions={questions} rows={rows} onOpenRow={setRow} />
-        </div>
-        <ResultsPager total={rowCount} page={page} />
+      <div className="hidden lg:block">
+        <GridTable questions={questions} rows={rows} onOpenQuestion={setQuestionId} onOpenRow={setRow} />
       </div>
+      <div className="lg:hidden">
+        <PhoneCards questions={questions} rows={rows} onOpenRow={setRow} />
+      </div>
+      <ResultsPager total={rowCount} page={page} />
       <QuestionResultsSheet
         questions={questions}
         summaries={summaries}
+        allRows={allRows}
         questionId={questionId}
         onClose={() => setQuestionId(null)}
       />

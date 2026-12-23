@@ -7,8 +7,8 @@ import { MoreHorizontal } from "lucide-react";
 import { BottomNav } from "@/components/ui/bottom-nav";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { dashboardNav, isNavItemActive } from "@/lib/navigation/dashboard-nav";
-import { type NavCapabilities, filterNavForTier, splitBottomNav } from "@/lib/navigation/types";
+import { dashboardNav } from "@/lib/navigation/dashboard-nav";
+import { type NavCapabilities, filterNavForTier, isNavItemActive, splitBottomNav } from "@/lib/navigation/types";
 import type { AccessTier } from "@/lib/access/course-access";
 
 interface DashboardBottomNavProps {

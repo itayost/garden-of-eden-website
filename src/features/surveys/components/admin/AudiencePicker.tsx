@@ -1,7 +1,8 @@
 "use client";
 
-import { Loader2, Users } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
+import { ChipCount, filterChipClass } from "@/components/admin/lists/FilterChips";
 import { BranchCheckboxGroup } from "@/features/branches/components/BranchCheckboxGroup";
 import { cn } from "@/lib/utils";
 import type { BranchOption } from "@/types/branches";
@@ -46,15 +47,10 @@ function YearToggles({ birthYears, audience, onChange }: YearProps & { audience:
             aria-pressed={on}
             aria-label={`${year}, ${count} חניכים`}
             onClick={() => toggle(year)}
-            className={cn(
-              "inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm tabular-nums outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring",
-              on
-                ? "border-primary bg-secondary font-semibold text-secondary-foreground"
-                : "bg-background text-foreground hover:bg-accent",
-            )}
+            className={cn(filterChipClass(on), "tabular-nums")}
           >
             {year}
-            <small className="text-xs font-normal text-muted-foreground">{count}</small>
+            <ChipCount>{count}</ChipCount>
           </button>
         );
       })}
@@ -89,13 +85,9 @@ function ReachLine({ audience, birthYears }: Pick<AudiencePickerProps, "audience
   if (audience.status !== "ready") return null;
   const count = reachCount(birthYears, audience.years, audience.total);
   return (
-    <div
-      role="status"
-      className="flex items-center gap-2.5 rounded-lg bg-secondary px-3 py-2.5 text-sm font-medium text-secondary-foreground"
-    >
-      <Users aria-hidden="true" className="size-4 flex-none" />
-      <span className="tabular-nums">{reachText(count)}</span>
-    </div>
+    <p role="status" className="text-sm font-semibold tabular-nums">
+      {reachText(count)}
+    </p>
   );
 }
 
@@ -128,7 +120,7 @@ export function AudiencePicker({
           שנתונים
         </span>
         <YearsArea birthYears={birthYears} audience={audience} onChange={onYearsChange} />
-        <p className="text-xs text-muted-foreground">בלי סימון, הסקר נשלח לכל השנתונים</p>
+        <p className="text-[13px] text-muted-foreground">בלי סימון, הסקר נשלח לכל השנתונים</p>
       </div>
       <ReachLine audience={audience} birthYears={birthYears} />
     </div>

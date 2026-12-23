@@ -1,6 +1,5 @@
-import { AlertTriangle, Info } from "lucide-react";
-
-import { cn } from "@/lib/utils";
+import { Info } from "lucide-react";
+import { AttentionNote } from "@/components/admin/lists/AttentionNote";
 import { formatIsoDay } from "@/lib/utils/date";
 import type { CourseSweepNotice as Notice } from "@/lib/course-access/status";
 
@@ -24,17 +23,11 @@ function noticeText(notice: Exclude<Notice, { kind: "ok" }>): string {
 export function CourseSweepNotice({ notice }: { notice: Notice }) {
   if (notice.kind === "ok") return null;
   const warn = notice.kind === "stale" || notice.kind === "unread";
-  const Icon = warn ? AlertTriangle : Info;
+  if (warn) return <AttentionNote role="alert">{noticeText(notice)}</AttentionNote>;
   return (
-    <div
-      role={warn ? "alert" : "status"}
-      className={cn(
-        "flex items-start gap-2.5 rounded-lg border p-3 text-sm",
-        warn ? "border-gold/40 bg-gold/5" : "border-border bg-muted/40 text-muted-foreground",
-      )}
-    >
-      <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", warn && "text-gold")} aria-hidden="true" />
-      <p>{noticeText(notice)}</p>
-    </div>
+    <p role="status" className="flex items-start gap-2.5 rounded-xl border border-forest/10 bg-card px-3.5 py-3 text-sm text-muted-foreground">
+      <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      {noticeText(notice)}
+    </p>
   );
 }

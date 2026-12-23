@@ -1,43 +1,26 @@
 import { describe, expect, test } from "vitest";
-import type { QuestionSummary } from "../report";
 import {
+  answerGroups,
+  answeredLine,
   averageText,
   branchYearText,
   clampPage,
   daysLeftText,
   deleteDescription,
   displayName,
-  initialsOf,
+  distributionRows,
   israelClock,
   israelDayMonth,
   lastPage,
   pageSlice,
   percentOf,
+  reachSentence,
   runDatesText,
-  scaledHeights,
   segmentCounts,
   sentAtText,
-  summaryValueText,
-  topOptions,
   yearOptions,
 } from "../results-view";
-
-describe("initialsOf", () => {
-  test("the first letters of the first two words", () => {
-    expect(initialsOf("יונתן לוי")).toBe("יל");
-    expect(initialsOf("אורי בן דוד")).toBe("אב");
-  });
-
-  test("one word gives one letter, extra spaces are ignored", () => {
-    expect(initialsOf("מאיה")).toBe("מ");
-    expect(initialsOf("  נועם   אזולאי ")).toBe("נא");
-  });
-
-  test("a blank name has no initials to show", () => {
-    expect(initialsOf("")).toBe("?");
-    expect(initialsOf("   ")).toBe("?");
-  });
-});
+import { build, questions } from "./fixtures";
 
 describe("displayName", () => {
   test("the name as it is, or a stand-in for a profile with no name", () => {
@@ -170,48 +153,65 @@ describe("yearOptions", () => {
   });
 });
 
-const choice = (counts: number[]): QuestionSummary => ({
-  questionId: "q",
-  answered: counts.reduce((a, b) => a + b, 0),
-  kind: "single_choice",
-  options: counts.map((count, i) => ({
-    optionId: `o${i}`,
-    label: `אפשרות ${i + 1}`,
-    count,
-    pct: 0,
-  })),
+const byKind = (questionId: string) => {
+  const question = questions.find((q) => q.id === questionId)!;
+  const report = build();
+  return { question, summary: report.questions.find((q) => q.questionId === questionId)!, rows: report.allRows };
+};
+
+describe("distributionRows", () => {
+  test("a rating runs from 5 down, with the end labels on 5 and 1", () => {
+    const { question, summary } = byKind("q1");
+    // Ratings 5, 4 and 2.
+    expect(distributionRows(question, summary).map(({ label, count, pct }) => [label, count, pct])).toEqual([
+      ["5, מאוד", 1, 33],
+      ["4", 1, 33],
+      ["3", 0, 0],
+      ["2", 1, 33],
+      ["1, בכלל לא", 0, 0],
+    ]);
+  });
+
+  test("a scale with no labels shows the numbers alone", () => {
+    const { question, summary } = byKind("q1");
+    const bare = { ...question, lowLabel: null, highLabel: " " };
+    expect(distributionRows(bare, summary).map((row) => row.label)).toEqual(["5", "4", "3", "2", "1"]);
+  });
+
+  test("options stay in the order they were asked, and free text has no distribution", () => {
+    const choice = byKind("q2");
+    expect(distributionRows(choice.question, choice.summary).map(({ label, count }) => [label, count])).toEqual([
+      ["פעם אחת", 1],
+      ["פעמיים", 2],
+    ]);
+    const text = byKind("q4");
+    expect(distributionRows(text.question, text.summary)).toEqual([]);
+  });
 });
 
-describe("topOptions", () => {
-  test("the options with the most answers first, ties in the authored order", () => {
-    const summary = choice([3, 7, 7, 1]);
-    if (summary.kind !== "single_choice") throw new Error("fixture");
-    expect(topOptions(summary.options, 2).map((o) => o.label)).toEqual(["אפשרות 2", "אפשרות 3"]);
+describe("answerGroups", () => {
+  const names = (questionId: string) => {
+    const { question, summary, rows } = byKind(questionId);
+    return answerGroups(question, summary, rows).map((group) => [group.label, group.people.map((p) => p.fullName)]);
+  };
+
+  test("who gave each rating, leaving out a rating nobody gave", () => {
+    expect(names("q1")).toEqual([
+      ["5, מאוד", ["יונתן לוי"]],
+      ["4", ["אורי בן דוד"]],
+      ["2", ["דניאל אוחיון"]],
+    ]);
   });
 
-  test("an option nobody picked is not a top answer", () => {
-    const summary = choice([0, 4, 0]);
-    if (summary.kind !== "single_choice") throw new Error("fixture");
-    expect(topOptions(summary.options, 2).map((o) => o.label)).toEqual(["אפשרות 2"]);
+  test("a Trainee who picked several options is under each, and names run in order", () => {
+    expect(names("q3")).toEqual([
+      ["תרגילי כדור", ["אורי בן דוד", "יונתן לוי"]],
+      ["משחקונים", ["דניאל אוחיון", "יונתן לוי"]],
+    ]);
   });
 
-  test("leaves the options it was given in their order", () => {
-    const summary = choice([1, 5, 3]);
-    if (summary.kind !== "single_choice") throw new Error("fixture");
-    const before = summary.options.map((o) => o.label);
-    topOptions(summary.options, 3);
-    expect(summary.options.map((o) => o.label)).toEqual(before);
-  });
-});
-
-describe("scaledHeights", () => {
-  test("the tallest count gets the full height and the rest scale to it", () => {
-    expect(scaledHeights([2, 4, 1, 0, 4], 28, 3)).toEqual([14, 28, 7, 3, 28]);
-  });
-
-  test("a small count never drops below the minimum, and all zeros stay at the minimum", () => {
-    expect(scaledHeights([1, 100], 28, 3)).toEqual([3, 28]);
-    expect(scaledHeights([0, 0, 0, 0, 0], 28, 3)).toEqual([3, 3, 3, 3, 3]);
+  test("free text has no groups", () => {
+    expect(names("q4")).toEqual([]);
   });
 });
 
@@ -223,33 +223,20 @@ describe("averageText", () => {
   });
 });
 
-describe("summaryValueText", () => {
-  test("a rating shows its average out of 5", () => {
-    const rating: QuestionSummary = {
-      questionId: "q",
-      answered: 5,
-      kind: "rating",
-      average: 4.2,
-      counts: [0, 0, 1, 2, 2],
-    };
-    expect(summaryValueText(rating)).toBe("4.2 מתוך 5");
-    expect(summaryValueText({ ...rating, answered: 0, average: null })).toBe("אין דירוגים");
+describe("answeredLine", () => {
+  test("how many answered, and a rating's average", () => {
+    expect(answeredLine(byKind("q1").summary)).toBe("ענו 3 · ממוצע 3.7");
+    expect(answeredLine(byKind("q2").summary)).toBe("ענו 3");
+    expect(answeredLine({ questionId: "q", answered: 0, kind: "rating", average: null, counts: [0, 0, 0, 0, 0] })).toBe("ענו 0");
   });
+});
 
-  test("a choice shows its top answer and share", () => {
-    const summary = choice([1, 3]);
-    if (summary.kind !== "single_choice") throw new Error("fixture");
-    const withPct: QuestionSummary = {
-      ...summary,
-      options: summary.options.map((o) => ({ ...o, pct: o.count * 25 })),
-    };
-    expect(summaryValueText(withPct)).toBe("אפשרות 2 · 75%");
-    expect(summaryValueText(choice([0, 0]))).toBe("אין תשובות");
-  });
-
-  test("free text shows how many wrote something", () => {
-    const text: QuestionSummary = { questionId: "q", answered: 29, kind: "text", texts: [] };
-    expect(summaryValueText(text)).toBe("29 כתבו");
+describe("reachSentence", () => {
+  const totals = (audience: number, seen: number) => ({ audience, seen, answered: 0, ratePct: 0 });
+  test("how many saw the Survey and how many are still to see it", () => {
+    expect(reachSentence(totals(92, 58))).toBe("מתוך 58 שראו. עוד 34 לא ראו את הסקר");
+    expect(reachSentence(totals(59, 58))).toBe("מתוך 58 שראו. עוד אחד לא ראה את הסקר");
+    expect(reachSentence(totals(58, 58))).toBe("מתוך 58 שראו. כולם ראו את הסקר");
   });
 });
 

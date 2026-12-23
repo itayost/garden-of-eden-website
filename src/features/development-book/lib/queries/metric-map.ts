@@ -8,6 +8,7 @@ import "server-only";
 
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { readAllPages } from "@/lib/supabase/in-chunks";
+import { countBy } from "@/lib/utils/collections";
 import { drillName } from "../drill-candidates";
 import { byBookOrder, metricMapRows, type MapParameter, type MetricMapRow } from "../metric-map";
 import { POSITION_GROUPS } from "../positions";
@@ -25,11 +26,6 @@ function must<T>(table: string, result: { data: T; error: { message: string } | 
 
 /** The positions the drill rules know; anything else never makes a parameter visible. */
 const CANONICAL_POSITIONS: ReadonlySet<string> = new Set(POSITION_GROUPS.flatMap((group) => group.positions));
-
-/** How many times each key appears. */
-function countBy(keys: readonly string[]): Map<string, number> {
-  return keys.reduce((counts, key) => counts.set(key, (counts.get(key) ?? 0) + 1), new Map<string, number>());
-}
 
 async function readMapTables(db: Db) {
   const [categories, parameters, positions, drills, pairs] = await Promise.all([

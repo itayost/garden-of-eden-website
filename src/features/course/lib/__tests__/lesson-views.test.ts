@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  chapterProgressLabel,
   courseLessonsInOrder,
   lessonsByChapter,
+  progressSentence,
   tallyLessonViews,
   tallyTraineeProgress,
   type LessonProgressRow,
@@ -24,6 +26,7 @@ function row(overrides: Partial<LessonProgressRow>): LessonProgressRow {
     userId: "u-1",
     watchedSec: 30,
     completedAt: null,
+    viewedAt: "2026-11-01T10:00:00Z",
     ...overrides,
   };
 }
@@ -141,40 +144,67 @@ describe("lessonsByChapter", () => {
 
 describe("tallyTraineeProgress", () => {
   const trainees = [
-    { userId: "u-1", fullName: "נועם" },
-    { userId: "u-2", fullName: "אבי" },
+    { userId: "u-1", fullName: "נועם", branches: ["חיפה"] },
+    { userId: "u-2", fullName: "אבי", branches: [] },
+    { userId: "u-3", fullName: "גיל", branches: [] },
   ];
-  const lessonIds = new Set(["l-1", "l-2"]);
+  const ordered = courseLessonsInOrder(chapters, lessons);
 
-  it("counts finished published lessons and the latest completion", () => {
-    const progress = tallyTraineeProgress(
-      trainees,
-      lessonIds,
-      [
-        row({ lessonId: "l-1", userId: "u-1", completedAt: "2026-11-01T10:00:00Z" }),
-        row({ lessonId: "l-2", userId: "u-1", completedAt: "2026-11-03T10:00:00Z" }),
-        row({ lessonId: "l-2", userId: "u-2", watchedSec: 100 }),
-        row({ lessonId: "unpublished", userId: "u-2", completedAt: "2026-11-04T10:00:00Z" }),
-      ],
-    );
-
-    expect(progress).toEqual([
-      {
-        userId: "u-1",
-        fullName: "נועם",
-        doneCount: 2,
-        hasStarted: true,
-        lastActivityAt: "2026-11-03T10:00:00Z",
-      },
-      { userId: "u-2", fullName: "אבי", doneCount: 0, hasStarted: true, lastActivityAt: null },
+  it("counts finished published lessons and the last viewing, who finished most first", () => {
+    const progress = tallyTraineeProgress(trainees, ordered, [
+      row({ lessonId: "l-1", completedAt: "2026-11-01T10:00:00Z" }),
+      row({ lessonId: "l-2", completedAt: "2026-11-02T10:00:00Z", viewedAt: "2026-11-05T10:00:00Z" }),
+      row({ lessonId: "l-3", watchedSec: 40, viewedAt: "2026-11-03T10:00:00Z" }),
+      row({ lessonId: "l-2", userId: "u-2", viewedAt: "2026-11-04T10:00:00Z" }),
+      row({ lessonId: "unpublished", userId: "u-2", completedAt: "2026-11-09T10:00:00Z", viewedAt: "2026-11-09T10:00:00Z" }),
     ]);
+
+    expect(progress.map((t) => [t.userId, t.doneCount, t.hasStarted, t.lastViewedAt])).toEqual([
+      ["u-1", 2, true, "2026-11-05T10:00:00Z"],
+      ["u-2", 0, true, "2026-11-04T10:00:00Z"],
+      ["u-3", 0, false, null],
+    ]);
+    expect(progress[0].branches).toEqual(["חיפה"]);
+  });
+
+  it("breaks a trainee's progress into chapters, with the lesson left in the middle", () => {
+    const [first] = tallyTraineeProgress(trainees.slice(0, 1), ordered, [
+      row({ lessonId: "l-1", completedAt: "2026-11-01T10:00:00Z" }),
+      row({ lessonId: "l-2" }),
+    ]);
+    expect(first.chapters).toEqual([
+      { chapterId: "ch-1", titleHe: "פרק ראשון", doneCount: 1, lessonCount: 2, startedLesson: 2 },
+      { chapterId: "ch-2", titleHe: "פרק שני", doneCount: 0, lessonCount: 1, startedLesson: null },
+    ]);
+    expect(first.chapters.map(chapterProgressLabel)).toEqual(["1 מ-2, באמצע שיעור 2", "0 מ-1"]);
   });
 
   it("counts a trainee as started by the same rule as the per-lesson view", () => {
-    const progress = tallyTraineeProgress(trainees, lessonIds, [
+    const progress = tallyTraineeProgress(trainees, ordered, [
       row({ lessonId: "l-1", userId: "u-1", watchedSec: 0 }),
       row({ lessonId: "unpublished", userId: "u-2", watchedSec: 300 }),
     ]);
-    expect(progress.map((t) => t.hasStarted)).toEqual([false, false]);
+    expect(progress.every((t) => !t.hasStarted && t.chapters.length === 0)).toBe(true);
+  });
+});
+
+describe("progressSentence", () => {
+  const trainees = [{ userId: "u-1", fullName: "נועם", branches: [] }, { userId: "u-2", fullName: "אבי", branches: [] }];
+  const ordered = courseLessonsInOrder(chapters, lessons);
+
+  it("says how many started and how many finished it all", () => {
+    const progress = tallyTraineeProgress(
+      trainees,
+      ordered,
+      ordered.map((lesson) => row({ lessonId: lesson.id, completedAt: "2026-11-01T10:00:00Z" })),
+    );
+    expect(progressSentence(progress, 3)).toEqual({
+      started: "1 מ-2 מתאמנים התחילו",
+      finished: "1 סיימו את כל 3 השיעורים",
+    });
+  });
+
+  it("nobody has finished a course with no lessons", () => {
+    expect(progressSentence(tallyTraineeProgress(trainees, [], []), 0).finished).toBe("עוד אין בקורס שיעורים מפורסמים");
   });
 });

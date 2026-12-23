@@ -8,11 +8,14 @@ type SearchParams = Record<string, string | string[] | undefined>;
 
 /** The three views of the results page, in the order the segmented control shows them. */
 export const REPORT_SEGMENTS: readonly ReportSegment[] = ["answered", "seen", "unseen"];
+
+/** The two ways to read the results: a block per Question, or a row per Trainee. */
+export type ResultsView = "questions" | "people";
 const DEFAULT_SEGMENT: ReportSegment = "answered";
 const MIN_BIRTH_YEAR = 1990;
 const MAX_BIRTH_YEAR = 2030;
 /** The name search is cut to this many characters (the page keeps the same limit on its input). */
-export const MAX_SEARCH_LENGTH = 60;
+const MAX_SEARCH_LENGTH = 60;
 /** Nine digits keeps the number a safe integer. */
 const WHOLE_NUMBER = /^\d{1,9}$/;
 
@@ -66,4 +69,28 @@ export function parseReportFilters(
  */
 export function isNarrowed(filters: ReportFilters): boolean {
   return filters.branchId !== null || filters.birthYear !== null;
+}
+
+/** The tab the address opens. A segment belongs to the Trainees' tab, so an older link that names one opens it. */
+export function parseResultsView(params: SearchParams): ResultsView {
+  return firstValue(params.view) === "people" || firstValue(params.segment) !== undefined ? "people" : "questions";
+}
+
+/**
+ * The address of one of the two tabs. The branch and the birth year go along,
+ * since both tabs are narrowed by them; the name search and the page stay behind.
+ */
+export function resultsHref(
+  surveyId: string,
+  view: ResultsView,
+  filters: Pick<ReportFilters, "branchId" | "birthYear">,
+  segment: ReportSegment = DEFAULT_SEGMENT,
+): string {
+  const params = new URLSearchParams();
+  if (view === "people") params.set("view", "people");
+  if (view === "people" && segment !== DEFAULT_SEGMENT) params.set("segment", segment);
+  if (filters.branchId !== null) params.set("branch", filters.branchId);
+  if (filters.birthYear !== null) params.set("year", String(filters.birthYear));
+  const query = params.toString();
+  return `/admin/surveys/${surveyId}${query === "" ? "" : `?${query}`}`;
 }

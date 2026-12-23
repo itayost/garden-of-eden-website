@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { isPathAllowedForTier, type AccessTier } from "@/lib/access/course-access";
+import { isActivePath } from "@/lib/utils/active-path";
 
 export type NavItem = {
   href: string;
@@ -22,6 +23,12 @@ export type NavItem = {
   /** Other paths (and their children) that light this item, for a place that holds several pages. */
   activeOn?: string[];
 };
+
+/** Whether a menu item is lit on this page. */
+export function isNavItemActive(pathname: string, item: NavItem): boolean {
+  if (isActivePath(pathname, item.href, item.exact)) return true;
+  return (item.activeOn ?? []).some((href) => isActivePath(pathname, href));
+}
 
 export type NavSection = {
   label: string;

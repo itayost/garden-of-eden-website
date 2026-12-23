@@ -2,10 +2,9 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ImagePlus, Trash2 } from "lucide-react";
+import { ImagePlus, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import imageCompression from "browser-image-compression";
 import { setCourseCover } from "@/features/course/lib/actions/admin-course-structure";
 import {
@@ -13,6 +12,7 @@ import {
   COVER_MIME_TYPES,
   coverTypeProblem,
 } from "@/features/course/lib/course-cover-rules";
+import { CourseThumb } from "./CourseThumb";
 
 interface CourseCoverUploadProps {
   courseId: string;
@@ -36,7 +36,7 @@ const COMPRESSION = {
 } as const;
 
 const PAYLOAD_TOO_LARGE = 413;
-const UPLOAD_FAILED = "שגיאה בהעלאת התמונה. נסה שוב.";
+const UPLOAD_FAILED = "שגיאה בהעלאת התמונה. נסו שוב.";
 
 /** The compressed cover, or null when the browser could not read the image. */
 async function compressCover(file: File): Promise<File | null> {
@@ -134,23 +134,8 @@ export function CourseCoverUpload({ courseId, coverUrl }: CourseCoverUploadProps
   };
 
   return (
-    <div className="space-y-1.5">
-      <Label className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-        תמונת הקורס
-      </Label>
-
-      {coverUrl && (
-        <div className="relative h-28 w-full max-w-xs overflow-hidden rounded-lg border">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={coverUrl}
-            alt=""
-            aria-hidden="true"
-            className="size-full object-cover"
-          />
-        </div>
-      )}
-
+    <div className="space-y-2.5">
+      <CourseThumb coverUrl={coverUrl} className="h-36 w-full" />
       <input
         ref={inputRef}
         type="file"
@@ -162,27 +147,14 @@ export function CourseCoverUpload({ courseId, coverUrl }: CourseCoverUploadProps
           if (file) void handleFile(file);
         }}
       />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={busy}
-          onClick={() => inputRef.current?.click()}
-        >
-          <ImagePlus className="h-4 w-4 me-1.5" aria-hidden="true" />
-          {uploading ? "מעלה..." : coverUrl ? "החלף תמונה" : "הוסף תמונה"}
+      <div className="flex gap-2">
+        <Button type="button" variant="outline" size="tap" className="flex-1" disabled={busy} onClick={() => inputRef.current?.click()}>
+          {uploading ? <Loader2 className="animate-spin" aria-hidden="true" /> : <ImagePlus aria-hidden="true" />}
+          {uploading ? "מעלה..." : coverUrl ? "החלפת התמונה" : "הוספת תמונה"}
         </Button>
         {coverUrl && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={busy}
-            onClick={handleRemove}
-          >
-            <Trash2 className="h-4 w-4 me-1.5" aria-hidden="true" />
-            הסר תמונה
+          <Button type="button" variant="outline" size="tap" disabled={busy} onClick={handleRemove} aria-label="הסרת התמונה">
+            הסרה
           </Button>
         )}
       </div>

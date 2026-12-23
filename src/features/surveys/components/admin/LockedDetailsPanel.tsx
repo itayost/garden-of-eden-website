@@ -1,6 +1,6 @@
 "use client";
 
-import { Info } from "lucide-react";
+import { Lock } from "lucide-react";
 
 import { answeredText } from "../../lib/format";
 import { DateField } from "./DateField";
@@ -28,12 +28,9 @@ interface LockedDetailsPanelProps {
 /** Why the rest is locked, and the three fields that are not. */
 export function LockedDetailsPanel({ responseCount, values, reopens, onEdit }: LockedDetailsPanelProps) {
   return (
-    <section
-      aria-label="פרטי הסקר"
-      className="flex flex-col gap-3.5 rounded-xl border bg-card px-4 py-4 shadow-sm lg:sticky lg:top-4 lg:px-[18px]"
-    >
-      <div className="flex gap-2.5 rounded-lg bg-info/10 p-3 text-[13px] leading-relaxed">
-        <Info aria-hidden="true" className="mt-0.5 size-4 flex-none text-info" />
+    <section aria-label="פרטי הסקר" className="flex flex-col gap-3.5 rounded-2xl border border-forest/10 bg-card p-4 lg:p-5">
+      <div className="flex gap-2.5 rounded-xl bg-chip p-3 text-sm leading-relaxed">
+        <Lock aria-hidden="true" className="mt-1 size-4 flex-none text-muted-foreground" />
         <p>
           <strong>{answeredText(responseCount)}.</strong> השאלות והקהל נעולים כדי שהתוצאות יישארו השוואתיות.
           אפשר לשנות כותרת, פתיח ותאריך סגירה.

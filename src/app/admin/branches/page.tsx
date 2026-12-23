@@ -15,15 +15,9 @@ export default async function AdminBranchesPage() {
   const branches = await listBranchesWithCountsAction();
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold mb-2">ניהול סניפים</h1>
-        <p className="text-muted-foreground">
-          הסניפים שהאקדמיה פועלת בהם. כל מאמן ומתאמן משויך לסניף אחד או לשניהם.
-        </p>
-      </div>
-
+    <>
+      <h1 className="sr-only">ניהול סניפים</h1>
       <BranchesClient initialBranches={branches} />
-    </div>
+    </>
   );
 }

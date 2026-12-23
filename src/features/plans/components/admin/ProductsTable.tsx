@@ -1,7 +1,8 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { LIST_CARD_CLASS, LIST_TABLE_CLASS } from "@/components/admin/lists/list-styles";
+import { MoveButtons } from "@/components/admin/lists/MoveButtons";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { StateChip } from "@/features/player-page/components/PlayerCard";
@@ -137,25 +138,3 @@ const phoneDetail = (product: CatalogProduct) =>
   ]
     .filter(Boolean)
     .join(" · ");
-
-interface MoveButtonsProps {
-  name: string;
-  first: boolean;
-  last: boolean;
-  busy: boolean;
-  onMove: (direction: -1 | 1) => void;
-}
-
-function MoveButtons({ name, first, last, busy, onMove }: MoveButtonsProps) {
-  const size = "max-lg:size-11";
-  return (
-    <>
-      <Button variant="ghost" size="icon" className={size} onClick={() => onMove(-1)} disabled={busy || first} aria-label={`העברת ${name} למעלה`}>
-        <ArrowUp aria-hidden="true" />
-      </Button>
-      <Button variant="ghost" size="icon" className={size} onClick={() => onMove(1)} disabled={busy || last} aria-label={`העברת ${name} למטה`}>
-        <ArrowDown aria-hidden="true" />
-      </Button>
-    </>
-  );
-}

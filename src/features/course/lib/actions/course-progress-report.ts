@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { typedFrom } from "@/lib/supabase/helpers";
 import { readInChunks } from "@/lib/supabase/in-chunks";
 import { getBranchScopeAction } from "@/lib/actions/shared";
-import { visibleProfileIds } from "@/features/branches/lib/memberships";
+import { branchNamesFor, loadBranchOptions, loadBranchIdsByProfile, visibleProfileIds } from "@/features/branches/lib/memberships";
 import {
   courseLessonsInOrder,
   tallyLessonViews,
@@ -65,11 +65,17 @@ async function readPublishedLessons(db: Db, courseId: string): Promise<ReportLes
   );
 }
 
-/** The live trainees this caller may see, by name, or null when a read failed. */
+interface ReportTrainee {
+  userId: string;
+  fullName: string;
+  branches: string[];
+}
+
+/** The live trainees this caller may see, with their branches, or null when a read failed. */
 async function readVisibleTrainees(
   db: Db,
   ids: string[] | null,
-): Promise<{ userId: string; fullName: string }[] | null> {
+): Promise<ReportTrainee[] | null> {
   const { data, error } = await readInChunks<{ id: string; full_name: string | null }>(
     ids,
     "id",
@@ -85,10 +91,16 @@ async function readVisibleTrainees(
     return null;
   }
 
-  const hebrewNames = new Intl.Collator("he");
-  return data
-    .map((profile) => ({ userId: profile.id, fullName: profile.full_name ?? "ללא שם" }))
-    .sort((a, b) => hebrewNames.compare(a.fullName, b.fullName));
+  // Branch names are only shown, so a failed read leaves them out and is logged.
+  const [branchIds, branches] = await Promise.all([
+    loadBranchIdsByProfile(db, data.map((profile) => profile.id)),
+    loadBranchOptions(db),
+  ]);
+  return data.map((profile) => ({
+    userId: profile.id,
+    fullName: profile.full_name ?? "ללא שם",
+    branches: branchNamesFor(branchIds.get(profile.id) ?? [], branches),
+  }));
 }
 
 /**
@@ -102,9 +114,10 @@ async function readProgressRows(db: Db, lessonIds: string[]): Promise<LessonProg
     user_id: string;
     watched_sec: number;
     completed_at: string | null;
+    updated_at: string;
   }>(lessonIds, "lesson_id", () =>
     typedFrom(db, "course_lesson_progress")
-      .select("lesson_id, user_id, watched_sec, completed_at")
+      .select("lesson_id, user_id, watched_sec, completed_at, updated_at")
       .order("id", { ascending: true }),
   );
   if (error) {
@@ -116,6 +129,7 @@ async function readProgressRows(db: Db, lessonIds: string[]): Promise<LessonProg
     userId: row.user_id,
     watchedSec: row.watched_sec,
     completedAt: row.completed_at,
+    viewedAt: row.updated_at,
   }));
 }
 
@@ -156,7 +170,7 @@ export async function getCourseProgressReport(slug: string): Promise<CourseProgr
   return {
     courseTitleHe: course.title_he,
     lessonTotal: lessons.length,
-    trainees: tallyTraineeProgress(trainees, new Set(lessonIds), rows),
+    trainees: tallyTraineeProgress(trainees, lessons, rows),
     lessons: tallyLessonViews(lessons, rows, names),
   };
 }
