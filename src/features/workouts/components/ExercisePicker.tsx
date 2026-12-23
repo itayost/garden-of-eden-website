@@ -16,15 +16,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { toast } from "sonner";
+import { listExercises, listMainCategories } from "@/features/workouts/lib/actions";
 import {
-  listExercises,
-  listMainCategories,
-  listSubCategories,
-} from "@/features/workouts/lib/actions";
-import { MAIN_CATEGORIES } from "@/features/workouts/lib/types";
-import type { WorkoutExercise } from "@/features/workouts/lib/types";
-
-const PAGE_SIZE = 20;
+  MOVEMENT_PATTERN_KEYS,
+  MOVEMENT_PATTERNS,
+  orderCategories,
+} from "@/features/workouts/lib/exercise-options";
+import { EXERCISES_PAGE_SIZE, type WorkoutExercise } from "@/features/workouts/lib/types";
 
 /**
  * Typing fires a server action that also resolves matching equipment names, so
@@ -69,19 +68,17 @@ export function ExercisePicker({
   alreadyAddedIds,
 }: ExercisePickerProps) {
   const [mainCategory, setMainCategory] = useState<string>("");
-  const [subCategory, setSubCategory] = useState<string>("");
+  const [pattern, setPattern] = useState<string>("");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const [subCategories, setSubCategories] = useState<string[]>([]);
-  // The categories in use. MAIN_CATEGORIES is only the seed for an empty library.
-  const [mainCategories, setMainCategories] =
-    useState<readonly string[]>(MAIN_CATEGORIES);
+  const [mainCategories, setMainCategories] = useState<readonly string[]>(() =>
+    orderCategories([]),
+  );
   const [exercises, setExercises] = useState<WorkoutExercise[]>([]);
   const [selected, setSelected] = useState<WorkoutExercise[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
   const [loadingExercises, startLoadExercises] = useTransition();
-  const [loadingSubCats, startLoadSubCats] = useTransition();
 
   const selectedIds = useMemo(
     () => new Set(selected.map((exercise) => exercise.id)),
@@ -92,23 +89,17 @@ export function ExercisePicker({
     [alreadyAddedIds],
   );
 
-  // Load sub-categories whenever mainCategory or open changes
-  useEffect(() => {
-    if (!open) return;
-    startLoadSubCats(async () => {
-      const cats = await listSubCategories(mainCategory || undefined);
-      setSubCategories(cats);
-    });
-  }, [mainCategory, open]);
-
   // Main categories come from the library itself, so a category added in the
   // exercise form is filterable here without a deploy.
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    listMainCategories().then((list) => {
-      if (!cancelled && list.length > 0) setMainCategories(list);
-    });
+    listMainCategories().then(
+      (list) => {
+        if (!cancelled) setMainCategories(list);
+      },
+      () => undefined,
+    );
     return () => {
       cancelled = true;
     };
@@ -121,15 +112,19 @@ export function ExercisePicker({
       const result = await listExercises(
         {
           mainCategory: mainCategory || undefined,
-          subCategory: subCategory || undefined,
+          pattern: pattern || undefined,
           search: search || undefined,
         },
         page
       );
+      if ("error" in result) {
+        toast.error(result.error);
+        return;
+      }
       setExercises(result.rows);
       setTotal(result.total);
     });
-  }, [mainCategory, subCategory, search, page, open]);
+  }, [mainCategory, pattern, search, page, open]);
 
   const applySearch = useDebouncedCallback((value: string) => {
     setSearch(value);
@@ -142,11 +137,10 @@ export function ExercisePicker({
       // Reset after close animation frame
       requestAnimationFrame(() => {
         setMainCategory("");
-        setSubCategory("");
+        setPattern("");
         setSearchInput("");
         setSearch("");
         setPage(0);
-        setSubCategories([]);
         setExercises([]);
         setSelected([]);
         setTotal(0);
@@ -156,12 +150,11 @@ export function ExercisePicker({
 
   const handleMainCategoryChange = (v: string) => {
     setMainCategory(v === "__all__" ? "" : v);
-    setSubCategory("");
     setPage(0);
   };
 
-  const handleSubCategoryChange = (v: string) => {
-    setSubCategory(v === "__all__" ? "" : v);
+  const handlePatternChange = (v: string) => {
+    setPattern(v === "__all__" ? "" : v);
     setPage(0);
   };
 
@@ -207,7 +200,7 @@ export function ExercisePicker({
     requestAnimationFrame(() => setSelected([]));
   };
 
-  const totalPages = Math.ceil(total / PAGE_SIZE);
+  const totalPages = Math.ceil(total / EXERCISES_PAGE_SIZE);
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -239,23 +232,17 @@ export function ExercisePicker({
               </SelectContent>
             </Select>
 
-            {subCategories.length > 0 && (
-              <Select
-                value={subCategory || "__all__"}
-                onValueChange={handleSubCategoryChange}
-                disabled={loadingSubCats}
-              >
-                <SelectTrigger className="w-40">
-                  <SelectValue placeholder="תת-קטגוריה" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all__">הכל</SelectItem>
-                  {subCategories.map((s) => (
-                    <SelectItem key={s} value={s}>{s}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
+            <Select value={pattern || "__all__"} onValueChange={handlePatternChange}>
+              <SelectTrigger className="w-44" aria-label="דפוס תנועה">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__all__">כל דפוסי התנועה</SelectItem>
+                {MOVEMENT_PATTERN_KEYS.map((key) => (
+                  <SelectItem key={key} value={key}>{MOVEMENT_PATTERNS[key]}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
 
@@ -312,7 +299,7 @@ export function ExercisePicker({
                           </p>
                           <p className="truncate text-xs text-muted-foreground">
                             {exercise.mainCategory}
-                            {exercise.subCategory ? ` / ${exercise.subCategory}` : ""}
+                            {exercise.movementPattern ? ` / ${MOVEMENT_PATTERNS[exercise.movementPattern]}` : ""}
                           </p>
                         </div>
                         {isAdded && (

@@ -99,7 +99,7 @@ export function rowsToExerciseInput(rows: SessionBuilderRow[]) {
 
 /**
  * One library exercise as a builder row, targets already seeded from the
- * machine it runs on.
+ * machine it runs on, or from its own defaults when it runs on none.
  *
  * The picker's rows carry the machine's profile (EXERCISE_SELECT embeds it),
  * so this stays synchronous — no round trip per exercise, and no row that
@@ -116,7 +116,15 @@ export function exerciseToBuilderRow(
   });
 
   const machine = exercise.equipmentProfile;
-  if (!machine) return row;
+  // No machine: the exercise's own starting point, in words.
+  if (!machine) {
+    return {
+      ...row,
+      targetSets: exercise.defaultSets,
+      targetReps: exercise.defaultRepsHe ?? "",
+      targetLoad: exercise.defaultLoadHe ?? "",
+    };
+  }
 
   const defaults = resolveDefaults(
     {

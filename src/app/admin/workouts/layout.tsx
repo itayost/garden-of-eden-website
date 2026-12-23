@@ -41,10 +41,13 @@ export default function WorkoutsLayout({
   const pathname = usePathname();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 lg:space-y-5">
       {/* Links that look like tabs are still links: a tablist would promise
           arrow-key navigation and a tabpanel that do not exist here. */}
-      <nav className="flex items-center gap-6 border-b" aria-label="ניהול אימונים">
+      <nav
+        aria-label="תרגילים ותוכניות"
+        className="flex w-full gap-1 rounded-xl border border-forest/10 bg-card p-1 lg:w-fit"
+      >
         {TABS.map((tab) => {
           const active = tab.isActive(pathname);
           return (
@@ -53,10 +56,8 @@ export default function WorkoutsLayout({
               href={tab.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "-mb-px border-b-2 pb-3 text-sm font-medium transition-colors",
-                active
-                  ? "border-primary text-primary"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
+                "flex h-11 flex-1 items-center justify-center whitespace-nowrap rounded-lg px-3.5 text-sm font-bold outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring lg:h-10",
+                active ? "bg-forest text-brand-lime" : "text-muted-foreground hover:text-foreground",
               )}
             >
               {tab.label}

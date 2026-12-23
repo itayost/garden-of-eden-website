@@ -121,11 +121,12 @@ function libraryExercise(
 ): WorkoutExercise {
   return {
     id: "e-1",
-    mainCategory: "כוח - פלג גוף עליון וליבה",
-    subCategory: null,
+    mainCategory: "כוח פלג גוף עליון",
+    movementPattern: "hpush",
+    level: 2,
+    equipmentKinds: ["bb"],
     nameHe: "לחיצת חזה",
     nameEn: null,
-    equipment: null,
     equipmentId: null,
     equipmentName: null,
     equipmentCode: null,
@@ -135,6 +136,10 @@ function libraryExercise(
     defaultWeightKg: null,
     defaultDurationSeconds: null,
     defaultDistanceM: null,
+    defaultRepsHe: null,
+    defaultLoadHe: null,
+    defaultTempo: null,
+    defaultRestSeconds: null,
     cuesHe: null,
     videoUrl: null,
     goalHe: null,
@@ -156,6 +161,28 @@ describe("exerciseToBuilderRow", () => {
       targetWeightKg: "",
     });
     expect(row.seededFromEquipment).toBeUndefined();
+  });
+
+  test("starts a row with no machine from the exercise's own defaults", () => {
+    const row = exerciseToBuilderRow(
+      libraryExercise({ defaultSets: 3, defaultRepsHe: "8-10", defaultLoadHe: "RPE 7" }),
+      "k-1",
+    );
+
+    expect(row).toMatchObject({ targetSets: 3, targetReps: "8-10", targetLoad: "RPE 7", targetRepsNum: "" });
+  });
+
+  test("on a machine, the defaults in words stay out", () => {
+    const row = exerciseToBuilderRow(
+      libraryExercise({
+        defaultRepsHe: "8-10",
+        defaultLoadHe: "RPE 7",
+        equipmentProfile: machine({ tracks_weight: true, tracks_reps: true, default_reps: 12 }),
+      }),
+      "k-1",
+    );
+
+    expect(row).toMatchObject({ targetReps: "", targetLoad: "", targetRepsNum: "12" });
   });
 
   test("seeds only the measures the machine tracks", () => {
