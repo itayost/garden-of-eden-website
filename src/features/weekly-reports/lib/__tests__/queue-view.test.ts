@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  countsLine,
   filterCount,
   filterRows,
   nextReportId,
   pickFilter,
-  textPreview,
+  trainingsLabel,
+  weekSummary,
   hasNewData,
   knownFilter,
   pickAudience,
@@ -14,7 +14,6 @@ import {
   pickWeek,
   QUEUE_TABS,
   queueHref,
-  statusLabel,
   tabCounts,
   tabOf,
   weekChoices,
@@ -90,41 +89,6 @@ describe("the tabs", () => {
     expect(pickTab("proposals", { ...EMPTY, pending: 3 })).toBe("proposals");
     expect(pickTab("proposals", EMPTY)).toBe("proposals");
     expect(pickTab(undefined, { ...EMPTY, proposals: 2 })).toBe("proposals");
-  });
-});
-
-describe("countsLine", () => {
-  it("names what waits, what is held, approved and sent, leaving out zeros", () => {
-    expect(countsLine({ ...EMPTY, pending: 12, held: 3, sent: 40, missed_you: 5 })).toBe(
-      "12 ממתינים · 3 מעוכבים · 40 נשלחו",
-    );
-  });
-
-  it("uses the singular for one", () => {
-    expect(countsLine({ ...EMPTY, pending: 1, held: 1, approved: 1, sent: 1 })).toBe(
-      "1 ממתין · 1 מעוכב · 1 אושר · 1 נשלח",
-    );
-  });
-
-  it("says so when the week has no report", () => {
-    expect(countsLine({ ...EMPTY, absent: 2 })).toBe("אין דוחות בשבוע הזה");
-  });
-
-  it("leaves the Goal proposals out: they are not reports", () => {
-    expect(countsLine({ ...EMPTY, proposals: 4 })).toBe("אין דוחות בשבוע הזה");
-    expect(countsLine({ ...EMPTY, pending: 2, proposals: 4 })).toBe("2 ממתינים");
-  });
-});
-
-describe("statusLabel", () => {
-  it("gives the Hebrew chip of each status", () => {
-    expect(statusLabel("pending")).toBe("ממתין לאישור");
-    expect(statusLabel("held")).toBe("מעוכב");
-    expect(statusLabel("approved")).toBe("אושר");
-    expect(statusLabel("sent")).toBe("נשלח");
-    expect(statusLabel("not_sent")).toBe("לא נשלח");
-    expect(statusLabel("listed")).toBe("לא הגיע 3 שבועות");
-    expect(statusLabel("strange")).toBe("strange");
   });
 });
 
@@ -226,24 +190,6 @@ describe("nextReportId", () => {
   });
 });
 
-describe("textPreview", () => {
-  it("fills in the name and keeps the start of the text", () => {
-    expect(textPreview("{שם}, שבוע חזק.\n\nהגעת לשני אימונים.", "עומר")).toBe("עומר, שבוע חזק. הגעת לשני אימונים.");
-  });
-
-  it("cuts a long text at a word and marks the cut", () => {
-    const preview = textPreview(`${"מילה ".repeat(40)}סוף`, "עומר");
-    expect(preview?.endsWith("…")).toBe(true);
-    expect(preview?.length).toBeLessThanOrEqual(91);
-    expect(preview).not.toMatch(/מיל…$/);
-  });
-
-  it("is none for a text not written yet", () => {
-    expect(textPreview(null, "עומר")).toBeNull();
-    expect(textPreview("  ", "עומר")).toBeNull();
-  });
-});
-
 describe("the story preview's links", () => {
   it("names the reader, the player unless the parent is asked for", () => {
     expect(pickAudience("parent")).toBe("parent");
@@ -264,5 +210,37 @@ describe("the story preview's links", () => {
       "/admin/weekly-reports/r1/story?for=parent&branch=b1&tab=approved",
     );
     expect(storyHref("r1", "player", {})).toBe("/admin/weekly-reports/r1/story?for=player");
+  });
+});
+
+describe("weekSummary", () => {
+  it("says how many reports there are and what waits for staff", () => {
+    expect(weekSummary({ ...EMPTY, held: 2, pending: 7, approved: 21, sent: 38 })).toEqual({
+      total: "68 דוחות",
+      todo: "9 לטיפול, 2 מהם מעוכבים",
+    });
+    expect(weekSummary({ ...EMPTY, held: 1, pending: 2 }).todo).toBe("3 לטיפול, אחד מהם מעוכב");
+    expect(weekSummary({ ...EMPTY, pending: 4 }).todo).toBe("4 לטיפול");
+  });
+
+  it("keeps one report and an all-held week in plain Hebrew", () => {
+    expect(weekSummary({ ...EMPTY, held: 1 })).toEqual({ total: "דוח אחד", todo: "אחד לטיפול, והוא מעוכב" });
+    expect(weekSummary({ ...EMPTY, held: 3, sent: 1 }).todo).toBe("3 לטיפול, כולם מעוכבים");
+    expect(weekSummary({ ...EMPTY, pending: 1, sent: 1 }).todo).toBe("אחד לטיפול");
+  });
+
+  it("has nothing to do once every report was approved, and no total in an empty week", () => {
+    expect(weekSummary({ ...EMPTY, sent: 5 })).toEqual({ total: "5 דוחות", todo: null });
+    expect(weekSummary({ ...EMPTY, missed_you: 5, proposals: 2 })).toEqual({ total: null, todo: null });
+  });
+});
+
+describe("trainingsLabel", () => {
+  it("names the week's trainings and is silent for a sheet with no count", () => {
+    expect(trainingsLabel(3)).toBe("3 אימונים");
+    expect(trainingsLabel(1)).toBe("אימון אחד");
+    expect(trainingsLabel(0)).toBeNull();
+    expect(trainingsLabel(null)).toBeNull();
+    expect(trainingsLabel("3")).toBeNull();
   });
 });

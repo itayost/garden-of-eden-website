@@ -60,7 +60,6 @@ export function FilterBar({
   resultLabel,
   className,
 }: FilterBarProps) {
-  const [open, setOpen] = useState(false);
   const [text, setText] = useState(search);
   const [sent, setSent] = useState(search);
   const [shown, setShown] = useState(search);
@@ -73,10 +72,6 @@ export function FilterBar({
     setSent(value);
     onSearchChange(value);
   }, 300);
-
-  const on = filters.filter(isOn);
-  const clear = () =>
-    on.forEach((filter) => filter.onChange(filter.kind === "select" ? filter.all : ""));
 
   return (
     <div className={cn("flex flex-wrap items-center gap-2", className)}>
@@ -98,49 +93,60 @@ export function FilterBar({
         />
       </div>
       {children}
-      {filters.length > 0 && (
-        <>
-          <div className="hidden flex-wrap items-center gap-2 lg:flex">
+      <Filters filters={filters} resultLabel={resultLabel} />
+    </div>
+  );
+}
+
+/** The filters alone, for a page with no search: in line on a computer, behind one button on a phone. */
+export function Filters({ filters, resultLabel }: Pick<FilterBarProps, "filters" | "resultLabel">) {
+  const [open, setOpen] = useState(false);
+  if (filters.length === 0) return null;
+  const on = filters.filter(isOn);
+  const clear = () =>
+    on.forEach((filter) => filter.onChange(filter.kind === "select" ? filter.all : ""));
+
+  return (
+    <>
+      <div className="hidden flex-wrap items-center gap-2 lg:flex">
+        {filters.map((filter) => (
+          <InlineFilter key={filter.key} filter={filter} />
+        ))}
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="tap"
+        className="relative w-11 px-0 has-[>svg]:px-0 lg:hidden"
+        onClick={() => setOpen(true)}
+        aria-label={on.length > 0 ? `סינון, ${on.length} פעילים` : "סינון"}
+      >
+        <SlidersHorizontal aria-hidden="true" />
+        {on.length > 0 && (
+          <span className="absolute -end-1 -top-1 size-3 rounded-full bg-forest ring-2 ring-background" aria-hidden="true" />
+        )}
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-md" aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle className="text-start">סינון</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
             {filters.map((filter) => (
-              <InlineFilter key={filter.key} filter={filter} />
+              <StackedFilter key={filter.key} filter={filter} />
             ))}
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="tap"
-            className="relative w-11 px-0 has-[>svg]:px-0 lg:hidden"
-            onClick={() => setOpen(true)}
-            aria-label={on.length > 0 ? `סינון, ${on.length} פעילים` : "סינון"}
-          >
-            <SlidersHorizontal aria-hidden="true" />
-            {on.length > 0 && (
-              <span className="absolute -end-1 -top-1 size-3 rounded-full bg-forest ring-2 ring-background" aria-hidden="true" />
-            )}
-          </Button>
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogContent className="max-w-md" aria-describedby={undefined}>
-              <DialogHeader>
-                <DialogTitle className="text-start">סינון</DialogTitle>
-              </DialogHeader>
-              <div className="space-y-4">
-                {filters.map((filter) => (
-                  <StackedFilter key={filter.key} filter={filter} />
-                ))}
-              </div>
-              <div className="flex gap-2">
-                <Button type="button" size="tap" className="flex-1 font-bold" onClick={() => setOpen(false)}>
-                  {resultLabel ? `הצגת ${resultLabel}` : "הצגה"}
-                </Button>
-                <Button type="button" variant="ghost" size="tap" onClick={clear} disabled={on.length === 0}>
-                  ניקוי
-                </Button>
-              </div>
-            </DialogContent>
-          </Dialog>
-        </>
-      )}
-    </div>
+          <div className="flex gap-2">
+            <Button type="button" size="tap" className="flex-1 font-bold" onClick={() => setOpen(false)}>
+              {resultLabel ? `הצגת ${resultLabel}` : "הצגה"}
+            </Button>
+            <Button type="button" variant="ghost" size="tap" onClick={clear} disabled={on.length === 0}>
+              ניקוי
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

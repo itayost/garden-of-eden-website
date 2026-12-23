@@ -5,10 +5,12 @@ import { getBranchScopeAction, verifyAdminOrTrainer } from "@/lib/actions/shared
 import type { BranchScope } from "@/lib/branches/branch-scope";
 import { allowedBranches } from "@/lib/branches/resolve-branch";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { LIST_CARD_CLASS, LIST_EMPTY_CLASS } from "@/components/admin/lists/list-styles";
+import { Button } from "@/components/ui/button";
 import { getIsraelTime } from "@/lib/utils/israel-time";
 import { israelToday } from "@/lib/utils/tasks";
+import { cn } from "@/lib/utils";
 import { isValidUUID } from "@/lib/validations/common";
-import { BranchUrlFilter } from "@/features/branches/components/BranchUrlFilter";
 import { listActiveBranchOptionsAction } from "@/features/branches/lib/actions/list-branches";
 import { listReportSettingsAction } from "@/features/weekly-reports/lib/actions/settings-load";
 import { loadQueue, loadReportDetail, queueWeeks, type ReportDetail } from "@/features/weekly-reports/lib/queries/queue";
@@ -22,20 +24,21 @@ import {
   weekChoices,
   type QueueFilter,
 } from "@/features/weekly-reports/lib/queue-view";
-import { approvalSendLabel, lastCompletedWeekStart, reportWeekLabel } from "@/features/weekly-reports/lib/report-week";
+import { approvalSendLabel, lastCompletedWeekStart } from "@/features/weekly-reports/lib/report-week";
 import { ApproveAllButton } from "@/features/weekly-reports/components/admin/ApproveAllButton";
+import { QueueControls } from "@/features/weekly-reports/components/admin/QueueControls";
 import { QueueFilters } from "@/features/weekly-reports/components/admin/QueueFilters";
 import { QueueList } from "@/features/weekly-reports/components/admin/QueueList";
+import { ReaderPane } from "@/features/weekly-reports/components/admin/ReaderPane";
 import { ReportReader } from "@/features/weekly-reports/components/admin/ReportReader";
 import { ReportSettingsCard } from "@/features/weekly-reports/components/admin/ReportSettingsCard";
-import { WeekPicker } from "@/features/weekly-reports/components/admin/WeekPicker";
 import { WeekStatus } from "@/features/weekly-reports/components/admin/WeekStatus";
 import { ProposalQueue } from "@/features/goal-proposals/components/ProposalQueue";
 import { loadOpenProposals } from "@/features/goal-proposals/lib/queries/views";
 
 export const metadata: Metadata = { title: "דוחות שבועיים | Garden of Eden" };
 
-/** כתוב מחדש and בן / בת call the model from a server action of this page. */
+/** כתיבה מחדש and בן / בת call the model from a server action of this page. */
 export const maxDuration = 120;
 
 const EMPTY_TEXT: Record<QueueFilter, string> = {
@@ -43,7 +46,7 @@ const EMPTY_TEXT: Record<QueueFilter, string> = {
   approved: "אין דוחות מאושרים שמחכים לשליחה",
   sent: "עוד לא נשלחו דוחות השבוע",
   missed_you: "אין הודעות התגעגענו השבוע",
-  absent: "אין חניכים שלא הגיעו 3 שבועות",
+  absent: "אין מתאמנים שלא הגיעו 3 שבועות",
   proposals: "אין הצעות יעד פתוחות",
 };
 
@@ -97,25 +100,32 @@ export default async function WeeklyReportsPage({ searchParams }: PageProps) {
   const at = report ? rows.findIndex((row) => row.id === report.id) : -1;
   const firstOpenable = rows.find((row) => row.kind !== "absent");
   const sendTiming = approvalSendLabel(getIsraelTime(new Date()));
+  const showBranch = branches.length > 1 && !branch;
+  // On a phone an open report takes the place of everything above and beside it.
+  const reading = report !== null && filter !== "proposals" && filter !== "absent";
+  const approveAll = (className: string) =>
+    filter === "todo" && approvable > 0 ? (
+      <ApproveAllButton weekStart={week} branchId={branch} count={approvable} sendTiming={sendTiming} className={className} />
+    ) : null;
 
   return (
     <div className="space-y-4">
-      <header className="flex items-start justify-between gap-3">
-        <div className="space-y-0.5">
-          <h1 className="text-2xl font-bold sm:text-3xl">דוחות שבועיים</h1>
-          <p className="text-sm text-muted-foreground">שבוע {reportWeekLabel(week)}</p>
+      <h1 className="sr-only">דוחות שבועיים</h1>
+      <div className={cn("space-y-4", reading && "max-lg:hidden")}>
+        <div className="flex items-center gap-2">
+          <QueueControls
+            weeks={weekChoices([...storedWeeks, week], current)}
+            week={week}
+            current={current}
+            branches={branches.length > 1 ? branches : []}
+            branch={branch}
+          />
+          {settings && "success" in settings && <ReportSettingsCard settings={settings.data} />}
+          {approveAll("ms-auto hidden lg:inline-flex lg:h-10")}
         </div>
-        {settings && "success" in settings && <ReportSettingsCard settings={settings.data} />}
-      </header>
-
-      <WeekStatus counts={queue.counts} sendTiming={sendTiming} />
-
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-        <WeekPicker weeks={weekChoices([...storedWeeks, week], current)} value={week} current={current} />
-        {branches.length > 1 && <BranchUrlFilter branches={branches} className="w-full sm:w-48" />}
+        <WeekStatus counts={queue.counts} sendTiming={sendTiming} />
+        <QueueFilters active={filter} counts={counts} location={{ week, branch }} />
       </div>
-
-      <QueueFilters active={filter} counts={counts} location={{ week, branch }} />
 
       {filter === "proposals" ? (
         <section className="space-y-4" aria-label="הצעות יעד">
@@ -123,15 +133,21 @@ export default async function WeeklyReportsPage({ searchParams }: PageProps) {
           <ProposalQueue proposals={proposals} emptyText={EMPTY_TEXT.proposals} />
         </section>
       ) : filter === "absent" ? (
-        <QueueList rows={rows} location={location} selectedId={null} emptyText={EMPTY_TEXT.absent} />
+        <QueueList rows={rows} location={location} selectedId={null} showBranch={showBranch} emptyText={EMPTY_TEXT.absent} />
       ) : (
-        <div className="lg:grid lg:grid-cols-[minmax(0,21rem)_minmax(0,1fr)] lg:items-start lg:gap-6">
-          <div className="space-y-3">
-            {filter === "todo" && approvable > 0 && <ApproveAllButton weekStart={week} branchId={branch} count={approvable} sendTiming={sendTiming} />}
-            <QueueList rows={rows} location={location} selectedId={report?.id ?? null} emptyText={EMPTY_TEXT[filter]} />
+        <div className="items-start gap-5 lg:grid lg:grid-cols-[350px_minmax(0,1fr)]">
+          <div className={cn("space-y-3", reading && "max-lg:hidden")}>
+            <QueueList
+              rows={rows}
+              location={location}
+              selectedId={report?.id ?? null}
+              showBranch={showBranch}
+              emptyText={EMPTY_TEXT[filter]}
+            />
+            {approveAll("w-full lg:hidden")}
           </div>
-          {report ? (
-            <div className="fixed inset-0 z-50 overflow-y-auto bg-background lg:sticky lg:inset-auto lg:top-4 lg:z-auto lg:max-h-[calc(100dvh-2rem)] lg:rounded-xl lg:border lg:bg-card">
+          <ReaderPane reportId={report?.id ?? null} closeHref={queueHref(location)}>
+            {report ? (
               <ReportReader
                 key={`${report.id}:${report.version}`}
                 report={report}
@@ -139,24 +155,19 @@ export default async function WeeklyReportsPage({ searchParams }: PageProps) {
                 nextId={nextReportId(rows, report.id)}
                 position={at === -1 ? null : { index: at, total: rows.length }}
               />
-            </div>
-          ) : (
-            <div className="hidden min-h-64 place-items-center rounded-xl border border-dashed p-8 text-center lg:grid">
-              <div className="space-y-3">
-                <p className="text-sm text-muted-foreground">בחרו דוח מהרשימה כדי לקרוא אותו כאן.</p>
+            ) : (
+              <div className={cn(LIST_CARD_CLASS, LIST_EMPTY_CLASS, "space-y-4")}>
+                <p>בחרו דוח מהרשימה כדי לקרוא אותו כאן.</p>
                 {firstOpenable && (
-                  <Link
-                    href={queueHref({ ...location, report: firstOpenable.id })}
-                    replace
-                    scroll={false}
-                    className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
-                  >
-                    להתחיל מהראשון
-                  </Link>
+                  <Button asChild size="tap" className="font-bold">
+                    <Link href={queueHref({ ...location, report: firstOpenable.id })} replace scroll={false}>
+                      להתחיל מהראשון
+                    </Link>
+                  </Button>
                 )}
               </div>
-            </div>
-          )}
+            )}
+          </ReaderPane>
         </div>
       )}
     </div>

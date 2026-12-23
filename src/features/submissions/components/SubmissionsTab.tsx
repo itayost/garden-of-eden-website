@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { useQueryState } from "nuqs";
 import { ArrowRight } from "lucide-react";
 import { toast } from "sonner";
@@ -9,6 +8,7 @@ import { FilterBar, type ListFilter } from "@/components/admin/lists/FilterBar";
 import { LIST_CARD_CLASS } from "@/components/admin/lists/list-styles";
 import { SimpleTablePagination } from "@/components/admin/TablePagination";
 import { Button } from "@/components/ui/button";
+import { usePhonePanel } from "@/hooks/usePhonePanel";
 import { useRemoteList } from "@/hooks/useRemoteList";
 import { BRANCH_FILTER_ALL } from "@/lib/admin/branch-filter";
 import { POSITION_FILTER_ALL, positionFilterOptions } from "@/lib/admin/position-filter";
@@ -25,8 +25,6 @@ import { ReportPanel } from "./ReportPanel";
 import { Steps } from "./Steps";
 import type { SubmissionsScreenProps } from "./SubmissionsScreen";
 import { FROM_THE_START, type SubmissionParams } from "./useSubmissionParams";
-
-const onPhone = () => !window.matchMedia("(min-width: 1024px)").matches;
 
 type SubmissionsTabProps = Omit<SubmissionsScreenProps, "firstPages"> & {
   tab: SubmissionTab;
@@ -66,17 +64,7 @@ export function SubmissionsTab({ tab, firstPage, params, setParams, branches, br
   );
   const shown = entries[index] ?? null;
 
-  // On a phone the form takes the list's place: start at its top, and come back to its row.
-  const panel = useRef<HTMLDivElement>(null);
-  const askedId = asked ? (shown?.id ?? null) : null;
-  const lastAsked = useRef(askedId);
-  useEffect(() => {
-    const before = lastAsked.current;
-    lastAsked.current = askedId;
-    if (before === askedId || !onPhone()) return;
-    if (askedId) panel.current?.scrollIntoView({ block: "start" });
-    else if (before) document.getElementById(entryRowId(before))?.scrollIntoView({ block: "center" });
-  }, [askedId]);
+  const panel = usePhonePanel(asked ? (shown?.id ?? null) : null, entryRowId);
 
   const narrow = (change: Parameters<typeof setParams>[0] & object) => void setParams({ ...change, ...FROM_THE_START });
   const step = (by: 1 | -1) => {

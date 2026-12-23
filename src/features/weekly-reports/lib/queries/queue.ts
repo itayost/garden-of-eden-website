@@ -18,7 +18,7 @@ import {
   hasNewData,
   tabCounts,
   tabOf,
-  textPreview,
+  trainingsLabel,
   type QueueTab,
   type TabCounts,
 } from "../queue-view";
@@ -50,8 +50,8 @@ export interface QueueRow {
   newData: boolean;
   /** The absent list only: the last day the Trainee trained (Roster), else null. */
   lastTrainedOn: string | null;
-  /** The start of the player's text, the name filled in; null before it is written and for the other kinds. */
-  preview: string | null;
+  /** "3 אימונים", as the Fact sheet counted them; null where it holds no count. */
+  trainings: string | null;
 }
 
 export interface QueueData {
@@ -68,7 +68,7 @@ export interface QueueQuery {
 }
 
 const QUEUE_SELECT =
-  "id, trainee_id, kind, status, branch_ids, hold_reasons, player_text, written_at, sent_at, parent_message_id, parent_skip_reason, player_message_id, player_skip_reason, parent_first_opened_at, player_first_opened_at, edit_ratio, trainee:profiles!weekly_reports_trainee_id_fkey(full_name)";
+  "id, trainee_id, kind, status, branch_ids, hold_reasons, trainings:fact_sheet->sheet->attendance->total, written_at, sent_at, parent_message_id, parent_skip_reason, player_message_id, player_skip_reason, parent_first_opened_at, player_first_opened_at, edit_ratio, trainee:profiles!weekly_reports_trainee_id_fkey(full_name)";
 
 const KINDS: readonly ReportKind[] = ["report", "missed_you", "absent"];
 
@@ -174,7 +174,7 @@ function toQueueRow(row: WeekRow, context: RowContext): QueueRow | null {
     editRatio: row.edit_ratio,
     newData: kind === "report" && hasNewData(row.written_at, context.newData.get(row.trainee_id) ?? []),
     lastTrainedOn: context.lastTrained.get(row.trainee_id) ?? null,
-    preview: kind === "report" ? textPreview(row.player_text, firstNameOf(row.trainee?.full_name ?? null)) : null,
+    trainings: kind === "report" ? trainingsLabel(row.trainings) : null,
   };
 }
 

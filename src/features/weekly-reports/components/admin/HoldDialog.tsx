@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, PauseCircle } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -10,7 +10,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,15 +17,14 @@ import { Textarea } from "@/components/ui/textarea";
 const REASON_MAX = 200;
 
 interface HoldDialogProps {
-  disabled: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   /** Holds the report with the reason; true when it was held. */
   onHold: (reason: string) => Promise<boolean>;
-  variant?: "outline" | "ghost";
 }
 
-/** עכב: asks why, so whoever opens the report next knows what to check. */
-export function HoldDialog({ disabled, onHold, variant = "outline" }: HoldDialogProps) {
-  const [open, setOpen] = useState(false);
+/** עיכוב: asks why, so whoever opens the report next knows what to check. */
+export function HoldDialog({ open, onOpenChange, onHold }: HoldDialogProps) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const tooShort = reason.trim().length < 2;
@@ -37,7 +35,7 @@ export function HoldDialog({ disabled, onHold, variant = "outline" }: HoldDialog
     setBusy(true);
     try {
       if (await onHold(reason.trim())) {
-        setOpen(false);
+        onOpenChange(false);
         setReason("");
       }
     } finally {
@@ -46,13 +44,7 @@ export function HoldDialog({ disabled, onHold, variant = "outline" }: HoldDialog
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
-      <DialogTrigger asChild>
-        <Button type="button" variant={variant} disabled={disabled}>
-          <PauseCircle aria-hidden="true" />
-          עכב
-        </Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <DialogContent>
         <form onSubmit={submit} className="space-y-4">
           <DialogHeader>
@@ -71,9 +63,9 @@ export function HoldDialog({ disabled, onHold, variant = "outline" }: HoldDialog
             />
           </div>
           <DialogFooter>
-            <Button type="submit" disabled={busy || tooShort}>
+            <Button type="submit" size="tap" className="font-bold" disabled={busy || tooShort}>
               {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
-              עכב
+              עיכוב
             </Button>
           </DialogFooter>
         </form>

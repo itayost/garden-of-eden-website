@@ -164,7 +164,7 @@ export function ReportSettingsCard({ settings }: { settings: readonly BranchRepo
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button type="button" variant="outline" size="icon" aria-label="הגדרות הדוחות" title="הגדרות הדוחות">
+        <Button type="button" variant="outline" size="tap" className="w-11 px-0 shadow-none has-[>svg]:px-0 lg:h-10 lg:w-10" aria-label="הגדרות הדוחות" title="הגדרות הדוחות">
           <Settings aria-hidden="true" />
         </Button>
       </SheetTrigger>

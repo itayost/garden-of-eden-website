@@ -1,5 +1,7 @@
-"use client";
-
+/**
+ * No "use client": the classes are also read by server components that draw
+ * the pills as links. `FilterChips` itself is rendered by client components.
+ */
 import { cn } from "@/lib/utils";
 
 export interface FilterChip<K extends string = string> {

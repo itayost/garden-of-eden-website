@@ -15,7 +15,10 @@ import {
 } from "@/components/ui/alert-dialog";
 
 interface ConfirmActionDialogProps {
-  trigger: React.ReactNode;
+  /** The button that opens it; left out when the caller opens it through `open`. */
+  trigger?: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   title: string;
   description: React.ReactNode;
   confirmLabel: string;
@@ -27,13 +30,17 @@ interface ConfirmActionDialogProps {
 /** A plain confirmation (not a delete) before an action that changes many rows or drops an edit. */
 export function ConfirmActionDialog({
   trigger,
+  open: openFromOutside,
+  onOpenChange,
   title,
   description,
   confirmLabel,
   busyLabel,
   onConfirm,
 }: ConfirmActionDialogProps) {
-  const [open, setOpen] = useState(false);
+  const [openHere, setOpenHere] = useState(false);
+  const open = openFromOutside ?? openHere;
+  const setOpen = onOpenChange ?? setOpenHere;
   const [busy, setBusy] = useState(false);
 
   async function confirm() {
@@ -47,7 +54,7 @@ export function ConfirmActionDialog({
 
   return (
     <AlertDialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
-      <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
+      {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>

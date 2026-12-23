@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { CheckCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { approveAllAction } from "../../lib/actions/approve";
 import { ConfirmActionDialog } from "./ConfirmActionDialog";
 
@@ -15,6 +16,7 @@ interface ApproveAllButtonProps {
   count: number;
   /** approvalSendLabel() for now: whether the approved reports go out at once. */
   sendTiming: string;
+  className?: string;
 }
 
 /** "3 דוחות אושרו ונשלחו", or what went out of how many when the send did not finish. */
@@ -26,10 +28,10 @@ function approvedMessage(count: number, sent: number): string {
 }
 
 /**
- * "אשר את כל הממתינים": approves the pending reports in view. Held reports
+ * "אישור כל הממתינים": approves the pending reports in view. Held reports
  * are never included; a Hold always needs a person to open the report.
  */
-export function ApproveAllButton({ weekStart, branchId, count, sendTiming }: ApproveAllButtonProps) {
+export function ApproveAllButton({ weekStart, branchId, count, sendTiming, className }: ApproveAllButtonProps) {
   const router = useRouter();
 
   async function approveAll(): Promise<boolean> {
@@ -58,9 +60,9 @@ export function ApproveAllButton({ weekStart, branchId, count, sendTiming }: App
       busyLabel="מאשר..."
       onConfirm={approveAll}
       trigger={
-        <Button type="button" disabled={count === 0} className="w-full sm:w-auto">
+        <Button type="button" variant="outline" size="tap" disabled={count === 0} className={cn("font-bold shadow-none", className)}>
           <CheckCheck aria-hidden="true" />
-          אשר את כל הממתינים ({count})
+          {count === 1 ? "אישור הדוח הממתין" : `אישור כל ${count} הממתינים`}
         </Button>
       }
     />
