@@ -1,89 +1,76 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import Link from "next/link";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Calendar } from "lucide-react";
-import { getUpcomingGames } from "@/lib/actions/admin-next-games-list";
-import {
-  daysUntilGame,
-  formatHebrewGameDate,
-  gameDayLabel,
-} from "@/features/next-game/lib/format";
-import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
+import { redirect } from "next/navigation";
+import { ChipCount, FILTER_CHIP_ROW_CLASS, filterChipClass } from "@/components/admin/lists/FilterChips";
+import { LIST_CARD_CLASS, LIST_EMPTY_CLASS } from "@/components/admin/lists/list-styles";
+import { listActiveBranchOptionsAction } from "@/features/branches/lib/actions/list-branches";
+import { GameDayList } from "@/features/next-game/components/GameDayList";
+import { loadUpcomingGames } from "@/features/next-game/lib/queries";
+import { branchCounts, gamesByDay, inBranch } from "@/features/next-game/lib/upcoming";
+import { getBranchScopeAction, verifyAdminOrTrainer } from "@/lib/actions/shared";
+import { allowedBranches } from "@/lib/branches/resolve-branch";
+import { cn } from "@/lib/utils";
+import { israelToday } from "@/lib/utils/tasks";
 
 export const metadata: Metadata = {
-  title: "המשחקים הקרובים | Garden of Eden",
+  title: "משחקים קרובים | Garden of Eden",
 };
 
-export default async function AdminUpcomingGamesPage() {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
+interface PageProps {
+  searchParams: Promise<{ branch?: string }>;
+}
 
-  const profile = await getCurrentProfile();
+export default async function AdminUpcomingGamesPage({ searchParams }: PageProps) {
+  const { error } = await verifyAdminOrTrainer();
+  if (error) redirect("/admin");
+  const scopeResult = await getBranchScopeAction();
+  if ("error" in scopeResult) redirect("/admin");
+  const { scope } = scopeResult.data;
 
-  if (profile?.role !== "admin" && profile?.role !== "trainer") {
-    redirect("/dashboard");
-  }
-
-  const games = await getUpcomingGames();
+  const today = israelToday();
+  const [params, games, active] = await Promise.all([
+    searchParams,
+    loadUpcomingGames(scope, today),
+    listActiveBranchOptionsAction(),
+  ]);
+  const branches = allowedBranches(scope, active);
+  const several = branches.length > 1;
+  const branch = several ? branches.find(({ id }) => id === params.branch)?.id : undefined;
+  const counts = branchCounts(games, branches.map(({ id }) => id));
+  const days = gamesByDay(inBranch(games, branch), today);
+  const branchNames = new Map(several ? branches.map(({ id, nameHe }) => [id, nameHe]) : []);
+  const chips = [
+    { id: undefined, label: "כל הסניפים", count: games.length },
+    ...branches.map(({ id, nameHe }) => ({ id, label: nameHe, count: counts[id] })),
+  ];
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold mb-2">המשחקים הקרובים</h1>
-        <p className="text-muted-foreground">
-          משחקים שהשחקנים הצהירו עליהם — כדי שנדע לאן ללכת לראות
-        </p>
-      </div>
-
-      {games.length === 0 ? (
-        <Card className="border-dashed border-2">
-          <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-            <Calendar className="h-10 w-10 text-muted-foreground" />
-            <p className="font-semibold">אין משחקים קרובים</p>
-            <p className="text-sm text-muted-foreground">
-              שחקנים יופיעו כאן ברגע שיצהירו על משחק
-            </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid gap-4">
-          {games.map((g) => (
+    <div className="max-w-4xl space-y-6">
+      <h1 className="sr-only">משחקים קרובים</h1>
+      {several && (
+        <nav aria-label="סינון לפי סניף" className={FILTER_CHIP_ROW_CLASS}>
+          {chips.map(({ id, label, count }) => (
             <Link
-              key={g.id}
-              href={`/admin/users/${g.user_id}`}
-              className="block group"
+              key={id ?? "all"}
+              href={id ? `/admin/upcoming-games?branch=${id}` : "/admin/upcoming-games"}
+              replace
+              scroll={false}
+              aria-current={id === branch ? "page" : undefined}
+              className={filterChipClass(id === branch)}
             >
-              <Card className="transition-shadow group-hover:shadow-md">
-                <CardHeader className="pb-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <CardTitle className="text-lg">
-                        {g.full_name || "שחקן ללא שם"}
-                      </CardTitle>
-                      <CardDescription>נגד {g.opponent}</CardDescription>
-                    </div>
-                    <Badge variant="secondary">
-                      {gameDayLabel(daysUntilGame(g.game_date))}
-                    </Badge>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm text-muted-foreground">
-                    {formatHebrewGameDate(g.game_date, true)}
-                  </p>
-                </CardContent>
-              </Card>
+              {label}
+              <ChipCount>{count}</ChipCount>
             </Link>
           ))}
+        </nav>
+      )}
+      {days.length === 0 ? (
+        <div className={cn(LIST_CARD_CLASS, LIST_EMPTY_CLASS)}>
+          <p className="text-[15px] font-bold text-foreground">אין משחקים קרובים</p>
+          <p className="mt-1">שחקן יופיע כאן אחרי שיכתוב באפליקציה מתי המשחק הבא שלו.</p>
         </div>
+      ) : (
+        days.map((day) => <GameDayList key={day.date} day={day} branchNames={branchNames} />)
       )}
     </div>
   );
