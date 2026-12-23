@@ -26,7 +26,7 @@ import {
   buildAgeGroupOptions,
 } from "../utils/ranking-utils";
 import { resolveAgeGroup, type AgeGroupProfile } from "@/lib/age-group-override";
-import { getSubject, readClient } from "@/features/view-as/lib/subject";
+import { getSubject } from "@/features/view-as/lib/subject";
 
 // ===========================================
 // TYPES
@@ -60,10 +60,9 @@ export async function getRankingsData(
   category: RankingCategory = "sprint",
   branchId: string = ALL_BRANCHES,
 ): Promise<RankingsData> {
-  // The rankings read shared rows; in a view as player the caller's client
-  // has no session (src/features/view-as), so both come from the subject.
+  // In a view as player the caller has no session of the player's
+  // (src/features/view-as), so whose rankings these are is the subject.
   const subject = await getSubject();
-  const supabase = subject?.db ?? (await readClient());
   const user = subject ? { id: subject.userId } : null;
 
   // Nothing below the login gate should touch the service role: an
@@ -132,9 +131,10 @@ export async function getRankingsData(
     return createEmptyRankingsData(category, ageGroupId, effectiveBranch);
   }
 
-  // Fetch all assessments for filtered users
+  // Every ranked trainee's assessments, with the service role as the profiles
+  // above: a trainer reads only their own branches' rows under RLS.
   const { data: assessments, error: assessmentsError } = (await readInChunks(filteredUserIds, "user_id", () =>
-    supabase.from("player_assessments").select("*").is("deleted_at", null).order("id"),
+    admin.from("player_assessments").select("*").is("deleted_at", null).order("id"),
   )) as unknown as {
     data: PlayerAssessment[] | null;
     error: Error | null;
