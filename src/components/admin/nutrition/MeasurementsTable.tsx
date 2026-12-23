@@ -1,181 +1,179 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
-import type { UserRole } from "@/types/database";
-import type { NutritionMeasurementRow } from "@/features/nutrition/types";
-import { MEASUREMENT_UNITS } from "@/features/nutrition/types";
-import { softDeleteMeasurement } from "@/features/nutrition/lib/actions/soft-delete-measurement";
-import { formatDateShort } from "@/lib/utils/date";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Plus } from "lucide-react";
 import { DeleteConfirmDialog } from "@/components/admin/DeleteConfirmDialog";
+import { LIST_TABLE_CLASS } from "@/components/admin/lists/list-styles";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { softDeleteMeasurement } from "@/features/nutrition/lib/actions/soft-delete-measurement";
+import type { NutritionMeasurementRow } from "@/features/nutrition/types";
+import { EntryMenu } from "@/features/player-page/components/EntryMenu";
+import { DayNumber, PlayerCard } from "@/features/player-page/components/PlayerCard";
+import { cn } from "@/lib/utils";
+import { shortDateIn } from "@/lib/utils/iso-date";
 import { MeasurementForm } from "./MeasurementForm";
 
 interface MeasurementsTableProps {
   userId: string;
+  /** Newest first. */
   measurements: NutritionMeasurementRow[];
   dateOfBirth: string | null;
-  currentUserRole: UserRole;
+  today: string;
+  /** Admins only. */
+  canDelete: boolean;
 }
 
-function formatNumber(value: number | null, decimals: number, unit?: string): string {
-  if (value === null || value === undefined) return "—";
-  const text = value.toFixed(decimals);
-  return unit ? `${text} ${unit}` : text;
-}
+type Row = NutritionMeasurementRow;
 
-export function MeasurementsTable({
-  userId,
-  measurements,
-  dateOfBirth,
-  currentUserRole,
-}: MeasurementsTableProps) {
-  // null = closed, "new" = add dialog, NutritionMeasurementRow = edit dialog
-  const [dialogState, setDialogState] = useState<
-    null | "new" | NutritionMeasurementRow
-  >(null);
+/** Each measured value, with the percentile that belongs beside it. */
+const COLUMNS: readonly {
+  key: "height_cm" | "weight_kg" | "bmi" | "body_fat_percentage";
+  head: string;
+  short: string;
+  unit?: string;
+  percentile?: "height_percentile" | "bmi_percentile";
+}[] = [
+  { key: "height_cm", head: 'גובה, ס"מ', short: "גובה", percentile: "height_percentile" },
+  { key: "weight_kg", head: 'משקל, ק"ג', short: "משקל" },
+  { key: "bmi", head: "BMI", short: "BMI", percentile: "bmi_percentile" },
+  { key: "body_fat_percentage", head: "שומן", short: "שומן", unit: "%" },
+];
 
-  const closeDialog = () => setDialogState(null);
+/** The trainee's body measurements: a table on a computer, one block a day on a phone. */
+export function MeasurementsTable({ userId, measurements, dateOfBirth, today, canDelete }: MeasurementsTableProps) {
+  const [editing, setEditing] = useState<"new" | Row | null>(null);
+  const [deleting, setDeleting] = useState<Row | null>(null);
+  const existing = editing === "new" ? null : editing;
+  const dayOf = (row: Row) => shortDateIn(row.measurement_date, today);
 
-  const editingRow = dialogState && dialogState !== "new" ? dialogState : null;
-  const isAdmin = currentUserRole === "admin";
+  const menu = (row: Row) => (
+    <EntryMenu
+      name={`מדידה, ${dayOf(row)}`}
+      onEdit={() => setEditing(row)}
+      onDelete={canDelete ? () => setDeleting(row) : undefined}
+    />
+  );
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
-          {measurements.length === 0
-            ? "טרם נרשמו מדידות"
-            : `${measurements.length} מדידות`}
-        </p>
-        <Button size="sm" onClick={() => setDialogState("new")}>
-          <Plus className="ml-2 h-4 w-4" />
-          הוסף מדידה
+    <PlayerCard
+      title={
+        <>
+          מדידות גוף{" "}
+          {measurements.length > 0 && (
+            <span className="font-medium text-muted-foreground tabular-nums">{measurements.length}</span>
+          )}
+        </>
+      }
+      end={
+        <Button type="button" variant="outline" size="tap" className="font-bold lg:h-10" onClick={() => setEditing("new")}>
+          <Plus aria-hidden="true" />
+          מדידה חדשה
         </Button>
-      </div>
-
-      {measurements.length > 0 && (
-        <div className="rounded-md border overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>תאריך</TableHead>
-                <TableHead>גיל</TableHead>
-                <TableHead>גובה</TableHead>
-                <TableHead>אחוזון גובה</TableHead>
-                <TableHead>משקל</TableHead>
-                <TableHead>BMI</TableHead>
-                <TableHead>אחוזון BMI</TableHead>
-                <TableHead>אחוז שומן</TableHead>
-                <TableHead className="w-[120px]">פעולות</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {measurements.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell>{formatDateShort(row.measurement_date)}</TableCell>
-                  <TableCell>{row.age ?? "—"}</TableCell>
-                  <TableCell>
-                    {formatNumber(row.height_cm, 1, MEASUREMENT_UNITS.height_cm)}
-                  </TableCell>
-                  <TableCell>
-                    {formatNumber(
-                      row.height_percentile,
-                      2,
-                      MEASUREMENT_UNITS.height_percentile
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {formatNumber(row.weight_kg, 2, MEASUREMENT_UNITS.weight_kg)}
-                  </TableCell>
-                  <TableCell>{formatNumber(row.bmi, 2)}</TableCell>
-                  <TableCell>
-                    {formatNumber(
-                      row.bmi_percentile,
-                      2,
-                      MEASUREMENT_UNITS.bmi_percentile
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {formatNumber(
-                      row.body_fat_percentage,
-                      2,
-                      MEASUREMENT_UNITS.body_fat_percentage
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1">
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        onClick={() => setDialogState(row)}
-                        aria-label="ערוך מדידה"
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      {isAdmin && (
-                        <DeleteConfirmDialog
-                          title="מחיקת מדידה"
-                          description={`למחוק את המדידה מתאריך ${formatDateShort(
-                            row.measurement_date
-                          )}? לא ניתן יהיה לשחזר.`}
-                          confirmLabel="מחק"
-                          loadingLabel="מוחק..."
-                          successMessage="המדידה נמחקה"
-                          errorMessage="שגיאה במחיקת המדידה"
-                          onDelete={() => softDeleteMeasurement(row.id)}
-                          trigger={
-                            <Button size="icon" variant="ghost" aria-label="מחק מדידה">
-                              <Trash2 className="h-4 w-4 text-destructive" />
-                            </Button>
-                          }
-                        />
-                      )}
-                    </div>
-                  </TableCell>
+      }
+    >
+      {measurements.length === 0 ? (
+        <p className="text-sm text-muted-foreground">עוד לא נרשמו מדידות.</p>
+      ) : (
+        <>
+          <div className="-mx-2 hidden lg:block">
+            <Table className={cn(LIST_TABLE_CLASS, "[&_td]:h-[52px]")}>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>תאריך</TableHead>
+                  <TableHead>גיל</TableHead>
+                  {COLUMNS.map((column) => (
+                    <TableHead key={column.key}>{column.head}</TableHead>
+                  ))}
+                  <TableHead>
+                    <span className="sr-only">פעולות</span>
+                  </TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+              </TableHeader>
+              <TableBody>
+                {measurements.map((row) => (
+                  <TableRow key={row.id}>
+                    <TableCell>
+                      <DayNumber>{dayOf(row)}</DayNumber>
+                    </TableCell>
+                    <TableCell className="tabular-nums">{row.age ?? "-"}</TableCell>
+                    {COLUMNS.map((column) => (
+                      <TableCell key={column.key} className="tabular-nums">
+                        {valueText(row, column)}
+                        <Percentile row={row} column={column} className="ms-1.5" />
+                      </TableCell>
+                    ))}
+                    <TableCell className="text-end">{menu(row)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+
+          <ul className="divide-y divide-forest/10 lg:hidden">
+            {measurements.map((row) => (
+              <li key={row.id} className="py-3 first:pt-0 last:pb-0">
+                <div className="flex items-center gap-2">
+                  <DayNumber>{dayOf(row)}</DayNumber>
+                  <span className="flex-1 text-sm text-muted-foreground">{row.age !== null && `גיל ${row.age}`}</span>
+                  {menu(row)}
+                </div>
+                <dl className="mt-1 grid grid-cols-4 gap-2">
+                  {COLUMNS.map((column) => (
+                    <div key={column.key}>
+                      <dt className="text-[13px] text-muted-foreground">{column.short}</dt>
+                      <dd className="text-[15px] font-bold tabular-nums">
+                        {valueText(row, column)}
+                        <Percentile row={row} column={column} className="block font-normal" />
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            ))}
+          </ul>
+          <p className="text-[13.5px] text-muted-foreground">אחוז השומן נראה רק לצוות.</p>
+        </>
       )}
 
-      <Dialog open={dialogState !== null} onOpenChange={(open) => !open && closeDialog()}>
-        <DialogContent className="max-w-2xl">
+      <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
+        <DialogContent className="max-h-[90dvh] max-w-xl overflow-y-auto" aria-describedby={undefined}>
           <DialogHeader>
-            <DialogTitle>{editingRow ? "עריכת מדידה" : "מדידה חדשה"}</DialogTitle>
-            <DialogDescription>
-              {editingRow
-                ? "עדכן את ערכי המדידה שנשמרו"
-                : "מלא את נתוני המדידה. BMI יחושב אוטומטית מגובה ומשקל."}
-            </DialogDescription>
+            <DialogTitle className="text-start">{existing ? "עריכת מדידה" : "מדידה חדשה"}</DialogTitle>
           </DialogHeader>
-          {/* key forces remount so RHF gets fresh defaults when switching rows */}
+          {/* The key gives each row its own form values. */}
           <MeasurementForm
-            key={editingRow ? editingRow.id : "new"}
+            key={existing?.id ?? "new"}
             userId={userId}
-            existing={editingRow}
+            existing={existing}
             dateOfBirth={dateOfBirth}
-            onSuccess={closeDialog}
-            onCancel={closeDialog}
+            onSuccess={() => setEditing(null)}
+            onCancel={() => setEditing(null)}
           />
         </DialogContent>
       </Dialog>
-    </div>
+      {deleting && (
+        <DeleteConfirmDialog
+          title="מחיקת מדידה"
+          description={`המדידה מ-${dayOf(deleting)} תימחק. אי אפשר לשחזר.`}
+          confirmLabel="מחיקה"
+          successMessage="המדידה נמחקה"
+          errorMessage="שגיאה במחיקת המדידה"
+          onDelete={() => softDeleteMeasurement(deleting.id)}
+          onClose={() => setDeleting(null)}
+        />
+      )}
+    </PlayerCard>
   );
+}
+
+type Column = (typeof COLUMNS)[number];
+
+const valueText = (row: Row, { key, unit = "" }: Column) => (row[key] === null ? "-" : `${row[key]}${unit}`);
+
+function Percentile({ row, column, className }: { row: Row; column: Column; className: string }) {
+  const value = column.percentile ? row[column.percentile] : null;
+  if (value === null) return null;
+  return <span className={cn("text-[13px] text-muted-foreground", className)}>אחוזון {value}</span>;
 }

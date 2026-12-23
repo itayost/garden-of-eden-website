@@ -62,11 +62,12 @@ export function FilterBar({
 }: FilterBarProps) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState(search);
-  // The search changed from outside (back button, a cleared filter): show it.
   const [sent, setSent] = useState(search);
-  if (search !== sent) {
-    setSent(search);
-    setText(search);
+  const [shown, setShown] = useState(search);
+  // The search changed, and not by this field (back button, a cleared filter): show it.
+  if (search !== shown) {
+    setShown(search);
+    if (search !== sent) setText(search);
   }
   const send = useDebouncedCallback((value: string) => {
     setSent(value);

@@ -9,13 +9,15 @@ interface EntryMenuProps {
   name: string;
   /** Left out where the viewer may not edit. */
   onEdit?: () => void;
+  /** What editing is called here, such as "החלפת הקובץ". */
+  editLabel?: string;
   /** Left out where the viewer may not delete. */
   onDelete?: () => void;
 }
 
 /** Editing and deleting one written entry, behind a quiet button at the row's end. */
-export function EntryMenu({ name, onEdit, onDelete }: EntryMenuProps) {
-  const acts = [onEdit && "עריכה", onDelete && "מחיקה"].filter(Boolean).join(" או ");
+export function EntryMenu({ name, onEdit, editLabel = "עריכה", onDelete }: EntryMenuProps) {
+  const acts = [onEdit && editLabel, onDelete && "מחיקה"].filter(Boolean).join(" או ");
   return (
     <DropdownMenu dir="rtl">
       <DropdownMenuTrigger asChild>
@@ -31,7 +33,7 @@ export function EntryMenu({ name, onEdit, onDelete }: EntryMenuProps) {
       <DropdownMenuContent align="end" className="min-w-40">
         {onEdit && (
           <DropdownMenuItem className="min-h-11" onSelect={onEdit}>
-            עריכה
+            {editLabel}
           </DropdownMenuItem>
         )}
         {onDelete && (

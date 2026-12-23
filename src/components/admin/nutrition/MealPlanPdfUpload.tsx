@@ -2,15 +2,8 @@
 
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ExternalLink, FileText, Loader2, Trash2, Upload } from "lucide-react";
+import { FileText, Loader2, Upload } from "lucide-react";
 import {
   MEAL_PLAN_TYPE_LABELS_HE,
   type MealPlanType,
@@ -21,6 +14,11 @@ import {
   MEAL_PLAN_TYPES,
   pdfUrlFor,
 } from "@/features/nutrition/lib/meal-plan-slots";
+import { EntryMenu } from "@/features/player-page/components/EntryMenu";
+import { PlayerCard } from "@/features/player-page/components/PlayerCard";
+import { cn } from "@/lib/utils";
+import { shortDateYear } from "@/lib/utils/iso-date";
+import { israelDateStr } from "@/lib/utils/israel-time";
 import { DeleteConfirmDialog } from "@/components/admin/DeleteConfirmDialog";
 
 interface MealPlanPdfUploadProps {
@@ -33,17 +31,8 @@ export function MealPlanPdfUpload({
   existingPlan,
 }: MealPlanPdfUploadProps) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <FileText className="h-5 w-5" />
-          תפריטי תזונה (PDF)
-        </CardTitle>
-        <CardDescription>
-          העלו תפריט נפרד ליום אימון וליום מנוחה
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4 md:grid-cols-2">
+    <PlayerCard title="תפריטים">
+      <div className="grid gap-3 lg:grid-cols-2">
         {MEAL_PLAN_TYPES.map((planType) => (
           <MealPlanPdfSlot
             key={planType}
@@ -53,10 +42,15 @@ export function MealPlanPdfUpload({
             updatedAt={existingPlan?.updated_at ?? null}
           />
         ))}
-      </CardContent>
-    </Card>
+      </div>
+    </PlayerCard>
   );
 }
+
+const SLOT_NAMES: Record<MealPlanType, string> = {
+  workout_day: "יום אימון",
+  rest_day: "יום מנוחה",
+};
 
 interface MealPlanPdfSlotProps {
   userId: string;
@@ -73,10 +67,11 @@ function MealPlanPdfSlot({
 }: MealPlanPdfSlotProps) {
   const [isUploading, setIsUploading] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const [deleting, setDeleting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const label = MEAL_PLAN_TYPE_LABELS_HE[planType];
-  const hasPdf = !!existingUrl;
+  const hasPdf = existingUrl !== null && existingUrl !== "";
   const isLoading = isUploading || isPending;
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -138,111 +133,64 @@ function MealPlanPdfSlot({
     }
   };
 
+  const pickFile = () => fileInputRef.current?.click();
+
   return (
-    <div className="rounded-lg border p-4 space-y-3">
-      <div className="flex items-center gap-2">
-        <FileText className="h-4 w-4 text-muted-foreground" />
-        <h4 className="text-sm font-semibold">{label}</h4>
+    <div className="flex items-center gap-2 rounded-2xl border border-forest/10 px-3.5 py-3">
+      <FileText className={cn("size-5 shrink-0", hasPdf ? "text-done-ink" : "text-muted-foreground")} aria-hidden="true" />
+      <div className="min-w-0 flex-1 ps-1">
+        <h3 className="text-[15px] font-bold">{SLOT_NAMES[planType]}</h3>
+        <p className="text-[13.5px] text-muted-foreground">
+          {!hasPdf
+            ? "PDF עד 10MB"
+            : updatedAt
+              ? `עודכן ${shortDateYear(israelDateStr(updatedAt))}`
+              : "תפריט קיים"}
+        </p>
       </div>
-
-      {hasPdf ? (
+      {isLoading ? (
+        <p role="status" className="flex h-11 items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          מעלה...
+        </p>
+      ) : hasPdf ? (
         <>
-          <div className="rounded-md bg-muted/40 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0 text-xs text-muted-foreground">
-                {updatedAt
-                  ? `עודכן: ${new Date(updatedAt).toLocaleDateString("he-IL")}`
-                  : "תפריט קיים"}
-              </div>
-              <Button variant="outline" size="sm" asChild>
-                <a
-                  href={existingUrl!}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <ExternalLink className="h-4 w-4 ml-1" />
-                  צפייה
-                </a>
-              </Button>
-            </div>
-          </div>
-
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isLoading}
-              className="flex-1"
-            >
-              {isLoading ? (
-                <Loader2 className="h-4 w-4 ml-2 animate-spin" />
-              ) : (
-                <Upload className="h-4 w-4 ml-2" />
-              )}
-              {isLoading ? "מעלה..." : "החלף"}
-            </Button>
-
-            <DeleteConfirmDialog
-              title={`מחיקת ${label}`}
-              description="האם אתה בטוח שברצונך למחוק את התפריט? פעולה זו לא ניתנת לביטול."
-              confirmLabel="מחק"
-              successMessage="התפריט נמחק בהצלחה"
-              errorMessage="שגיאה במחיקת התפריט"
-              onDelete={async () => {
-                const result = await deleteMealPlanPdf(userId, planType);
-                if (result.success) return { success: true as const };
-                return { error: result.error || "שגיאה במחיקה" };
-              }}
-              trigger={
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  disabled={isLoading}
-                  aria-label={`מחיקת ${label}`}
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" />
-                </Button>
-              }
-            />
-          </div>
+          <Button asChild variant="outline" size="tap" className="lg:h-10">
+            <a href={existingUrl} target="_blank" rel="noopener noreferrer" aria-label={`צפייה, ${label}`}>
+              צפייה
+            </a>
+          </Button>
+          <EntryMenu name={label} onEdit={pickFile} editLabel="החלפת הקובץ" onDelete={() => setDeleting(true)} />
         </>
       ) : (
-        <div
-          className="border-2 border-dashed rounded-md p-6 text-center cursor-pointer hover:border-primary/50 hover:bg-muted/30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          role="button"
-          tabIndex={isLoading ? -1 : 0}
-          aria-label={`העלאת קובץ PDF עבור ${label}`}
-          aria-disabled={isLoading}
-          onClick={() => !isLoading && fileInputRef.current?.click()}
-          onKeyDown={(e) => {
-            if (e.key !== "Enter" && e.key !== " ") return;
-            e.preventDefault();
-            if (!isLoading) fileInputRef.current?.click();
-          }}
+        <Button
+          type="button"
+          variant="secondary"
+          size="tap"
+          className="font-bold lg:h-10"
+          onClick={pickFile}
+          aria-label={`העלאה, ${label}`}
         >
-          {isLoading ? (
-            <div className="space-y-2">
-              <Loader2 className="h-8 w-8 mx-auto text-muted-foreground animate-spin" />
-              <p className="text-xs text-muted-foreground">מעלה קובץ...</p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <Upload className="h-8 w-8 mx-auto text-muted-foreground" />
-              <p className="text-sm font-medium">העלאת PDF</p>
-              <p className="text-xs text-muted-foreground">PDF בלבד, עד 10MB</p>
-            </div>
-          )}
-        </div>
+          <Upload aria-hidden="true" />
+          העלאה
+        </Button>
       )}
-
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="application/pdf"
-        onChange={handleFileSelect}
-        className="hidden"
-      />
+      {deleting && (
+        <DeleteConfirmDialog
+          title={`מחיקת ${label}`}
+          description="הקובץ יימחק והשחקן לא יראה אותו יותר. אי אפשר לשחזר."
+          confirmLabel="מחיקה"
+          successMessage="התפריט נמחק"
+          errorMessage="שגיאה במחיקת התפריט"
+          onDelete={async () => {
+            const result = await deleteMealPlanPdf(userId, planType);
+            if (result.success) return { success: true as const };
+            return { error: result.error || "שגיאה במחיקה" };
+          }}
+          onClose={() => setDeleting(false)}
+        />
+      )}
+      <input ref={fileInputRef} type="file" accept="application/pdf" onChange={handleFileSelect} className="hidden" />
     </div>
   );
 }
