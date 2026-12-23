@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -46,7 +46,6 @@ import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/utils/date";
 import { formatMeasures } from "@/lib/utils/performance-profile";
 import { sessionToBuilderRows } from "@/lib/utils/session-import";
-import { WeekActions } from "@/features/training-week/components/WeekActions";
 import { MAX_BLOCKS } from "@/lib/workouts/blocks";
 import {
   addPlainRows,
@@ -83,14 +82,6 @@ interface SessionBuilderProps {
   loadError: string | null;
   programs: WorkoutProgram[];
   templates: SessionTemplateSummary[];
-  /**
-   * An online trainee's week strip, rendered on the server; the builder adds
-   * the week acts under it. With it, saving and deleting stay on this day
-   * instead of returning to the calendar's list.
-   */
-  weekStrip?: ReactNode;
-  /** Where "back" leads instead of the calendar's list (an online trainee is not on it). */
-  backHref?: string;
 }
 
 export function SessionBuilder({
@@ -103,8 +94,6 @@ export function SessionBuilder({
   loadError,
   programs,
   templates,
-  weekStrip,
-  backHref: backHrefOverride,
 }: SessionBuilderProps) {
   const router = useRouter();
   const [blocks, setBlocks] = useState<BuilderBlock[]>(() =>
@@ -129,8 +118,7 @@ export function SessionBuilder({
   const [loadingPrevious, setLoadingPrevious] = useState(false);
 
   const sessionTemplates = templates.filter((template) => template.kind === "session");
-  const backHref =
-    backHrefOverride ?? `/admin/schedule?date=${date}${branchId ? `&branch=${branchId}` : ""}`;
+  const backHref = `/admin/schedule?date=${date}${branchId ? `&branch=${branchId}` : ""}`;
 
   // What the trainee actually did — keyed by SESSION-EXERCISE id (the row key
   // of existing rows), so two rows of the same library exercise keep their own
@@ -221,7 +209,7 @@ export function SessionBuilder({
       // An edit made while saving stays, still unsaved, on the renamed rows.
       setBlocks((current) => (current === blocks ? saved : withStoredKeys(current, keys)));
       setSavedBlocks(saved);
-      if (!weekStrip) router.push(backHref);
+      router.push(backHref);
       router.refresh();
     } catch {
       toast.error("שגיאה בשמירת האימון");
@@ -240,7 +228,7 @@ export function SessionBuilder({
         return;
       }
       toast.success("האימון נמחק");
-      if (!weekStrip) router.push(backHref);
+      router.push(backHref);
       router.refresh();
     } catch {
       toast.error("שגיאה במחיקת האימון");
@@ -286,14 +274,6 @@ export function SessionBuilder({
           </Link>
         </Button>
       </div>
-
-      {weekStrip && (
-        <div className="space-y-3 rounded-2xl border border-forest/10 bg-card p-3">
-          {weekStrip}
-          {/* Unsaved rows on an empty day keep that day out of the copy. */}
-          <WeekActions traineeId={traineeId} day={date} keepOpenDay={!session && rows.length > 0} />
-        </div>
-      )}
 
       {/* The three copy sources are one intent and share a menu; saving as a
           template is an export, so it sits apart, beside deleting. */}

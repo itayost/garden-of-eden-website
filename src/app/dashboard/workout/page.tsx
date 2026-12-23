@@ -5,6 +5,7 @@ import { TodayWorkout, type WorkoutLock } from "@/components/dashboard/workout/T
 import { trackForRole } from "@/features/branches/lib/track";
 import { waitingForDoctor } from "@/features/online-intake/lib/queries";
 import { WeekStrip } from "@/features/training-week/components/WeekStrip";
+import { loadProgramOn } from "@/features/training-programs/lib/queries";
 import { loadWeekContext, loadWeekSessions } from "@/features/training-week/lib/context";
 import { getSubject } from "@/features/view-as/lib/subject";
 import {
@@ -42,7 +43,7 @@ export default async function WorkoutPage({ searchParams }: PageProps) {
   if (!subject) return redirectWithoutSubject("/dashboard/workout");
 
   // The day's sessions, the scanned machine, the doctor hold and, for the
-  // online track (stage 3), the week strip's days and context are
+  // online track (stage 3), the week strip and the program's week are
   // independent lookups, and this is the page a trainee opens standing at
   // the equipment: run them together. The free-log path covers a scan that
   // matched no exercise in today's session: it returns that machine's
@@ -50,7 +51,7 @@ export default async function WorkoutPage({ searchParams }: PageProps) {
   // sessions, as it was.
   const loadWeek = async () =>
     trainsOnline(await trackForRole(subject.userId, subject.profile?.role))
-      ? Promise.all([loadWeekContext(subject.userId), loadWeekSessions(subject.userId, day)])
+      ? Promise.all([loadWeekContext(subject.userId), loadWeekSessions(subject.userId, day), loadProgramOn(subject.userId, day)])
       : null;
   const [sessionsResult, equipmentResult, held, week] = await Promise.all([
     getMyDaySessionsAction(day),
@@ -123,6 +124,7 @@ export default async function WorkoutPage({ searchParams }: PageProps) {
         day={day}
         lock={lock}
         weekStrip={weekStrip}
+        program={week?.[2] ?? null}
         sessions={sessions}
         openId={openId}
         loadError={loadError}

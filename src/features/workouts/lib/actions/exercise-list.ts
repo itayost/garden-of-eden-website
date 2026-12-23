@@ -85,6 +85,7 @@ export async function listExercises(
     if (filters.mainCategory) query = query.eq("main_category", filters.mainCategory);
     if (isMovementPattern(filters.pattern)) query = query.eq("movement_pattern", filters.pattern);
     if (isEquipmentKind(filters.kind)) query = query.contains("equipment_kinds", [filters.kind]);
+    if (filters.within) query = query.containedBy("equipment_kinds", filters.within.filter(isEquipmentKind));
     if (isExerciseLevel(filters.level)) query = query.eq("level", filters.level);
     if (filters.equipmentId === UNLINKED_EQUIPMENT_FILTER) query = query.is("equipment_id", null);
     else if (filters.equipmentId && isValidUUID(filters.equipmentId)) {

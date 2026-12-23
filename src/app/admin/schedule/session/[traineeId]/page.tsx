@@ -9,9 +9,10 @@ import { getSessionAction } from "@/lib/actions/training-sessions";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { listPrograms } from "@/features/workouts/lib/actions";
 import { trackForUser } from "@/features/branches/lib/track";
-import { WeekStrip } from "@/features/training-week/components/WeekStrip";
-import { loadWeekContext, loadWeekSessions } from "@/features/training-week/lib/context";
+import { ProgramBoard } from "@/features/training-programs/components/ProgramBoard";
+import { loadProgramBoard, loadProgramTemplates } from "@/features/training-programs/lib/queries";
 import { trainsOnline } from "@/lib/branches/track";
+import { firstNameOf } from "@/lib/utils/profile";
 import { israelToday } from "@/lib/utils/tasks";
 import { isValidDateString, isValidUUID } from "@/lib/validations/common";
 
@@ -45,65 +46,74 @@ export default async function SessionBuilderPage({
   const slotId = query.slot && isValidUUID(query.slot) ? query.slot : null;
   const branchId = query.branch && isValidUUID(query.branch) ? query.branch : null;
 
-  // An online or hybrid trainee's sessions are built by the week (online
-  // track, stage 3): the strip, with the team's days and the game beside
-  // them, and the week acts. Slotless days only: a day opened from a Slot
-  // stays that Slot's session, as before. Chained off the track (cached per
-  // request) inside the batch, so it adds no round trip.
-  const loadWeek = async () =>
-    !slotId && trainsOnline(await trackForUser(traineeId))
-      ? Promise.all([loadWeekContext(traineeId), loadWeekSessions(traineeId, date, { onlineOnly: true })])
-      : null;
+  // An online or hybrid trainee is trained by the week, so their workouts are
+  // built on the program screen. A day opened from a Slot stays that Slot's
+  // session.
+  const online = !slotId && trainsOnline(await trackForUser(traineeId));
+
   // Admin client for the trainee lookup: no profiles RLS policy lets a
   // trainer read a trainee row, and trainers are this page's primary users.
   // Safe because verifyAdminOrTrainer() gated above. is_active matches the
   // save action's filter so a deactivated trainee 404s here instead of
   // failing after the trainer composed the whole session.
   const adminClient = createAdminClient();
-  const [{ data: trainee }, sessionResult, programs, templatesResult, week] =
-    await Promise.all([
-      adminClient
-        .from("profiles")
-        .select("id, full_name")
-        .eq("id", traineeId)
-        .eq("role", "trainee")
-        .eq("is_active", true)
-        .is("deleted_at", null)
-        .maybeSingle(),
-      getSessionAction(traineeId, date, slotId),
-      listPrograms(),
-      listTemplatesAction(),
-      loadWeek(),
-    ]);
+  const [{ data: trainee }, programs, templatesResult, weeks, sessionResult] = await Promise.all([
+    adminClient
+      .from("profiles")
+      .select("id, full_name")
+      .eq("id", traineeId)
+      .eq("role", "trainee")
+      .eq("is_active", true)
+      .is("deleted_at", null)
+      .maybeSingle(),
+    listPrograms(),
+    listTemplatesAction(),
+    online ? Promise.allSettled([loadProgramBoard(traineeId, date), loadProgramTemplates()]) : null,
+    online ? null : getSessionAction(traineeId, date, slotId),
+  ]);
 
   if (!trainee) notFound();
-
-  const weekStrip = week ? (
-    <WeekStrip
-      selected={date}
-      today={israelToday()}
-      sessions={week[1]}
-      context={week[0]}
-      hrefFor={(day) => `/admin/schedule/session/${traineeId}?date=${day}${branchId ? `&branch=${branchId}` : ""}`}
-    />
-  ) : undefined;
-
-  const session = "success" in sessionResult ? sessionResult.data : null;
-  const loadError = "error" in sessionResult ? sessionResult.error : null;
+  const name = trainee.full_name ?? "מתאמן";
   // A failed template list only costs the import option, so it degrades to an
   // empty menu item rather than blocking the whole builder.
   const templates = "success" in templatesResult ? templatesResult.data : [];
+
+  if (weeks) {
+    const [board, programTemplates] = weeks;
+    if (board.status === "rejected") {
+      console.error("Program board read failed:", board.reason);
+      return <p className="py-12 text-center text-destructive">שגיאה בטעינת האימונים. רעננו את הדף.</p>;
+    }
+    if (programTemplates.status === "rejected") {
+      console.error("Program templates read failed:", programTemplates.reason);
+    }
+    const { frame, firstDay } = board.value;
+    return (
+      <ProgramBoard
+        // The screen holds a draft of these weeks: other weeks are another draft.
+        key={`${traineeId}-${frame?.id ?? "week"}-${firstDay}`}
+        trainee={{ id: traineeId, name, firstName: firstNameOf(name) }}
+        date={date}
+        today={israelToday()}
+        data={board.value}
+        grids={programs}
+        templates={templates}
+        programTemplates={programTemplates.status === "fulfilled" ? programTemplates.value : []}
+      />
+    );
+  }
+
+  const session = sessionResult && "success" in sessionResult ? sessionResult.data : null;
+  const loadError = sessionResult && "error" in sessionResult ? sessionResult.error : null;
 
   return (
     <SessionBuilder
       // Remount on trainee/date change: the builder seeds its rows from props
       // on mount, and a param-only navigation would otherwise carry trainee
       // A's exercises into trainee B's builder.
-      // The session id too: copying a week can build the day on screen, and
-      // the refresh must then show it.
       key={`${traineeId}-${date}-${session?.id ?? "new"}`}
       traineeId={traineeId}
-      traineeName={trainee.full_name ?? "מתאמן"}
+      traineeName={name}
       date={date}
       slotId={slotId}
       branchId={branchId}
@@ -111,9 +121,6 @@ export default async function SessionBuilderPage({
       loadError={loadError}
       programs={programs}
       templates={templates}
-      weekStrip={weekStrip}
-      // An online trainee is on no calendar list: back goes to their page.
-      backHref={week ? `/admin/users/${traineeId}` : undefined}
     />
   );
 }

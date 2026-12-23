@@ -101,5 +101,6 @@ export const ADMIN_PAGE_TITLES = derivePageTitles(ADMIN_NAV_FLAT, {
   "/admin/plans/products": "קטלוג מסלולים",
   "/admin/surveys/new": "סקר חדש",
   "/admin/workouts": "תרגילים ותוכניות",
+  "/admin/workouts/templates": "תבניות",
   "/admin/view-as": "צפייה כשחקן",
 });

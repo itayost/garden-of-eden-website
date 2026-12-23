@@ -20,7 +20,7 @@ import {
  * RLS scopes which log rows each caller sees.
  */
 export const SESSION_SELECT_WITH_EXERCISES =
-  `*, exercises:training_session_exercises(id, session_id, exercise_id, order_index, target_sets, target_reps_he, target_load_he, target_reps, target_weight_kg, target_duration_seconds, target_distance_m, notes_he, block_index, tempo, rest_seconds, exercise:workout_exercises(id, name_he, name_en, main_category, sub_category, equipment, equipment_id, cues_he, video_url, default_sets, default_reps, default_weight_kg, default_duration_seconds, default_distance_m, equipment_ref:equipment(${EQUIPMENT_PROFILE_COLUMNS})), logs:exercise_logs(id, sets, reps, weight_kg, duration_seconds, distance_m, note_he, as_planned, logged_at))`;
+  `*, exercises:training_session_exercises(id, session_id, exercise_id, order_index, target_sets, target_reps_he, target_load_he, target_reps, target_weight_kg, target_duration_seconds, target_distance_m, notes_he, block_index, tempo, rest_seconds, exercise:workout_exercises(id, name_he, name_en, main_category, sub_category, movement_pattern, equipment, equipment_id, cues_he, video_url, default_sets, default_reps, default_weight_kg, default_duration_seconds, default_distance_m, equipment_ref:equipment(${EQUIPMENT_PROFILE_COLUMNS})), logs:exercise_logs(id, sets, reps, weight_kg, duration_seconds, distance_m, note_he, as_planned, logged_at))`;
 
 /** The equipment profile embedded alongside a session exercise. */
 export type SessionEquipmentRef = EquipmentProfile;
@@ -51,6 +51,8 @@ export interface SessionExercise {
     name_en: string | null;
     main_category: string;
     sub_category: string | null;
+    /** How it moves, for the week's balance. */
+    movement_pattern?: string | null;
     equipment: string | null;
     equipment_id?: string | null;
     cues_he?: string | null;
@@ -92,6 +94,8 @@ export interface TrainingSession {
   notes_he: string | null;
   /** Set in Phase 3 when the trainee finishes logging. */
   completed_at: string | null;
+  /** The day type the coach chose ("MD-3"); null = as the next game says. */
+  day_label?: string | null;
   /** Not null while this session is the slot's group workout, untouched. */
   slot_workout_synced_at: string | null;
   /** The stored block list; read it through readBlocks(). Null = a plain list. */
@@ -130,6 +134,8 @@ export interface SessionBuilderRow {
   restSeconds: string;
   /** The block it was loaded from; the builder's own blocks decide on save. */
   blockIndex: number;
+  /** How the exercise moves, a MOVEMENT_PATTERNS key; shown and counted, never saved with the row. */
+  pattern: string | null;
   /**
    * The linked machine's profile, resolved when the row was added. Decides
    * which inputs this row renders; null means a plain free-text row.

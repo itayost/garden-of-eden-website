@@ -13,13 +13,10 @@ import {
   duplicateTemplateAction,
 } from "@/lib/actions/session-templates";
 import { formatDate } from "@/lib/utils/date";
-import { ChipCount, FILTER_CHIP_ROW_CLASS, filterChipClass } from "@/components/admin/lists/FilterChips";
 import type { SessionTemplateKind, SessionTemplateSummary } from "@/types/session-template";
 
 const KINDS = {
   session: {
-    label: "אימונים",
-    href: "/admin/workouts/templates",
     copied: "התבנית שוכפלה",
     copy: "שכפול התבנית",
     remove: "מחיקת התבנית",
@@ -30,8 +27,6 @@ const KINDS = {
     how: 'בונים אימון למתאמן ולוחצים "שמירה כתבנית" כדי ליצור אחת.',
   },
   block: {
-    label: "בלוקים",
-    href: "/admin/workouts/templates?kind=block",
     copied: "הבלוק שוכפל",
     copy: "שכפול הבלוק",
     remove: "מחיקת הבלוק",
@@ -122,30 +117,25 @@ interface SessionTemplateListProps {
   templates: SessionTemplateSummary[];
   /** Which list is open: whole sessions, or the blocks kept for reuse. */
   kind: SessionTemplateKind;
+  /** The filter pills above the list. */
+  nav: React.ReactNode;
 }
 
 /**
- * The templates tab: whole sessions, and the blocks kept for reuse.
+ * The templates tab: single sessions, and the blocks kept for reuse.
  *
  * There is no "new template" button on purpose: both are born from a real
  * session a trainer composed for a real trainee, in the session builder. Starting from an empty form here would just be a second,
  * worse builder.
  */
-export function SessionTemplateList({ templates, kind }: SessionTemplateListProps) {
+export function SessionTemplateList({ templates, kind, nav }: SessionTemplateListProps) {
   const router = useRouter();
   const refresh = () => router.refresh();
   const shown = templates.filter((template) => template.kind === kind);
 
   return (
     <div className="space-y-4">
-      <nav aria-label="סוג התבנית" className={FILTER_CHIP_ROW_CLASS}>
-        {(["session", "block"] as const).map((key) => (
-          <Link key={key} href={KINDS[key].href} aria-current={key === kind ? "page" : undefined} className={filterChipClass(key === kind)}>
-            {KINDS[key].label}
-            <ChipCount>{templates.filter((template) => template.kind === key).length}</ChipCount>
-          </Link>
-        ))}
-      </nav>
+      {nav}
 
       {shown.length === 0 ? (
         <div className="py-12 text-center text-muted-foreground">

@@ -39,7 +39,7 @@ export function SessionTemplateEditor({ template, savedBlocks }: SessionTemplate
 
   const isBlock = template.kind === "block";
   const rows = allRows(blocks);
-  const backHref = `/admin/workouts/templates${isBlock ? "?kind=block" : ""}`;
+  const backHref = `/admin/workouts/templates?kind=${template.kind}`;
 
   const handleSave = async () => {
     if (rows.length === 0) {

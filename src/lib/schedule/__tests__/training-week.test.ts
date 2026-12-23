@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { copyWeekPlan, matchDayLabel, mayLogSession, teamDayOn, trainingWeekDates, weekDaySummaries, weekTally, weekTallyLabel } from "../training-week";
+import { isDayLabel, matchDayLabel, mayLogSession, teamDayOn, trainingWeekDates, weekDaySummaries, weekTally, weekTallyLabel } from "../training-week";
 
 // 2026-12-13 is a Sunday.
 describe("trainingWeekDates", () => {
@@ -37,6 +37,16 @@ describe("matchDayLabel", () => {
   });
 });
 
+describe("isDayLabel", () => {
+  it("knows every label a game can give a day, and nothing else", () => {
+    for (const day of ["2026-12-14", "2026-12-19", "2026-12-21"]) {
+      expect(isDayLabel(matchDayLabel(day, "2026-12-19"))).toBe(true);
+    }
+    expect(isDayLabel("MD-9")).toBe(false);
+    expect(isDayLabel(null)).toBe(false);
+  });
+});
+
 describe("teamDayOn", () => {
   const week = [
     { what: "", minutes: null, intensity: null },
@@ -55,28 +65,6 @@ describe("teamDayOn", () => {
     expect(teamDayOn(week, "2026-12-13")).toBeNull();
     expect(teamDayOn(week, "2026-12-15")).toBeNull();
     expect(teamDayOn(null, "2026-12-14")).toBeNull();
-  });
-});
-
-describe("copyWeekPlan", () => {
-  const last = [
-    { id: "a", session_date: "2026-12-07", slot_id: null },
-    { id: "b", session_date: "2026-12-09", slot_id: null },
-    { id: "c", session_date: "2026-12-10", slot_id: "slot" },
-    { id: "d", session_date: "2026-11-30", slot_id: null },
-  ];
-  it("copies last week's slotless sessions to the same weekdays", () => {
-    expect(copyWeekPlan(last, "2026-12-17", [])).toEqual([
-      { sourceId: "a", date: "2026-12-14" },
-      { sourceId: "b", date: "2026-12-16" },
-    ]);
-  });
-  it("never overwrites a day already built", () => {
-    expect(copyWeekPlan(last, "2026-12-17", ["2026-12-14"])).toEqual([{ sourceId: "b", date: "2026-12-16" }]);
-  });
-  it("copies one session per day", () => {
-    const twice = [...last, { id: "e", session_date: "2026-12-07", slot_id: null }];
-    expect(copyWeekPlan(twice, "2026-12-14", []).filter((p) => p.date === "2026-12-14")).toHaveLength(1);
   });
 });
 

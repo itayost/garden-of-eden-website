@@ -43,6 +43,7 @@ export function makeBuilderRow(
     tempo: "",
     restSeconds: "",
     blockIndex: 0,
+    pattern: null,
     equipment: null,
     ...base,
   };
@@ -121,6 +122,7 @@ export function exerciseToBuilderRow(
     exerciseName: exercise.nameHe ?? exercise.nameEn ?? "תרגיל",
     tempo: exercise.defaultTempo ?? "",
     restSeconds: numText(exercise.defaultRestSeconds),
+    pattern: exercise.movementPattern,
   });
 
   const machine = exercise.equipmentProfile;
@@ -160,7 +162,7 @@ export function exerciseToBuilderRow(
  * numbers, and the "ברירת מחדל מהציוד" badge would be claiming otherwise.
  */
 export function templateToBuilderRows(
-  template: SessionTemplate,
+  template: Pick<SessionTemplate, "exercises">,
 ): SessionBuilderRow[] {
   return template.exercises.map((exercise, index) =>
     makeBuilderRow({
@@ -179,6 +181,7 @@ export function templateToBuilderRows(
       tempo: exercise.tempo ?? "",
       restSeconds: numText(exercise.rest_seconds),
       blockIndex: exercise.block_index,
+      pattern: exercise.exercise?.movement_pattern ?? null,
       equipment: exercise.exercise?.equipment_ref ?? null,
       seededFromEquipment: false,
     }),
@@ -234,7 +237,7 @@ export function slotWorkoutToBuilderRows(workout: SlotWorkout): SessionBuilderRo
 
 /**
  * A built session as builder rows: the session being edited, the previous
- * session, and the week a coach copies (copyWeekAction). Same full restore
+ * session, and the days of a program (boardDraft). Same full restore
  * as a template, keyed by the session exercise's id, in the session's order.
  */
 export function sessionToBuilderRows(session: TrainingSession): SessionBuilderRow[] {
@@ -255,6 +258,7 @@ export function sessionToBuilderRows(session: TrainingSession): SessionBuilderRo
       tempo: exercise.tempo ?? "",
       restSeconds: numText(exercise.rest_seconds),
       blockIndex: exercise.block_index,
+      pattern: exercise.exercise?.movement_pattern ?? null,
       equipment: exercise.exercise?.equipment_ref ?? null,
     }),
   );

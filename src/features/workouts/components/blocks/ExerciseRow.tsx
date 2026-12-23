@@ -17,10 +17,10 @@ import { NOTE, REST, RowInput, SetsInput, TEMPO, workFields } from "./row-fields
 
 /** The columns of a block on a computer; the header row uses the same ones. */
 export const ROW_GRID =
-  "lg:grid lg:grid-cols-[2rem_minmax(7.5rem,1.5fr)_3.25rem_minmax(8.75rem,1.15fr)_4.25rem_4rem_minmax(5rem,1fr)_2.25rem] lg:items-center lg:gap-1.5";
+  "lg:grid lg:grid-cols-[2rem_minmax(7.5rem,1.5fr)_3.25rem_minmax(10rem,1.15fr)_3.75rem_3.25rem_minmax(5rem,1fr)_2.25rem] lg:items-center lg:gap-1.5";
 
-/** The boxes of what is done (reps, load, or what a machine records), two to a line. */
-export const WORK_COLUMNS = "grid min-w-0 grid-cols-2 gap-1.5";
+/** The boxes of what is done (reps, load, or what a machine records), two to a line; a load is often words ("מאמץ מרבי"), so it gets more. */
+export const WORK_COLUMNS = "grid min-w-0 grid-cols-[5fr_7fr] gap-1.5";
 
 /** What can be done with an exercise beside filling it in; the same list on a computer and in the phone's sheet. */
 export interface RowActs {

@@ -3968,6 +3968,57 @@ export type Database = {
         }
         Relationships: []
       }
+      program_templates: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          created_by_name: string
+          days_per_week: number
+          goal: string | null
+          id: string
+          name: string
+          starts_from: string
+          updated_at: string
+          week_notes: Json
+          weeks: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          created_by_name: string
+          days_per_week: number
+          goal?: string | null
+          id?: string
+          name: string
+          starts_from?: string
+          updated_at?: string
+          week_notes?: Json
+          weeks: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string
+          days_per_week?: number
+          goal?: string | null
+          id?: string
+          name?: string
+          starts_from?: string
+          updated_at?: string
+          week_notes?: Json
+          weeks?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "program_templates_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       retention_call_log: {
         Row: {
           author_id: string | null
@@ -4156,11 +4207,14 @@ export type Database = {
           created_at: string
           created_by: string
           created_by_name: string
+          day_index: number | null
           description: string | null
           id: string
           kind: string
           name: string
+          program_template_id: string | null
           updated_at: string
+          week_index: number | null
         }
         ComputedFields: never
         Insert: {
@@ -4168,22 +4222,28 @@ export type Database = {
           created_at?: string
           created_by: string
           created_by_name: string
+          day_index?: number | null
           description?: string | null
           id?: string
           kind?: string
           name: string
+          program_template_id?: string | null
           updated_at?: string
+          week_index?: number | null
         }
         Update: {
           blocks?: Json | null
           created_at?: string
           created_by?: string
           created_by_name?: string
+          day_index?: number | null
           description?: string | null
           id?: string
           kind?: string
           name?: string
+          program_template_id?: string | null
           updated_at?: string
+          week_index?: number | null
         }
         Relationships: [
           {
@@ -4191,6 +4251,13 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_templates_program_template_id_fkey"
+            columns: ["program_template_id"]
+            isOneToOne: false
+            referencedRelation: "program_templates"
             referencedColumns: ["id"]
           },
         ]
@@ -5009,6 +5076,70 @@ export type Database = {
           },
         ]
       }
+      trainee_programs: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          created_by_name: string
+          goal: string | null
+          id: string
+          name: string
+          starts_from: string
+          starts_on: string
+          trainee_id: string
+          training_days: number[]
+          updated_at: string
+          week_notes: Json
+          weeks: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          created_by_name: string
+          goal?: string | null
+          id?: string
+          name: string
+          starts_from?: string
+          starts_on: string
+          trainee_id: string
+          training_days: number[]
+          updated_at?: string
+          week_notes?: Json
+          weeks: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string
+          goal?: string | null
+          id?: string
+          name?: string
+          starts_from?: string
+          starts_on?: string
+          trainee_id?: string
+          training_days?: number[]
+          updated_at?: string
+          week_notes?: Json
+          weeks?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trainee_programs_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trainee_programs_trainee_id_fkey"
+            columns: ["trainee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trainee_summaries: {
         Row: {
           author_id: string
@@ -5470,6 +5601,7 @@ export type Database = {
           built_by_name: string
           completed_at: string | null
           created_at: string
+          day_label: string | null
           id: string
           notes_he: string | null
           session_date: string
@@ -5485,6 +5617,7 @@ export type Database = {
           built_by_name: string
           completed_at?: string | null
           created_at?: string
+          day_label?: string | null
           id?: string
           notes_he?: string | null
           session_date: string
@@ -5499,6 +5632,7 @@ export type Database = {
           built_by_name?: string
           completed_at?: string | null
           created_at?: string
+          day_label?: string | null
           id?: string
           notes_he?: string | null
           session_date?: string
@@ -6614,6 +6748,15 @@ export type Database = {
           trainee_count: number
         }[]
       }
+      save_program_template: {
+        Args: {
+          p_builder: string
+          p_builder_name: string
+          p_days: Json
+          p_template: Json
+        }
+        Returns: string
+      }
       save_survey_draft: {
         Args: {
           p_actor: string
@@ -6627,6 +6770,17 @@ export type Database = {
           p_title: string
         }
         Returns: string
+      }
+      save_trainee_program: {
+        Args: {
+          p_builder: string
+          p_builder_name: string
+          p_days: Json
+          p_program: Json
+          p_removed: string[]
+          p_trainee_id: string
+        }
+        Returns: Json
       }
       save_workout_program_grid: {
         Args: { p_program_id: string; p_rows: Json }

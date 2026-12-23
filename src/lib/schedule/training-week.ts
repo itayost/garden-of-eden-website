@@ -1,4 +1,4 @@
-import { addDays, daysBetween } from "@/lib/utils/iso-date";
+import { daysBetween } from "@/lib/utils/iso-date";
 import { startOfWeek, weekDates } from "@/lib/utils/schedule-week";
 import { weekdayOf } from "@/lib/utils/weekly-schedule";
 
@@ -41,6 +41,12 @@ export function matchDayLabel(day: string, gameDate: string | null): string | nu
   return null;
 }
 
+/** The day types a coach may give a day by hand, in order; the database checks them too. */
+export const DAY_LABELS = ["MD-5", "MD-4", "MD-3", "MD-2", "MD-1", "MD", "MD+1", "MD+2"] as const;
+export type DayLabel = (typeof DAY_LABELS)[number];
+
+export const isDayLabel = (value: unknown): value is DayLabel => DAY_LABELS.some((label) => label === value);
+
 /** One day of the team's usual week, from the intake (question 5). */
 export interface TeamDay {
   readonly what: string;
@@ -54,21 +60,6 @@ export function teamDayOn(teamWeek: readonly TeamDay[] | null, day: string): Tea
   return entry && entry.what !== "" && entry.what !== "off" ? entry : null;
 }
 
-/** A session the copy reads: its id, day and slot. */
-export interface CopySource {
-  readonly id: string;
-  readonly session_date: string;
-  readonly slot_id: string | null;
-}
-
-/**
- * What "copy last week" builds in the week of `targetDay`: each slotless
- * session of the week before, on the same weekday, unless that day already
- * has a session (a built day is never overwritten). A session of a calendar
- * Slot stays with its Slot. One copy per day. A session whose Slot was
- * deleted has no slot either, so for a hybrid trainee it copies like an
- * online one; an online-only trainee has no Slots.
- */
 /**
  * An online workout: a session built for no Slot. A hybrid trainee's Slot
  * sessions are the calendar's (and rarely finished in the app); a session
@@ -76,27 +67,12 @@ export interface CopySource {
  */
 export const isOnlineWorkout = (s: { readonly slot_id: string | null }) => s.slot_id === null;
 
-export function copyWeekPlan(
-  sources: readonly CopySource[],
-  targetDay: string,
-  builtDates: readonly string[],
-): { sourceId: string; date: string }[] {
-  const target = trainingWeekDates(targetDay);
-  const previous = new Set(trainingWeekDates(addDays(target[0], -7)));
-  return [...sources]
-    .filter((s) => isOnlineWorkout(s) && previous.has(s.session_date))
-    .sort((a, b) => a.session_date.localeCompare(b.session_date))
-    .reduce<{ sourceId: string; date: string }[]>((plan, s) => {
-      const date = addDays(s.session_date, 7);
-      const taken = builtDates.includes(date) || plan.some((p) => p.date === date);
-      return taken ? plan : [...plan, { sourceId: s.id, date }];
-    }, []);
-}
-
 /** The part of a session a week strip counts. */
 export interface WeekSessionLite {
   readonly session_date: string;
   readonly completed_at: string | null;
+  /** The day type the coach chose, in place of the game's. */
+  readonly day_label?: string | null;
 }
 
 /** A week's sessions as the users list counts them: built and done. */
@@ -138,7 +114,7 @@ export function weekDaySummaries(
       built: onDay.length,
       completed: onDay.filter((s) => s.completed_at !== null).length,
       team: teamDayOn(teamWeek, date),
-      matchDay: matchDayLabel(date, gameDate),
+      matchDay: onDay.find((s) => s.day_label)?.day_label ?? matchDayLabel(date, gameDate),
     };
   });
 }

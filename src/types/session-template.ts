@@ -26,7 +26,7 @@ import {
  * No logs embed — a template is planned, never performed.
  */
 export const TEMPLATE_SELECT_WITH_EXERCISES =
-  `*, exercises:session_template_exercises(id, template_id, exercise_id, order_index, target_sets, target_reps_he, target_load_he, target_reps, target_weight_kg, target_duration_seconds, target_distance_m, notes_he, block_index, tempo, rest_seconds, exercise:workout_exercises(id, name_he, name_en, main_category, sub_category, equipment, equipment_id, cues_he, equipment_ref:equipment(${EQUIPMENT_PROFILE_COLUMNS})))`;
+  `*, exercises:session_template_exercises(id, template_id, exercise_id, order_index, target_sets, target_reps_he, target_load_he, target_reps, target_weight_kg, target_duration_seconds, target_distance_m, notes_he, block_index, tempo, rest_seconds, exercise:workout_exercises(id, name_he, name_en, main_category, sub_category, movement_pattern, equipment, equipment_id, cues_he, equipment_ref:equipment(${EQUIPMENT_PROFILE_COLUMNS})))`;
 
 export interface SessionTemplateExercise {
   id: string;
@@ -53,6 +53,7 @@ export interface SessionTemplateExercise {
     name_en: string | null;
     main_category: string;
     sub_category: string | null;
+    movement_pattern?: string | null;
     equipment: string | null;
     equipment_id?: string | null;
     cues_he?: string | null;

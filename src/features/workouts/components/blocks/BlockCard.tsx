@@ -43,6 +43,8 @@ export function BlockCard({
   first,
   last,
   alone,
+  target,
+  onTarget,
   acts,
   children,
 }: {
@@ -52,6 +54,10 @@ export function BlockCard({
   last: boolean;
   /** A saved block edited by itself: nothing to move, copy or delete. */
   alone: boolean;
+  /** The exercises picked in the library beside go into this one. */
+  target: boolean;
+  /** Any touch of the block makes it that one. */
+  onTarget?: () => void;
   acts: BlockActs;
   /** The exercises, as list items. */
   children: React.ReactNode;
@@ -71,7 +77,12 @@ export function BlockCard({
   ];
 
   return (
-    <section aria-label={`בלוק ${letter}${block.name ? `, ${block.name}` : ""}`} className="rounded-2xl border border-forest/10 bg-card p-3">
+    <section
+      aria-label={`בלוק ${letter}${block.name ? `, ${block.name}` : ""}`}
+      onPointerDown={onTarget}
+      onFocus={onTarget}
+      className={cn("rounded-2xl border border-forest/10 bg-card p-3", target && "border-forest ring-1 ring-forest")}
+    >
       <div className="flex flex-wrap items-center gap-2">
         <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-chip font-extrabold">
           {letter}
@@ -108,6 +119,7 @@ export function BlockCard({
           )}
         </div>
         <div className="flex items-center gap-1 lg:ms-auto">
+          {target && <span className="text-[13px] text-muted-foreground max-2xl:sr-only">התרגילים מהמאגר נכנסים לכאן</span>}
           <Button variant="ghost" onClick={acts.onAdd} aria-label={`הוספת תרגיל לבלוק ${letter}`}>
             <Plus />
             תרגיל

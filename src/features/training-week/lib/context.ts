@@ -39,26 +39,22 @@ export async function loadWeekContext(traineeId: string): Promise<WeekContext> {
 }
 
 /**
- * The days and done marks of one trainee's sessions in the week of `day`,
- * for the week strip. The player's strip shows every session of the week;
- * the coach's builder opens only online workouts (isOnlineWorkout: slotless
- * sessions), so its strip passes `onlineOnly` and agrees with copy-week, the
- * users list and the staff tasks. Service role, like the rest of this file:
- * callers check scope first. A failed read is logged and shows an empty week.
+ * The days, done marks and day types of one trainee's sessions in the week of
+ * `day`, for the player's week strip. Service role, like the rest of this
+ * file: callers check who asks first. A failed read is logged and shows an
+ * empty week.
  */
 export async function loadWeekSessions(
   traineeId: string,
   day: string,
-  { onlineOnly = false }: { onlineOnly?: boolean } = {},
 ): Promise<WeekSessionLite[]> {
   const week = trainingWeekDates(day);
-  const query = createAdminClient()
+  const { data, error } = await createAdminClient()
     .from("training_sessions")
-    .select("session_date, completed_at")
+    .select("session_date, completed_at, day_label")
     .eq("trainee_id", traineeId)
     .gte("session_date", week[0])
     .lte("session_date", week[6]);
-  const { data, error } = await (onlineOnly ? query.is("slot_id", null) : query);
   if (error) {
     console.error("loadWeekSessions failed:", error.message);
     return [];

@@ -56,6 +56,7 @@ export function BlocksEditor({
   savedBlocks = [],
   alone = false,
   addInBar = false,
+  library,
 }: {
   blocks: BuilderBlock[];
   onChange: (next: BuilderBlock[]) => void;
@@ -67,6 +68,11 @@ export function BlocksEditor({
   alone?: boolean;
   /** Below a computer's width the page's bottom bar has the "new block" button. */
   addInBar?: boolean;
+  /**
+   * The page keeps the exercise library open beside the blocks: which block it
+   * adds to, and what "+ exercise" does instead of opening the picker.
+   */
+  library?: { target: string; onTarget: (blockKey: string) => void; onAdd: (blockKey: string) => void };
 }) {
   /** The library is open: to add to a block, or to put another exercise in a row's place. */
   const [picking, setPicking] = useState<{ blockKey: string } | { rowKey: string } | null>(null);
@@ -86,7 +92,7 @@ export function BlocksEditor({
   const blockActs = (block: BuilderBlock): BlockActs => ({
     onPatch: (patch) => onChange(patchBlock(blocks, block.key, patch)),
     onType: (type) => onChange(setBlockType(blocks, block.key, type)),
-    onAdd: () => setPicking({ blockKey: block.key }),
+    onAdd: () => (library ? library.onAdd(block.key) : setPicking({ blockKey: block.key })),
     onDuplicate: () => {
       if (full) return toast.error(`אפשר עד ${MAX_BLOCKS} בלוקים`);
       if (allRows(blocks).length + block.rows.length > MAX_EXERCISES_PER_SESSION)
@@ -135,6 +141,8 @@ export function BlocksEditor({
           first={index === 0}
           last={index === blocks.length - 1}
           alone={alone}
+          target={library?.target === block.key}
+          onTarget={library && (() => library.onTarget(block.key))}
           acts={blockActs(block)}
         >
           {placed

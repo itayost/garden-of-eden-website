@@ -7,6 +7,7 @@ import { assertTraineeInScope } from "@/lib/actions/shared/assert-trainee";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { typedFrom } from "@/lib/supabase/helpers";
+import { toRpcExercises } from "@/lib/workouts/rpc-exercises";
 import {
   sessionIdSchema,
   upsertSessionSchema,
@@ -156,22 +157,7 @@ export async function upsertSessionAction(
   const { error: rpcError } = await rpcClient.rpc("replace_session_exercises", {
     p_session_id: sessionId,
     p_blocks: blocks,
-    p_exercises: exercises.map((exercise, index) => ({
-      id: exercise.id,
-      exercise_id: exercise.exerciseId,
-      order_index: index,
-      target_sets: exercise.targetSets,
-      target_reps_he: exercise.targetReps,
-      target_load_he: exercise.targetLoad,
-      target_reps: exercise.targetRepsNum,
-      target_weight_kg: exercise.targetWeightKg,
-      target_duration_seconds: exercise.targetDurationSeconds,
-      target_distance_m: exercise.targetDistanceM,
-      notes_he: exercise.notes,
-      block_index: exercise.blockIndex,
-      tempo: exercise.tempo,
-      rest_seconds: exercise.restSeconds,
-    })),
+    p_exercises: toRpcExercises(exercises),
   });
 
   if (rpcError) {

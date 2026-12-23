@@ -34,6 +34,8 @@ export async function listTemplatesAction(): Promise<SummariesResult> {
     .select(
       "id, name, description, kind, created_by_name, updated_at, exercises:session_template_exercises(id)",
     )
+    // A program template's workouts live here too, and only inside their program.
+    .neq("kind", "program_day")
     .order("updated_at", { ascending: false });
 
   if (error) {
@@ -78,6 +80,7 @@ export async function getTemplateAction(
   const { data, error } = await typedFrom(supabase, "session_templates")
     .select(TEMPLATE_SELECT_WITH_EXERCISES)
     .eq("id", templateId)
+    .neq("kind", "program_day")
     .maybeSingle();
 
   if (error) {
