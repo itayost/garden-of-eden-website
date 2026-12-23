@@ -14,8 +14,14 @@ import {
 } from "@/lib/validations/training-session";
 import type { TrainingSession } from "@/types/training-session";
 
+/** A stored exercise row, in the order it was saved. */
+interface StoredRow {
+  id: string;
+  exerciseId: string;
+}
+
 type UpsertResult =
-  | { success: true; data: { id: string } }
+  | { success: true; data: { id: string; rows: StoredRow[] } }
   | { error: string; fieldErrors?: Record<string, string[]> };
 
 type DeleteResult = { success: true } | { error: string };
@@ -211,9 +217,21 @@ export async function upsertSessionAction(
     }
   }
 
+  // The screen stays open after a save, so it needs the ids its new rows got.
+  // The save itself has landed: without them the next one matches by exercise.
+  const { data: storedRows, error: rowsError } = await typedFrom(supabase, "training_session_exercises")
+    .select("id, exercise_id")
+    .eq("session_id", sessionId)
+    .order("order_index", { ascending: true });
+  if (rowsError) console.error("Read saved session rows error:", rowsError);
+  const rows = ((storedRows ?? []) as { id: string; exercise_id: string }[]).map((row) => ({
+    id: row.id,
+    exerciseId: row.exercise_id,
+  }));
+
   revalidateSessions();
 
-  return { success: true, data: { id: sessionId } };
+  return { success: true, data: { id: sessionId, rows } };
 }
 
 /** Deletes a session. Planning data — deletion is allowed for staff. */

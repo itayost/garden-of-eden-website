@@ -15,7 +15,9 @@ import {
   moveRow,
   newBlock,
   setBlockType,
+  storedKeys,
   toBuilderBlocks,
+  withStoredKeys,
   type BuilderBlock,
 } from "@/lib/workouts/builder-blocks";
 import type { SessionBuilderRow } from "@/types/training-session";
@@ -124,5 +126,29 @@ describe("adding", () => {
     const twice = importBlocks(once, kept, keyFor).blocks;
     expect(twice).toHaveLength(3);
     expect(new Set([...twice.map((b) => b.key), ...allRows(twice).map((r) => r.key)]).size).toBe(6);
+  });
+});
+
+describe("storedKeys and withStoredKeys", () => {
+  const twice = (key: string) => row(key, { exerciseId: "squat" });
+  const blocks = [block("A", [twice("a"), row("b")]), block("B", [twice("c")])];
+  const stored = [
+    { id: "1", exerciseId: "squat" },
+    { id: "2", exerciseId: "ex-b" },
+    { id: "3", exerciseId: "squat" },
+  ];
+
+  test("each saved row takes its own stored id, also when an exercise is there twice", () => {
+    expect(keys(withStoredKeys(blocks, storedKeys(allRows(blocks), stored)))).toEqual(["12", "3"]);
+  });
+
+  test("a row added or moved while saving is found by its key", () => {
+    const edited = [block("A", [row("b"), row("new")]), block("B", [twice("c"), twice("a")])];
+    expect(keys(withStoredKeys(edited, storedKeys(allRows(blocks), stored)))).toEqual(["2new", "31"]);
+  });
+
+  test("lists that do not match rename nothing", () => {
+    expect(storedKeys(allRows(blocks), []).size).toBe(0);
+    expect(storedKeys(allRows(blocks), [stored[1], stored[0], stored[2]]).size).toBe(0);
   });
 });

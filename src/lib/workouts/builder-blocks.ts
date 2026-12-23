@@ -140,6 +140,19 @@ export const withFreshKeys = (blocks: readonly BuilderBlock[], keyFor: (of: stri
     rows: block.rows.map((row) => ({ ...row, key: keyFor(row.key) })),
   }));
 
+/** Which stored row each saved row became; nothing when the two lists do not match row for row. */
+export function storedKeys(
+  saved: readonly SessionBuilderRow[],
+  stored: readonly { id: string; exerciseId: string }[],
+): Map<string, string> {
+  const same = saved.length === stored.length && saved.every((row, index) => row.exerciseId === stored[index].exerciseId);
+  return new Map(same ? saved.map((row, index) => [row.key, stored[index].id]) : []);
+}
+
+/** The rows under the ids they were stored with, so the next save names them; the rest is as it was. */
+export const withStoredKeys = (blocks: readonly BuilderBlock[], keys: ReadonlyMap<string, string>): BuilderBlock[] =>
+  blocks.map((block) => ({ ...block, rows: block.rows.map((row) => ({ ...row, key: keys.get(row.key) ?? row.key })) }));
+
 /** A copy right after the block. */
 export function duplicateBlock(
   blocks: readonly BuilderBlock[],

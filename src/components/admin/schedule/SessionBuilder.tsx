@@ -50,13 +50,15 @@ import { WeekActions } from "@/features/training-week/components/WeekActions";
 import { MAX_BLOCKS } from "@/lib/workouts/blocks";
 import {
   addPlainRows,
+  type AddResult,
   allRows,
   blocksToInput,
+  type BuilderBlock,
   importBlocks,
   newBlock,
+  storedKeys,
   toBuilderBlocks,
-  type AddResult,
-  type BuilderBlock,
+  withStoredKeys,
 } from "@/lib/workouts/builder-blocks";
 import type { SessionTemplateSummary } from "@/types/session-template";
 import type { SessionExercise, TrainingSession } from "@/types/training-session";
@@ -121,6 +123,8 @@ export function SessionBuilder({
   const [saveTemplateInstance, setSaveTemplateInstance] = useState(0);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Rows stored by a save from this screen, known before the page re-reads the session.
+  const [storedIds, setStoredIds] = useState<string[]>([]);
   const [deleting, setDeleting] = useState(false);
   const [loadingPrevious, setLoadingPrevious] = useState(false);
 
@@ -195,7 +199,7 @@ export function SessionBuilder({
     setSaving(true);
     try {
       const input = blocksToInput(blocks);
-      const stored = new Set(session?.exercises?.map((exercise) => exercise.id));
+      const stored = new Set([...(session?.exercises ?? []).map((exercise) => exercise.id), ...storedIds]);
       const sent = rows.map((row) => (stored.has(row.key) ? row.key : null));
       const result = await upsertSessionAction({
         traineeId,
@@ -211,7 +215,12 @@ export function SessionBuilder({
         return;
       }
       toast.success("האימון נשמר");
-      setSavedBlocks(blocks);
+      const keys = storedKeys(rows, result.data.rows);
+      const saved = withStoredKeys(blocks, keys);
+      setStoredIds([...keys.values()]);
+      // An edit made while saving stays, still unsaved, on the renamed rows.
+      setBlocks((current) => (current === blocks ? saved : withStoredKeys(current, keys)));
+      setSavedBlocks(saved);
       if (!weekStrip) router.push(backHref);
       router.refresh();
     } catch {
