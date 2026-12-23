@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
@@ -26,6 +26,8 @@ import {
   type LeadContactOutcome,
 } from "@/types/leads";
 
+const SELECT_CLASS = "w-full rounded-xl data-[size=default]:h-11";
+
 interface LeadContactLogFormProps {
   leadId: string;
   onSuccess?: () => void;
@@ -38,6 +40,7 @@ export function LeadContactLogForm({
   onSuccess,
   defaultContactType,
 }: LeadContactLogFormProps) {
+  const id = useId();
   const [loading, setLoading] = useState(false);
   const emptyValues: ContactLogInput = {
     lead_id: leadId,
@@ -88,14 +91,15 @@ export function LeadContactLogForm({
 
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1">
-          <Label className="text-xs">סוג יצירת קשר *</Label>
+          <Label htmlFor={`${id}-type`} className="text-xs">סוג יצירת קשר *</Label>
           <Select
+            dir="rtl"
             value={contactType || ""}
             onValueChange={(v) =>
               setValue("contact_type", v as LeadContactType, { shouldValidate: true })
             }
           >
-            <SelectTrigger>
+            <SelectTrigger id={`${id}-type`} className={SELECT_CLASS}>
               <SelectValue placeholder="בחר סוג" />
             </SelectTrigger>
             <SelectContent>
@@ -117,14 +121,15 @@ export function LeadContactLogForm({
         </div>
 
         <div className="space-y-1">
-          <Label className="text-xs">תוצאה</Label>
+          <Label htmlFor={`${id}-outcome`} className="text-xs">תוצאה</Label>
           <Select
+            dir="rtl"
             value={outcome || ""}
             onValueChange={(v) =>
               setValue("outcome", v as LeadContactOutcome, { shouldValidate: true })
             }
           >
-            <SelectTrigger>
+            <SelectTrigger id={`${id}-outcome`} className={SELECT_CLASS}>
               <SelectValue placeholder="בחר תוצאה" />
             </SelectTrigger>
             <SelectContent>
@@ -143,22 +148,25 @@ export function LeadContactLogForm({
         </div>
       </div>
 
-      <div className="space-y-1">
-        <Label className="text-xs">נציג</Label>
-        <Input placeholder="שם הנציג" {...register("rep")} />
+      <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
+        <div className="space-y-1">
+          <Label htmlFor={`${id}-rep`} className="text-xs">נציג</Label>
+          <Input id={`${id}-rep`} placeholder="שם הנציג" className="h-11 rounded-xl" {...register("rep")} />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor={`${id}-notes`} className="text-xs">הערות</Label>
+          <Textarea
+            id={`${id}-notes`}
+            placeholder="הערות על השיחה..."
+            rows={1}
+            className="min-h-11 rounded-xl"
+            {...register("notes")}
+          />
+        </div>
       </div>
 
-      <div className="space-y-1">
-        <Label className="text-xs">הערות</Label>
-        <Textarea
-          placeholder="הערות על השיחה..."
-          rows={2}
-          {...register("notes")}
-        />
-      </div>
-
-      <Button type="submit" size="sm" disabled={loading} className="w-full">
-        {loading && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+      <Button type="submit" variant="outline" size="tap" disabled={loading} className="font-bold">
+        {loading && <Loader2 className="animate-spin" aria-hidden="true" />}
         הוסף רישום
       </Button>
     </form>

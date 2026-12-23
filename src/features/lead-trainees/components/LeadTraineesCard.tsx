@@ -69,8 +69,8 @@ export function LeadTraineesCard({ leadId }: LeadTraineesCardProps) {
   const unlink = (profileId: string) => write(() => unlinkLeadTraineeAction(leadId, profileId), "הקישור נותק");
 
   return (
-    <section aria-label="מתאמן מקושר" className="space-y-2 rounded-lg border p-3">
-      <h3 className="text-sm font-medium">מתאמן מקושר</h3>
+    <section aria-label="מתאמן מקושר" className="space-y-2 border-t border-forest/10 pt-4">
+      <h3 className="text-[15px] font-bold">מתאמן מקושר</h3>
       {state === null ? (
         <Skeleton className="h-10 w-full" />
       ) : "error" in state ? (
@@ -78,7 +78,7 @@ export function LeadTraineesCard({ leadId }: LeadTraineesCardProps) {
       ) : (
         <>
           {state.linked.length > 0 ? (
-            <ul className="divide-y">
+            <ul className="divide-y divide-forest/10">
               {state.linked.map((trainee) => (
                 <LinkedTraineeRow key={trainee.profileId} trainee={trainee} busy={busy} onUnlink={() => unlink(trainee.profileId)} />
               ))}
@@ -95,7 +95,7 @@ export function LeadTraineesCard({ leadId }: LeadTraineesCardProps) {
               onCancel={() => setAdding(false)}
             />
           ) : (
-            <Button type="button" variant="outline" size="sm" onClick={() => setAdding(true)}>
+            <Button type="button" variant="outline" className="h-11 rounded-xl lg:h-10" onClick={() => setAdding(true)}>
               {state.linked.length > 0 ? "קישור מתאמן נוסף" : "קישור למתאמן"}
             </Button>
           )}

@@ -62,6 +62,8 @@ interface FilterBarProps {
   after?: React.ReactNode;
   /** Names what the phone's "הצגה" button shows: "64 שחקנים". */
   resultLabel?: string;
+  /** Offers "ניקוי" in the line on a computer too, while a filter is on. */
+  clearable?: boolean;
   className?: string;
 }
 
@@ -77,6 +79,7 @@ export function FilterBar({
   children,
   after,
   resultLabel,
+  clearable,
   className,
 }: FilterBarProps) {
   const [text, setText] = useState(search);
@@ -112,14 +115,18 @@ export function FilterBar({
         />
       </div>
       {children}
-      <Filters filters={filters} resultLabel={resultLabel} />
+      <Filters filters={filters} resultLabel={resultLabel} clearable={clearable} />
       {after}
     </div>
   );
 }
 
 /** The filters alone, for a page with no search: in line on a computer, behind one button on a phone. */
-export function Filters({ filters, resultLabel }: Pick<FilterBarProps, "filters" | "resultLabel">) {
+export function Filters({
+  filters,
+  resultLabel,
+  clearable = false,
+}: Pick<FilterBarProps, "filters" | "resultLabel" | "clearable">) {
   const [open, setOpen] = useState(false);
   if (filters.length === 0) return null;
   const on = filters.filter(isOn);
@@ -131,6 +138,11 @@ export function Filters({ filters, resultLabel }: Pick<FilterBarProps, "filters"
         {filters.map((filter) => (
           <InlineFilter key={filter.key} filter={filter} />
         ))}
+        {clearable && on.length > 0 && (
+          <Button type="button" variant="ghost" className="h-10 rounded-xl px-3 text-muted-foreground" onClick={clear}>
+            ניקוי
+          </Button>
+        )}
       </div>
       <Button
         type="button"

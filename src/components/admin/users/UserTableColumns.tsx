@@ -1,8 +1,8 @@
 "use client";
 
-import type { Column, ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { SortHeader } from "@/components/admin/lists/SortHeader";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { StateChip } from "@/features/player-page/components/PlayerCard";
@@ -56,24 +56,6 @@ export function UserName({ user }: { user: ProfileWithBranches }) {
     <span className={cn("font-bold", user.deleted_at && "font-medium text-muted-foreground line-through")}>
       {user.full_name || "לא צוין"}
     </span>
-  );
-}
-
-function SortHeader({ column, children }: { column: Column<ProfileWithBranches>; children: React.ReactNode }) {
-  const sorted = column.getIsSorted();
-  const Icon = sorted === "asc" ? ArrowUp : sorted === "desc" ? ArrowDown : ArrowUpDown;
-  return (
-    <button
-      type="button"
-      onClick={() => column.toggleSorting(sorted === "asc")}
-      className={cn(
-        "-mx-2 inline-flex h-9 items-center gap-1.5 rounded-lg px-2 outline-none hover:bg-chip/60 focus-visible:ring-[3px] focus-visible:ring-ring",
-        sorted && "font-bold text-foreground",
-      )}
-    >
-      {children}
-      <Icon className="size-3.5" aria-hidden="true" />
-    </button>
   );
 }
 

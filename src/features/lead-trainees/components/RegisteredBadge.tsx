@@ -1,10 +1,6 @@
-import { Badge } from "@/components/ui/badge";
+import { StateChip } from "@/features/player-page/components/PlayerCard";
 
 /** Marks a lead that has a trainee on the site. */
 export function RegisteredBadge() {
-  return (
-    <Badge variant="outline" className="shrink-0 border-success/40 text-success">
-      רשום
-    </Badge>
-  );
+  return <StateChip tone="done">רשום</StateChip>;
 }

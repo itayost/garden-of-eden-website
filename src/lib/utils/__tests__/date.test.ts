@@ -63,6 +63,15 @@ describe("missing dates", () => {
 });
 
 describe("formatRelativeTime", () => {
+  it("has a word of its own for one and for two", () => {
+    const ago = (minutes: number) => formatRelativeTime(new Date(Date.now() - minutes * 60_000 - 1000));
+    expect(ago(1)).toBe("לפני דקה");
+    expect(ago(60)).toBe("לפני שעה");
+    expect(ago(120)).toBe("לפני שעתיים");
+    expect(ago(24 * 60)).toBe("לפני יום");
+    expect(ago(48 * 60)).toBe("לפני יומיים");
+  });
+
   beforeEach(() => {
     vi.useFakeTimers();
   });

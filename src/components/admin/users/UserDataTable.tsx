@@ -15,6 +15,7 @@ import {
 import { parseAsBoolean, parseAsString, useQueryState } from "nuqs";
 import { FilterBar, type ListFilter } from "@/components/admin/lists/FilterBar";
 import { LIST_CARD_CLASS, LIST_EMPTY_CLASS, LIST_TABLE_CLASS } from "@/components/admin/lists/list-styles";
+import { ariaSort } from "@/components/admin/lists/SortHeader";
 import { TablePagination } from "@/components/admin/TablePagination";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { StateChip } from "@/features/player-page/components/PlayerCard";
@@ -188,11 +189,7 @@ export function UserDataTable({ data, branches, isAdmin, onlineBranchIds }: User
                     {group.headers.map((header) => (
                       <TableHead
                         key={header.id}
-                        aria-sort={
-                          { asc: "ascending" as const, desc: "descending" as const }[
-                            header.column.getIsSorted() as string
-                          ]
-                        }
+                        aria-sort={ariaSort(header.column)}
                       >
                         {flexRender(header.column.columnDef.header, header.getContext())}
                       </TableHead>

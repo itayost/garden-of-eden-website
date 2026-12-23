@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Target } from "lucide-react";
+import { Handshake, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -76,15 +76,16 @@ export function LeadCloseDealDialog({
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Target className="h-5 w-5 text-warning-emphasis" />
+            <Handshake className="size-5" aria-hidden="true" />
             סגירת עסקה
           </DialogTitle>
           <DialogDescription>סגירת עסקה עבור {lead.name}</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label>תשלום חודשי (₪)</Label>
+            <Label htmlFor="deal-payment">תשלום חודשי (₪)</Label>
             <Input
+              id="deal-payment"
               type="number"
               min={1}
               value={payment}
@@ -95,8 +96,9 @@ export function LeadCloseDealDialog({
             />
           </div>
           <div className="space-y-2">
-            <Label>מספר חודשים</Label>
+            <Label htmlFor="deal-months">מספר חודשים</Label>
             <Input
+              id="deal-months"
               type="number"
               min={1}
               value={months}
@@ -107,17 +109,18 @@ export function LeadCloseDealDialog({
             />
           </div>
           {total !== null && (
-            <div className="rounded-lg bg-amber-50 border border-amber-200 p-4 text-center">
-              <p className="text-sm text-amber-700">סה״כ עסקה</p>
-              <p className="text-3xl font-bold text-amber-900">
-                {total.toLocaleString()}₪
+            <div className="rounded-xl bg-chip p-4 text-center">
+              <p className="text-sm text-muted-foreground">סה״כ עסקה</p>
+              <p className="font-display text-4xl leading-tight tabular-nums">
+                ₪{total.toLocaleString("en-US")}
               </p>
             </div>
           )}
           <Button
             type="submit"
             disabled={loading || total === null}
-            className="w-full bg-amber-600 hover:bg-amber-700"
+            size="tap"
+            className="w-full font-bold"
           >
             {loading && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
             סגור עסקה

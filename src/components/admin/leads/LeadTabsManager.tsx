@@ -82,12 +82,12 @@ export function LeadTabsManager({
             {ordered.map((t, i) => (
               <div
                 key={t.id}
-                className="flex items-center gap-2 rounded-md border p-2"
+                className="flex items-center gap-2 rounded-xl border p-2"
               >
                 <LeadTabBadge tab={t} className="shrink-0" />
                 <span className="flex-1 text-sm truncate">{t.name}</span>
                 {t.is_default && (
-                  <span className="inline-flex items-center gap-1 text-xs text-green-700">
+                  <span className="inline-flex items-center gap-1 text-xs text-done-ink">
                     <CheckCircle2 className="h-3 w-3" />
                     ברירת מחדל
                   </span>
