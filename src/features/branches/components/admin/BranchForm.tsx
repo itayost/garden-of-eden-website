@@ -115,6 +115,7 @@ export function BranchForm({ branch, onDirty, onClose, onSaved }: BranchFormProp
             id="branch-single-price"
             label="מחיר אימון בודד, בשקלים (לא חובה)"
             type="number"
+            step="any"
             value={values.singlePrice}
             onChange={(singlePrice) => set({ singlePrice })}
             placeholder="לפי תעריף כרטיסיית 10"

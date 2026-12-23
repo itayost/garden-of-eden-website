@@ -38,7 +38,7 @@ export default async function AdminCoursePage({ searchParams }: AdminCoursePageP
       {isAdmin ? (
         <>
           <CourseSweepNotice notice={courseSweepNotice(sweepSpan, israelDateStr(new Date()))} />
-          <CourseScreen key={course?.id ?? "none"} course={course} courses={courses} />
+          <CourseScreen key={course?.id ?? "none"} course={course} slug={slug} courses={courses} />
         </>
       ) : (
         <>

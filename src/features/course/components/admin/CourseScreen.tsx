@@ -32,13 +32,15 @@ import {
 } from "./course-panels";
 
 interface CourseScreenProps {
-  /** Null when there is no course yet. */
+  /** Null when there is no course at the address asked for. */
   course: AdminCourse | null;
+  /** The course asked for, also when it does not exist. */
+  slug: string;
   courses: readonly CourseOption[];
 }
 
 /** One course for an admin: its chapters and lessons, and beside them whatever is open. */
-export function CourseScreen({ course, courses }: CourseScreenProps) {
+export function CourseScreen({ course, slug, courses }: CourseScreenProps) {
   const router = useRouter();
   const { openId, open, show, close, mayLeave, dirty, setDirty, panel } = useEditPanel(courseRowId);
   const { uploads, upload } = useLessonUploads();
@@ -128,7 +130,7 @@ export function CourseScreen({ course, courses }: CourseScreenProps) {
         </Button>
       </TopBarActions>
 
-      {course && <CourseNav courses={courses} current={course.slug} page="content" mayLeave={mayLeavePage} />}
+      {courses.length > 0 && <CourseNav courses={courses} current={slug} page="content" mayLeave={mayLeavePage} />}
 
       {missingTitles > 0 && (
         <AttentionNote title={missingTitles === 1 ? "פרק או שיעור אחד עדיין בלי שם" : `${missingTitles} פרקים ושיעורים עדיין בלי שם`}>
@@ -185,7 +187,9 @@ export function CourseScreen({ course, courses }: CourseScreenProps) {
               </div>
             </section>
           ) : (
-            <Card className="p-8 text-center text-sm text-muted-foreground">עדיין אין קורס. מתחילים מ&quot;קורס חדש&quot;.</Card>
+            <Card className="p-8 text-center text-sm text-muted-foreground">
+              {courses.length > 0 ? "הקורס הזה לא נמצא. בוחרים קורס מהרשימה למעלה." : 'עדיין אין קורס. מתחילים מ"קורס חדש".'}
+            </Card>
           )
         }
       />
