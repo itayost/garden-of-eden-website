@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { dashboardNav, hubTabs, isNavItemActive } from "../dashboard-nav";
+import { dashboardNav, hubTabs } from "../dashboard-nav";
+import { isNavItemActive } from "../types";
 import { splitBottomNav, type NavCapabilities } from "../types";
 
 const KIRYAT_ATA: NavCapabilities = { booking: true, courses: true, inPerson: true, online: false };

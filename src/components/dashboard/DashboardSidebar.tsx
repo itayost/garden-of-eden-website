@@ -10,8 +10,8 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/layout/AppSidebar";
-import { dashboardNav, isNavItemActive } from "@/lib/navigation/dashboard-nav";
-import { type NavCapabilities, filterNavForTier } from "@/lib/navigation/types";
+import { dashboardNav } from "@/lib/navigation/dashboard-nav";
+import { type NavCapabilities, filterNavForTier, isNavItemActive } from "@/lib/navigation/types";
 import type { AccessTier } from "@/lib/access/course-access";
 import type { User } from "@supabase/supabase-js";
 import type { Profile } from "@/types/database";

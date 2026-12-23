@@ -1,84 +1,39 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import Link from "next/link";
+import { AttentionNote } from "@/components/admin/lists/AttentionNote";
+import { VideosClient } from "@/components/admin/videos/VideosClient";
+import { verifyAdminOrTrainer } from "@/lib/actions/shared";
 import { createClient } from "@/lib/supabase/server";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Video, Plus } from "lucide-react";
-import { VideoListClient } from "@/components/admin/videos/VideoListClient";
-import type { WorkoutVideo } from "@/types/database";
-import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
 
 export const metadata: Metadata = {
   title: "ניהול סרטונים | Garden of Eden",
 };
 
-export default async function AdminVideosPage() {
+export default async function AdminVideosPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ new?: string }>;
+}) {
+  const { error: authError } = await verifyAdminOrTrainer();
+  if (authError) redirect("/admin");
+
   const supabase = await createClient();
-
-  // Verify admin role before showing video list
-  const currentUser = await getCurrentUser();
-
-  if (!currentUser) {
-    redirect("/login");
-  }
-
-  const currentProfile = await getCurrentProfile();
-
-  if (currentProfile?.role !== "admin" && currentProfile?.role !== "trainer") {
-    redirect("/admin");
-  }
-
-  // Fetch all workout videos ordered by day_number and order_index
-  const { data: videos, error } = await supabase
-    .from("workout_videos")
-    .select("*")
-    .order("day_number")
-    .order("order_index");
-
-  if (error) {
-    console.error("Failed to fetch videos:", error);
-  }
-
-  const typedVideos = (videos || []) as WorkoutVideo[];
+  const [{ data: videos, error }, params] = await Promise.all([
+    supabase.from("workout_videos").select("*").order("day_number").order("order_index").order("id"),
+    searchParams,
+  ]);
+  if (error) console.error("Failed to fetch videos:", error);
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold mb-2">ניהול סרטונים</h1>
-          <p className="text-muted-foreground">
-            צפייה, הוספה ועריכה של סרטוני התרגילים
-          </p>
-        </div>
-        <Button asChild className="self-start sm:self-auto">
-          <Link href="/admin/videos/create">
-            <Plus className="h-4 w-4 ml-2" />
-            הוסף סרטון
-          </Link>
-        </Button>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Video className="h-5 w-5" />
-            רשימת סרטונים ({typedVideos.length})
-          </CardTitle>
-          <CardDescription>
-            כל סרטוני התרגילים לבית - 5 ימים, כל יום נושא אחר
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <VideoListClient videos={typedVideos} />
-        </CardContent>
-      </Card>
-    </div>
+    <>
+      <h1 className="sr-only">ניהול סרטונים</h1>
+      {error ? (
+        <AttentionNote role="alert" title="הסרטונים לא נטענו">
+          רעננו את הדף. אם זה חוזר, נסו שוב בעוד כמה דקות.
+        </AttentionNote>
+      ) : (
+        <VideosClient videos={videos} startNew={params.new === "1"} />
+      )}
+    </>
   );
 }

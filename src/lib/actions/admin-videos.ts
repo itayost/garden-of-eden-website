@@ -5,10 +5,24 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { videoSchema, type VideoInput } from "@/lib/validations/video";
 import { verifyAdminOrTrainer } from "@/lib/actions/shared";
 import { isValidUUID } from "@/lib/validations/common";
+import { orderProblem, VIDEO_DAYS } from "@/lib/videos/video-days";
 
 type ActionResult =
   | { success: true; videoId?: string }
   | { error: string; fieldErrors?: Record<string, string[]> };
+
+/** The place after the day's last video. */
+async function nextOrderIndex(db: ReturnType<typeof createAdminClient>, day: number): Promise<number> {
+  const { data, error } = await db
+    .from("workout_videos")
+    .select("order_index")
+    .eq("day_number", day)
+    .order("order_index", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return (data?.order_index ?? 0) + 1;
+}
 
 /**
  * Create a new workout video
@@ -37,18 +51,8 @@ export async function createVideoAction(input: VideoInput): Promise<ActionResult
 
   try {
     // 3. Calculate order_index if not provided
-    let orderIndex = validated.data.order_index;
-    if (orderIndex === undefined) {
-      const { data: maxOrder } = await adminClient
-        .from("workout_videos")
-        .select("order_index")
-        .eq("day_number", validated.data.day_number)
-        .order("order_index", { ascending: false })
-        .limit(1)
-        .single();
-
-      orderIndex = (maxOrder?.order_index ?? 0) + 1;
-    }
+    const orderIndex =
+      validated.data.order_index ?? (await nextOrderIndex(adminClient, validated.data.day_number));
 
     // 4. Insert video
     const { data: video, error: insertError } = await adminClient
@@ -89,7 +93,7 @@ export async function createVideoAction(input: VideoInput): Promise<ActionResult
  * - Verifies admin or trainer authentication
  * - Validates videoId format
  * - Validates input with videoSchema
- * - Updates workout_videos where id matches
+ * - Updates workout_videos where id matches; a changed day puts it last there
  * - Revalidates admin videos page
  */
 export async function updateVideoAction(
@@ -117,7 +121,23 @@ export async function updateVideoAction(
   const adminClient = createAdminClient();
 
   try {
-    // 4. Update video
+    // 4. A video moved to another day goes to the end of it
+    const { data: current, error: readError } = await adminClient
+      .from("workout_videos")
+      .select("day_number")
+      .eq("id", videoId)
+      .maybeSingle();
+    if (readError) {
+      console.error("Read video error:", readError);
+      return { error: "שגיאה בעדכון סרטון" };
+    }
+    if (!current) return { error: "הסרטון לא נמצא" };
+    const orderIndex =
+      current.day_number === validated.data.day_number
+        ? validated.data.order_index
+        : await nextOrderIndex(adminClient, validated.data.day_number);
+
+    // 5. Update video
     const { error: updateError } = await adminClient
       .from("workout_videos")
       .update({
@@ -127,7 +147,7 @@ export async function updateVideoAction(
         day_topic: validated.data.day_topic,
         duration_minutes: validated.data.duration_minutes,
         description: validated.data.description || null,
-        order_index: validated.data.order_index,
+        order_index: orderIndex,
       })
       .eq("id", videoId);
 
@@ -136,7 +156,7 @@ export async function updateVideoAction(
       return { error: updateError.message || "שגיאה בעדכון סרטון" };
     }
 
-    // 5. Revalidate
+    // 6. Revalidate
     revalidatePath("/admin/videos");
 
     return { success: true, videoId };
@@ -195,4 +215,50 @@ export async function deleteVideoAction(videoId: string): Promise<ActionResult> 
       error: error instanceof Error ? error.message : "שגיאה במחיקת סרטון",
     };
   }
+}
+
+/**
+ * Set the order of one day's videos, the order trainees see them in.
+ *
+ * - Verifies admin or trainer authentication
+ * - Refuses a list that is not the day's videos any more
+ * - Writes only the videos whose place changed
+ */
+export async function reorderVideosAction(day: number, videoIds: string[]): Promise<ActionResult> {
+  const { error: authError } = await verifyAdminOrTrainer();
+  if (authError) return { error: authError };
+
+  if (!VIDEO_DAYS.some((known) => known === day) || !Array.isArray(videoIds) || !videoIds.every(isValidUUID)) {
+    return { error: "רשימת סרטונים לא תקינה" };
+  }
+
+  const adminClient = createAdminClient();
+  const { data: current, error: readError } = await adminClient
+    .from("workout_videos")
+    .select("id, order_index")
+    .eq("day_number", day);
+  if (readError) {
+    console.error("Reorder videos read error:", readError);
+    return { error: "שגיאה בסידור הסרטונים" };
+  }
+
+  const problem = orderProblem(current.map((video) => video.id), videoIds);
+  if (problem) return { error: problem };
+
+  const places = new Map(current.map((video) => [video.id, video.order_index]));
+  for (const [index, id] of videoIds.entries()) {
+    if (places.get(id) === index + 1) continue;
+    const { error } = await adminClient
+      .from("workout_videos")
+      .update({ order_index: index + 1 })
+      .eq("id", id)
+      .eq("day_number", day);
+    if (error) {
+      console.error("Reorder videos error:", error);
+      return { error: "שגיאה בסידור הסרטונים" };
+    }
+  }
+
+  revalidatePath("/admin/videos");
+  return { success: true };
 }

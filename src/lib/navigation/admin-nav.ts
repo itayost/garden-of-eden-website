@@ -52,7 +52,12 @@ export const ADMIN_NAV_SECTIONS: NavSection[] = [
       { href: "/admin/videos", label: "סרטונים", icon: Video },
       { href: "/admin/book", label: "ספר פיתוח", icon: BookOpen },
       { href: "/admin/course", label: "הקורס הדיגיטלי", icon: GraduationCap },
-      { href: "/admin/workouts/exercises", label: "תרגילים ותוכניות", icon: Dumbbell },
+      {
+        href: "/admin/workouts/exercises",
+        label: "תרגילים ותוכניות",
+        icon: Dumbbell,
+        activeOn: ["/admin/workouts"],
+      },
     ],
   },
   {
@@ -95,5 +100,6 @@ export const ADMIN_PAGE_TITLES = derivePageTitles(ADMIN_NAV_FLAT, {
   "/admin/reports/generate": "סיכום שחקן",
   "/admin/plans/products": "קטלוג מסלולים",
   "/admin/surveys/new": "סקר חדש",
+  "/admin/workouts": "תרגילים ותוכניות",
   "/admin/view-as": "צפייה כשחקן",
 });

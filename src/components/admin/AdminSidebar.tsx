@@ -15,9 +15,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { NavBadge } from "@/components/ui/nav-badge";
 import { AppSidebar } from "@/components/layout/AppSidebar";
-import { isActivePath } from "@/lib/utils/active-path";
 import { ADMIN_NAV_SECTIONS } from "@/lib/navigation/admin-nav";
-import { isNavItemVisible } from "@/lib/navigation/types";
+import { isNavItemActive, isNavItemVisible } from "@/lib/navigation/types";
 import type { User } from "@supabase/supabase-js";
 import type { Profile } from "@/types/database";
 
@@ -83,7 +82,7 @@ export function AdminSidebar({ user, profile, navBadges, managesBranch }: AdminS
             <SidebarGroupContent>
               <SidebarMenu>
                 {visibleItems.map((item) => {
-                  const active = isActivePath(pathname, item.href, item.exact);
+                  const active = isNavItemActive(pathname, item);
                   const badgeCount = navBadges?.[item.href] ?? 0;
                   return (
                     <SidebarMenuItem key={item.href}>

@@ -69,12 +69,6 @@ export function dashboardNav(caps: NavCapabilities): NavItem[] {
   return items.filter((item): item is NavItem => item !== false);
 }
 
-/** Whether a menu item is lit on this page. */
-export function isNavItemActive(pathname: string, item: NavItem): boolean {
-  if (isActivePath(pathname, item.href, item.exact)) return true;
-  return (item.activeOn ?? []).some((href) => isActivePath(pathname, href));
-}
-
 export interface HubTab {
   href: string;
   label: string;
