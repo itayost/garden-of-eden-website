@@ -1,7 +1,7 @@
 import { israelToday } from "@/lib/utils/tasks";
 
 /** The stages Meta is told about, in the order a lead passes them. */
-export type LeadStage = "lead" | "serious_lead" | "customer";
+export type LeadStage = "lead" | "customer";
 
 /** What the site knows of one lead that came from a Meta form. */
 export interface LeadProgress {
@@ -9,11 +9,9 @@ export interface LeadProgress {
   submittedAt: string;
   /** When the site took the lead in. */
   receivedAt: string;
-  /** Finished WhatsApp questionnaires. */
-  answeredAt: readonly string[];
   /** When staff marked the lead closed; null while it is not. */
   closedAt: string | null;
-  /** Paid orders of the family. */
+  /** Paid orders of the trainees linked to the lead. */
   sales: readonly LeadSale[];
 }
 
@@ -34,34 +32,26 @@ export interface ReachedStage {
 const REPORTABLE_MS = 7 * 86_400_000 - 3_600_000;
 
 /**
- * The stages a lead has reached and when. A customer is a lead staff closed or
- * whose family paid; a serious lead answered the WhatsApp questionnaire, or
- * bought without it (Meta wants every stage before the last one too). Only
- * what happened after the form was sent counts, so a family that was already
- * a customer is not credited to the ad.
+ * The stages a lead has reached and when. A customer is a lead that bought:
+ * staff closed the deal, or a linked trainee's order was paid. Those two are
+ * all Meta is told (owner, 2026-12-23), and the fewest it takes. Only what
+ * happened after the form was sent counts, so a family that was already a
+ * customer is not credited to the ad.
  */
 export function reachedStages(lead: LeadProgress): ReachedStage[] {
   const submitted = Date.parse(lead.submittedAt);
   const received = Math.max(submitted, Date.parse(lead.receivedAt));
-  // No stage may come before the one it follows.
-  const firstAfterForm = (times: readonly number[]) => {
-    const after = times.filter((time) => time >= submitted);
-    return after.length > 0 ? Math.max(received, Math.min(...after)) : null;
-  };
-
   const submittedDay = israelToday(new Date(submitted));
   const sales = lead.sales
     .filter(({ paidAt, arboxDay }) => (arboxDay === null ? Date.parse(paidAt) >= submitted : arboxDay >= submittedDay))
     // An Arbox purchase of the form's own day may have been recorded before it.
     .map(({ recordedAt }) => Math.max(submitted, Date.parse(recordedAt)));
-  const customer = firstAfterForm([...(lead.closedAt ? [Date.parse(lead.closedAt)] : []), ...sales]);
-  const answered = firstAfterForm(lead.answeredAt.map((time) => Date.parse(time)));
-  const serious = firstAfterForm([answered, customer].filter((time) => time !== null));
+  const bought = [...(lead.closedAt ? [Date.parse(lead.closedAt)] : []), ...sales].filter((time) => time >= submitted);
 
   return [
     { stage: "lead" as const, at: new Date(received) },
-    ...(serious !== null ? [{ stage: "serious_lead" as const, at: new Date(serious) }] : []),
-    ...(customer !== null ? [{ stage: "customer" as const, at: new Date(customer) }] : []),
+    // Never dated before the lead itself.
+    ...(bought.length > 0 ? [{ stage: "customer" as const, at: new Date(Math.max(received, Math.min(...bought))) }] : []),
   ];
 }
 

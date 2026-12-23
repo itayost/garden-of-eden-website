@@ -4,7 +4,6 @@ import { reachedStages, stageEventBody, stagesToReport, type LeadProgress } from
 const lead = (over: Partial<LeadProgress> = {}): LeadProgress => ({
   submittedAt: "2026-12-20T10:00:00Z",
   receivedAt: "2026-12-20T10:03:00Z",
-  answeredAt: [],
   closedAt: null,
   sales: [],
   ...over,
@@ -16,41 +15,28 @@ describe("reachedStages", () => {
     expect(summary(lead())).toEqual(["lead 2026-12-20T10:03:00.000Z"]);
   });
 
-  it("is serious once the questionnaire is answered", () => {
-    expect(summary(lead({ answeredAt: ["2026-12-20T12:00:00Z", "2026-12-20T11:00:00Z"] }))).toEqual([
-      "lead 2026-12-20T10:03:00.000Z",
-      "serious_lead 2026-12-20T11:00:00.000Z",
-    ]);
-  });
-
-  it("never dates a stage before the lead itself", () => {
-    // The sheet brought the lead first, so the answer came before Meta's copy.
-    expect(summary(lead({ answeredAt: ["2026-12-20T10:01:00Z"] }))[1]).toBe("serious_lead 2026-12-20T10:03:00.000Z");
-  });
-
-  it("is a customer when staff closed it, and serious with it", () => {
+  it("is a customer when staff closed it", () => {
     expect(summary(lead({ closedAt: "2026-12-22T09:00:00Z" }))).toEqual([
       "lead 2026-12-20T10:03:00.000Z",
-      "serious_lead 2026-12-22T09:00:00.000Z",
       "customer 2026-12-22T09:00:00.000Z",
     ]);
   });
 
   it("is a customer when the family paid, even if staff closed it later", () => {
     const paid = lead({
-      answeredAt: ["2026-12-20T11:00:00Z"],
       closedAt: "2026-12-23T09:00:00Z",
       sales: [{ paidAt: "2026-12-21T08:00:00Z", arboxDay: null, recordedAt: "2026-12-21T08:00:00Z" }],
     });
-    expect(summary(paid).slice(1)).toEqual([
-      "serious_lead 2026-12-20T11:00:00.000Z",
-      "customer 2026-12-21T08:00:00.000Z",
-    ]);
+    expect(summary(paid)[1]).toBe("customer 2026-12-21T08:00:00.000Z");
+  });
+
+  it("never dates a stage before the lead itself", () => {
+    // The sheet brought the lead first, so staff closed it before Meta's copy came.
+    expect(summary(lead({ closedAt: "2026-12-20T10:01:00Z" }))[1]).toBe("customer 2026-12-20T10:03:00.000Z");
   });
 
   it("does not count what happened before the form was sent", () => {
     const old = lead({
-      answeredAt: ["2026-10-01T10:00:00Z"],
       closedAt: "2026-10-05T10:00:00Z",
       sales: [{ paidAt: "2026-10-05T10:00:00Z", arboxDay: null, recordedAt: "2026-10-05T10:00:00Z" }],
     });
@@ -73,7 +59,7 @@ describe("reachedStages", () => {
     const sameDay = lead({
       sales: [{ paidAt: "2026-12-20T07:00:00Z", arboxDay: "2026-12-20", recordedAt: "2026-12-21T02:00:00Z" }],
     });
-    expect(summary(sameDay)[2]).toBe("customer 2026-12-21T02:00:00.000Z");
+    expect(summary(sameDay)[1]).toBe("customer 2026-12-21T02:00:00.000Z");
   });
 
   it("counts the day of the form by Israel time", () => {
@@ -92,12 +78,12 @@ describe("stagesToReport", () => {
 
   it("leaves out what was sent", () => {
     const due = stagesToReport(closed, new Set(["lead"]), new Date("2026-12-27T10:00:00Z"));
-    expect(due.map(({ stage }) => stage)).toEqual(["serious_lead", "customer"]);
+    expect(due.map(({ stage }) => stage)).toEqual(["customer"]);
   });
 
   it("leaves out what Meta no longer takes", () => {
     const due = stagesToReport(closed, new Set(), new Date("2026-12-28T10:00:00Z"));
-    expect(due.map(({ stage }) => stage)).toEqual(["serious_lead", "customer"]);
+    expect(due.map(({ stage }) => stage)).toEqual(["customer"]);
   });
 });
 

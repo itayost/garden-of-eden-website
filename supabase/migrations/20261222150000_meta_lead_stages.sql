@@ -1,5 +1,5 @@
--- What Meta was told about each lead of its forms: that it came in, that it
--- turned serious, that it became a customer. One row per lead and stage, so a
+-- What Meta was told about each lead of its forms: that it came in, and
+-- that it became a customer. One row per lead and stage, so a
 -- stage is reported once. Read and written only by server code with the
 -- service role: RLS is on with no policies, and anon and authenticated have no
 -- grants.
@@ -11,7 +11,7 @@
 
 CREATE TABLE IF NOT EXISTS public.meta_lead_stages (
   meta_lead_id text NOT NULL REFERENCES public.meta_leads(id) ON DELETE CASCADE,
-  stage text NOT NULL CHECK (stage IN ('lead', 'serious_lead', 'customer')),
+  stage text NOT NULL CHECK (stage IN ('lead', 'customer')),
   -- When the lead reached the stage, as Meta was told.
   reached_at timestamptz NOT NULL,
   sent_at timestamptz NOT NULL DEFAULT now(),

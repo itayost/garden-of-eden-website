@@ -4,7 +4,7 @@ import { reportLeadStages } from "@/features/meta-leads/lib/report-stages";
 
 export const maxDuration = 120;
 
-/** Every hour: tell Meta which leads of its forms turned serious or became customers. */
+/** Every hour: tell Meta which leads of its forms came in and which bought. */
 export async function GET(request: NextRequest) {
   if (!process.env.CRON_SECRET) {
     console.error("[meta-lead-stages] CRON_SECRET env var is not set");
