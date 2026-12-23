@@ -289,7 +289,7 @@ export function SessionBuilder({
       {/* The three copy sources are one intent and share a menu; saving as a
           template is an export, so it sits apart, beside deleting. */}
       <div className="flex flex-wrap items-center gap-2">
-        <DropdownMenu>
+        <DropdownMenu dir="rtl">
           <DropdownMenuTrigger asChild>
             <Button variant="outline" disabled={loadingPrevious}>
               {loadingPrevious ? (
@@ -345,6 +345,7 @@ export function SessionBuilder({
         blocks={blocks}
         onChange={setBlocks}
         logByRowKey={logByRowKey}
+        addInBar
         savedBlocks={templates.filter((template) => template.kind === "block")}
       />
 

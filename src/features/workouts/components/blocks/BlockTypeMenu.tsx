@@ -21,7 +21,7 @@ const ICONS: Record<BlockType, LucideIcon> = {
 /** The six kinds of block, each with what it means; for a new block and for changing one. */
 export function BlockTypeMenu({ onPick, children }: { onPick: (type: BlockType) => void; children: React.ReactNode }) {
   return (
-    <DropdownMenu>
+    <DropdownMenu dir="rtl">
       <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-72 rounded-xl">
         {BLOCK_TYPE_KEYS.map((type) => {

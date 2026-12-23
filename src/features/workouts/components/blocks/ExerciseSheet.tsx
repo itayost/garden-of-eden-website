@@ -44,7 +44,15 @@ export function ExerciseSheet({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <SheetDialogContent dir="rtl">
+      <SheetDialogContent
+        dir="rtl"
+        tabIndex={-1}
+        // Focus the sheet, not its first box: that would open the phone's keyboard over it.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          (event.currentTarget as HTMLElement).focus();
+        }}
+      >
         <DialogHeader className="px-4 pt-4 pb-3 text-start sm:px-6 sm:pt-6">
           <DialogTitle className="pe-8">
             <span dir="ltr">{code}</span> · {row.exerciseName}

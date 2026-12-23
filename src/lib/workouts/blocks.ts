@@ -136,7 +136,8 @@ export function blockHow(group: BlockGroup<HowRow>): string | null {
             ? codes.join(" ואז ")
             : `${codes[0]} עד ${codes[codes.length - 1]} ברצף`;
       const rest = last.rest_seconds ? `, נחים ${restText(last.rest_seconds)}` : "";
-      return `${label}: ${order}${rest}.${roundsText(block.rounds)}`;
+      // The mark keeps "B2. 4 סבבים" from reading as one left-to-right run.
+      return `${label}: ${order}\u200F${rest}.${roundsText(block.rounds)}`;
     }
     case "interval": {
       const work = workText(rows[0].row);

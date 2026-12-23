@@ -116,6 +116,14 @@ _Avoid_: Workout (bare), session (bare), assigned program
 A named, reusable single-day exercise list with its targets, saved from a Training session and loadable into any Trainee's day. Carries the numeric targets and the Equipment link, so it comes back exactly as it was saved. Staff-only and never assigned — what a Trainee sees is the Training session built from it. Not a Program: a Program is a multi-week grid.
 _Avoid_: תוכנית, program, plan, preset
 
+**Block (בלוק)**:
+A lettered group of exercises inside a Training session or a Session template, done one way: regular, superset, circuit, intervals, AMRAP or EMOM. Its rounds or minutes belong to the Block, never to one exercise. A session with one unnamed regular Block is a plain session and shows no Blocks.
+_Avoid_: Section, group, set
+
+**Saved block (בלוק שמור)**:
+One Block kept under a name for reuse in any session or template. Stored as a Session template of kind block and listed apart from the whole ones.
+_Avoid_: Template (that is a whole session)
+
 **Equipment**:
 A machine or station in the studio, catalogued with a permanent code printed as a QR sticker. Scanning it opens the Trainee's log form for the matching exercise.
 _Avoid_: Machine, device, gear
@@ -137,7 +145,7 @@ What a Trainee actually did on one exercise — sets, reps, weight. One row per 
 _Avoid_: Result, entry, submission
 
 **Completion**:
-The Trainee's own act of finishing a Training session, after every exercise has an Exercise log. Sets the session's completed timestamp; visible to staff on the schedule.
+The Trainee's own act of finishing a Training session, after every exercise has an Exercise log. Sets the session's completed timestamp; visible to staff on the schedule. It ends with a short summary (how hard, how much they liked it, minutes, a note), which is filed as that session's post-workout form.
 _Avoid_: Approval (staff play no part in it)
 
 ### Shifts

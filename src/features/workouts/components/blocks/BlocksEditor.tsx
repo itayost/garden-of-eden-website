@@ -8,6 +8,7 @@ import { SaveAsTemplateDialog } from "@/components/admin/schedule/SaveAsTemplate
 import { Button } from "@/components/ui/button";
 import { ExercisePicker } from "@/features/workouts/components/ExercisePicker";
 import type { WorkoutExercise } from "@/features/workouts/lib/types";
+import { cn } from "@/lib/utils";
 import { exerciseToBuilderRow } from "@/lib/utils/session-import";
 import { MAX_EXERCISES_PER_SESSION } from "@/lib/validations/training-session";
 import { blockLetter, MAX_BLOCKS } from "@/lib/workouts/blocks";
@@ -54,6 +55,7 @@ export function BlocksEditor({
   logByRowKey = {},
   savedBlocks = [],
   alone = false,
+  addInBar = false,
 }: {
   blocks: BuilderBlock[];
   onChange: (next: BuilderBlock[]) => void;
@@ -63,6 +65,8 @@ export function BlocksEditor({
   savedBlocks?: SessionTemplateSummary[];
   /** Editing one saved block: no second one beside it. */
   alone?: boolean;
+  /** Below a computer's width the page's bottom bar has the "new block" button. */
+  addInBar?: boolean;
 }) {
   /** The library is open: to add to a block, or to put another exercise in a row's place. */
   const [picking, setPicking] = useState<{ blockKey: string } | { rowKey: string } | null>(null);
@@ -152,7 +156,7 @@ export function BlocksEditor({
       {!alone && (
         <div className="flex flex-wrap gap-2">
           <BlockTypeMenu onPick={(type) => onChange([...blocks, newBlock(freshKey(), type)])}>
-            <Button variant="outline" size="tap" disabled={full}>
+            <Button variant="outline" size="tap" disabled={full} className={cn(addInBar && "max-lg:hidden")}>
               <Plus />
               בלוק
             </Button>

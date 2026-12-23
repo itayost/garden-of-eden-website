@@ -21,7 +21,7 @@ import {
 } from "@/lib/workouts/blocks";
 import type { BuilderBlock } from "@/lib/workouts/builder-blocks";
 import { BlockTypeMenu } from "./BlockTypeMenu";
-import { ROW_GRID } from "./ExerciseRow";
+import { ROW_GRID, WORK_COLUMNS } from "./ExerciseRow";
 import { NO_SPINNER } from "./row-fields";
 
 export interface BlockActs {
@@ -113,7 +113,7 @@ export function BlockCard({
             תרגיל
           </Button>
           {!alone && (
-            <DropdownMenu>
+            <DropdownMenu dir="rtl">
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon" aria-label={`עוד פעולות לבלוק ${letter}`}>
                   <Ellipsis />
@@ -151,9 +151,9 @@ export function BlockCard({
             <span />
             <span className={cn(HEAD, "text-start")}>תרגיל</span>
             <span className={HEAD}>סטים</span>
-            <span className="flex gap-1.5">
-              <span className={cn(HEAD, "flex-1")}>חזרות</span>
-              <span className={cn(HEAD, "flex-1")}>עומס</span>
+            <span className={WORK_COLUMNS}>
+              <span className={HEAD}>חזרות</span>
+              <span className={HEAD}>עומס</span>
             </span>
             <span className={HEAD}>טמפו</span>
             <span className={HEAD}>מנוחה</span>

@@ -19,6 +19,9 @@ import { NOTE, REST, RowInput, SetsInput, TEMPO, workFields } from "./row-fields
 export const ROW_GRID =
   "lg:grid lg:grid-cols-[2rem_minmax(7.5rem,1.5fr)_3.25rem_minmax(8.75rem,1.15fr)_4.25rem_4rem_minmax(5rem,1fr)_2.25rem] lg:items-center lg:gap-1.5";
 
+/** The boxes of what is done (reps, load, or what a machine records), two to a line. */
+export const WORK_COLUMNS = "grid min-w-0 grid-cols-2 gap-1.5";
+
 /** What can be done with an exercise beside filling it in; the same list on a computer and in the phone's sheet. */
 export interface RowActs {
   onPatch: (patch: Partial<SessionBuilderRow>) => void;
@@ -109,7 +112,7 @@ export function ExerciseRow({
               {countsRounds(block.type) ? block.rounds || "-" : "-"}
             </span>
           )}
-          <span className="flex min-w-0 flex-wrap gap-1.5 [&>*]:min-w-16 [&>*]:flex-1">
+          <span className={WORK_COLUMNS}>
             {workFields(row).map((def) => (
               <RowInput key={def.field} row={row} def={def} onPatch={acts.onPatch} className="h-9 px-1" />
             ))}
@@ -117,7 +120,7 @@ export function ExerciseRow({
           <RowInput row={row} def={TEMPO} onPatch={acts.onPatch} className="h-9 px-1" />
           <RowInput row={row} def={REST} onPatch={acts.onPatch} className="h-9 px-1" />
           <RowInput row={row} def={NOTE} onPatch={acts.onPatch} className="h-9 px-2" placeholder="הערה" />
-          <DropdownMenu>
+          <DropdownMenu dir="rtl">
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" aria-label={`עוד: ${row.exerciseName}`}>
                 <Ellipsis />

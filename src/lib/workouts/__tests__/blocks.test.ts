@@ -60,12 +60,12 @@ describe("blockHow", () => {
 
   test("a superset names the order, the rest after the last one and the rounds", () => {
     expect(how({ type: "superset", rounds: 4 }, [row(0, 1), row(1, 1, { rest_seconds: 90 })])).toBe(
-      "סופרסט: B1 ואז B2, נחים 90 שניות. 4 סבבים.",
+      "סופרסט: B1 ואז B2\u200F, נחים 90 שניות. 4 סבבים.",
     );
   });
 
   test("a long circuit names only its ends", () => {
-    expect(how({ type: "circuit", rounds: 1 }, [0, 1, 2, 3].map((i) => row(i, 1)))).toBe("מעגל: B1 עד B4 ברצף. סבב אחד.");
+    expect(how({ type: "circuit", rounds: 1 }, [0, 1, 2, 3].map((i) => row(i, 1)))).toBe("מעגל: B1 עד B4 ברצף\u200F. סבב אחד.");
   });
 
   test("intervals say the work and the rest", () => {
