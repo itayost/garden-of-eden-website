@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { verifyAdmin } from "@/lib/actions/shared";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { typedFrom } from "@/lib/supabase/helpers";
+import { readAllPages } from "@/lib/supabase/in-chunks";
 import { isValidUUID } from "@/lib/validations/common";
 import {
   branchSchema,
@@ -37,13 +38,12 @@ export async function listBranchesWithCountsAction(): Promise<BranchWithCount[]>
   const db = createAdminClient();
   const [branches, membershipsResult] = await Promise.all([
     loadAllBranches(db),
-    typedFrom(db, "profile_branches").select("branch_id") as Promise<{
-      data: { branch_id: string }[] | null;
-    }>,
+    // Past PostgREST's 1000 rows, or the counts would stop there.
+    readAllPages(() => db.from("profile_branches").select("branch_id").order("profile_id").order("branch_id")),
   ]);
 
   const counts = new Map<string, number>();
-  for (const row of membershipsResult.data ?? []) {
+  for (const row of membershipsResult.data) {
     counts.set(row.branch_id, (counts.get(row.branch_id) ?? 0) + 1);
   }
 
