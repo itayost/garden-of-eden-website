@@ -12,10 +12,10 @@ interface ChurnedColorPickerProps {
 }
 
 const SWATCHES: ReadonlyArray<{ color: NoteColor; label: string; bg: string; ring: string }> = [
-  { color: "none", label: "ללא", bg: "bg-white", ring: "ring-1 ring-inset ring-gray-300" },
-  { color: "yellow", label: "צהוב", bg: "bg-yellow-300", ring: "" },
-  { color: "red", label: "אדום", bg: "bg-red-400", ring: "" },
-  { color: "green", label: "ירוק", bg: "bg-green-400", ring: "" },
+  { color: "none", label: "ללא", bg: "bg-card", ring: "ring-1 ring-inset ring-forest/40" },
+  { color: "yellow", label: "צהוב", bg: "bg-amber-500", ring: "" },
+  { color: "red", label: "אדום", bg: "bg-red-500", ring: "" },
+  { color: "green", label: "ירוק", bg: "bg-green-600", ring: "" },
 ];
 
 export function ChurnedColorPicker({
@@ -33,8 +33,10 @@ export function ChurnedColorPicker({
           type="button"
           aria-label={`צבע הערה: ${current.label}`}
           disabled={disabled}
-          className={`h-6 w-6 rounded-full ${current.bg} ${current.ring} disabled:opacity-50`}
-        />
+          className="-ms-2 inline-flex size-9 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 xl:-my-1 xl:size-7"
+        >
+          <span className={`size-3 rounded-full ${current.bg} ${current.ring}`} />
+        </button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-2" align="start">
         <div className="flex items-center gap-2">
@@ -45,7 +47,7 @@ export function ChurnedColorPicker({
               variant="ghost"
               size="icon"
               aria-label={s.label}
-              className="h-8 w-8 p-0"
+              className="size-11 p-0 xl:size-9"
               onClick={() => {
                 onChange(s.color);
                 setOpen(false);

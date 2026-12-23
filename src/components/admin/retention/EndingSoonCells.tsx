@@ -1,10 +1,7 @@
-import { BellRing, Link2, MessageCircle, Phone, Snowflake, Store } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { BellRing, Link2, MessageCircle, Snowflake, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { formatPhoneToLocal } from "@/lib/validations/common";
-import { waShareUrl } from "@/lib/whatsapp/share";
-import { shortDate } from "@/lib/utils/iso-date";
-import { cn } from "@/lib/utils";
+import { CallLink } from "@/features/call-reminders/components/CallLink";
+import { DayNumber, StateChip } from "@/features/player-page/components/PlayerCard";
 import {
   RECENTLY_EXPIRED_DAYS,
   STAFF_ENDING_DAYS,
@@ -13,11 +10,14 @@ import {
   type EndingFilter,
   type ExpiredEntry,
 } from "@/features/finance/lib/ending-soon";
+import { endingWhen } from "@/features/finance/lib/ending-when";
+import { cn } from "@/lib/utils";
+import { shortDate } from "@/lib/utils/iso-date";
+import { formatPhoneToLocal, normalizePhoneIL } from "@/lib/validations/common";
+import { waShareUrl } from "@/lib/whatsapp/share";
 import type { EndingRetentionRow } from "@/lib/retention/ending-soon-load";
 
 export type EndingTabRow = EndingEntry<EndingRetentionRow> | ExpiredEntry<EndingRetentionRow>;
-
-export const isExpiredRow = (row: EndingTabRow): row is ExpiredEntry<EndingRetentionRow> => "daysAgo" in row;
 
 export const ENDING_FILTER_LABELS: Record<EndingFilter, string> = {
   all: "כל המסתיימים",
@@ -27,93 +27,108 @@ export const ENDING_FILTER_LABELS: Record<EndingFilter, string> = {
   expired: "פגו לאחרונה",
 };
 
-/** Who counts as ending, under the tab's toolbar. */
-export const ENDING_RULE_TEXT = `מסלול בקריית אתא שמסתיים בעוד ${STAFF_ENDING_DAYS} ימים או פחות, או כרטיסייה עם ${STAFF_ENDING_SESSIONS} אימונים או פחות. "פגו לאחרונה": ${RECENTLY_EXPIRED_DAYS} הימים האחרונים, בלי מסלול חדש. ההורה מקבל תזכורת לבד ב-3 ימים או אימון אחד.`;
+/** Who counts as ending, above the list. */
+export const ENDING_RULE_TEXT = `מסלול בקריית אתא שמסתיים בעוד ${STAFF_ENDING_DAYS} ימים או פחות, או כרטיסייה עם ${STAFF_ENDING_SESSIONS} אימונים או פחות. ההורה מקבל תזכורת לבד ב-3 ימים או אימון אחד.`;
 
-const daysText = (n: number) => (n === 1 ? "יום אחד" : `${n} ימים`);
+/** Who counts as recently expired, beside that list's title. */
+export const EXPIRED_RULE_TEXT = `${RECENTLY_EXPIRED_DAYS} הימים האחרונים, בלי מסלול חדש`;
 
-const sessionsText = (left: number) => (left === 0 ? "0 נותרו" : left === 1 ? "אימון אחד" : `${left} אימונים`);
-
-function leftLabel(row: EndingTabRow): { text: string; urgent: boolean } {
-  if (isExpiredRow(row)) {
-    if (row.daysAgo === 0) return { text: "הסתיים היום", urgent: true };
-    return { text: `לפני ${row.daysAgo === 1 ? "יום" : daysText(row.daysAgo)}`, urgent: true };
-  }
-  if (row.by === "sessions") {
-    const left = row.sessionsLeft ?? 0;
-    const parts = [
-      sessionsText(left),
-      row.booked > 0 ? `${row.booked} שמורים` : null,
-      row.daysLeft <= STAFF_ENDING_DAYS ? (row.daysLeft === 0 ? "היום" : daysText(row.daysLeft)) : null,
-    ];
-    return { text: parts.filter((part) => part !== null).join(" · "), urgent: left <= 1 };
-  }
-  if (row.daysLeft === 0) return { text: "מסתיים היום", urgent: true };
-  return { text: daysText(row.daysLeft), urgent: row.daysLeft <= 3 };
-}
-
-export function LeftCell({ row }: { row: EndingTabRow }) {
-  const left = leftLabel(row);
+/** The day it ends, or the sessions a card has left; red only for whoever to call today. */
+export function EndsCell({ row, className }: { row: EndingTabRow; className?: string }) {
+  const when = endingWhen(row);
   return (
-    <span className={cn("whitespace-nowrap font-bold tabular-nums", left.urgent ? "text-destructive" : "text-warning-emphasis")}>
-      {left.text}
-    </span>
+    <div className={cn("whitespace-nowrap leading-snug", className)}>
+      {when.day ? (
+        <DayNumber className="text-[25px]">{when.day}</DayNumber>
+      ) : (
+        <span className={cn("text-base font-bold", when.urgent && "text-destructive")}>{when.main}</span>
+      )}
+      <span className={cn("block text-[13px]", when.urgent ? "font-bold text-destructive" : "text-muted-foreground")}>
+        {when.note}
+      </span>
+    </div>
   );
 }
 
-export function FlagsCell({ row }: { row: EndingTabRow }) {
+const FLAG_ICON = "me-1 size-3.5 shrink-0";
+
+/** What already happened with this renewal; amber only where no reminder will go out by itself. */
+export function EndingFlags({ row }: { row: EndingTabRow }) {
   return (
-    <div className="flex flex-wrap gap-1">
-      {row.reminded && (
-        <Badge variant="outline" className="gap-1 font-normal">
-          <BellRing className="h-3 w-3" aria-hidden /> תזכורת נשלחה
-        </Badge>
-      )}
+    <>
       {row.linkWaiting && (
-        <Badge variant="outline" className="gap-1 border-info/40 font-normal text-info">
-          <Link2 className="h-3 w-3" aria-hidden /> קישור ממתין
-        </Badge>
+        <StateChip>
+          <Link2 className={FLAG_ICON} aria-hidden="true" />
+          קישור ממתין
+        </StateChip>
+      )}
+      {row.reminded && (
+        <StateChip>
+          <BellRing className={FLAG_ICON} aria-hidden="true" />
+          תזכורת נשלחה
+        </StateChip>
       )}
       {row.frozen && (
-        <Badge variant="outline" className="gap-1 font-normal text-info">
-          <Snowflake className="h-3 w-3" aria-hidden /> {row.frozen.endsOn ? `מוקפא עד ${shortDate(row.frozen.endsOn)}` : "מוקפא"}
-        </Badge>
+        <StateChip>
+          <Snowflake className={FLAG_ICON} aria-hidden="true" />
+          {row.frozen.endsOn ? `מוקפא עד ${shortDate(row.frozen.endsOn)}` : "מוקפא"}
+        </StateChip>
       )}
       {row.paidInArbox && (
-        <Badge className="gap-1 bg-warning font-normal text-warning-foreground hover:bg-warning">
-          <Store className="h-3 w-3" aria-hidden /> שולם ב-Arbox · אין תזכורת
-        </Badge>
+        <StateChip tone="attention">
+          <Store className={FLAG_ICON} aria-hidden="true" />
+          שולם ב-Arbox · אין תזכורת
+        </StateChip>
       )}
+    </>
+  );
+}
+
+export const hasFlags = (row: EndingTabRow) =>
+  row.linkWaiting || row.reminded || row.frozen !== null || row.paidInArbox;
+
+/** The parent (else the trainee) to reach. */
+export function ContactCell({ row }: { row: EndingTabRow }) {
+  return (
+    <div className="whitespace-normal leading-snug">
+      <span className="block">{row.contactIsTrainee ? "החניך" : (row.guardianName ?? "הורה לא רשום")}</span>
+      <span className="text-[13px] tabular-nums text-muted-foreground">
+        {row.contactPhone ? formatPhoneToLocal(row.contactPhone) : "אין טלפון"}
+      </span>
     </div>
   );
 }
 
-/** The parent (else the trainee) to reach, with call and WhatsApp. */
-export function ContactCell({ row }: { row: EndingTabRow }) {
-  const who = row.contactIsTrainee ? "לחניך" : "להורה";
+/** Call and WhatsApp to the contact: icons in the table, named buttons on a card. */
+export function ContactButtons({ row, named = false }: { row: EndingTabRow; named?: boolean }) {
+  if (!row.contactPhone) return null;
+  const who = row.contactIsTrainee ? "חניך" : "הורה";
   const name = row.contactIsTrainee ? row.traineeName : (row.guardianName ?? "הורה");
+  const firstName = row.contactIsTrainee ? "חניך" : (row.guardianName?.trim().split(/\s+/)[0] ?? "הורה");
+  // Calls are documented under the retention row's phone, whoever was called.
+  const notePhone = normalizePhoneIL(row.noteKey.phone);
+  const whatsapp = waShareUrl(row.contactPhone, "");
+
   return (
-    <div className="min-w-0">
-      <div className="text-sm">{row.contactIsTrainee ? "החניך" : (row.guardianName ?? "הורה לא רשום")}</div>
-      {row.contactPhone ? (
-        <div className="flex items-center gap-1">
-          <span dir="ltr" className="text-xs tabular-nums text-muted-foreground">
-            {formatPhoneToLocal(row.contactPhone)}
-          </span>
-          <Button asChild variant="ghost" size="icon" className="h-7 w-7" aria-label={`התקשרות ${who} ${name}`}>
-            <a href={`tel:${row.contactPhone}`}>
-              <Phone className="h-3.5 w-3.5" />
-            </a>
-          </Button>
-          <Button asChild variant="ghost" size="icon" className="h-7 w-7" aria-label={`וואטסאפ ${who} ${name}`}>
-            <a href={waShareUrl(row.contactPhone, "")} target="_blank" rel="noreferrer">
-              <MessageCircle className="h-3.5 w-3.5" />
-            </a>
-          </Button>
-        </div>
-      ) : (
-        <span className="text-xs text-muted-foreground">אין טלפון</span>
-      )}
-    </div>
+    <>
+      <CallLink
+        variant={named ? "button" : "icon"}
+        target={notePhone ? { kind: "retention", reportMonth: row.noteKey.reportMonth, phone: notePhone } : null}
+        phone={row.contactPhone}
+        contactName={row.traineeName}
+        label={`להתקשר ל${firstName}`}
+        className={named ? "min-w-0 flex-1 basis-[42%] bg-chip text-forest hover:bg-forest/10" : "size-10"}
+      />
+      <Button
+        asChild
+        variant={named ? "outline" : "ghost"}
+        className={named ? "h-11 min-w-0 flex-1 basis-[42%] rounded-xl font-bold" : "size-10 rounded-xl bg-chip p-0 hover:bg-forest/10"}
+      >
+        <a href={whatsapp} target="_blank" rel="noreferrer" aria-label={`וואטסאפ ל${who} ${name}`}>
+          <MessageCircle aria-hidden="true" />
+          {named && "וואטסאפ"}
+        </a>
+      </Button>
+    </>
   );
 }

@@ -19,6 +19,8 @@ interface TrainerAssignmentSelectProps {
   triggerClassName?: string;
   /** id for the trigger, so an external <Label htmlFor> can name it */
   id?: string;
+  /** Names the picker where no visible label does. */
+  label?: string;
 }
 
 /**
@@ -33,6 +35,7 @@ export function TrainerAssignmentSelect({
   placeholder = "בחר מאמן",
   triggerClassName,
   id,
+  label,
 }: TrainerAssignmentSelectProps) {
   const selectValue = value ?? LEAD_UNASSIGNED_VALUE;
 
@@ -43,7 +46,7 @@ export function TrainerAssignmentSelect({
       disabled={disabled}
       dir="rtl"
     >
-      <SelectTrigger id={id} className={triggerClassName ?? "w-full"}>
+      <SelectTrigger id={id} aria-label={label} className={triggerClassName ?? "w-full"}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>

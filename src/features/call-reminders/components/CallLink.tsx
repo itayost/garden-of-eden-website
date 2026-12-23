@@ -13,11 +13,14 @@ import { CALL_EVENTS, emitCallEvent } from "../lib/events";
 const REMINDER_NOT_SAVED = "התזכורת לתיעוד השיחה לא נשמרה";
 
 interface CallLinkProps {
-  readonly target: CallTarget;
+  /** What the call is documented under; null opens the dialer with no reminder. */
+  readonly target: CallTarget | null;
   readonly phone: string | null | undefined;
   readonly contactName: string;
   /** "number" shows the phone with an icon; "icon" is a 44px icon-only target; "button" is the full "התקשרות". */
   readonly variant?: "number" | "icon" | "button";
+  /** What the full button says. */
+  readonly label?: string;
   readonly className?: string;
 }
 
@@ -31,6 +34,7 @@ export function CallLink({
   phone,
   contactName,
   variant = "number",
+  label = "התקשרות",
   className,
 }: CallLinkProps) {
   const href = telHref(phone);
@@ -48,6 +52,7 @@ export function CallLink({
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     // The link sits inside clickable rows; tapping it must not open the row.
     event.stopPropagation();
+    if (!target) return;
     startCallAttemptAction(target, contactName)
       .then((result) => {
         if ("error" in result) {
@@ -68,7 +73,7 @@ export function CallLink({
         className={cn(buttonVariants({ size: "tap" }), "font-bold", className)}
       >
         <Phone aria-hidden />
-        התקשרות
+        {label}
       </a>
     );
   }
