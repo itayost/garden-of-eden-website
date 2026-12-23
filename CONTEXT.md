@@ -116,6 +116,14 @@ _Avoid_: Workout (bare), session (bare), assigned program
 A named, reusable single-day exercise list with its targets, saved from a Training session and loadable into any Trainee's day. Carries the numeric targets and the Equipment link, so it comes back exactly as it was saved. Staff-only and never assigned — what a Trainee sees is the Training session built from it. Not a Program: a Program is a multi-week grid.
 _Avoid_: תוכנית, program, plan, preset
 
+**Training program (תוכנית אימונים)**:
+A named span of weeks with a goal and training days, written for one online or hybrid Trainee. It only frames dates: the workouts inside it are ordinary Training sessions, and deleting it keeps them. Not a Program, the studio's multi-week grid used only as a copy source.
+_Avoid_: Plan (that is what the Trainee bought), assigned program
+
+**Program template (תבנית של תוכנית)**:
+A whole Training program with no Trainee and no dates, its workouts numbered inside each week. Opening it for a Trainee copies it onto the chosen days; later edits to the template change nothing there.
+_Avoid_: Session template (one workout), preset
+
 **Block (בלוק)**:
 A lettered group of exercises inside a Training session or a Session template, done one way: regular, superset, circuit, intervals, AMRAP or EMOM. Its rounds or minutes belong to the Block, never to one exercise. A session with one unnamed regular Block is a plain session and shows no Blocks.
 _Avoid_: Section, group, set

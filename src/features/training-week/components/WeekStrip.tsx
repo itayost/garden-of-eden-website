@@ -23,8 +23,7 @@ interface WeekStripProps {
 
 /**
  * The training week, Sunday to Saturday (online track, stage 3), on the
- * player's workout page and above the coach's session builder: each day's
- * built and finished workouts, the team's usual day from the intake and the
+ * player's workout page: each day's built and finished workouts, the team's usual day from the intake and the
  * days around the next game, in grey beside them. A server component: every
  * day is a link to the same page on that date.
  */

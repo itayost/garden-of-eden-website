@@ -14,8 +14,8 @@ import { normalizeCategoryName } from "@/features/workouts/lib/grid-utils";
 
 const REVALIDATE_PATH = "/admin/workouts/exercises";
 
-type ActionResult =
-  | { success: true; exerciseId?: string }
+type ActionResult<T = unknown> =
+  | ({ success: true } & T)
   | { error: string; fieldErrors?: Record<string, string[]> };
 
 /** What the form sets; the original library's free-text columns are not among it. */
@@ -29,7 +29,7 @@ const exerciseColumns = (data: ExerciseParsed) => ({
 // createExercise
 // ---------------------------------------------------------------------------
 
-export async function createExercise(input: ExerciseInput): Promise<ActionResult> {
+export async function createExercise(input: ExerciseInput): Promise<ActionResult<{ exerciseId: string }>> {
   const { error: authError } = await verifyAdminOrTrainer();
   if (authError) return { error: authError };
 
@@ -83,7 +83,7 @@ export async function createExercise(input: ExerciseInput): Promise<ActionResult
 export async function updateExercise(
   id: string,
   input: ExerciseInput
-): Promise<ActionResult> {
+): Promise<ActionResult<{ exerciseId: string }>> {
   const { error: authError } = await verifyAdminOrTrainer();
   if (authError) return { error: authError };
 

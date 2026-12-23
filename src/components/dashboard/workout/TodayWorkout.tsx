@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { logAsPlannedAction } from "@/lib/actions/trainee-workout-done";
 import type { PreviousLogMap } from "@/lib/actions/trainee-workout";
 import { hebrewWeekday } from "@/lib/utils/date";
+import { weekOfText } from "@/lib/workouts/program-draft";
 import { shortDate } from "@/lib/utils/iso-date";
 import { WEEK_CLOSED_MESSAGE } from "@/lib/schedule/training-week";
 import { IntakePromptCard } from "@/features/online-intake/components/IntakePromptCard";
@@ -45,6 +46,8 @@ interface TodayWorkoutProps {
   lock: WorkoutLock | null;
   /** The online track's week strip, rendered on the server; null otherwise. */
   weekStrip: ReactNode;
+  /** The program the day falls in, and which of its weeks (from 0); null outside one. */
+  program: { name: string; week: number; weeks: number } | null;
   /** The day's sessions, earliest hour first. */
   sessions: TodaySession[];
   /** Which one renders open; the rest appear as links above it. */
@@ -65,6 +68,7 @@ export function TodayWorkout({
   day,
   lock,
   weekStrip,
+  program,
   sessions,
   openId,
   loadError,
@@ -187,11 +191,13 @@ export function TodayWorkout({
     <div className={cn("space-y-4", session && !isCompleted && canLog && "pb-24 md:pb-0")}>
       <PageHeader
         title="האימון שלי"
-        subtitle={
-          session
-            ? `${hebrewWeekday(session.session_date)} · ${session.built_by_name}`
-            : hebrewWeekday(day)
-        }
+        subtitle={[
+          hebrewWeekday(session?.session_date ?? day),
+          session?.built_by_name,
+          program && [program.name, weekOfText(program.week, program.weeks)].filter(Boolean).join(", "),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
       />
 
       {weekStrip}

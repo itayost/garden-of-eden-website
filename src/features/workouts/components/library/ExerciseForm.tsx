@@ -55,6 +55,9 @@ const formValues = (exercise: WorkoutExercise | null): ExerciseInput => ({
   default_distance_m: numText(exercise?.defaultDistanceM),
 });
 
+/** The form of an exercise nobody saved yet. */
+export const emptyExercise = () => formValues(null);
+
 /** One exercise, edited beside the library. */
 export function ExerciseForm({ exercise, categories, machines, onDirty, onClose, onSaved }: ExerciseFormProps) {
   const [pending, startTransition] = useTransition();

@@ -40,11 +40,14 @@ export async function readIntake(db: SupabaseClient, traineeId: string): Promise
   return data;
 }
 
-/** The few intake columns the trainee's own screens read: the clearance and the team's week. */
+/** The few intake columns the workout screens read: the clearance, the team's week, and what and how often they can train. */
 export interface IntakeBrief {
   readonly doctor_reasons: string[];
   readonly doctor_cleared_at: string | null;
   readonly team_week: unknown;
+  readonly equipment: unknown;
+  readonly sessions_per_week: unknown;
+  readonly session_length: unknown;
 }
 
 /**
@@ -54,7 +57,9 @@ export interface IntakeBrief {
  */
 export const readIntakeBrief = cache(async (userId: string): Promise<IntakeBrief | null | "failed"> => {
   const { data, error } = (await typedFrom(createAdminClient(), "online_intakes")
-    .select("doctor_reasons, doctor_cleared_at, team_week:answers->team_week")
+    .select(
+      "doctor_reasons, doctor_cleared_at, team_week:answers->team_week, equipment:answers->equipment, sessions_per_week:answers->sessions_per_week, session_length:answers->session_length",
+    )
     .eq("trainee_id", userId)
     .maybeSingle()) as { data: IntakeBrief | null; error: { message: string } | null };
   if (error) {

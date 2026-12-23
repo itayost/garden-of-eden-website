@@ -52,6 +52,8 @@ export interface ExerciseFilters {
   pattern?: string;
   /** An equipment kind the exercise needs. */
   kind?: string;
+  /** Only exercises that need nothing beyond these kinds; one with no kind set always passes. */
+  within?: readonly string[];
   level?: number;
   search?: string;
   /** An equipment id, or UNLINKED_EQUIPMENT_FILTER for rows with no machine. */
