@@ -20,11 +20,11 @@ const inWeek = assessment({
 
 describe("assessmentFacts", () => {
   test("null without an Assessment in the week", () => {
-    expect(assessmentFacts({ inWeek: null, previous, groupStats: null })).toBeNull();
+    expect(assessmentFacts({ inWeek: null, previous })).toBeNull();
   });
 
   test("lists improvements with their labels and counts regressions without naming them", () => {
-    const facts = assessmentFacts({ inWeek, previous, groupStats: null });
+    const facts = assessmentFacts({ inWeek, previous });
     expect(facts).not.toBeNull();
     expect(facts?.first).toBe(false);
     expect(facts?.date).toBe("2026-11-16");
@@ -37,22 +37,21 @@ describe("assessmentFacts", () => {
   });
 
   test("a first Assessment has no changes", () => {
-    expect(assessmentFacts({ inWeek, previous: null, groupStats: null })).toEqual({
+    expect(assessmentFacts({ inWeek, previous: null })).toEqual({
       date: "2026-11-16",
       first: true,
       improvements: [],
       unchanged: 0,
       regressions: 0,
-      rating: null,
     });
   });
 
-  test("the rating is null without group stats", () => {
-    expect(assessmentFacts({ inWeek, previous, groupStats: null })?.rating).toBeNull();
+  test("the card rating stays out, for staff only", () => {
+    expect(assessmentFacts({ inWeek, previous })).not.toHaveProperty("rating");
   });
 
   test("the Assessment's written notes never reach the facts", () => {
     const noted = { ...inWeek, notes: "PLANTED-NOTE", recovery_notes: "PLANTED-RECOVERY" };
-    expect(JSON.stringify(assessmentFacts({ inWeek: noted, previous, groupStats: null }))).not.toContain("PLANTED");
+    expect(JSON.stringify(assessmentFacts({ inWeek: noted, previous }))).not.toContain("PLANTED");
   });
 });

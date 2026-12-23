@@ -5,6 +5,7 @@ import { resolveTimestamp } from "@/lib/utils/resolve-timestamp";
 import { MAX_SHIFT_HOURS } from "@/lib/constants/shifts";
 import { pickClockInBranch } from "@/lib/branches/clock-in-branch";
 import { isValidUUID } from "@/lib/validations/common";
+import { isAccountBlocked } from "@/lib/auth/account-block";
 import { getCurrentUser } from "@/lib/supabase/current-user";
 
 interface SyncAction {
@@ -34,11 +35,11 @@ export async function POST(request: Request) {
   // Verify trainer/admin role
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, full_name")
+    .select("role, full_name, is_active, deleted_at")
     .eq("id", user.id)
     .single();
 
-  if (!profile || (profile.role !== "trainer" && profile.role !== "admin")) {
+  if (!profile || isAccountBlocked(profile) || (profile.role !== "trainer" && profile.role !== "admin")) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { POSITIONS } from "@/types/player-stats";
 import { PROMPT_VERSION, STYLE_GUIDE, STYLE_GUIDE_HAS_PLACEHOLDER_SAMPLES } from "../style-guide";
 
 describe("style guide", () => {
@@ -13,6 +14,10 @@ describe("style guide", () => {
     expect(STYLE_GUIDE).toContain("player_text");
     expect(STYLE_GUIDE).toContain("parent_text");
     expect(STYLE_GUIDE).toContain("drill_ids");
+  });
+
+  it("names every position the profile can hold", () => {
+    for (const position of POSITIONS) expect(STYLE_GUIDE).toMatch(new RegExp(`\\b${position}\\b`));
   });
 
   it("holds no em dash, en dash or emoji", () => {

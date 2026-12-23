@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { getSafeRedirectUrl } from "@/lib/utils/redirect";
 import { formatPhoneToLocal, normalizePhoneIL } from "@/lib/validations/common";
+import { ACCOUNT_BLOCKED_TEXT, BLOCKED_PARAM } from "@/lib/auth/account-block";
 import { getOtpErrorMessage } from "@/lib/auth/otp-error-messages";
 import {
   OTP_LENGTH,
@@ -65,6 +66,12 @@ export function AuthFlow() {
       target?.focus({ preventScroll: true });
     });
   };
+
+  // The middleware ended a blocked account's session and sent it here.
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has(BLOCKED_PARAM)) return;
+    setFeedback({ text: ACCOUNT_BLOCKED_TEXT, isError: true });
+  }, []);
 
   // Arriving at the code step needs the phone the code went to.
   useEffect(() => {

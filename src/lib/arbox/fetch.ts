@@ -23,6 +23,9 @@ function apiKey(): string {
   return key;
 }
 
+/** Tries of one Arbox path before a 429 or 5xx counts as a failure. */
+export const ARBOX_MAX_ATTEMPTS = 6;
+
 /** GET one Arbox path, retrying 429s and 5xx with exponential backoff. */
 export async function arboxGet<T>(path: string, attempt = 1): Promise<T> {
   const response = await fetch(`${ARBOX_BASE_URL}${path}`, {
@@ -30,7 +33,7 @@ export async function arboxGet<T>(path: string, attempt = 1): Promise<T> {
     cache: "no-store",
   });
 
-  if ((response.status === 429 || response.status >= 500) && attempt < 6) {
+  if ((response.status === 429 || response.status >= 500) && attempt < ARBOX_MAX_ATTEMPTS) {
     const delayMs =
       response.status === 429
         ? 1000 * 2 ** (attempt - 1)
