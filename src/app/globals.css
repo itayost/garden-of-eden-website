@@ -166,6 +166,9 @@ body:has(.staff-area) {
   --primary-foreground: #FFFFFF;
   --secondary: #EDF0E6;
   --secondary-foreground: #0A1F0A;
+  /* Under the pointer: buttons, menu rows, select options. */
+  --accent: #EDF0E6;
+  --accent-foreground: #0A1F0A;
   --outline-surface: var(--card);
   /* The open menu item reads like an open tab: forest with lime text. */
   --sidebar-primary: #0A1F0A;
