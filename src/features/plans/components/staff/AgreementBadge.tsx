@@ -2,24 +2,27 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Loader2, PenLine, Send } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Loader2, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { StateChip } from "@/features/player-page/components/PlayerCard";
 import { resendAgreementLinkAction } from "../../lib/actions/staff-payment";
 
-/** "הסכם נחתם" or "לא נחתם" with a resend for the latter. */
+/** "הסכם נחתם" or, as an exception, "הסכם לא נחתם" with a resend. */
 export function AgreementBadge({
   agreementId,
   signed,
+  short = false,
 }: {
   agreementId: string | null;
   signed: boolean;
+  /** Beside a label that already says "הסכם". */
+  short?: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   // The template waits for Meta: the staff member sends it from their own WhatsApp.
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   if (!agreementId) return null;
-  if (signed) return <Badge variant="secondary">הסכם נחתם</Badge>;
+  if (signed) return <StateChip>{short ? "נחתם" : "הסכם נחתם"}</StateChip>;
 
   const resend = () =>
     startTransition(async () => {
@@ -32,26 +35,23 @@ export function AgreementBadge({
         setShareUrl(result.shareUrl);
         return;
       }
-      toast.success("הקישור לחתימה נשלח שוב");
+      toast.success("הקישור לחתימה נשליחה חוזרת");
     });
 
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
-      <Badge className="bg-amber-500 text-black hover:bg-amber-500">
-        <PenLine className="h-3 w-3 me-1" />
-        הסכם לא נחתם
-      </Badge>
+      <StateChip tone="attention">{short ? "לא נחתם" : "הסכם לא נחתם"}</StateChip>
       {shareUrl ? (
-        <Button size="sm" variant="ghost" className="h-8 px-2 text-xs" asChild>
+        <Button size="sm" variant="ghost" className="h-11 px-2 lg:h-8" asChild>
           <a href={shareUrl} target="_blank" rel="noreferrer">
-            <Send className="h-3 w-3 me-1" />
+            <Send className="me-1 size-3.5" />
             פתיחת וואטסאפ להורה
           </a>
         </Button>
       ) : (
-        <Button size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={resend} disabled={pending}>
-          {pending ? <Loader2 className="h-3 w-3 me-1 animate-spin" /> : <Send className="h-3 w-3 me-1" />}
-          שלח שוב
+        <Button size="sm" variant="ghost" className="h-11 px-2 lg:h-8" onClick={resend} disabled={pending}>
+          {pending ? <Loader2 className="me-1 size-3.5 animate-spin" /> : <Send className="me-1 size-3.5" />}
+          שליחה חוזרת
         </Button>
       )}
     </span>

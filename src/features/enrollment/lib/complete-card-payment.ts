@@ -3,14 +3,12 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { waitUntil } from "@vercel/functions";
 import { reportPurchase } from "@/features/meta-ads/lib/order-signal";
+import { PAID_NOT_SAVED_PREFIX } from "@/features/plans/lib/order-notes";
 import { typedFrom } from "@/lib/supabase/helpers";
 import { fulfillOrder } from "./fulfillment";
 import { issueOrderInvoice } from "./invoice";
 import { markOrderPaid, type PaidReference } from "./mark-paid";
 import { notifyOrderFulfilled } from "./notify";
-
-/** Marks a note on an order whose card was charged but not saved as paid. */
-export const PAID_NOT_SAVED_PREFIX = "paid, claim failed:";
 
 export type CardPaymentCompletion =
   | { status: "completed" }

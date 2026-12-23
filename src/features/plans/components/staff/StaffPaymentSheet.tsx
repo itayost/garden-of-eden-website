@@ -3,13 +3,8 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SheetDialogContent } from "@/components/ui/sheet-dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { shortDate } from "@/lib/utils/iso-date";
 import { formatPhoneToLocal } from "@/lib/validations/common";
@@ -27,20 +22,27 @@ import { ArboxTermsFields } from "./ArboxTermsFields";
 import { DiscountFields } from "./DiscountFields";
 import { FreeReasonField, freeReasonReady } from "./FreeReasonField";
 import { ManualCardFields } from "./ManualCardFields";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { readManualCard, type ManualCardDraft } from "@/lib/plans/manual-card";
 import { useDiscount } from "./useDiscount";
-import { DuplicatePrompt } from "./DuplicatePrompt";
 import { EMPTY_CHEQUE, handMethods, PaymentMethodPicker, type PickerMethod } from "./PaymentMethodPicker";
 import type { ChequeBankDraft } from "@/lib/plans/cheque";
 import { PaymentResult } from "./PaymentResult";
 import { ProductPicker } from "./ProductPicker";
+import { morningNote, SaleBar } from "./SaleBar";
+import { SegmentChoice } from "./SegmentChoice";
+import { SheetLines, StartDateLine, WhatsAppLine } from "./SheetLines";
+import { saleAmounts, saleStart, shekels } from "../../lib/sale-summary";
 
 /**
  * What the sheet offers: the hand-taken methods, a Payment link once online
  * card payments are open, and for Admins and Branch managers an Arbox sale
  * the import missed, as a repair.
  */
+const PLAN_KINDS = [
+  { value: "catalog", label: "מהמחירון" },
+  { value: "manual", label: "כרטיסייה ידנית" },
+] as const;
+
 const methodsFor = (cardLinksOpen: boolean, managed: boolean): PickerMethod[] => [
   ...handMethods(cardLinksOpen),
   ...(managed ? (["arbox"] as const) : []),
@@ -119,7 +121,6 @@ export function StaffPaymentSheet({ traineeId, isAdmin, open, onOpenChange }: St
   // A Payment link's Plan joins the queue when the parent pays: no start to choose.
   const canChooseStart =
     method !== "card" && context !== null && (!context.startsAfterCurrent || (!manualDraft && selectedProduct?.kind === "addon"));
-  const startsLater = canChooseStart && context !== null && startsOn > context.today;
 
   const prefillArbox = (nextProductId: string | null) => {
     const product = context?.products.find((p) => p.id === nextProductId);
@@ -139,7 +140,18 @@ export function StaffPaymentSheet({ traineeId, isAdmin, open, onOpenChange }: St
   const typing = method === "card" && cardEntry === "staff" && Boolean(context?.cardEntryOpen);
   const cardAmount = manual?.terms?.priceIls ?? discount.discount?.amountIls ?? selectedProduct?.price_ils ?? null;
 
-  const chooseProduct = (next: string) => {
+  // The price the sheet's foot leads with, before a Discount.
+  const arboxPaid = arboxTerms ? Number(arboxTerms.amountIls) || null : null;
+  const listPrice =
+    method === "arbox" ? arboxPaid : manualDraft ? (manual?.terms?.priceIls ?? null) : (selectedProduct?.price_ils ?? null);
+  const blocked =
+    !saleProductId ||
+    Boolean(discount.problem) ||
+    Boolean(manual?.problem) ||
+    (free && !freeReasonReady(freeReason)) ||
+    (typing && !phoneConsent);
+
+  const chooseProduct = (next: string | null) => {
     setProductId(next);
     discount.reset();
     if (method !== "arbox") return;
@@ -261,26 +273,18 @@ export function StaffPaymentSheet({ traineeId, isAdmin, open, onOpenChange }: St
       <SheetDialogContent>
         <DialogHeader className="px-4 pt-4 pb-3 text-start sm:px-6 sm:pt-6">
           <DialogTitle>
-            {done?.kind === "paid" ? "נרשם" : done ? "קישור לתשלום" : `רישום תשלום${context ? ` · ${context.traineeName}` : ""}`}
+            {done?.kind === "paid" ? "נרשם" : done ? "קישור לתשלום" : (context?.traineeName ?? "רישום תשלום")}
           </DialogTitle>
           <DialogDescription>
             {done
               ? "מה ההורה קיבל"
-              : context
-                ? typing
-                  ? "ההורה מקריא את הכרטיס ואתם מקלידים אותו בדף התשלום. המסלול נרשם מיד אחרי החיוב."
-                  : method === "card"
-                  ? "ההורה יקבל קישור לחתימה ולתשלום באשראי. המסלול יצטרף לתור אחרי התשלום."
+              : !context
+                ? "טוען..."
+                : typing
+                  ? "ההורה מקריא את הכרטיס ואתם מקלידים אותו בדף התשלום"
                   : method === "arbox"
-                  ? "התאריכים, האימונים והסכום כמו שנמכרו ב-Arbox."
-                  : startsLater
-                  ? `המסלול החדש יתחיל ב-${shortDate(startsOn)}.`
-                  : context.startsWhenCardRunsOut
-                  ? `המסלול החדש יתחיל כשהכרטיסייה הנוכחית תיגמר, לכל המאוחר ב-${shortDate(context.startsOn)}.`
-                  : context.startsAfterCurrent
-                  ? `המסלול החדש יתחיל ב-${shortDate(context.startsOn)}, אחרי סיום המסלול הנוכחי.`
-                  : "המסלול החדש מתחיל היום."
-                : "טוען..."}
+                    ? "התאריכים, האימונים והסכום כמו שנמכרו ב-Arbox"
+                    : "רישום תשלום"}
           </DialogDescription>
         </DialogHeader>
 
@@ -304,16 +308,13 @@ export function StaffPaymentSheet({ traineeId, isAdmin, open, onOpenChange }: St
           ) : (
             <>
               {context.manualCard && (
-                <Tabs value={manualDraft ? "manual" : "catalog"} onValueChange={chooseKind}>
-                  <TabsList className="w-full" aria-label="סוג מסלול">
-                    <TabsTrigger value="catalog" className="flex-1" disabled={pending}>
-                      מהמחירון
-                    </TabsTrigger>
-                    <TabsTrigger value="manual" className="flex-1" disabled={pending}>
-                      כרטיסייה ידנית
-                    </TabsTrigger>
-                  </TabsList>
-                </Tabs>
+                <SegmentChoice
+                  label="סוג מסלול"
+                  options={PLAN_KINDS}
+                  value={manualDraft ? "manual" : "catalog"}
+                  onChange={chooseKind}
+                  disabled={pending}
+                />
               )}
               {manualDraft ? (
                 <ManualCardFields value={manualDraft} onChange={setManualDraft} problem={manual?.problem ?? null} disabled={pending} />
@@ -337,82 +338,94 @@ export function StaffPaymentSheet({ traineeId, isAdmin, open, onOpenChange }: St
                   onEntryChange={setCardEntry}
                   consent={phoneConsent}
                   onConsentChange={setPhoneConsent}
-                  amountLabel={cardAmount === null ? null : `₪${cardAmount.toLocaleString("he-IL")}`}
+                  amountLabel={cardAmount === null ? null : shekels(cardAmount)}
                   disabled={pending}
                 />
               )}
               {method === "arbox" && arboxTerms && selectedProduct ? (
-                <>
-                  <ArboxTermsFields
-                    value={arboxTerms}
-                    onChange={setArboxTerms}
-                    hasSessions={selectedProduct.sessions_total !== null}
-                    disabled={pending}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    לא תופק קבלה ולא יישלח וואטסאפ: הקבלה והחתימה נמצאות ב-Arbox.
-                  </p>
-                </>
+                <ArboxTermsFields
+                  value={arboxTerms}
+                  onChange={setArboxTerms}
+                  hasSessions={selectedProduct.sessions_total !== null}
+                  disabled={pending}
+                />
               ) : (
                 <>
                   {free && <FreeReasonField idPrefix="sp" value={freeReason} onChange={setFreeReason} disabled={pending} />}
-                  {discount.offered && selectedProduct && (
-                    <DiscountFields
-                      idPrefix="sp"
-                      listPrice={selectedProduct.price_ils}
-                      value={discount.draft}
-                      onChange={discount.setDraft}
-                      problem={discount.problem}
-                      disabled={pending}
-                    />
-                  )}
-                  {canChooseStart && (
-                    <div className="space-y-1">
-                      <Label htmlFor="sp-start">תאריך תחילה</Label>
-                      <Input
+                  <SheetLines>
+                    {discount.offered && selectedProduct && (
+                      <DiscountFields
+                        idPrefix="sp"
+                        listPrice={selectedProduct.price_ils}
+                        value={discount.draft}
+                        onChange={discount.setDraft}
+                        problem={discount.problem}
+                        disabled={pending}
+                      />
+                    )}
+                    {canChooseStart && (
+                      <StartDateLine
                         id="sp-start"
-                        type="date"
-                        className="h-12 rounded-xl text-base"
                         value={startsOn}
                         min={context.today}
                         max={context.latestStartOn}
-                        onChange={(e) => setStartsOn(e.target.value)}
+                        hint="היום, או עד 30 יום קדימה אם התשלום מקדים את האימון הראשון."
+                        onChange={setStartsOn}
                         disabled={pending}
                       />
-                      <p className="text-xs text-muted-foreground">היום, או עד 30 יום קדימה אם התשלום מקדים את האימון הראשון.</p>
-                    </div>
-                  )}
-                  {!typing && (
-                    <div className="flex items-center justify-between rounded-xl border p-3">
-                      <Label htmlFor="sp-wa" className="leading-snug">
-                        {method === "card" ? "שלח להורה את הקישור לתשלום בוואטסאפ" : "שלח אישור וקישור לחתימה בוואטסאפ"}
-                        {context.parentPhone && (
-                          <span className="block text-xs font-normal text-muted-foreground" dir="ltr">
-                            {formatPhoneToLocal(context.parentPhone)}
-                          </span>
-                        )}
-                      </Label>
-                      <Switch id="sp-wa" checked={sendWhatsApp} onCheckedChange={setSendWhatsApp} disabled={pending} />
-                    </div>
-                  )}
-                  {method !== "card" && !free && (
-                    <p className="text-xs text-muted-foreground">
-                      {context.morningConfigured ? "חשבונית מס קבלה תופק אוטומטית ב-Morning." : "חשבונית תופק ידנית ב-Morning עד שהחיבור יוגדר."}
-                    </p>
-                  )}
+                    )}
+                    {!typing && (
+                      <WhatsAppLine
+                        id="sp-wa"
+                        label={method === "card" ? "הקישור לתשלום להורה בוואטסאפ" : "אישור וקישור לחתימה בוואטסאפ"}
+                        phone={context.parentPhone && formatPhoneToLocal(context.parentPhone)}
+                        checked={sendWhatsApp}
+                        onChange={setSendWhatsApp}
+                        disabled={pending}
+                      />
+                    )}
+                  </SheetLines>
                 </>
-              )}
-              {duplicate !== null ? (
-                <DuplicatePrompt minutesAgo={duplicate} onConfirm={() => submit(true)} onCancel={() => setDuplicate(null)} pending={pending} />
-              ) : (
-                <Button className="h-12 w-full rounded-full text-base" onClick={() => submit(false)} disabled={pending || !saleProductId || Boolean(discount.problem) || Boolean(manual?.problem) || (free && !freeReasonReady(freeReason)) || (typing && !phoneConsent)}>
-                  {pending ? <Loader2 className="h-4 w-4 me-2 animate-spin" /> : null}
-                  {method === "arbox" ? "יצירת המסלול" : typing ? "המשך להקלדת הכרטיס" : method === "card" ? "יצירת קישור לתשלום" : "רישום התשלום"}
-                </Button>
               )}
             </>
           )}
         </div>
+        {!done && context && context.products.length > 0 && (
+          <SaleBar
+            {...saleAmounts({ price: listPrice, discounted: discount.discount?.amountIls, free })}
+            when={
+              typing
+                ? "המסלול נרשם מיד אחרי החיוב"
+                : method === "card"
+                  ? "ההורה חותם ומשלם מהקישור, ורק אז המסלול נרשם"
+                  : method === "arbox"
+                    ? "לפי התאריכים של Arbox"
+                    : saleStart({ chosen: canChooseStart ? startsOn : null, queue: context, today: context.today })
+            }
+            action={
+              method === "arbox"
+                ? "יצירת המסלול"
+                : typing
+                  ? "המשך להקלדת הכרטיס"
+                  : method === "card"
+                    ? "יצירת קישור לתשלום"
+                    : "רישום התשלום"
+            }
+            onSubmit={() => submit(false)}
+            blocked={blocked}
+            pending={pending}
+            note={
+              method === "arbox"
+                ? "לא תופק קבלה ולא יישלח וואטסאפ: הקבלה והחתימה נמצאות ב-Arbox"
+                : method !== "card" && !free
+                  ? morningNote(context.morningConfigured)
+                  : null
+            }
+            duplicate={duplicate}
+            onConfirmDuplicate={() => submit(true)}
+            onCancelDuplicate={() => setDuplicate(null)}
+          />
+        )}
       </SheetDialogContent>
     </Dialog>
   );

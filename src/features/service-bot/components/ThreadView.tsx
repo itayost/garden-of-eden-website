@@ -1,32 +1,34 @@
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { Fragment } from "react";
 import { cn } from "@/lib/utils";
+import { israelClock } from "@/lib/utils/israel-time";
 import { CONTACT_KIND_LABELS } from "../lib/contacts";
-import { AUTHOR_LABELS, messageText, messageTime } from "../lib/message-text";
-import type { Thread } from "../lib/queries";
+import { AUTHOR_LABELS, dayLabel, messageText } from "../lib/message-text";
+import type { Thread, ThreadMessage } from "../lib/queries";
+import { BackToList } from "./BackToList";
+import { ContactLinks } from "./ContactLinks";
+import { ConversationStatus } from "./ConversationStatus";
 import { HandledButton } from "./HandledButton";
 import { ReplyBox } from "./ReplyBox";
-import { StateBadge } from "./StateBadge";
 
+/** One conversation, the height it is given: who writes on top, the messages, and the reply always at the bottom. */
 export function ThreadView({ thread, now, callbackReady }: { thread: Thread; now: Date; callbackReady: boolean }) {
   const kind = CONTACT_KIND_LABELS[thread.contact.kind];
   return (
-    <section className="flex flex-col rounded-lg border bg-card">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
-        <div className="flex items-center gap-3">
-          <Link href="/admin/whatsapp" className="lg:hidden" aria-label="חזרה לרשימה">
-            <ArrowRight className="h-5 w-5" />
-          </Link>
-          <div>
-            <h2 className="font-semibold">{thread.contact.name}</h2>
-            <p className="text-xs text-muted-foreground" dir="ltr">
-              {thread.contact.localPhone}
-              {kind && <span dir="rtl"> · {kind}</span>}
+    <section className="flex h-full min-h-0 flex-col bg-card lg:overflow-hidden lg:rounded-2xl lg:border lg:border-forest/10">
+      <header className="flex items-center justify-between gap-2 border-b border-forest/10 px-4 py-2.5 lg:gap-3">
+        <div className="flex min-w-0 items-center">
+          <BackToList />
+          <div className="min-w-0">
+            <h2 className="line-clamp-2 text-lg font-bold leading-snug">{thread.contact.name}</h2>
+            <p className="flex flex-wrap gap-x-1.5 text-[13px] text-muted-foreground">
+              <bdi className="tabular-nums">{thread.contact.localPhone}</bdi>
+              {kind && <span>· {kind}</span>}
+              <ConversationStatus state={thread.state} waitingSince={thread.waitingSince} now={now} />
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <StateBadge state={thread.state} />
+        <div className="flex shrink-0 items-center gap-2">
+          <ContactLinks contact={thread.contact} />
           {(thread.state === "waiting" || thread.state === "staff") && (
             <HandledButton conversationId={thread.id} shownLastMessageId={thread.lastMessageId} />
           )}
@@ -34,34 +36,29 @@ export function ThreadView({ thread, now, callbackReady }: { thread: Thread; now
       </header>
 
       {thread.handoff && (
-        <div className="border-b bg-amber-50 px-4 py-3 text-sm dark:bg-amber-950/30">
-          <p className="font-medium">הועבר לצוות: {thread.handoff.reason}</p>
-          {thread.handoff.summary && <p className="text-muted-foreground">{thread.handoff.summary}</p>}
+        <div className="mx-4 mt-3 max-h-[30%] shrink-0 overflow-y-auto rounded-xl border border-attention-border bg-attention px-3.5 py-2.5 text-sm">
+          <p className="font-bold text-attention-ink">הועבר לצוות: {thread.handoff.reason}</p>
+          {thread.handoff.summary && <p>{thread.handoff.summary}</p>}
         </div>
       )}
 
       {/* Newest first, laid out bottom up: the thread opens at the latest message. */}
-      <ol className="flex max-h-[60vh] flex-col-reverse gap-2 overflow-y-auto px-4 py-4">
-        {thread.messages.map((message) => {
-          const ours = message.author !== "customer";
-          const who = message.author === "staff" ? (message.staffName ?? AUTHOR_LABELS.staff) : AUTHOR_LABELS[message.author];
+      <ol className="flex min-h-0 flex-1 flex-col-reverse gap-2 overflow-y-auto px-4 py-4">
+        {thread.messages.map((message, index) => {
+          const day = dayLabel(message.sentAt, now);
+          const older = thread.messages[index + 1];
           return (
-            <li
-              key={message.id}
-              className={cn(
-                "max-w-[85%] whitespace-pre-wrap rounded-lg px-3 py-2 text-sm",
-                ours ? "self-end bg-primary/10" : "self-start bg-muted",
+            <Fragment key={message.id}>
+              <Message message={message} />
+              {(!older || dayLabel(older.sentAt, now) !== day) && (
+                <li className="py-1 text-center text-[13px] font-medium text-muted-foreground">{day}</li>
               )}
-            >
-              {who && <p className="mb-1 text-xs font-medium text-muted-foreground">{who}</p>}
-              <p>{messageText(message.kind, message.body)}</p>
-              <p className="mt-1 text-end text-[11px] text-muted-foreground">{messageTime(message.sentAt, now)}</p>
-            </li>
+            </Fragment>
           );
         })}
       </ol>
 
-      <div className="border-t px-4 py-3">
+      <div className="shrink-0 border-t border-forest/10 px-4 py-3 max-lg:pb-[max(env(safe-area-inset-bottom),0.75rem)]">
         <ReplyBox
           conversationId={thread.id}
           inWindow={thread.inWindow}
@@ -70,5 +67,22 @@ export function ThreadView({ thread, now, callbackReady }: { thread: Thread; now
         />
       </div>
     </section>
+  );
+}
+
+function Message({ message }: { message: ThreadMessage }) {
+  const ours = message.author !== "customer";
+  const who = message.author === "staff" ? (message.staffName ?? AUTHOR_LABELS.staff) : AUTHOR_LABELS[message.author];
+  return (
+    <li
+      className={cn(
+        "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-[15px] lg:max-w-[70%]",
+        ours ? "self-end rounded-ee-sm bg-chip" : "self-start rounded-es-sm border border-forest/15 bg-card",
+      )}
+    >
+      {who && <p className="text-[13px] font-bold">{who}</p>}
+      <p>{messageText(message.kind, message.body)}</p>
+      <p className="text-end text-xs tabular-nums text-muted-foreground">{israelClock(message.sentAt)}</p>
+    </li>
   );
 }

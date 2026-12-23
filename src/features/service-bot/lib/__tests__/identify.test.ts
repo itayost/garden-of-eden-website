@@ -12,7 +12,7 @@ const BRANCHES = [
 
 describe("peopleBehind", () => {
   it("is nobody for a lead's number", () => {
-    expect(peopleBehind(PHONE, { ...none, leads: [{ phone: PHONE, name: "ליד" }] })).toEqual([]);
+    expect(peopleBehind(PHONE, { ...none, leads: [{ id: "l1", phone: PHONE, name: "ליד", tabSlug: null }] })).toEqual([]);
   });
 
   it("lists the trainee first, then the children, by first name with their branches", () => {

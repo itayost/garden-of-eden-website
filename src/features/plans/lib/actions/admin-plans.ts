@@ -11,7 +11,7 @@ import { israelToday } from "@/lib/utils/tasks";
 import {
   extendPlanSchema,
 } from "@/lib/validations/plans-admin";
-import type { EnrollmentAgreement, Order, PlanStatus } from "@/types/plans";
+import type { EnrollmentAgreement, Order } from "@/types/plans";
 import { resolvePlanQueue } from "@/lib/plans/plan-queue";
 import { daysBetween } from "@/lib/utils/iso-date";
 import { applyShrinkAfter } from "../apply-shrink";
@@ -42,11 +42,8 @@ export type AdminPlanRow = PlanQueueView & {
   history?: PlanHistoryRow<StoredPlan>[];
 };
 
-/** The current plan of every trainee in one branch (or all the caller may see), newest ending first. */
-export async function listPlansAction(filter: {
-  branchId?: string;
-  status?: PlanStatus;
-}): Promise<AdminPlanRow[]> {
+/** The current plan of every trainee in one branch (or all the caller may see), in no order. */
+export async function listPlansAction(filter: { branchId?: string }): Promise<AdminPlanRow[]> {
   const { error } = await verifyAdminOrTrainer();
   if (error) return [];
   const scopeResult = await getBranchScopeAction();
@@ -64,10 +61,7 @@ export async function listPlansAction(filter: {
     return branchId ? query.eq("branch_id", branchId) : query;
   });
   const profileIds = Array.from(new Set(rows.map((r) => r.profile_id)));
-  const all = await loadAdminRows(db, profileIds);
-  return all
-    .filter((row) => !filter.status || row.status === filter.status)
-    .sort((a, b) => (a.endsOn < b.endsOn ? 1 : -1));
+  return loadAdminRows(db, profileIds);
 }
 
 /** One trainee's current plan for the user page; null when they have none. */

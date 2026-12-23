@@ -38,6 +38,54 @@ export function switchRows(
   ];
 }
 
+/** What stops the bot, for the Admins' screen; tone danger when it answers nobody. */
+export interface BotStop {
+  readonly tone: "danger" | "attention";
+  readonly title: string;
+  readonly detail: string;
+}
+
+export interface BotStatus {
+  readonly line: string;
+  readonly stops: readonly BotStop[];
+}
+
+/** The bot in one line, and only what stops it, wholly or in part. */
+export function botStatus(
+  rows: readonly BotSwitchRow[],
+  { keyMissing, testOnly }: { keyMissing: boolean; testOnly: boolean },
+): BotStatus {
+  if (keyMissing) {
+    return {
+      line: "הבוט לא עונה",
+      stops: [{ tone: "danger", title: "הבוט לא עונה לאף אחד:", detail: "חסר מפתח החיבור (ANTHROPIC_API_KEY)." }],
+    };
+  }
+  if (rows.some((row) => row.branchId === null && !row.enabled)) {
+    return {
+      line: "הבוט כבוי",
+      stops: [{ tone: "attention", title: "הבוט כבוי.", detail: "כל ההודעות מחכות לצוות." }],
+    };
+  }
+  const off = rows.filter((row) => !row.enabled).map((row) => row.label);
+  const stops: BotStop[] = [
+    ...(off.length > 0
+      ? [
+          {
+            tone: "attention" as const,
+            title: `הבוט כבוי ${off.length === 1 ? "בסניף" : "בסניפים"} ${off.join(", ")}.`,
+            detail: "ההודעות משם מחכות לצוות.",
+          },
+        ]
+      : []),
+    ...(testOnly
+      ? [{ tone: "attention" as const, title: "מצב בדיקה:", detail: "הבוט עונה רק למספרים שברשימת הבדיקה." }]
+      : []),
+  ];
+  const line = testOnly ? "הבוט במצב בדיקה" : off.length > 0 ? "הבוט עונה בחלק מהסניפים" : "הבוט עונה בכל הסניפים";
+  return { line, stops };
+}
+
 type BotSilence = "staff_mode" | "switched_off" | "not_test_phone";
 
 /** On unless an Admin turned it off: a missing row is on. */

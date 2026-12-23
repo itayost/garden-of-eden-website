@@ -9,13 +9,15 @@ import { isValidUUID } from "@/lib/validations/common";
 import { fulfillOrder } from "@/features/enrollment/lib/fulfillment";
 import { notifyOrderFulfilled } from "@/features/enrollment/lib/notify";
 import { issueOrderInvoice } from "@/features/enrollment/lib/invoice";
+import { ORDERS_LIMIT } from "../order-list";
 import type { MorningWebhookEvent, Order } from "@/types/plans";
 import { orderPlanName } from "@/lib/plans/manual-card";
-import { paidNothing } from "@/lib/plans/paid";
 import { REFUND_FLAG_PREFIX, withRefundFlagged } from "@/lib/payments/page-settlement";
 
-export type AdminOrderRow = Order & {
+/** Without the payment companies' raw answers, which no screen reads. */
+export type AdminOrderRow = Omit<Order, "raw_webhook" | "provider_response"> & {
   productName: string;
+  branchName: string;
   agreementId: string | null;
   /** The parent signed it: a staff sale's agreement exists before that. */
   agreementSigned: boolean;
@@ -27,8 +29,6 @@ export type AdminOrderRow = Order & {
 };
 
 type ActionResult = { success: true } | { error: string };
-
-const ORDERS_LIMIT = 200;
 
 type Db = ReturnType<typeof createAdminClient>;
 
@@ -43,19 +43,34 @@ async function denyUnlessManagesOrder(db: Db, orderId: string): Promise<string |
 }
 
 const ORDER_SELECT =
-  "*, product:plan_products(name_he), agreement:enrollment_agreements(id, signed_at), receiver:profiles!orders_received_by_fkey(full_name), discounter:profiles!orders_discounted_by_fkey(full_name), refunds:plan_refunds(id, credit_note_number)";
+  "*, product:plan_products(name_he), branch:branches(name_he), agreement:enrollment_agreements(id, signed_at), receiver:profiles!orders_received_by_fkey(full_name), discounter:profiles!orders_discounted_by_fkey(full_name), refunds:plan_refunds(id, credit_note_number)";
 
 type OrderJoinRow = Order & {
   product: { name_he: string } | null;
+  branch: { name_he: string } | null;
   agreement: { id: string; signed_at: string | null }[] | null;
   receiver: { full_name: string | null } | null;
   discounter: { full_name: string | null } | null;
   refunds: { id: string; credit_note_number: string | null }[] | null;
 };
 
-function toAdminOrderRow({ product, agreement, receiver, discounter, refunds, ...order }: OrderJoinRow): AdminOrderRow {
+function toAdminOrderRow({
+  product,
+  branch,
+  agreement,
+  receiver,
+  discounter,
+  refunds,
+  // The providers' raw answers stay on the server: no screen shows them.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  raw_webhook,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  provider_response,
+  ...order
+}: OrderJoinRow): AdminOrderRow {
   return {
     ...order,
+    branchName: branch?.name_he ?? "",
     amount_ils: Number(order.amount_ils),
     list_price_ils: order.list_price_ils == null ? null : Number(order.list_price_ils),
     discountedByName: discounter?.full_name ?? null,
@@ -70,15 +85,21 @@ function toAdminOrderRow({ product, agreement, receiver, discounter, refunds, ..
   };
 }
 
-/** Every order for an Admin; a Branch manager's branches for a Branch manager. */
-export async function listOrdersAction(): Promise<AdminOrderRow[]> {
+/**
+ * The newest orders for an Admin; those of the managed branches for a Branch
+ * manager. One branch's alone when `branchId` names one.
+ */
+export async function listOrdersAction(filter: { branchId?: string } = {}): Promise<AdminOrderRow[]> {
   const { error, profile } = await verifyAdminOrTrainer();
   if (error) return [];
-  let managed: string[] | null = null;
+  const asked = filter.branchId && isValidUUID(filter.branchId) ? filter.branchId : null;
+  let branchIds: string[] | null = asked ? [asked] : null;
   if (profile!.role !== "admin") {
     const scope = await getBranchScopeAction();
-    if ("error" in scope || scope.data.managedBranchIds.length === 0) return [];
-    managed = scope.data.managedBranchIds;
+    if ("error" in scope) return [];
+    const managed = scope.data.managedBranchIds;
+    branchIds = asked ? managed.filter((id) => id === asked) : managed;
+    if (branchIds.length === 0) return [];
   }
   const db = createAdminClient();
 
@@ -91,62 +112,31 @@ export async function listOrdersAction(): Promise<AdminOrderRow[]> {
     .select(ORDER_SELECT)
     .like("fulfillment_error", `${REFUND_FLAG_PREFIX}%`)
     .limit(ORDERS_LIMIT);
-  if (managed) {
-    recentQuery = recentQuery.in("branch_id", managed);
-    flaggedQuery = flaggedQuery.in("branch_id", managed);
+  if (branchIds) {
+    recentQuery = recentQuery.in("branch_id", branchIds);
+    flaggedQuery = flaggedQuery.in("branch_id", branchIds);
   }
-  type ListResult = { data: OrderJoinRow[] | null; error: { message: string } | null };
   const [recent, flagged] = (await Promise.all([recentQuery, flaggedQuery])) as [ListResult, ListResult];
   if (recent.error) console.error("[admin-orders] list failed:", recent.error.message);
   if (flagged.error) console.error("[admin-orders] refund-flag list failed:", flagged.error.message);
   return withRefundFlagged(recent.data ?? [], flagged.data ?? []).map(toAdminOrderRow);
 }
 
-/** A sale below list price, for the Admins' list. */
-export interface DiscountRow {
-  id: string;
-  childName: string;
-  productName: string;
-  amountIls: number;
-  listPriceIls: number;
-  reason: string | null;
-  byName: string | null;
-  createdAt: string;
-  /** Given without charging rather than discounted. */
-  free: boolean;
-}
+type ListResult = { data: OrderJoinRow[] | null; error: { message: string } | null };
 
-/** Every sale below list price, newest first: Admins only. */
-export async function listDiscountedOrdersAction(): Promise<DiscountRow[]> {
+/** Every sale below list price, newest first and also those older than the list: Admins only. */
+export async function listDiscountedOrdersAction(filter: { branchId?: string } = {}): Promise<AdminOrderRow[]> {
   const { error } = await verifyAdmin();
   if (error) return [];
-  const { data, error: readError } = (await typedFrom(createAdminClient(), "orders")
-    .select(
-      "id, child_name, amount_ils, list_price_ils, discount_reason, created_at, product:plan_products(name_he), discounter:profiles!orders_discounted_by_fkey(full_name)",
-    )
+  let query = typedFrom(createAdminClient(), "orders")
+    .select(ORDER_SELECT)
     .not("list_price_ils", "is", null)
     .order("created_at", { ascending: false })
-    .limit(ORDERS_LIMIT)) as {
-    data:
-      | (Pick<Order, "id" | "child_name" | "amount_ils" | "list_price_ils" | "discount_reason" | "created_at"> & {
-          product: { name_he: string } | null;
-          discounter: { full_name: string | null } | null;
-        })[]
-      | null;
-    error: { message: string } | null;
-  };
+    .limit(ORDERS_LIMIT);
+  if (filter.branchId && isValidUUID(filter.branchId)) query = query.eq("branch_id", filter.branchId);
+  const { data, error: readError } = (await query) as ListResult;
   if (readError) console.error("[admin-orders] discounts list failed:", readError.message);
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    childName: row.child_name,
-    productName: row.product?.name_he ?? "",
-    amountIls: Number(row.amount_ils),
-    listPriceIls: Number(row.list_price_ils),
-    reason: row.discount_reason,
-    byName: row.discounter?.full_name ?? null,
-    createdAt: row.created_at,
-    free: paidNothing(row),
-  }));
+  return (data ?? []).map(toAdminOrderRow);
 }
 
 /** Re-runs fulfillment for a paid order that failed; every step is idempotent. */

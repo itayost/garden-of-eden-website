@@ -21,7 +21,7 @@ export function HandledButton({
       if ("error" in result) toast.error(result.error);
     });
   return (
-    <Button size="sm" variant="outline" onClick={markHandled} disabled={pending}>
+    <Button size="tap" className="px-4 font-bold" onClick={markHandled} disabled={pending}>
       {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Check aria-hidden />}
       טופל
     </Button>

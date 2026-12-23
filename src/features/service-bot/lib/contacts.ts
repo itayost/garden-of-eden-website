@@ -8,11 +8,19 @@ import { firstWord } from "@/lib/utils/profile";
 
 export type ContactKind = "trainee" | "parent" | "lead" | "unknown";
 
+/** A staff page of someone behind the number. */
+export interface ContactPage {
+  readonly label: string;
+  readonly href: string;
+}
+
 export interface ContactLabel {
   readonly name: string;
   readonly kind: ContactKind;
   /** The number as staff dial it: 05X-... */
   readonly localPhone: string;
+  /** The trainee's page, each of a parent's children, or the lead; none for an unknown number. */
+  readonly pages: readonly ContactPage[];
 }
 
 export const CONTACT_KIND_LABELS: Record<ContactKind, string | null> = {
@@ -26,7 +34,7 @@ export const CONTACT_KIND_LABELS: Record<ContactKind, string | null> = {
 export interface PhoneMatches {
   readonly trainees: readonly { id: string; phone: string; full_name: string | null }[];
   readonly children: readonly { id: string; guardian_phone: string; full_name: string | null }[];
-  readonly leads: readonly { phone: string; name: string | null }[];
+  readonly leads: readonly { id: string; phone: string; name: string | null; tabSlug: string | null }[];
   /** profile_branches of the trainees and children above. */
   readonly branchesByProfile: ReadonlyMap<string, readonly string[]>;
 }
@@ -46,19 +54,33 @@ export function matchedBranches(waPhone: string, matches: PhoneMatches): string[
   return [...new Set([...trainees, ...children].flatMap((row) => matches.branchesByProfile.get(row.id) ?? []))];
 }
 
+const traineePage = (row: { id: string; full_name: string | null }): ContactPage => ({
+  label: `לדף של ${firstWord(row.full_name) || "המתאמן"}`,
+  href: `/admin/users/${row.id}`,
+});
+
+/** The leads page opens a lead only inside its own tab. */
+function leadPage(lead: { id: string; tabSlug: string | null }): ContactPage {
+  const params = new URLSearchParams({ ...(lead.tabSlug ? { tab: lead.tabSlug } : {}), lead: lead.id });
+  return { label: "לדף הליד", href: `/admin/leads?${params.toString()}` };
+}
+
 export function contactLabel(waPhone: string, contactName: string | null, matches: PhoneMatches): ContactLabel {
   const plus = profilePhone(waPhone);
   const localPhone = formatPhoneToLocal(plus);
   const { trainees, children } = traineesBehind(plus, matches);
 
   const trainee = trainees.find((row) => row.full_name?.trim());
-  if (trainee) return { localPhone, name: trainee.full_name!.trim(), kind: "trainee" };
+  if (trainee) return { localPhone, name: trainee.full_name!.trim(), kind: "trainee", pages: [traineePage(trainee)] };
 
-  const childNames = children.map((row) => firstWord(row.full_name)).filter((name) => name !== "");
-  if (childNames.length > 0) return { localPhone, name: `הורה של ${childNames.join(" ו")}`, kind: "parent" };
+  const named = children.filter((row) => firstWord(row.full_name) !== "");
+  if (named.length > 0) {
+    const names = named.map((row) => firstWord(row.full_name)).join(" ו");
+    return { localPhone, name: `הורה של ${names}`, kind: "parent", pages: named.map(traineePage) };
+  }
 
   const lead = matches.leads.find((row) => row.phone === waPhone && row.name?.trim());
-  if (lead) return { localPhone, name: lead.name!.trim(), kind: "lead" };
+  if (lead) return { localPhone, name: lead.name!.trim(), kind: "lead", pages: [leadPage(lead)] };
 
-  return { localPhone, name: contactName?.trim() || localPhone, kind: "unknown" };
+  return { localPhone, name: contactName?.trim() || localPhone, kind: "unknown", pages: [] };
 }

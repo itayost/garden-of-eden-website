@@ -18,7 +18,7 @@ export function PaymentLinkResult({ result, onClose }: { result: LinkResult; onC
   const { whatsapp } = result;
   return (
     <div className="space-y-4">
-      <ul className="space-y-2">
+      <ul className="divide-y divide-forest/10">
         <Line ok={true}>
           <div className="font-medium">נוצר קישור לתשלום</div>
           <div className="text-muted-foreground">
@@ -44,11 +44,11 @@ export function PaymentLinkResult({ result, onClose }: { result: LinkResult; onC
         )}
       </ul>
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" onClick={() => copy(result.url, "הקישור לתשלום הועתק")}>
+        <Button variant="outline" size="tap" className="flex-1" onClick={() => copy(result.url, "הקישור לתשלום הועתק")}>
           <Copy className="h-4 w-4 me-1" />
-          העתק קישור לתשלום
+          העתקת קישור לתשלום
         </Button>
-        <Button onClick={onClose}>סגירה</Button>
+        <Button size="tap" onClick={onClose}>סגירה</Button>
       </div>
     </div>
   );
