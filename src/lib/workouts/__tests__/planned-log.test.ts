@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { hasTarget, plannedMeasures, type PlannedTarget } from "@/lib/workouts/planned-log";
+import { hasTarget, oneTapMeasures, plannedMeasures, type PlannedTarget } from "@/lib/workouts/planned-log";
 
 const target = (o: Partial<PlannedTarget> = {}): PlannedTarget => ({
   target_sets: null,
@@ -55,4 +55,30 @@ describe("plannedMeasures", () => {
       expect(plannedMeasures(target({ target_load_he: words })).weight_kg).toBe(kg);
     },
   );
+});
+
+describe("oneTapMeasures", () => {
+  const machine = { tracks_weight: false, tracks_reps: false, tracks_duration: false, tracks_distance: false };
+
+  test("nothing to go by without a target", () => {
+    expect(oneTapMeasures(target(), null)).toBeNull();
+  });
+
+  test("off the machines, words are enough", () => {
+    expect(oneTapMeasures(target({ target_reps_he: "עד כשל" }), null)).toMatchObject({ reps: null });
+  });
+
+  test("a machine that records weight asks when the coach named none", () => {
+    const press = { ...machine, tracks_weight: true, tracks_reps: true };
+    expect(oneTapMeasures(target({ target_sets: 3, target_reps: 10 }), press)).toBeNull();
+    expect(oneTapMeasures(target({ target_sets: 3, target_reps: 10, target_weight_kg: 40 }), press)).toMatchObject({ weight_kg: 40 });
+    expect(oneTapMeasures(target({ target_reps_he: "8-10", target_weight_kg: 40 }), press)).toBeNull();
+  });
+
+  test("a treadmill is told by its time or its distance", () => {
+    const treadmill = { ...machine, tracks_duration: true, tracks_distance: true };
+    expect(oneTapMeasures(target({ target_duration_seconds: 600 }), treadmill)).toMatchObject({ duration_seconds: 600 });
+    expect(oneTapMeasures(target({ target_distance_m: 400 }), treadmill)).toMatchObject({ distance_m: 400 });
+    expect(oneTapMeasures(target({ target_sets: 1 }), treadmill)).toBeNull();
+  });
 });

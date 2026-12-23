@@ -10,6 +10,7 @@ import {
   blocksToInput,
   canMoveRow,
   duplicateBlock,
+  importBlocks,
   moveBlock,
   moveRow,
   newBlock,
@@ -111,5 +112,17 @@ describe("adding", () => {
     const superset = [block("x", [row("a")], { type: "superset" })];
     expect(keys(addPlainRows(superset, [row("b")], "n").blocks)).toEqual(["a", "b"]);
     expect(keys(addPlainRows(start, [row("a")], "n").blocks)).toEqual(["a"]);
+  });
+
+  test("importing: a plain list merges, blocks come whole and twice if asked twice", () => {
+    let made = 0;
+    const keyFor = () => `k${(made += 1)}`;
+    const start = [block("x", [row("a")])];
+    expect(allRows(importBlocks(start, [block("t", [row("a"), row("b")])], keyFor).blocks).map((r) => r.exerciseId)).toEqual(["ex-a", "ex-b"]);
+    const kept = [block("t", [row("a")], { type: "superset" })];
+    const once = importBlocks(start, kept, keyFor).blocks;
+    const twice = importBlocks(once, kept, keyFor).blocks;
+    expect(twice).toHaveLength(3);
+    expect(new Set([...twice.map((b) => b.key), ...allRows(twice).map((r) => r.key)]).size).toBe(6);
   });
 });

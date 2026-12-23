@@ -112,6 +112,7 @@ function postWorkout(form: FormRows["post-workout"]): Body {
           { label: "מאמן", value: coach },
           { label: "רמת קושי", value: outOfTen(hard) },
           { label: "שביעות רצון", value: outOfTen(happy) },
+          { label: "כמה זמן התאמן", value: form.duration_minutes === null ? null : `${form.duration_minutes} דקות` },
           { label: "הערות", value: form.comments, wide: true },
           { label: "פרטי קשר", value: form.contact_info },
         ],

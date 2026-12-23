@@ -65,3 +65,28 @@ export function plannedMeasures(target: PlannedTarget): PlannedMeasures {
     distance_m: target.target_distance_m ?? numberIn(words, METERS, MEASURE_BOUNDS.distanceM),
   };
 }
+
+/** What the exercise's studio machine records, as far as one tap is concerned. */
+interface MachineMeasures {
+  tracks_weight: boolean;
+  tracks_duration: boolean;
+  tracks_distance: boolean;
+  tracks_reps: boolean;
+}
+
+/**
+ * What one tap on "בוצע" logs, or null when the trainee has to say the
+ * numbers: the coach wrote no target, or the machine records something the
+ * target does not name, such as the weight, which next time's hint needs.
+ */
+export function oneTapMeasures(target: PlannedTarget, machine: MachineMeasures | null): PlannedMeasures | null {
+  if (!hasTarget(target)) return null;
+  const planned = plannedMeasures(target);
+  if (!machine) return planned;
+  const { tracks_weight: weight, tracks_reps: reps, tracks_duration: time, tracks_distance: distance } = machine;
+  if (weight && planned.weight_kg === null) return null;
+  if (reps && planned.reps === null) return null;
+  // A treadmill has both; either one says what was done.
+  if ((time || distance) && !(time && planned.duration_seconds !== null) && !(distance && planned.distance_m !== null)) return null;
+  return planned;
+}
