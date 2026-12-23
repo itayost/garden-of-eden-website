@@ -1,0 +1,299 @@
+/*
+ * The second factor's screen, in the look of the sign-in stage
+ * (src/features/auth-flow/components/auth-flow.module.css) at rest: on a
+ * phone the paper rises from the bottom, on a computer it stands at the left.
+ */
+
+.stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: max(700px, 100svh);
+  outline: none;
+  color: #f7f5e8;
+  background: linear-gradient(130deg, #0f2a20, #17382c 74%, #123127);
+}
+
+.plate {
+  --shift: 0px;
+  --top: calc(49% + var(--shift));
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  clip-path: polygon(
+    0 100%,
+    0 calc(var(--top) + 25px),
+    15% var(--top),
+    84% var(--top),
+    100% calc(var(--top) + 19px),
+    100% 100%
+  );
+}
+
+.plateDeep {
+  background: #4f7352;
+}
+
+.plateTrim {
+  --shift: 6px;
+  background: #c0d4a0;
+}
+
+.platePaper {
+  --shift: 12px;
+  background: #f2f2e6;
+}
+
+.logo {
+  position: absolute;
+  inset-block-start: 17px;
+  inset-inline-start: 19px;
+  width: 68px;
+  height: 76px;
+}
+
+.logo img {
+  object-fit: contain;
+}
+
+.logo:focus-visible {
+  outline: 2px solid #c0d4a0;
+  outline-offset: 4px;
+}
+
+.hero {
+  position: absolute;
+  inset-inline: 22px;
+  inset-block-start: 28.7%;
+}
+
+.eyebrow {
+  margin: 0 0 8px;
+  color: #d5e3be;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.title {
+  margin: 0;
+  font-size: 46px;
+  font-weight: 900;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+
+.rule {
+  display: block;
+  width: 48px;
+  height: 1px;
+  margin-top: 20px;
+  background: #789b72;
+}
+
+.slot {
+  box-sizing: border-box;
+  max-width: 519px;
+  margin-inline: auto;
+  padding: max(399px, calc(49svh + 56px)) 22px 32px;
+  color: #17382c;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.formTitle {
+  margin: 0 0 4px;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.formText {
+  margin: 0;
+  color: #4a6152;
+  font-size: 14.5px;
+}
+
+.label {
+  display: block;
+  margin-bottom: 7px;
+  color: #214f3c;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.rail {
+  --stroke: #7d967d;
+  --shape: polygon(
+    10px 0,
+    100% 0,
+    100% calc(100% - 10px),
+    calc(100% - 10px) 100%,
+    0 100%,
+    0 10px
+  );
+  position: relative;
+  height: 54px;
+  background: var(--stroke);
+  clip-path: var(--shape);
+}
+
+.rail:focus-within {
+  --stroke: #214f3c;
+}
+
+.rail input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  /* 16px or more, so iOS does not zoom into the field. */
+  font-size: 23px;
+}
+
+.rail input::selection {
+  background: transparent;
+}
+
+.cells {
+  position: absolute;
+  inset: 1px;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  background: #fffef7;
+  clip-path: var(--shape);
+}
+
+.rail:focus-within .cells {
+  inset: 2px;
+}
+
+.cells span {
+  display: grid;
+  place-items: center;
+  font-size: 23px;
+  font-weight: 600;
+}
+
+.cells span:not(:last-child) {
+  border-right: 1px solid #c9d3bf;
+}
+
+.rail:focus-within .cells span[data-current] {
+  background: #e3edcf;
+}
+
+.error {
+  margin: 7px 0 0;
+  color: #a3271b;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.action {
+  height: 48px;
+  border: 0;
+  border-radius: 7px;
+  background: #214f3c;
+  color: #fbfbed;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.action:hover {
+  background: #2b644c;
+}
+
+.action:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.cancel {
+  align-self: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: #285c42;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.action:focus-visible,
+.cancel:focus-visible {
+  outline: 2px solid #326947;
+  outline-offset: 3px;
+}
+
+.loading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+@media (min-width: 761px) {
+  .stage {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    min-height: max(560px, 100svh);
+  }
+
+  .plate {
+    clip-path: polygon(
+      0 0,
+      calc(42.9% - var(--shift)) 0,
+      calc(52.3% - var(--shift)) 17%,
+      calc(52.3% - var(--shift)) 83%,
+      calc(46.5% - var(--shift)) 100%,
+      0 100%
+    );
+  }
+
+  .logo {
+    inset-block-start: 21px;
+    inset-inline-start: 7%;
+    width: 92px;
+    height: 103px;
+  }
+
+  .hero {
+    position: static;
+    padding-inline-start: 14%;
+  }
+
+  .eyebrow {
+    margin-bottom: 16px;
+    font-size: 16px;
+  }
+
+  .title {
+    font-size: clamp(48px, 6.3vw, 92px);
+  }
+
+  .rule {
+    width: 96px;
+    margin-top: 36px;
+  }
+
+  .slot {
+    width: 100%;
+    padding: 24px 22px;
+  }
+}

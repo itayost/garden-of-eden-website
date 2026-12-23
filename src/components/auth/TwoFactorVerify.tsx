@@ -7,13 +7,12 @@
  * this session (transitioning from aal1 to aal2).
  */
 
-import { useState, useEffect } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { ShieldCheck, Loader2 } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { listFactors, verifyMFA } from "@/lib/auth/mfa";
+import { TwoFactorLoading } from "./TwoFactorStage";
+import styles from "./two-factor.module.css";
+
+const CODE_LENGTH = 6;
 
 interface TwoFactorVerifyProps {
   onSuccess: () => void;
@@ -26,6 +25,7 @@ export function TwoFactorVerify({ onSuccess, onCancel }: TwoFactorVerifyProps) {
   const [factorId, setFactorId] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   // Fetch factor ID on mount
   useEffect(() => {
@@ -61,7 +61,7 @@ export function TwoFactorVerify({ onSuccess, onCancel }: TwoFactorVerifyProps) {
       return;
     }
 
-    if (code.length !== 6 || !/^\d+$/.test(code)) {
+    if (code.length !== CODE_LENGTH || !/^\d+$/.test(code)) {
       setError("נא להזין קוד בן 6 ספרות");
       return;
     }
@@ -75,6 +75,7 @@ export function TwoFactorVerify({ onSuccess, onCancel }: TwoFactorVerifyProps) {
       setError(result.error);
       setLoading(false);
       setCode("");
+      inputRef.current?.focus();
       return;
     }
 
@@ -82,87 +83,73 @@ export function TwoFactorVerify({ onSuccess, onCancel }: TwoFactorVerifyProps) {
   };
 
   const handleCodeChange = (value: string) => {
-    // Only allow digits, max 6
-    const digits = value.replace(/\D/g, "").slice(0, 6);
+    // Only allow digits, up to the code length
+    const digits = value.replace(/\D/g, "").slice(0, CODE_LENGTH);
     setCode(digits);
     setError(null);
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && code.length === 6) {
-      handleVerify();
-    }
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!loading) handleVerify();
   };
 
-  if (initializing) {
-    return (
-      <Card className="w-full max-w-md">
-        <CardContent className="py-12">
-          <div className="flex flex-col items-center gap-4">
-            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-            <p className="text-muted-foreground">טוען...</p>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
+  if (initializing) return <TwoFactorLoading />;
 
   return (
-    <Card className="w-full max-w-md">
-      <CardHeader className="text-center">
-        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10">
-          <ShieldCheck className="h-7 w-7 text-primary" />
-        </div>
-        <CardTitle className="text-xl">אימות דו-שלבי</CardTitle>
-        <CardDescription>
-          הזינו את קוד האימות מאפליקציית האימות שלכם
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <div className="space-y-2">
-          <Label htmlFor="verify-totp-code">קוד אימות</Label>
-          <Input
+    <form className={styles.form} onSubmit={handleSubmit} noValidate>
+      <div>
+        <h2 className={styles.formTitle}>אימות דו-שלבי</h2>
+        <p className={styles.formText}>הזינו את קוד האימות מאפליקציית האימות שלכם</p>
+      </div>
+      <div>
+        <label htmlFor="verify-totp-code" className={styles.label}>
+          קוד אימות
+        </label>
+        {/* One real field under six drawn cells, so pasting and code autofill work as in any field. */}
+        <div className={styles.rail} dir="ltr">
+          <input
+            ref={inputRef}
             id="verify-totp-code"
             type="text"
             inputMode="numeric"
-            placeholder="000000"
             value={code}
             onChange={(e) => handleCodeChange(e.target.value)}
-            onKeyDown={handleKeyDown}
-            className="text-center text-2xl tracking-widest font-mono"
-            dir="ltr"
-            maxLength={6}
+            onSelect={(e) => {
+              // The drawn cells have no caret, so typing always goes on from the end.
+              const field = e.currentTarget;
+              if (field.selectionStart === field.selectionEnd) field.setSelectionRange(code.length, code.length);
+            }}
+            maxLength={CODE_LENGTH}
             autoComplete="one-time-code"
             autoFocus
-            disabled={loading || !factorId}
+            readOnly={loading}
+            disabled={!factorId}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? "verify-totp-error" : undefined}
           />
-          {error && (
-            <p className="text-sm text-destructive text-center">{error}</p>
-          )}
+          <div className={styles.cells} aria-hidden>
+            {Array.from({ length: CODE_LENGTH }, (_, i) => (
+              <span key={i} data-current={i === Math.min(code.length, CODE_LENGTH - 1) || undefined}>
+                {code[i]}
+              </span>
+            ))}
+          </div>
         </div>
-
-        <div className="flex flex-col gap-2">
-          <Button
-            onClick={handleVerify}
-            disabled={loading || code.length !== 6 || !factorId}
-            className="w-full"
-          >
-            {loading ? (
-              <>
-                <Loader2 className="ml-2 h-4 w-4 animate-spin" />
-                מאמת...
-              </>
-            ) : (
-              "אמת"
-            )}
-          </Button>
-          {onCancel && (
-            <Button variant="ghost" onClick={onCancel} disabled={loading}>
-              ביטול
-            </Button>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+        {error && (
+          <p id="verify-totp-error" role="alert" className={styles.error}>
+            {error}
+          </p>
+        )}
+      </div>
+      <button type="submit" className={styles.action} disabled={loading || !factorId}>
+        {loading ? "מאמת..." : "אמת"}
+      </button>
+      {onCancel && (
+        <button type="button" className={styles.cancel} onClick={onCancel} disabled={loading}>
+          ביטול
+        </button>
+      )}
+    </form>
   );
 }

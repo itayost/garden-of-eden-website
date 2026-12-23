@@ -11,6 +11,8 @@ import { canPayOnline, PAYMENTS_CLOSED_MESSAGE } from "@/lib/payments/online-pay
 import { isIntroPackEligible } from "@/lib/plans/eligibility";
 import { verifyRenewalToken } from "@/lib/plans/renewal-token";
 import { bindRenewal, isActiveTrainee, sameTraineeOrders, usableAccount } from "@/lib/plans/bound-renewal";
+import { startDay } from "@/lib/plans/next-plan-start";
+import { loadNextPlanStart } from "@/features/plans/lib/queries";
 import { israelToday } from "@/lib/utils/tasks";
 import { enrollmentSchema, type EnrollmentInput } from "@/lib/validations/enrollment";
 import { loadProductById } from "../catalog";
@@ -187,6 +189,13 @@ export async function startCheckoutAction(input: EnrollmentInput): Promise<Start
     return { error: "שגיאה בשמירת ההזמנה" };
   }
 
+  // A renewal signs the start it was shown, behind the Plans already paid for;
+  // fulfillment sets it again from the queue once the order is paid.
+  const today = israelToday();
+  const startsOn = purchaser.profileId
+    ? startDay(product.kind, await loadNextPlanStart(db, purchaser.profileId, today), today)
+    : today;
+
   const { data: order, error: orderError } = (await typedFrom(db, "orders")
     .insert({
       product_id: product.id,
@@ -222,7 +231,7 @@ export async function startCheckoutAction(input: EnrollmentInput): Promise<Start
     medical_notes: data.medicalNotes,
     plan_name: product.name_he,
     plan_price_ils: product.price_ils,
-    plan_start_on: israelToday(),
+    plan_start_on: startsOn,
     payment_method: "כרטיס אשראי",
     emergency_contact_name: data.emergencyContactName,
     emergency_contact_phone: data.emergencyContactPhone,

@@ -1,17 +1,33 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, Clock, Loader2 } from "lucide-react";
+import { CalendarDays, Check, Clock, LoaderCircle, Mail, MessageCircle, type LucideIcon } from "lucide-react";
 import { startSentence } from "@/lib/plans/confirmation-copy";
 import type { PlanStart } from "@/lib/plans/plan-queue";
 import { getOrderStatusAction } from "../lib/actions/order-status";
+import { JoinCard } from "./ui/JoinCard";
+import { JoinSteps } from "./ui/JoinSteps";
+import { NoticeCard } from "./ui/NoticeCard";
+import { WhatsAppButton } from "./ui/WhatsAppButton";
 
 const POLL_MS = 3_000;
 const MAX_POLLS = 20;
 
 type View = "waiting" | "confirmed" | "timeout";
 
-export function OrderStatusPoller({ orderId }: { orderId: string }) {
+function NextLine({ icon: Icon, children }: { icon: LucideIcon; children: string }) {
+  return (
+    <li className="flex items-center gap-3 py-3 text-[15.5px]">
+      <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-chip">
+        <Icon className="size-5" />
+      </span>
+      {children}
+    </li>
+  );
+}
+
+/** What happened to the payment, asked every few seconds until it is settled. */
+export function OrderStatusPoller({ orderId, steps }: { orderId: string; steps: readonly string[] }) {
   const [view, setView] = useState<View>("waiting");
   const [start, setStart] = useState<PlanStart | null>(null);
 
@@ -47,34 +63,40 @@ export function OrderStatusPoller({ orderId }: { orderId: string }) {
     };
   }, [orderId]);
 
+  const last = steps.length - 1;
   if (view === "confirmed") {
     return (
-      <div className="space-y-2 text-center">
-        <CheckCircle2 className="mx-auto h-12 w-12 text-success" />
-        <h1 className="text-2xl font-bold">התשלום התקבל</h1>
-        {start && <p className="font-medium text-black/80">{startSentence(start)}</p>}
-        <p className="text-black/60">
-          קוד ההתחברות לאפליקציה יגיע בוואטסאפ למספר של החניך, והחשבונית למייל.
-        </p>
-      </div>
-    );
-  }
-
-  if (view === "timeout") {
-    return (
-      <div className="space-y-2 text-center">
-        <Clock className="mx-auto h-12 w-12 text-black/60" />
-        <h1 className="text-2xl font-bold">התשלום בטיפול</h1>
-        <p className="text-black/60">אישור התשלום יגיע בוואטסאפ בדקות הקרובות.</p>
+      <div className="space-y-[18px]">
+        <JoinSteps steps={steps} current={last} done />
+        <div className="space-y-3.5 pt-2">
+          <span aria-hidden className="flex size-14 items-center justify-center rounded-2xl bg-done text-done-ink">
+            <Check className="size-[30px]" strokeWidth={2.6} />
+          </span>
+          <h1 className="text-[28px] font-extrabold leading-tight">התשלום התקבל</h1>
+        </div>
+        <JoinCard className="py-1">
+          <ul className="divide-y divide-forest/12">
+            {start && <NextLine icon={CalendarDays}>{startSentence(start)}</NextLine>}
+            <NextLine icon={MessageCircle}>קוד ההתחברות לאפליקציה יגיע בוואטסאפ למספר של החניך.</NextLine>
+            <NextLine icon={Mail}>החשבונית תגיע למייל.</NextLine>
+          </ul>
+        </JoinCard>
       </div>
     );
   }
 
   return (
-    <div className="space-y-2 text-center">
-      <Loader2 className="mx-auto h-12 w-12 animate-spin text-black/60" aria-hidden="true" />
-      <h1 className="text-2xl font-bold">ממתינים לאישור התשלום</h1>
-      <p role="status" className="text-black/60">זה לוקח כמה שניות.</p>
+    <div className="space-y-[18px]">
+      <JoinSteps steps={steps} current={last} />
+      {view === "timeout" ? (
+        <NoticeCard icon={Clock} tone="attention" as="h1" title="התשלום בטיפול" action={<WhatsAppButton />}>
+          אישור התשלום יגיע בוואטסאפ בדקות הקרובות.
+        </NoticeCard>
+      ) : (
+        <NoticeCard icon={LoaderCircle} spin as="h1" title="ממתינים לאישור התשלום">
+          <p role="status">זה לוקח כמה שניות.</p>
+        </NoticeCard>
+      )}
     </div>
   );
 }

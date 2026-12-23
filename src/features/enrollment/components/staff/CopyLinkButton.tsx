@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 /** Copies a link and says so in place; this page may have no toaster. */
 export function CopyLinkButton({ url, label }: { url: string; label: string }) {
@@ -15,13 +16,9 @@ export function CopyLinkButton({ url, label }: { url: string; label: string }) {
     }
   };
   return (
-    <button
-      type="button"
-      onClick={copy}
-      className="mt-2 inline-flex items-center gap-1 rounded-full border border-black/15 px-3 py-1 text-xs font-medium"
-    >
-      {state === "copied" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-      {state === "copied" ? "הועתק" : state === "failed" ? "ההעתקה נכשלה" : label}
-    </button>
+    <Button type="button" variant="soft" onClick={copy} className="mt-2 h-11 rounded-xl px-4 text-[14.5px] font-semibold">
+      {state === "copied" ? <Check className="size-[18px]" aria-hidden /> : <Copy className="size-[18px]" aria-hidden />}
+      <span aria-live="polite">{state === "copied" ? "הועתק" : state === "failed" ? "ההעתקה נכשלה" : label}</span>
+    </Button>
   );
 }

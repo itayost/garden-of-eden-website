@@ -1,21 +1,31 @@
+import type { ReactNode } from "react";
+import { Check } from "lucide-react";
 import type { EnrollmentAgreement } from "@/types/plans";
 import { formatPhoneToLocal } from "@/lib/validations/common";
 import { ddmmyyyy } from "@/lib/plans/confirmation-copy";
+import { formatIls } from "@/lib/utils/money";
+import { signedDeclarations } from "../lib/declarations";
 
-function Field({ label, value }: { label: string; value: string | null }) {
+/** Signing times are Israel times, whatever clock the server runs on; en-GB writes DD/MM/YYYY like every other date here. */
+const signedTime = (iso: string, options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", ...options }).format(new Date(iso));
+
+const DAY: Intl.DateTimeFormatOptions = { day: "2-digit", month: "2-digit", year: "numeric" };
+
+function Field({ label, value, wide }: { label: string; value: ReactNode; wide?: boolean }) {
   return (
-    <div className="border-b border-dashed pb-1">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="min-h-6 font-medium">{value || ""}</div>
+    <div className={wide ? "col-span-2 min-w-0" : "min-w-0"}>
+      <dt className="text-[13px] text-muted-foreground">{label}</dt>
+      <dd className="min-h-5 break-words text-[15px] font-semibold">{value}</dd>
     </div>
   );
 }
 
-function Block({ title, children }: { title: string; children: React.ReactNode }) {
+function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="space-y-3">
-      <h2 className="border-s-4 border-brand-lime ps-3 text-lg font-bold">{title}</h2>
-      <div className="grid gap-4 rounded-2xl border p-4 sm:grid-cols-2">{children}</div>
+    <section className="space-y-2 border-t border-forest/12 pt-3.5 break-inside-avoid">
+      <h3 className="text-[15.5px] font-bold">{title}</h3>
+      <dl className="grid grid-cols-2 gap-x-3.5 gap-y-2.5">{children}</dl>
     </section>
   );
 }
@@ -24,19 +34,19 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
 const maskIdNumber = (id: string) =>
   id.length > 3 ? `${"*".repeat(id.length - 3)}${id.slice(-3)}` : id;
 
-export function AgreementPrintable({ agreement }: { agreement: EnrollmentAgreement }) {
+/** The signed agreement as the parent keeps it: short enough to print on a page. */
+export function AgreementPrintable({ agreement, branchName }: { agreement: EnrollmentAgreement; branchName: string | null }) {
+  const signedAt = agreement.signed_at;
   return (
-    <article className="mx-auto max-w-3xl space-y-8 rounded-3xl border bg-white p-6 print:border-0 sm:p-10">
-      <header className="text-center">
-        <h1 className="text-2xl font-bold">הסכם התקשרות והרשמה</h1>
-        <p className="text-sm text-muted-foreground">
-          Garden Of Eden. טופס להשלמה על ידי ההורה / האפוטרופוס
-        </p>
+    <article className="space-y-3.5 rounded-2xl border border-forest/12 bg-white p-[18px] lg:p-6 print:border-0 print:p-0">
+      <header>
+        <h2 className="text-[19px] font-bold leading-snug">הסכם התקשרות והרשמה</h2>
+        <p className="text-[13.5px] text-muted-foreground">Garden Of Eden{branchName && `, סניף ${branchName}`}</p>
       </header>
 
       <Block title="פרטי ההורה / האפוטרופוס">
         <Field label="שם מלא" value={agreement.parent_name} />
-        <Field label="מספר ת.ז" value={maskIdNumber(agreement.parent_id_number)} />
+        <Field label="מספר ת.ז" value={<bdi dir="ltr">{maskIdNumber(agreement.parent_id_number)}</bdi>} />
         <Field label="טלפון נייד" value={formatPhoneToLocal(agreement.parent_phone)} />
         <Field label='דוא"ל' value={agreement.parent_email} />
       </Block>
@@ -44,48 +54,42 @@ export function AgreementPrintable({ agreement }: { agreement: EnrollmentAgreeme
       <Block title="פרטי החניך/ה">
         <Field label="שם מלא" value={agreement.child_name} />
         <Field label="תאריך לידה" value={agreement.child_birthdate ? ddmmyyyy(agreement.child_birthdate) : null} />
-        <div className="sm:col-span-2">
-          <Field label="אלרגיות / מגבלות רפואיות ידועות" value={agreement.medical_notes} />
-        </div>
+        <Field label="אלרגיות / מגבלות רפואיות ידועות" value={agreement.medical_notes} wide />
       </Block>
 
       <Block title="פרטי המסלול הנרכש">
         <Field label="סוג מסלול" value={agreement.plan_name} />
         <Field label="תאריך תחילה" value={ddmmyyyy(agreement.plan_start_on)} />
-        <Field
-          label="עלות"
-          value={`₪${Number(agreement.plan_price_ils).toLocaleString("he-IL")}`}
-        />
+        <Field label="עלות" value={formatIls(Number(agreement.plan_price_ils))} />
         <Field label="אמצעי תשלום" value={agreement.payment_method} />
       </Block>
 
       <Block title="איש קשר נוסף למקרה חירום">
         <Field label="שם מלא" value={agreement.emergency_contact_name} />
-        <Field
-          label="טלפון"
-          value={formatPhoneToLocal(agreement.emergency_contact_phone)}
-        />
+        <Field label="טלפון" value={formatPhoneToLocal(agreement.emergency_contact_phone)} />
       </Block>
 
-      <section className="space-y-2 rounded-2xl border p-4 text-sm">
-        <h2 className="font-bold">הצהרות ואישורים</h2>
-        <p>[x] אני מצהיר/ה כי החניך/ה כשיר/ה מבחינה בריאותית להשתתף בפעילות גופנית.</p>
-        <p>
-          [x] אני מאשר/ת כי קראתי את תקנון Garden Of Eden במלואו (גרסה{" "}
-          {agreement.agreement_version}) ואני מסכים/ה לו.
-        </p>
-        <p>[x] אני מסמיך/ה את גארדן אוף עדן לחייב את אמצעי התשלום שנמסר.</p>
-        <p>{agreement.photo_consent ? "[x] מאשר/ת צילום" : "[x] לא מעוניין/ת בצילום"}</p>
+      <section className="space-y-2 border-t border-forest/12 pt-3.5">
+        <h3 className="text-[15.5px] font-bold">הצהרות ואישורים</h3>
+        <ul className="space-y-2 text-[14.5px] leading-normal">
+          {signedDeclarations(agreement).map((line) => (
+            <li key={line} className="flex items-start gap-2">
+              <Check className="mt-0.5 size-[18px] shrink-0" strokeWidth={2.6} aria-hidden />
+              <span>{line}</span>
+            </li>
+          ))}
+        </ul>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-2">
+      <Block title="חתימה">
         <Field label="שם ההורה + חתימה" value={agreement.signature_name} />
-        <Field label="תאריך" value={agreement.signed_at ? new Date(agreement.signed_at).toLocaleDateString("he-IL") : null} />
-      </section>
-      <p className="text-center text-xs text-muted-foreground">
-        נחתם דיגיטלית בתאריך {agreement.signed_at ? new Date(agreement.signed_at).toLocaleString("he-IL") : ""}. Garden of
-        Eden, Boutique Soccer Field
-      </p>
+        <Field label="תאריך" value={signedAt && signedTime(signedAt, DAY)} />
+      </Block>
+      {signedAt && (
+        <p className="text-[13px] text-muted-foreground">
+          נחתם דיגיטלית בתאריך {signedTime(signedAt, { ...DAY, hour: "2-digit", minute: "2-digit" })}.
+        </p>
+      )}
     </article>
   );
 }

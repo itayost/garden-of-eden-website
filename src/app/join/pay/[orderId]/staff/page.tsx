@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ArrowRight, Phone } from "lucide-react";
+import { ArrowRight, TriangleAlert } from "lucide-react";
 import { verifyAdmin } from "@/lib/actions/shared";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { typedFrom } from "@/lib/supabase/helpers";
 import { isValidUUID } from "@/lib/validations/common";
-import { FullLoadGuard } from "@/features/enrollment/components/FullLoadGuard";
-import { PelecardFrame } from "@/features/enrollment/components/PelecardFrame";
+import { PaymentPage } from "@/features/enrollment/components/PaymentPage";
+import { PaymentTotal } from "@/features/enrollment/components/PaymentTotal";
 import { StaffCardResult } from "@/features/enrollment/components/staff/StaffCardResult";
+import { JoinLead } from "@/features/enrollment/components/ui/JoinCard";
 import { openPaymentPage } from "@/features/enrollment/lib/open-payment-page";
 import { agreementLink } from "@/features/enrollment/lib/notify";
-import { declineMessage } from "@/lib/payments/pelecard-page-mapping";
 import { orderPlanName } from "@/lib/plans/manual-card";
 import type { Order, PlanProduct } from "@/types/plans";
 
@@ -58,78 +58,65 @@ export default async function StaffCardPage({ params, searchParams }: PageProps)
   const planName = orderPlanName(product?.name_he ?? "מסלול", order);
   // A plain link: a client-side navigation would carry this page's strict CSP into the admin.
   const back = order.profile_id ? `/admin/users/${order.profile_id}` : "/admin/plans";
-  const amount = Number(order.amount_ils);
   const settled = order.status === "paid" || order.status === "refunded" || order.status === "voided";
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 px-4 pb-16 pt-6 sm:pt-10">
-      <a href={back} className="inline-flex items-center gap-1 text-sm font-medium text-black/70 underline">
-        <ArrowRight className="h-4 w-4" />
+    <div className="mx-auto w-full max-w-2xl px-4 pb-16 pt-4 text-[15px] text-forest lg:max-w-[1096px] lg:px-7 lg:pt-7">
+      <a href={back} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold">
+        <ArrowRight className="size-[18px]" aria-hidden />
         חזרה לכרטיס המתאמן
       </a>
-      <header>
-        <h1 className="flex items-center gap-2 text-2xl font-bold sm:text-3xl">
-          <Phone className="h-6 w-6" />
-          הקלדת כרטיס בשם ההורה
-        </h1>
-        {!settled && <p className="mt-1 text-sm text-black/60">מה שמוקלד במסגרת נשלח ישר לפלאקארד ולא נשמר אצלנו.</p>}
-      </header>
+      <div className="mt-2 flex flex-col gap-[18px] lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-7 lg:gap-y-5">
+        <JoinLead title="הקלדת כרטיס בשם ההורה">
+          {!settled && "מה שמוקלד במסגרת נשלח ישר לפלאקארד ולא נשמר אצלנו."}
+        </JoinLead>
 
-      <section className="rounded-2xl border bg-white p-4">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-          <dt className="text-black/60">מסלול</dt>
-          <dd className="font-medium">{planName}</dd>
-          <dt className="text-black/60">חניך/ה</dt>
-          <dd className="font-medium">{order.child_name}</dd>
-          <dt className="text-black/60">משלם/ת</dt>
-          <dd className="font-medium">{order.parent_name}</dd>
-          <dt className="text-black/60">לתשלום</dt>
-          <dd className="text-xl font-bold">₪{amount.toLocaleString("he-IL")}</dd>
-        </dl>
-      </section>
+        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <PaymentTotal
+            amount={Number(order.amount_ils)}
+            charged={settled}
+            planName={planName}
+            childName={order.child_name}
+            parentName={order.parent_name}
+          />
+        </div>
 
-      {settled ? (
-        <StaffCardResult
-          order={order}
-          planName={planName}
-          typedBy={typist?.full_name ?? null}
-          agreement={agreement ? { signed: Boolean(agreement.signed_at), url: agreementLink(agreement.id) } : null}
-        />
-      ) : order.status === "charging" ? (
-        <Notice>
-          התשלום בבדיקה מול פלאקארד. אל תחייבו שוב: אם תוך כמה דקות הוא לא מופיע כשולם, לחצו &quot;בדיקה מול
-          פלאקארד&quot; ב<a href="/admin/orders" className="underline">עמוד ההזמנות</a>.
-        </Notice>
-      ) : order.status === "failed" ? (
-        <Notice>ההזמנה הזו נסגרה, למשל כי נוצר אחריה קישור חדש לאותו מתאמן. פתחו הקלדה חדשה מכרטיס המתאמן.</Notice>
-      ) : (
-        <CardFrame orderId={order.id} declined={declined} />
-      )}
+        <div className="lg:col-start-1 lg:row-start-2">
+          {settled ? (
+            <StaffCardResult
+              order={order}
+              planName={planName}
+              typedBy={typist?.full_name ?? null}
+              agreement={agreement ? { signed: Boolean(agreement.signed_at), url: agreementLink(agreement.id) } : null}
+            />
+          ) : order.status === "charging" ? (
+            <Warning>
+              התשלום בבדיקה מול פלאקארד. אל תחייבו שוב: אם תוך כמה דקות הוא לא מופיע כשולם, לחצו &quot;בדיקה מול
+              פלאקארד&quot; ב
+              <a href="/admin/orders" className="font-semibold underline underline-offset-[3px]">
+                עמוד ההזמנות
+              </a>
+              .
+            </Warning>
+          ) : order.status === "failed" ? (
+            <Warning>
+              ההזמנה הזו נסגרה, למשל כי נוצר אחריה קישור חדש לאותו מתאמן. פתחו הקלדה חדשה מכרטיס המתאמן.
+            </Warning>
+          ) : (
+            <PaymentPage page={await openPaymentPage(order.id, "staff")} declined={declined} offerWhatsApp={false} />
+          )}
+        </div>
+      </div>
     </div>
   );
 }
 
-async function CardFrame({ orderId, declined }: { orderId: string; declined: string | undefined }) {
-  const page = await openPaymentPage(orderId, "staff");
-  const declinedCode = declined && /^\d{3}$/.test(declined) ? declined : null;
+/** Something here needs a second look before anyone charges again. */
+function Warning({ children }: { children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border bg-white p-4 sm:p-6">
-      <FullLoadGuard>
-        {declinedCode && (
-          <p role="alert" className="mb-4 rounded-xl bg-destructive/10 p-3 text-sm font-medium text-destructive">
-            {declineMessage(declinedCode)}
-          </p>
-        )}
-        {page.kind === "frame" ? (
-          <PelecardFrame url={page.url} />
-        ) : (
-          <p className="py-6 text-center text-sm text-black/70">{page.text}</p>
-        )}
-      </FullLoadGuard>
-    </section>
+    <p className="flex items-start gap-2.5 rounded-[14px] border border-attention-border bg-attention px-3.5 py-3 text-[14.5px] text-attention-ink">
+      <TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
+      <span>{children}</span>
+    </p>
   );
-}
-
-function Notice({ children }: { children: React.ReactNode }) {
-  return <section className="rounded-2xl border bg-white p-4 text-sm text-black/70">{children}</section>;
 }

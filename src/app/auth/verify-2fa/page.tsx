@@ -9,11 +9,9 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { getSafeRedirectUrl } from "@/lib/utils/redirect";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Loader2 } from "lucide-react";
+import { TwoFactorLoading, TwoFactorStage } from "@/components/auth/TwoFactorStage";
 import { TwoFactorVerify } from "@/components/auth/TwoFactorVerify";
 
 export default function Verify2FAPage() {
@@ -81,36 +79,9 @@ export default function Verify2FAPage() {
     signOut();
   };
 
-  if (isChecking) {
-    return (
-      <main id="main-content" tabIndex={-1} className="outline-none min-h-dvh flex items-center justify-center bg-gradient-to-br from-[#0A1F0A] to-[#142814] p-4">
-        <Card className="w-full max-w-md border-[#22C55E]/20">
-          <CardHeader className="text-center">
-            <Link href="/" className="font-display text-3xl text-primary mb-4 block tracking-wider">
-              GARDEN OF EDEN
-            </Link>
-          </CardHeader>
-          <CardContent className="py-12">
-            <div className="flex flex-col items-center gap-4">
-              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-              <p className="text-muted-foreground">טוען...</p>
-            </div>
-          </CardContent>
-        </Card>
-      </main>
-    );
-  }
-
   return (
-    <main id="main-content" tabIndex={-1} className="outline-none min-h-dvh flex items-center justify-center bg-gradient-to-br from-[#0A1F0A] to-[#142814] p-4">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-6">
-          <Link href="/" className="font-display text-3xl text-[#22C55E] block tracking-wider">
-            GARDEN OF EDEN
-          </Link>
-        </div>
-        <TwoFactorVerify onSuccess={handleSuccess} onCancel={handleCancel} />
-      </div>
-    </main>
+    <TwoFactorStage>
+      {isChecking ? <TwoFactorLoading /> : <TwoFactorVerify onSuccess={handleSuccess} onCancel={handleCancel} />}
+    </TwoFactorStage>
   );
 }
