@@ -1,22 +1,19 @@
+import type { EquipmentKind, ExerciseLevel, MovementPattern } from "./exercise-options";
 import type { EquipmentProfile } from "@/types/equipment";
 
-export const MAIN_CATEGORIES = [
-  "קואורדינציה וזריזות",
-  "כוח מתפרץ ופליאומטריה",
-  "כוח - פלג גוף תחתון",
-  "כוח - פלג גוף עליון וליבה",
-  "אירובי וסיבולת",
-] as const;
-export type MainCategory = (typeof MAIN_CATEGORIES)[number];
+/** Exercises on one page of the library, and of the picker. */
+export const EXERCISES_PAGE_SIZE = 25;
 
 export interface WorkoutExercise {
   id: string;
   mainCategory: string;
-  subCategory: string | null;
+  /** Null until staff say how the exercise moves; same for the level. */
+  movementPattern: MovementPattern | null;
+  level: ExerciseLevel | null;
+  /** What it needs, in kinds; the studio's own machine is `equipmentId`. */
+  equipmentKinds: EquipmentKind[];
   nameHe: string | null;
   nameEn: string | null;
-  /** Free-text label, display fallback. Superseded by equipmentId. */
-  equipment: string | null;
   /** Structured link to the equipment catalog; drives QR scan matching. */
   equipmentId: string | null;
   /** Denormalized for the library table, so a linked row reads as linked. */
@@ -30,6 +27,11 @@ export interface WorkoutExercise {
   defaultWeightKg: number | null;
   defaultDurationSeconds: number | null;
   defaultDistanceM: number | null;
+  /** In words, for an exercise on no machine: "8-10", "RPE 7". */
+  defaultRepsHe: string | null;
+  defaultLoadHe: string | null;
+  defaultTempo: string | null;
+  defaultRestSeconds: number | null;
   cuesHe: string | null;
   goalHe: string | null;
   /** A YouTube or Vimeo link, or null. */
@@ -47,10 +49,23 @@ export const UNLINKED_EQUIPMENT_FILTER = "__unlinked__";
 
 export interface ExerciseFilters {
   mainCategory?: string;
-  subCategory?: string;
+  pattern?: string;
+  /** An equipment kind the exercise needs. */
+  kind?: string;
+  level?: number;
   search?: string;
   /** An equipment id, or UNLINKED_EQUIPMENT_FILTER for rows with no machine. */
   equipmentId?: string;
+  /** Only exercises with no video yet. */
+  withoutVideo?: boolean;
+}
+
+export interface ExercisePage {
+  rows: WorkoutExercise[];
+  /** Exercises the filters leave, before "without a video" narrows them. */
+  total: number;
+  /** How many of those have no video. */
+  withoutVideo: number;
 }
 
 export interface WorkoutProgram {
