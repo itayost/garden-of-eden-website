@@ -49,7 +49,7 @@ export function OnDutyStrip({ onDuty, canEdit = false, trainers = [] }: OnDutySt
   if (!hasAnything) return null;
 
   return (
-    <Card className="border-forest/20 bg-forest/[0.03]">
+    <Card>
       <CardContent className="space-y-2.5 px-4 py-3">
         <div className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">

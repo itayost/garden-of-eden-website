@@ -54,7 +54,7 @@ export function TraineeMultiSelect({
       </div>
 
       {/* Checkbox list */}
-      <div className="border rounded-md max-h-60 overflow-y-auto p-2 space-y-1">
+      <div className="max-h-60 space-y-1 overflow-y-auto rounded-2xl border border-forest/10 bg-card p-2">
         {filtered.length === 0 ? (
           <p className="text-sm text-muted-foreground text-center py-2">
             לא נמצאו מתאמנים

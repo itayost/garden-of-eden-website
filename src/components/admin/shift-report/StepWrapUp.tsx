@@ -77,7 +77,7 @@ function YesNo({
           onKeyDown={(e) => onKeyDown(e, i)}
           className={cn(
             "min-h-11 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-            value === option ? "bg-primary font-semibold text-primary-foreground" : "bg-card hover:bg-muted",
+            value === option ? "bg-forest font-bold text-brand-lime" : "bg-card hover:bg-muted",
           )}
         >
           {option ? "כן" : "לא"}
@@ -113,7 +113,7 @@ function ExceptionBlock({
     );
 
   return (
-    <div className="space-y-2 rounded-xl border bg-card p-3">
+    <div className="space-y-2 rounded-2xl border border-forest/10 bg-card p-3">
       <p id={`exception-${kind}-label`} className="text-sm font-semibold">
         {EXCEPTION_LABELS[kind]}
       </p>
@@ -224,12 +224,12 @@ export function StepWrapUp({ form, names, problems }: StepWrapUpProps) {
           role="checkbox"
           aria-checked={facilityOk}
           onClick={() => form.setValue("facility_ok", !facilityOk, { shouldDirty: true })}
-          className="flex min-h-11 w-full items-start gap-2.5 rounded-xl border bg-card p-3 text-start text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-h-11 w-full items-start gap-2.5 rounded-2xl border border-forest/10 bg-card p-3 text-start text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span
             className={cn(
               "mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-md border",
-              facilityOk && "border-primary bg-primary text-primary-foreground",
+              facilityOk && "border-forest bg-forest text-brand-lime",
             )}
           >
             {facilityOk && <Check className="h-3.5 w-3.5" aria-hidden="true" />}

@@ -9,7 +9,7 @@ export function TeamReportsCard({ title, rows }: { title: string; rows: readonly
       <h2 id="team-reports" className="text-[15px] font-bold">
         {title}
       </h2>
-      <div className="rounded-xl border bg-card px-4 py-2">
+      <div className="rounded-2xl border border-forest/10 bg-card px-4 py-2">
         {rows.length === 0 ? (
           <p className="py-3 text-sm text-muted-foreground">לא היו משמרות בשבעת הימים האחרונים.</p>
         ) : (
@@ -30,7 +30,7 @@ export function TeamReportsCard({ title, rows }: { title: string; rows: readonly
                   <td
                     className={
                       r.reportedDays < r.shiftDays
-                        ? "py-2.5 text-center font-semibold tabular-nums text-red-700 dark:text-red-300"
+                        ? "py-2.5 text-center font-semibold tabular-nums text-destructive"
                         : "py-2.5 text-center tabular-nums"
                     }
                   >

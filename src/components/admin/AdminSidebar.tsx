@@ -65,7 +65,7 @@ export function AdminSidebar({ user, profile, navBadges, managesBranch }: AdminS
     <AppSidebar
       headerLabel="GARDEN OF EDEN"
       headerBadge={
-        <Badge variant="secondary" className="bg-gold text-earth">
+        <Badge variant="secondary">
           ניהול
         </Badge>
       }

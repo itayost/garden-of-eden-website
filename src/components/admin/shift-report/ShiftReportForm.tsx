@@ -202,7 +202,7 @@ export function ShiftReportForm({
 
   return (
     <form onSubmit={(e) => e.preventDefault()} noValidate className="space-y-6">
-      <div className="space-y-3 rounded-xl border bg-card p-4">
+      <div className="space-y-3 rounded-2xl border border-forest/10 bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-muted-foreground">{trainerName}</p>
           <ReportDayPicker day={day} days={days} onPick={(href) => router.push(href)} />
@@ -272,13 +272,14 @@ export function ShiftReportForm({
           </Button>
         )}
         {step === 0 ? (
-          <Button type="button" onClick={handleNext} className="h-11 min-w-[120px]">
+          <Button type="button" variant="brand" onClick={handleNext} className="h-11 min-w-[120px]">
             המשך
             <ChevronLeft className="ms-2 h-4 w-4" aria-hidden="true" />
           </Button>
         ) : (
           <Button
             type="button"
+            variant="brand"
             onClick={handleFinish}
             disabled={saving || sent}
             aria-busy={saving}

@@ -29,7 +29,7 @@ export function CalendarTabs() {
   const { branchId } = useCurrentBranch();
 
   return (
-    <nav aria-label="תצוגות היומן" className="flex w-full gap-1 rounded-xl bg-muted p-1 sm:w-fit">
+    <nav aria-label="תצוגות היומן" className="flex w-full gap-1 rounded-xl border border-forest/10 bg-card p-1 sm:w-fit">
       {TABS.map(({ href, label, Icon }) => {
         const active = pathname === href;
         return (
@@ -38,10 +38,10 @@ export function CalendarTabs() {
             href={`${href}?branch=${branchId}`}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-center text-sm leading-tight transition-colors pointer-coarse:min-h-11 sm:flex-none",
+              "flex min-h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-center text-[13px] leading-tight sm:text-sm transition-colors pointer-coarse:min-h-11 sm:flex-none",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               active
-                ? "bg-background font-medium text-forest shadow-sm"
+                ? "bg-forest font-bold text-brand-lime"
                 : "text-muted-foreground hover:text-foreground",
             )}
           >

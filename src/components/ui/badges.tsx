@@ -9,15 +9,15 @@ function MissingValue() {
 
 /**
  * Role badge component
- * admin = red, trainer = blue, trainee = secondary
+ * A role is not a state, so no tone: admin forest, trainer outlined, trainee chip.
  * A missing role reads as trainee, the column default.
  */
 export function RoleBadge({ role }: { role: string | null }) {
   switch (role) {
     case "admin":
-      return <Badge className="bg-red-500">מנהל</Badge>;
+      return <Badge>מנהל</Badge>;
     case "trainer":
-      return <Badge className="bg-blue-500">מאמן</Badge>;
+      return <Badge variant="outline" className="border-forest/25 text-forest">מאמן</Badge>;
     default:
       return <Badge variant="secondary">מתאמן</Badge>;
   }
@@ -25,18 +25,18 @@ export function RoleBadge({ role }: { role: string | null }) {
 
 /**
  * Active/Inactive status badge
- * Active = green, Inactive = red
+ * Active = the done tone, Inactive = the danger tone
  */
 export function StatusBadge({ isActive }: { isActive: boolean }) {
   if (isActive) {
     return (
-      <Badge variant="outline" className="border-green-500 text-success">
+      <Badge variant="outline" className="border-transparent bg-done text-done-ink">
         פעיל
       </Badge>
     );
   }
   return (
-    <Badge variant="outline" className="border-red-500 text-red-600">
+    <Badge variant="outline" className="border-destructive/30 bg-destructive/5 text-destructive">
       לא פעיל
     </Badge>
   );
@@ -48,13 +48,13 @@ export function StatusBadge({ isActive }: { isActive: boolean }) {
 export function YesNoBadge({ value }: { value: boolean }) {
   if (value) {
     return (
-      <Badge variant="outline" className="border-green-500 text-success">
+      <Badge variant="outline" className="border-transparent bg-done text-done-ink">
         כן
       </Badge>
     );
   }
   return (
-    <Badge variant="outline" className="border-red-500 text-red-600">
+    <Badge variant="outline" className="border-destructive/30 bg-destructive/5 text-destructive">
       לא
     </Badge>
   );
@@ -72,12 +72,12 @@ export function DifficultyBadge({ level }: { level: number | null }) {
 
 /**
  * Satisfaction level badge (1-10 scale)
- * High (8+) = green, Medium (5-7) = secondary, Low (<5) = destructive
+ * High (8+) = the done tone, Medium (5-7) = secondary, Low (<5) = destructive
  */
 export function SatisfactionBadge({ level }: { level: number | null }) {
   if (level === null) return <MissingValue />;
   const variant = level >= 8 ? "default" : level >= 5 ? "secondary" : "destructive";
-  const className = level >= 8 ? "bg-green-500" : "";
+  const className = level >= 8 ? "bg-done text-done-ink" : "";
   return <Badge variant={variant} className={className}>{level}/10</Badge>;
 }
 

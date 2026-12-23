@@ -167,8 +167,8 @@ export function UserImportDialog({ trigger }: UserImportDialogProps) {
             <div className="space-y-4">
               {/* Valid Rows Summary */}
               {validation.valid.length > 0 && (
-                <div className="p-3 bg-green-50 dark:bg-green-950 rounded-md">
-                  <div className="flex items-center gap-2 text-green-700 dark:text-green-300">
+                <div className="p-3 bg-done rounded-md">
+                  <div className="flex items-center gap-2 text-done-ink">
                     <CheckCircle className="h-4 w-4" />
                     <span className="font-medium">
                       {validation.valid.length} שורות תקינות מוכנות ליבוא
@@ -249,8 +249,8 @@ export function UserImportDialog({ trigger }: UserImportDialogProps) {
             <div className="space-y-4">
               {/* Success Summary */}
               {result.created > 0 && (
-                <div className="p-3 bg-green-50 dark:bg-green-950 rounded-md">
-                  <div className="flex items-center gap-2 text-green-700 dark:text-green-300">
+                <div className="p-3 bg-done rounded-md">
+                  <div className="flex items-center gap-2 text-done-ink">
                     <CheckCircle className="h-4 w-4" />
                     <span className="font-medium">
                       נוצרו {result.created} משתמשים בהצלחה

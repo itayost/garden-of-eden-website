@@ -97,7 +97,7 @@ export function WeeklyScheduleView({
         ))}
 
         {dayBands.length === 0 && (
-          <p className="rounded-xl border border-dashed py-4 text-center text-xs text-muted-foreground">
+          <p className="rounded-xl border border-forest/10 bg-card py-4 text-center text-xs text-muted-foreground">
             אין שיבוץ
           </p>
         )}
@@ -142,7 +142,7 @@ export function WeeklyScheduleView({
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
           {SCHEDULED_WEEKDAYS.map((weekday) => (
             <section key={weekday} className="space-y-2">
-              <h2 className="rounded-lg bg-muted px-2 py-1.5 text-center font-display text-sm text-forest">
+              <h2 className="rounded-lg bg-chip px-2 py-1.5 text-center font-display text-sm text-forest">
                 {WEEKDAY_LABELS[weekday]}
               </h2>
               {renderDay(weekday)}

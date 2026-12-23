@@ -55,7 +55,7 @@ export function WeekDayColumn({
           className={cn(
             "flex w-full items-center justify-between gap-1 rounded-lg px-2 py-1.5 font-display text-sm transition-colors",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            day.isToday ? "bg-forest text-cream" : "bg-muted text-forest hover:bg-muted/70",
+            day.isToday ? "bg-forest text-brand-lime" : "bg-chip text-forest hover:bg-chip/70",
             isSelected && "ring-2 ring-forest/50 ring-offset-1",
             day.isPast && !day.isToday && "opacity-70",
           )}
@@ -86,7 +86,7 @@ export function WeekDayColumn({
           <DayDeviations onDuty={day.onDuty} />
         </div>
       ) : templateFailed ? (
-        <p className="rounded-xl border border-dashed py-4 text-center text-xs text-muted-foreground">
+        <p className="rounded-xl border border-forest/10 bg-card py-4 text-center text-xs text-muted-foreground">
           לא ניתן לטעון את התבנית
         </p>
       ) : (
