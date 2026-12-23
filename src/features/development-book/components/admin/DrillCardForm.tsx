@@ -1,29 +1,24 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
+import { ArrowRight } from "lucide-react";
+import { FoldSection } from "@/components/admin/lists/FoldSection";
+import { SaveBar } from "@/components/admin/lists/SaveBar";
+import { AreaField, TextField } from "@/components/admin/lists/TextFields";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { RepeatableRows } from "./RepeatableRows";
-import { DrillPhasesEditor } from "./DrillPhasesEditor";
-import type { PhaseRow, PhasePointRow } from "./DrillPhasesEditor";
-import {
+  saveFailureSteps,
+  saveMetrics,
+  savePhases,
   updateDrill,
   upsertDrillCard,
-  saveFailureSteps,
-  savePhases,
-  saveMetrics,
 } from "@/features/development-book/lib/actions/admin-book-drills";
-import type { BookDrill, BookDrillCard, FailureStep, CardPhase, CardMetric } from "@/features/development-book/lib/types";
+import type { BookDrill, BookDrillCard, CardMetric, CardPhase, FailureStep } from "@/features/development-book/lib/types";
+import { confirmLeaving, useUnsavedWarning } from "@/hooks/useUnsavedWarning";
+import { DrillPhasesEditor, type PhasePointRow, type PhaseRow } from "./DrillPhasesEditor";
+import { RepeatableRows } from "./RepeatableRows";
 
 // ---------------------------------------------------------------------------
 // Row shapes for RepeatableRows
@@ -97,357 +92,180 @@ function newMetricRow(): MetricRow {
 }
 
 // ---------------------------------------------------------------------------
-// Props
+// Form state
 // ---------------------------------------------------------------------------
+
+const drillValues = (drill: BookDrill) => ({
+  name_he: drill.nameHe ?? "",
+  name_en: drill.nameEn ?? "",
+  muscle_he: drill.muscleHe ?? "",
+  sets_he: drill.setsHe ?? "",
+  how_he: drill.howHe ?? "",
+  why_he: drill.whyHe ?? "",
+  connect_he: drill.connectHe ?? "",
+});
+
+const cardValues = (card: BookDrillCard | null) => ({
+  situation_label_he: card?.situationLabelHe ?? "",
+  subtitle_he: card?.subtitleHe ?? "",
+  age_min_label: card?.ageMinLabel ?? "",
+  level_label: card?.levelLabel ?? "",
+  golden_rule_he: card?.goldenRuleHe ?? "",
+  steps: card ? card.failureSteps.map(failureStepToRow) : [],
+  phases: card ? card.phases.map(phaseToFormRow) : [],
+  metrics: card ? card.metrics.map(metricToRow) : [],
+});
+
+type DrillValues = ReturnType<typeof drillValues>;
+type CardValues = ReturnType<typeof cardValues>;
+
+const changed = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
+const orNull = (text: string) => text || null;
+const countText = (count: number, one: string, many: string) => (count === 0 ? "ריק" : count === 1 ? one : `${count} ${many}`);
+
+async function saveDrill(id: string, values: DrillValues): Promise<string | null> {
+  const result = await updateDrill(id, {
+    name_en: orNull(values.name_en),
+    name_he: orNull(values.name_he),
+    muscle_he: orNull(values.muscle_he),
+    sets_he: orNull(values.sets_he),
+    how_he: orNull(values.how_he),
+    why_he: orNull(values.why_he),
+    connect_he: orNull(values.connect_he),
+  });
+  return "error" in result ? result.error : null;
+}
+
+/** The card first, for its id, then its three lists. */
+async function saveCard(drillId: string, values: CardValues): Promise<string | null> {
+  const card = await upsertDrillCard(drillId, {
+    situation_label_he: orNull(values.situation_label_he),
+    subtitle_he: orNull(values.subtitle_he),
+    age_min_label: orNull(values.age_min_label),
+    level_label: orNull(values.level_label),
+    golden_rule_he: orNull(values.golden_rule_he),
+  });
+  if ("error" in card) return card.error;
+  const results = await Promise.all([
+    saveFailureSteps(card.cardId, values.steps.map((row) => ({ text_he: row.text_he, is_final: Boolean(row.is_final) }))),
+    savePhases(
+      card.cardId,
+      values.phases.map((phase) => ({
+        number: phase.number !== "" ? parseInt(phase.number, 10) : null,
+        name_he: phase.name_he,
+        subtitle_he: orNull(phase.subtitle_he),
+        drill_note_he: orNull(phase.drill_note_he),
+        points: phase.points.map((point) => ({ text_he: point.text_he })),
+      })),
+    ),
+    saveMetrics(
+      card.cardId,
+      values.metrics.map((row) => ({ label_he: row.label_he, before_he: orNull(row.before_he), target_he: orNull(row.target_he) })),
+    ),
+  ]);
+  return results.flatMap((result) => ("error" in result ? [result.error] : []))[0] ?? null;
+}
 
 interface DrillCardFormProps {
   drill: BookDrill;
   card: BookDrillCard | null;
 }
 
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
-
+/** A drill's extended card, with the drill's own texts folded under it; one save for both. */
 export function DrillCardForm({ drill, card }: DrillCardFormProps) {
-  // Drill base fields
-  const [nameEn, setNameEn] = useState(drill.nameEn ?? "");
-  const [nameHe, setNameHe] = useState(drill.nameHe ?? "");
-  const [muscleHe, setMuscleHe] = useState(drill.muscleHe ?? "");
-  const [setsHe, setSetsHe] = useState(drill.setsHe ?? "");
-  const [howHe, setHowHe] = useState(drill.howHe ?? "");
-  const [whyHe, setWhyHe] = useState(drill.whyHe ?? "");
-  const [connectHe, setConnectHe] = useState(drill.connectHe ?? "");
+  const router = useRouter();
+  const [savedDrill, setSavedDrill] = useState(() => drillValues(drill));
+  const [savedCard, setSavedCard] = useState(() => cardValues(card));
+  const [base, setBase] = useState(savedDrill);
+  const [values, setValues] = useState(savedCard);
+  const [saving, startSave] = useTransition();
 
-  // Card base fields
-  const [situationLabelHe, setSituationLabelHe] = useState(card?.situationLabelHe ?? "");
-  const [subtitleHe, setSubtitleHe] = useState(card?.subtitleHe ?? "");
-  const [ageMinLabel, setAgeMinLabel] = useState(card?.ageMinLabel ?? "");
-  const [levelLabel, setLevelLabel] = useState(card?.levelLabel ?? "");
-  const [goldenRuleHe, setGoldenRuleHe] = useState(card?.goldenRuleHe ?? "");
+  const drillChanged = changed(base, savedDrill);
+  // Changing only the drill's texts never makes an empty card.
+  const cardChanged = changed(values, savedCard);
+  const dirty = drillChanged || cardChanged;
+  useUnsavedWarning(dirty);
 
-  // Card sub-collections
-  const [failureStepRows, setFailureStepRows] = useState<FailureStepRow[]>(
-    card ? card.failureSteps.map(failureStepToRow) : []
-  );
-  const [phases, setPhases] = useState<PhaseRow[]>(
-    card ? card.phases.map(phaseToFormRow) : []
-  );
-  const [metricRows, setMetricRows] = useState<MetricRow[]>(
-    card ? card.metrics.map(metricToRow) : []
-  );
+  const setDrill = (changes: Partial<DrillValues>) => setBase((current) => ({ ...current, ...changes }));
+  const setCard = (changes: Partial<CardValues>) => setValues((current) => ({ ...current, ...changes }));
 
-  const [isPendingDrill, startDrillTransition] = useTransition();
-  const [isPendingCard, startCardTransition] = useTransition();
-
-  // ---------------------------------------------------------------------------
-  // Save drill base
-  // ---------------------------------------------------------------------------
-
-  function handleSaveDrill() {
-    startDrillTransition(async () => {
-      const result = await updateDrill(drill.id, {
-        name_en: nameEn || null,
-        name_he: nameHe || null,
-        muscle_he: muscleHe || null,
-        sets_he: setsHe || null,
-        how_he: howHe || null,
-        why_he: whyHe || null,
-        connect_he: connectHe || null,
-      });
-
-      if ("success" in result) {
-        toast.success("פרטי התרגיל עודכנו בהצלחה");
-      } else {
-        toast.error(result.error ?? "שגיאה בעדכון התרגיל");
+  const save = () =>
+    startSave(async () => {
+      if (drillChanged) {
+        const problem = await saveDrill(drill.id, base);
+        if (problem) return void toast.error(problem);
+        setSavedDrill(base);
       }
+      if (cardChanged) {
+        const problem = await saveCard(drill.id, values);
+        if (problem) return void toast.error(problem);
+        setSavedCard(values);
+      }
+      toast.success("הכרטיס נשמר");
+      router.refresh();
     });
-  }
-
-  // ---------------------------------------------------------------------------
-  // Save card (base + all sub-collections sequentially)
-  // ---------------------------------------------------------------------------
-
-  function handleSaveCard() {
-    startCardTransition(async () => {
-      // Step 1: upsert card base, get cardId
-      const cardResult = await upsertDrillCard(drill.id, {
-        situation_label_he: situationLabelHe || null,
-        subtitle_he: subtitleHe || null,
-        age_min_label: ageMinLabel || null,
-        level_label: levelLabel || null,
-        golden_rule_he: goldenRuleHe || null,
-      });
-
-      if ("error" in cardResult) {
-        toast.error(cardResult.error ?? "שגיאה בשמירת כרטיס");
-        return;
-      }
-
-      const cardId = cardResult.cardId;
-
-      // Step 2: save sub-collections in parallel (each is fully independent)
-      const [stepsResult, phasesResult, metricsResult] = await Promise.all([
-        saveFailureSteps(
-          cardId,
-          failureStepRows.map((r) => ({
-            text_he: r.text_he,
-            is_final: Boolean(r.is_final),
-          }))
-        ),
-        savePhases(
-          cardId,
-          phases.map((ph) => ({
-            number: ph.number !== "" ? parseInt(ph.number, 10) : null,
-            name_he: ph.name_he,
-            subtitle_he: ph.subtitle_he || null,
-            drill_note_he: ph.drill_note_he || null,
-            points: (ph.points as PhasePointRow[]).map((pt) => ({
-              text_he: pt.text_he,
-            })),
-          }))
-        ),
-        saveMetrics(
-          cardId,
-          metricRows.map((r) => ({
-            label_he: r.label_he,
-            before_he: r.before_he || null,
-            target_he: r.target_he || null,
-          }))
-        ),
-      ]);
-
-      const firstError =
-        ("error" in stepsResult && stepsResult.error) ||
-        ("error" in phasesResult && phasesResult.error) ||
-        ("error" in metricsResult && metricsResult.error);
-
-      if (firstError) {
-        toast.error(firstError);
-      } else {
-        toast.success("הכרטיס נשמר בהצלחה");
-      }
-    });
-  }
-
-  // ---------------------------------------------------------------------------
-  // Render
-  // ---------------------------------------------------------------------------
 
   return (
-    <div className="space-y-8" dir="rtl">
-      {/* ------------------------------------------------------------------ */}
-      {/* Drill base fields                                                    */}
-      {/* ------------------------------------------------------------------ */}
-      <Card>
-        <CardHeader>
-          <CardTitle>פרטי תרגיל</CardTitle>
-          <CardDescription>שם, שריר, סטים, הסברים</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-5">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="name_en">שם (אנגלית)</Label>
-                <Input
-                  id="name_en"
-                  value={nameEn}
-                  onChange={(e) => setNameEn(e.target.value)}
-                  placeholder="Drill name"
-                />
-              </div>
+    <div className="space-y-3">
+      <div>
+        <Link
+          href={`/admin/book/parameters/${drill.parameterId}?section=drills`}
+          onClick={(event) => {
+            if (!confirmLeaving(dirty)) event.preventDefault();
+          }}
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground lg:min-h-8"
+        >
+          <ArrowRight className="size-4" aria-hidden="true" />
+          תרגילי הפרמטר
+        </Link>
+        <h1 className="break-words text-xl font-bold leading-snug lg:text-2xl">{base.name_he || base.name_en || "תרגיל ללא שם"}</h1>
+        <p className="text-sm text-muted-foreground">{card ? "כרטיס מורחב" : "עוד אין כרטיס מורחב. הוא נוצר בשמירה הראשונה."}</p>
+      </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="name_he">שם (עברית)</Label>
-                <Input
-                  id="name_he"
-                  value={nameHe}
-                  onChange={(e) => setNameHe(e.target.value)}
-                  placeholder="שם התרגיל"
-                />
-              </div>
-            </div>
+      <FoldSection title="פרטי הכרטיס" defaultOpen>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField id="card-situation" label="תווית מצב" placeholder="למשל: מצב שגיאה" value={values.situation_label_he} onChange={(situation_label_he) => setCard({ situation_label_he })} disabled={saving} />
+          <TextField id="card-subtitle" label="כותרת משנה" value={values.subtitle_he} onChange={(subtitle_he) => setCard({ subtitle_he })} disabled={saving} />
+          <TextField id="card-age" label="גיל מינימלי" placeholder="למשל: גיל 12 ומעלה" value={values.age_min_label} onChange={(age_min_label) => setCard({ age_min_label })} disabled={saving} />
+          <TextField id="card-level" label="רמה" placeholder="למשל: מתקדם" value={values.level_label} onChange={(level_label) => setCard({ level_label })} disabled={saving} />
+          <AreaField id="card-rule" label="כלל הזהב" value={values.golden_rule_he} onChange={(golden_rule_he) => setCard({ golden_rule_he })} disabled={saving} className="sm:col-span-2" />
+        </div>
+      </FoldSection>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="muscle_he">שריר</Label>
-                <Input
-                  id="muscle_he"
-                  value={muscleHe}
-                  onChange={(e) => setMuscleHe(e.target.value)}
-                  placeholder="קבוצת שרירים"
-                />
-              </div>
+      <FoldSection title="שלבי השגיאה" summary={countText(values.steps.length, "שלב אחד", "שלבים")}>
+        <RepeatableRows<FailureStepRow> rows={values.steps} columns={FAILURE_STEP_COLUMNS} onChange={(steps) => setCard({ steps })} newRow={newFailureStepRow} addLabel="הוספת שלב" />
+      </FoldSection>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="sets_he">סטים</Label>
-                <Input
-                  id="sets_he"
-                  value={setsHe}
-                  onChange={(e) => setSetsHe(e.target.value)}
-                  placeholder='למשל: "3 x 10"'
-                />
-              </div>
-            </div>
+      <FoldSection title="שלבי האימון" summary={countText(values.phases.length, "שלב אחד", "שלבים")}>
+        <DrillPhasesEditor phases={values.phases} onChange={(phases) => setCard({ phases })} />
+      </FoldSection>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="how_he">איך מבצעים</Label>
-              <Textarea
-                id="how_he"
-                value={howHe}
-                onChange={(e) => setHowHe(e.target.value)}
-                rows={3}
-                placeholder="הסבר ביצוע התרגיל"
-              />
-            </div>
+      <FoldSection title="מדדים" summary={countText(values.metrics.length, "מדד אחד", "מדדים")}>
+        <RepeatableRows<MetricRow> rows={values.metrics} columns={METRIC_COLUMNS} onChange={(metrics) => setCard({ metrics })} newRow={newMetricRow} addLabel="הוספת מדד" />
+      </FoldSection>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="why_he">למה</Label>
-              <Textarea
-                id="why_he"
-                value={whyHe}
-                onChange={(e) => setWhyHe(e.target.value)}
-                rows={2}
-                placeholder="הסבר חשיבות התרגיל"
-              />
-            </div>
+      <FoldSection title="פרטי התרגיל" summary={[base.sets_he, base.muscle_he].filter(Boolean).join(" · ") || "שם, סטים והסברים"}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField id="drill-he" label="שם בעברית" value={base.name_he} onChange={(name_he) => setDrill({ name_he })} disabled={saving} />
+          <TextField id="drill-en" label="שם באנגלית" ltr value={base.name_en} onChange={(name_en) => setDrill({ name_en })} disabled={saving} />
+          <TextField id="drill-muscle" label="שריר, בטקסט חופשי" value={base.muscle_he} onChange={(muscle_he) => setDrill({ muscle_he })} disabled={saving} />
+          <TextField id="drill-sets" label="סטים" value={base.sets_he} onChange={(sets_he) => setDrill({ sets_he })} disabled={saving} />
+          <AreaField id="drill-how" label="איך מבצעים" rows={3} value={base.how_he} onChange={(how_he) => setDrill({ how_he })} disabled={saving} />
+          <AreaField id="drill-why" label="למה" rows={3} value={base.why_he} onChange={(why_he) => setDrill({ why_he })} disabled={saving} />
+          <AreaField id="drill-connect" label="חיבור למשחק" value={base.connect_he} onChange={(connect_he) => setDrill({ connect_he })} disabled={saving} className="sm:col-span-2" />
+        </div>
+      </FoldSection>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="connect_he">חיבור</Label>
-              <Textarea
-                id="connect_he"
-                value={connectHe}
-                onChange={(e) => setConnectHe(e.target.value)}
-                rows={2}
-                placeholder="חיבור למשחק"
-              />
-            </div>
-
-            <div className="flex justify-start pt-2">
-              <Button
-                type="button"
-                onClick={handleSaveDrill}
-                disabled={isPendingDrill}
-              >
-                {isPendingDrill ? "שומר..." : "שמור פרטי תרגיל"}
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* ------------------------------------------------------------------ */}
-      {/* Card base + sub-collections                                          */}
-      {/* ------------------------------------------------------------------ */}
-      <Card>
-        <CardHeader>
-          <CardTitle>כרטיס פרימיום</CardTitle>
-          <CardDescription>
-            כותרות, שלבי כישלון, שלבי אימון, ומדדים. כל השדות נשמרים יחד.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-8">
-            {/* Card base fields */}
-            <div className="space-y-4">
-              <h3 className="text-sm font-semibold">פרטי כרטיס</h3>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="situation_label_he">תווית מצב</Label>
-                  <Input
-                    id="situation_label_he"
-                    value={situationLabelHe}
-                    onChange={(e) => setSituationLabelHe(e.target.value)}
-                    placeholder="למשל: מצב שגיאה"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="subtitle_he">כותרת משנה</Label>
-                  <Input
-                    id="subtitle_he"
-                    value={subtitleHe}
-                    onChange={(e) => setSubtitleHe(e.target.value)}
-                    placeholder="כותרת משנה לכרטיס"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="age_min_label">תווית גיל מינימלי</Label>
-                  <Input
-                    id="age_min_label"
-                    value={ageMinLabel}
-                    onChange={(e) => setAgeMinLabel(e.target.value)}
-                    placeholder='למשל: "גיל 12+"'
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="level_label">תווית רמה</Label>
-                  <Input
-                    id="level_label"
-                    value={levelLabel}
-                    onChange={(e) => setLevelLabel(e.target.value)}
-                    placeholder='למשל: "מתקדם"'
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="golden_rule_he">כלל הזהב</Label>
-                <Textarea
-                  id="golden_rule_he"
-                  value={goldenRuleHe}
-                  onChange={(e) => setGoldenRuleHe(e.target.value)}
-                  rows={2}
-                  placeholder="כלל הזהב לתרגיל"
-                />
-              </div>
-            </div>
-
-            {/* Failure steps */}
-            <div className="space-y-3">
-              <h3 className="text-sm font-semibold">שלבי כישלון</h3>
-              <RepeatableRows<FailureStepRow>
-                rows={failureStepRows}
-                columns={FAILURE_STEP_COLUMNS}
-                onChange={setFailureStepRows}
-                newRow={newFailureStepRow}
-              />
-            </div>
-
-            {/* Phases */}
-            <div className="space-y-3">
-              <h3 className="text-sm font-semibold">שלבי אימון</h3>
-              <DrillPhasesEditor phases={phases} onChange={setPhases} />
-            </div>
-
-            {/* Metrics */}
-            <div className="space-y-3">
-              <h3 className="text-sm font-semibold">מדדים</h3>
-              <RepeatableRows<MetricRow>
-                rows={metricRows}
-                columns={METRIC_COLUMNS}
-                onChange={setMetricRows}
-                newRow={newMetricRow}
-              />
-            </div>
-
-            <div className="flex justify-start pt-2">
-              <Button
-                type="button"
-                onClick={handleSaveCard}
-                disabled={isPendingCard}
-              >
-                {isPendingCard ? "שומר..." : "שמור כרטיס פרימיום"}
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      {dirty && (
+        <SaveBar
+          saving={saving}
+          onSave={save}
+          onCancel={() => {
+            setBase(savedDrill);
+            setValues(savedCard);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -86,3 +86,15 @@ export function metricMapRows(parameters: readonly MapParameter[], pairs: readon
     };
   });
 }
+
+/** The drills the metric's parameters give together. */
+export const mappedDrillCount = (row: MetricMapRow): number =>
+  row.parameters.reduce((sum, parameter) => sum + parameter.drillCount, 0);
+
+/** What a metric's row says is wrong with its mapping, one line each; empty when it is fine. */
+export function metricNotes(row: MetricMapRow): string[] {
+  const notes = row.parameters.flatMap((parameter) =>
+    parameter.warnings.map((warning) => `${parameter.nameHe}: ${warning}`),
+  );
+  return mappedDrillCount(row) === 0 ? ["השחקן לא יקבל תרגילים ליעד הזה", ...notes] : notes;
+}

@@ -19,3 +19,8 @@ export function groupBy<T>(items: readonly T[], keyOf: (item: T) => string): Map
   }
   return groups;
 }
+
+/** How many times each key appears. */
+export function countBy(keys: readonly string[]): Map<string, number> {
+  return new Map([...groupBy(keys, (key) => key)].map(([key, same]) => [key, same.length]));
+}

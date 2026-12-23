@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { GOAL_METRICS } from "@/features/goals/lib/config/goal-config";
 import {
   HIDDEN_WARNING,
+  mappedDrillCount,
   metricMapRows,
+  metricNotes,
   NO_DRILLS_WARNING,
   parameterWarnings,
   type MapParameter,
@@ -95,5 +97,25 @@ describe("metricMapRows", () => {
       { parameterId: "p-early", metricKey: "sprint_5m" },
     ]);
     expect(rows.find((row) => row.metricKey === "sprint_5m")?.parameters).toHaveLength(1);
+  });
+});
+
+describe("a metric's row in words", () => {
+  const [metric] = GOAL_METRICS;
+  const rowOf = (...parameters: MapParameter[]) =>
+    metricMapRows(parameters, parameters.map(({ id }) => ({ parameterId: id, metricKey: metric })))[0];
+
+  it("adds up the drills of its parameters", () => {
+    expect(mappedDrillCount(rowOf(EARLY, LATE))).toBe(4);
+    expect(metricNotes(rowOf(EARLY, LATE))).toEqual([]);
+  });
+
+  it("names the parameter that needs a look", () => {
+    expect(metricNotes(rowOf(EARLY, EMPTY))).toEqual([`ניתור: ${NO_DRILLS_WARNING}`]);
+  });
+
+  it("says first that a metric with no drills gives the player none", () => {
+    expect(metricNotes(rowOf())).toEqual(["השחקן לא יקבל תרגילים ליעד הזה"]);
+    expect(metricNotes(rowOf(EMPTY))).toHaveLength(2);
   });
 });

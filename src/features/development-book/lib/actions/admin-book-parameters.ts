@@ -91,8 +91,11 @@ interface RawAgeRow {
 // Public shape returned to callers
 // ---------------------------------------------------------------------------
 
+/** A drill as the editor lists it, with whether it has an extended card. */
+export type AdminBookDrill = BookDrill & { hasCard: boolean };
+
 export interface AdminParameterForEdit extends BookParameter {
-  drills: BookDrill[];
+  drills: AdminBookDrill[];
   ageRows: BookAgeRow[];
 }
 
@@ -191,14 +194,16 @@ export async function getParameterForEdit(
   // Load muscle links for all drills of this parameter
   const drillIds = rawDrills.map((d) => d.id);
   let drillMuscleRows: RawDrillMuscle[] = [];
+  let withCard: ReadonlySet<string> = new Set();
   if (drillIds.length > 0) {
-    const { data: dmData } = (await typedFrom(adminClient, "book_drill_muscles")
-      .select("drill_id, muscle_id")
-      .in("drill_id", drillIds)) as {
-      data: RawDrillMuscle[] | null;
-      error: unknown;
-    };
+    const [{ data: dmData }, { data: cards }] = await Promise.all([
+      typedFrom(adminClient, "book_drill_muscles")
+        .select("drill_id, muscle_id")
+        .in("drill_id", drillIds) as Promise<{ data: RawDrillMuscle[] | null; error: unknown }>,
+      adminClient.from("book_drill_cards").select("drill_id").in("drill_id", drillIds),
+    ]);
     drillMuscleRows = dmData ?? [];
+    withCard = new Set((cards ?? []).map((card) => card.drill_id));
   }
 
   // Group muscle_id by drill_id
@@ -207,7 +212,10 @@ export async function getParameterForEdit(
     return { ...acc, [row.drill_id]: [...existing, row.muscle_id] };
   }, {});
 
-  const drills = rawDrills.map((row) => mapDrill(row, muscleIdsByDrill[row.id] ?? []));
+  const drills = rawDrills.map((row) => ({
+    ...mapDrill(row, muscleIdsByDrill[row.id] ?? []),
+    hasCard: withCard.has(row.id),
+  }));
   const ageRows = ((ageResult as { data: RawAgeRow[] | null }).data ?? []).map(mapAgeRow);
 
   return {
@@ -325,7 +333,7 @@ export async function updateParameter(
 export async function saveParameterDrills(
   parameterId: string,
   rows: DrillRowInput[]
-): Promise<ActionResult> {
+): Promise<{ success: true; drillIds: string[] } | { error: string }> {
   const { error: authError } = await verifyAdminOrTrainer();
   if (authError) return { error: authError };
 
@@ -365,7 +373,10 @@ export async function saveParameterDrills(
       }
     }
 
-    // Update existing drills and insert new ones, then replace muscle links
+    // Update existing drills and insert new ones, then replace muscle links.
+    // The ids go back in the rows' order, so a second save updates the new
+    // drills instead of making them again.
+    const drillIds: string[] = [];
     for (let i = 0; i < validated.data.length; i++) {
       const row = validated.data[i];
       const orderIndex = i;
@@ -419,6 +430,7 @@ export async function saveParameterDrills(
 
         drillId = inserted.id;
       }
+      drillIds.push(drillId);
 
       // Replace muscle links for this drill
       const { error: deleteMusclesError } = await typedFrom(adminClient, "book_drill_muscles")
@@ -450,7 +462,7 @@ export async function saveParameterDrills(
     revalidatePath("/admin/book");
     revalidatePath(`/admin/book/parameters/${parameterId}`);
     revalidatePath("/dashboard/book");
-    return { success: true };
+    return { success: true, drillIds };
   } catch (err) {
     console.error("saveParameterDrills error:", err);
     return { error: "שגיאה בשמירת תרגילים" };

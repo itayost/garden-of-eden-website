@@ -1,223 +1,182 @@
 "use client";
 
-import { useState, useTransition, useMemo } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, Pencil, Loader2, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
+import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { DeleteConfirmDialog } from "@/components/admin/DeleteConfirmDialog";
+import { FilterBar } from "@/components/admin/lists/FilterBar";
+import { LIST_CARD_CLASS, LIST_EMPTY_CLASS } from "@/components/admin/lists/list-styles";
+import { ListWithPanel } from "@/components/admin/lists/ListWithPanel";
+import { PanelHead } from "@/components/admin/lists/PanelHead";
+import { TextField } from "@/components/admin/lists/TextFields";
+import { TOP_BAR_BUTTON_CLASS, TopBarActions } from "@/components/layout/TopBarActions";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import {
   createMuscle,
-  updateMuscle,
   deleteMuscle,
+  updateMuscle,
+  type BookMuscle,
 } from "@/features/development-book/lib/actions/admin-book-muscles";
-import type { BookMuscle, MuscleInput } from "@/features/development-book/lib/actions/admin-book-muscles";
+import { NEW_ENTRY, useEditPanel } from "@/hooks/useEditPanel";
+import { cn } from "@/lib/utils";
+import { BookTabs } from "./BookTabs";
 
-// ---------------------------------------------------------------------------
-// Add / Edit muscle dialog
-// ---------------------------------------------------------------------------
-
-interface MuscleDialogProps {
-  open: boolean;
-  muscle?: BookMuscle;
-  onClose: () => void;
-  onSaved: () => void;
-}
-
-function MuscleDialog({ open, muscle, onClose, onSaved }: MuscleDialogProps) {
-  const [pending, startTransition] = useTransition();
-  const [nameHe, setNameHe] = useState(muscle?.nameHe ?? "");
-  const [emoji, setEmoji] = useState(muscle?.emoji ?? "");
-
-  const isEdit = Boolean(muscle);
-
-  const handleSave = () => {
-    const input: MuscleInput = {
-      name_he: nameHe.trim(),
-      emoji: emoji.trim() || null,
-    };
-
-    startTransition(async () => {
-      const result = isEdit && muscle
-        ? await updateMuscle(muscle.id, input)
-        : await createMuscle(input);
-
-      if ("error" in result) {
-        toast.error(result.error);
-        return;
-      }
-
-      toast.success(isEdit ? "שריר עודכן" : "שריר נוצר");
-      onSaved();
-      onClose();
-    });
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent dir="rtl" aria-describedby={undefined}>
-        <DialogHeader>
-          <DialogTitle>{isEdit ? "עריכת שריר" : "שריר חדש"}</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-4 py-2">
-          <div className="space-y-1">
-            <Label htmlFor="muscle-name">שם (עברית)</Label>
-            <Input
-              id="muscle-name"
-              value={nameHe}
-              onChange={(e) => setNameHe(e.target.value)}
-              placeholder="למשל: ירך קדמית"
-              disabled={pending}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="muscle-emoji">אמוג&#39;י (אופציונלי)</Label>
-            <Input
-              id="muscle-emoji"
-              value={emoji}
-              onChange={(e) => setEmoji(e.target.value)}
-              placeholder="הזן אמוג&#39;י"
-              disabled={pending}
-            />
-          </div>
-        </div>
-        <DialogFooter className="flex-row-reverse gap-2">
-          <Button onClick={handleSave} disabled={pending || !nameHe.trim()}>
-            {pending ? <Loader2 className="h-4 w-4 animate-spin ms-2" /> : null}
-            שמור
-          </Button>
-          <Button variant="outline" onClick={onClose} disabled={pending}>
-            ביטול
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// MusclesClient — main client island
-// ---------------------------------------------------------------------------
+const rowId = (id: string) => `muscle-${id}`;
 
 interface MusclesClientProps {
   initialMuscles: BookMuscle[];
+  isAdmin: boolean;
 }
 
-export function MusclesClient({ initialMuscles }: MusclesClientProps) {
+/** The muscles a drill can name, with the picked one's form beside the list. */
+export function MusclesClient({ initialMuscles, isAdmin }: MusclesClientProps) {
   const router = useRouter();
-  const [addOpen, setAddOpen] = useState(false);
-  const [editMuscle, setEditMuscle] = useState<BookMuscle | null>(null);
   const [search, setSearch] = useState("");
+  const { openId, open, close, onDirty, panel } = useEditPanel(rowId);
 
-  const filteredMuscles = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    if (!term) return initialMuscles;
-    return initialMuscles.filter((m) => m.nameHe.toLowerCase().includes(term));
-  }, [initialMuscles, search]);
+  const term = search.trim().toLowerCase();
+  const muscles = term ? initialMuscles.filter((muscle) => muscle.nameHe.toLowerCase().includes(term)) : initialMuscles;
+  const editing = initialMuscles.find((muscle) => muscle.id === openId) ?? null;
 
-  const refresh = () => {
-    router.refresh();
-  };
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
-          {initialMuscles.length} שרירים
+  const list = (
+    <div className={LIST_CARD_CLASS}>
+      {muscles.length === 0 ? (
+        <p className={LIST_EMPTY_CLASS}>
+          {initialMuscles.length === 0 ? 'אין שרירים עדיין. מתחילים מ"שריר חדש".' : "לא נמצאו שרירים בשם הזה."}
         </p>
-        <Button onClick={() => setAddOpen(true)}>
-          <Plus className="h-4 w-4 ms-2" />
-          שריר חדש
-        </Button>
-      </div>
-
-      <Input
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder="חיפוש שריר..."
-      />
-
-      <MuscleDialog
-        open={addOpen}
-        onClose={() => setAddOpen(false)}
-        onSaved={refresh}
-      />
-
-      {editMuscle && (
-        <MuscleDialog
-          key={editMuscle.id}
-          open={true}
-          muscle={editMuscle}
-          onClose={() => setEditMuscle(null)}
-          onSaved={refresh}
-        />
-      )}
-
-      {initialMuscles.length === 0 ? (
-        <div className="text-center py-12 text-muted-foreground">
-          אין שרירים עדיין. לחץ &ldquo;שריר חדש&rdquo; כדי להתחיל.
-        </div>
-      ) : filteredMuscles.length === 0 ? (
-        <div className="text-center py-12 text-muted-foreground">
-          לא נמצאו שרירים התואמים לחיפוש.
-        </div>
       ) : (
-        <div className="border rounded-lg divide-y">
-          {filteredMuscles.map((muscle) => (
-            <div
+        <ul className="divide-y divide-forest/10">
+          {muscles.map((muscle) => (
+            <li
               key={muscle.id}
-              className="flex items-center justify-between gap-4 px-4 py-3"
+              id={rowId(muscle.id)}
+              className={cn("flex items-center gap-1 pe-2", muscle.id === openId && "bg-chip")}
             >
-              <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => open(muscle.id)}
+                className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 ps-4 text-start font-bold outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              >
                 {muscle.emoji && (
-                  <span className="text-xl shrink-0" aria-hidden="true">
+                  <span className="shrink-0 text-xl" aria-hidden="true">
                     {muscle.emoji}
                   </span>
                 )}
-                <span className="font-medium truncate">{muscle.nameHe}</span>
-              </div>
-
-              <div className="flex items-center gap-1 shrink-0">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setEditMuscle(muscle)}
-                  aria-label={`ערוך שריר ${muscle.nameHe}`}
-                >
-                  <Pencil className="h-4 w-4" />
-                </Button>
-                <DeleteConfirmDialog
-                  title={`מחיקת שריר: ${muscle.nameHe}`}
-                  description="פעולה זו תמחק את השריר לצמיתות ותסיר אותו מכל התרגילים המשויכים אליו."
-                  successMessage="שריר נמחק"
-                  errorMessage="שגיאה במחיקת שריר"
-                  onDelete={() => deleteMuscle(muscle.id)}
-                  onSuccess={refresh}
-                  trigger={
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="text-destructive hover:text-destructive"
-                      aria-label={`מחק שריר ${muscle.nameHe}`}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  }
-                />
-              </div>
-            </div>
+                <span className="min-w-0 break-words">{muscle.nameHe}</span>
+              </button>
+              <Button type="button" variant="ghost" size="icon" className="max-lg:size-11" onClick={() => open(muscle.id)} aria-label={`עריכת ${muscle.nameHe}`}>
+                <Pencil aria-hidden="true" />
+              </Button>
+              <DeleteConfirmDialog
+                title={`למחוק את השריר "${muscle.nameHe}"?`}
+                description="הוא יוסר גם מכל התרגילים שמשויכים אליו. אי אפשר לשחזר."
+                confirmLabel="מחיקה"
+                successMessage="השריר נמחק"
+                errorMessage="שגיאה במחיקת שריר"
+                onDelete={() => deleteMuscle(muscle.id)}
+                onSuccess={() => {
+                  if (muscle.id === openId) close();
+                  router.refresh();
+                }}
+                trigger={
+                  <Button type="button" variant="ghost" size="icon" className="max-lg:size-11" aria-label={`מחיקת ${muscle.nameHe}`}>
+                    <Trash2 aria-hidden="true" />
+                  </Button>
+                }
+              />
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      <TopBarActions>
+        <Button variant="brand" className={TOP_BAR_BUTTON_CLASS} onClick={() => open(NEW_ENTRY)} aria-label="שריר חדש">
+          <Plus aria-hidden="true" />
+          <span>
+            <span className="max-lg:hidden">שריר </span>חדש
+          </span>
+        </Button>
+      </TopBarActions>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <BookTabs active="muscles" isAdmin={isAdmin} />
+        <FilterBar search={search} onSearchChange={setSearch} searchLabel="חיפוש שריר" filters={[]} className="lg:w-80 lg:[&>div]:max-w-none" />
+      </div>
+      <ListWithPanel
+        list={list}
+        panelRef={panel}
+        panel={
+          (editing || openId === NEW_ENTRY) && (
+            <MuscleForm key={openId} muscle={editing} onDirty={onDirty} onClose={close} />
+          )
+        }
+      />
+    </div>
+  );
+}
+
+function MuscleForm({ muscle, onDirty, onClose }: { muscle: BookMuscle | null; onDirty: () => void; onClose: () => void }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [name, setName] = useState(muscle?.nameHe ?? "");
+  const [icon, setIcon] = useState(muscle?.emoji ?? "");
+
+  const save = () =>
+    startTransition(async () => {
+      const input = { name_he: name.trim(), emoji: icon.trim() || null };
+      const result = muscle ? await updateMuscle(muscle.id, input) : await createMuscle(input);
+      if ("error" in result) return void toast.error(result.error);
+      toast.success(muscle ? "השריר עודכן" : "השריר נוסף");
+      router.refresh();
+      onClose();
+    });
+
+  return (
+    <Card className="p-4 lg:p-5">
+      <form
+        className="space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save();
+        }}
+      >
+        <PanelHead title={muscle?.nameHe ?? "שריר חדש"} back="חזרה לשרירים" onClose={onClose} disabled={pending} />
+        <TextField
+          id="muscle-name"
+          label="שם השריר"
+          placeholder="למשל: ירך קדמית"
+          value={name}
+          onChange={(value) => {
+            onDirty();
+            setName(value);
+          }}
+          disabled={pending}
+        />
+        <TextField
+          id="muscle-icon"
+          label="סמל (לא חובה)"
+          value={icon}
+          onChange={(value) => {
+            onDirty();
+            setIcon(value);
+          }}
+          disabled={pending}
+        />
+        <div className="flex gap-2">
+          <Button type="submit" variant="brand" size="tap" className="flex-1" disabled={pending || !name.trim()}>
+            {pending && <Loader2 className="animate-spin" aria-hidden="true" />}
+            שמירה
+          </Button>
+          <Button type="button" variant="ghost" size="tap" onClick={onClose} disabled={pending}>
+            ביטול
+          </Button>
+        </div>
+      </form>
+    </Card>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { filterChipClass } from "@/components/admin/lists/FilterChips";
 import { cn } from "@/lib/utils";
 import { POSITION_GROUPS, expandPositionGroup } from "@/features/development-book/lib/positions";
 import type { CanonicalPosition } from "@/features/development-book/lib/types";
@@ -60,7 +61,7 @@ export function PositionGroupPicker({
   }
 
   return (
-    <div className="flex flex-wrap gap-2" dir="rtl">
+    <div className="flex flex-wrap gap-1.5">
       {POSITION_GROUPS.map((group) => {
         const active = isGroupActive(group.key);
         return (
@@ -70,14 +71,7 @@ export function PositionGroupPicker({
             disabled={disabled}
             onClick={() => handleGroupClick(group.key)}
             aria-pressed={active}
-            className={cn(
-              "px-3 py-1.5 rounded-md text-sm font-medium border transition-colors",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              active
-                ? "bg-primary text-primary-foreground border-primary"
-                : "bg-background text-foreground border-border hover:bg-accent hover:text-accent-foreground",
-              disabled && "opacity-50 cursor-not-allowed"
-            )}
+            className={cn(filterChipClass(active), "disabled:opacity-50")}
           >
             {group.labelHe}
           </button>
@@ -85,8 +79,8 @@ export function PositionGroupPicker({
       })}
 
       {!value.isAllPositions && value.positions.length > 0 && (
-        <p className="w-full text-xs text-muted-foreground mt-1">
-          עמדות נבחרות: {value.positions.join(", ")}
+        <p className="w-full text-[13px] text-muted-foreground">
+          עמדות נבחרות: <bdi dir="ltr">{value.positions.join(", ")}</bdi>
         </p>
       )}
     </div>
