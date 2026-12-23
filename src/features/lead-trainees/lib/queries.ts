@@ -5,6 +5,7 @@ import { isInBranchScope, type BranchScope } from "@/lib/branches/branch-scope";
 import { typedFrom } from "@/lib/supabase/helpers";
 import { readAllPages } from "@/lib/supabase/in-chunks";
 import { israelDateStr } from "@/lib/utils/israel-time";
+import { traineeOrigin, type TraineeOrigin } from "./origin";
 import {
   paidLabel,
   suggestionWindow,
@@ -102,6 +103,56 @@ export async function loadLeadTrainees(db: SupabaseClient, leadId: string, scope
     };
   });
   return { linked, suggestions: [] };
+}
+
+interface OriginRow {
+  lead: {
+    id: string;
+    name: string;
+    created_at: string;
+    flow_age_group: string | null;
+    flow_team: string | null;
+    flow_frequency: string | null;
+    tab: { name: string };
+    assigned_trainer: { full_name: string | null } | null;
+    contacts: { rep: string | null; author: { full_name: string | null } | null }[];
+  };
+  profile: { created_at: string };
+}
+
+/**
+ * The leads a trainee came from, the first one first; for a caller who may see
+ * the trainee. Throws on a failed read.
+ */
+export async function loadTraineeOrigins(db: SupabaseClient, traineeId: string): Promise<TraineeOrigin[]> {
+  const links = (await typedFrom(db, "lead_trainees")
+    .select(
+      `lead:leads!inner(id, name, created_at, flow_age_group, flow_team, flow_frequency,
+        tab:lead_tabs!leads_tab_id_fkey(name),
+        assigned_trainer:profiles!leads_assigned_trainer_id_fkey(full_name),
+        contacts:lead_contact_log(rep, author:profiles!lead_contact_log_author_id_fkey(full_name))), ${PROFILE}(created_at)`,
+    )
+    .eq("profile_id", traineeId)
+    .is("removed_at", null)
+    .order("created_at", { referencedTable: "lead.contacts" })) as Read<OriginRow>;
+  return rowsOf(links, "lead_trainees")
+    .toSorted((a, b) => Date.parse(a.lead.created_at) - Date.parse(b.lead.created_at))
+    .map(({ lead, profile }) =>
+      traineeOrigin(
+        {
+          id: lead.id,
+          name: lead.name,
+          createdAt: lead.created_at,
+          tabName: lead.tab.name,
+          ageGroup: lead.flow_age_group,
+          team: lead.flow_team,
+          frequency: lead.flow_frequency,
+          assignedTo: lead.assigned_trainer?.full_name ?? null,
+          contactReps: lead.contacts.map(({ rep, author }) => rep?.trim() || (author?.full_name ?? null)),
+        },
+        profile.created_at,
+      ),
+    );
 }
 
 /** Trainees in the caller's scope whose name holds the term. Throws on a failed read. */
