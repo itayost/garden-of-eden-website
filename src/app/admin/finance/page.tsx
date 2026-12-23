@@ -6,10 +6,8 @@ import { israelToday } from "@/lib/utils/tasks";
 import { BranchUrlFilter } from "@/features/branches/components/BranchUrlFilter";
 import { loadFinanceBranches, loadIncomeReport } from "@/features/finance/lib/queries";
 import { parseBranchParam, parseRange, MAX_RANGE_DAYS } from "@/features/finance/lib/range";
-import { rangeLabel } from "@/features/finance/lib/format";
 import { RangeControl } from "@/features/finance/components/RangeControl";
-import { IncomeSummary } from "@/features/finance/components/IncomeSummary";
-import { IncomeLedger } from "@/features/finance/components/IncomeLedger";
+import { IncomeReportView } from "@/features/finance/components/IncomeReportView";
 
 export const metadata: Metadata = { title: "הכנסות | Garden of Eden" };
 
@@ -34,49 +32,44 @@ export default async function FinanceIncomePage({ searchParams }: PageProps) {
   };
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="mb-1 text-3xl font-bold">הכנסות</h1>
-          <p className="text-muted-foreground">{rangeLabel(range)}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <RangeControl key={`${range.preset}:${range.from}:${range.to}`} range={range} />
-          {branches.selling.length > 1 && <BranchUrlFilter branches={branches.selling} />}
-        </div>
-      </header>
+    <div className="space-y-4 lg:space-y-5">
+      <h1 className="sr-only">הכנסות</h1>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <RangeControl key={`${range.preset}:${range.from}:${range.to}`} range={range} />
+        {branches.selling.length > 1 && (
+          <BranchUrlFilter
+            branches={branches.selling}
+            className="ms-auto w-auto min-w-36 rounded-xl border-forest/15 bg-card shadow-none data-[size=default]:h-11 lg:data-[size=default]:h-10"
+          />
+        )}
+      </div>
 
       {range.clipped && (
-        <p className="text-sm text-warning-emphasis">הטווח ארוך מ-{MAX_RANGE_DAYS} ימים, ולכן מוצגים רק {MAX_RANGE_DAYS} הימים האחרונים שבו</p>
+        <p className="text-sm font-medium text-attention-ink">
+          הטווח ארוך מ-{MAX_RANGE_DAYS} ימים, ולכן מוצגים רק {MAX_RANGE_DAYS} הימים האחרונים שבו
+        </p>
       )}
+
+      {result.success ? (
+        <IncomeReportView
+          report={result.data}
+          dayHref={dayHref}
+          isToday={range.from === range.to && range.to === today}
+        />
+      ) : (
+        <div role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5 text-destructive">
+          {result.error}
+        </div>
+      )}
+
       {branches.notSelling.length > 0 && (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           {branches.notSelling.map((b) => b.nameHe).join(", ")} מנוהל ב-Arbox ולכן לא מופיע כאן. המעקב שלו ב
-          <Link href="/admin/retention" className="underline underline-offset-4">
+          <Link href="/admin/retention" className="font-medium underline underline-offset-4">
             שימור לקוחות
           </Link>
           .
         </p>
-      )}
-
-      {!result.success ? (
-        <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 p-6 text-destructive">
-          {result.error}
-        </div>
-      ) : (
-        <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start">
-          <IncomeSummary
-            report={result.data}
-            dayHref={dayHref}
-            isToday={range.from === range.to && range.to === today}
-          />
-          <div className="min-w-0 space-y-2">
-            <IncomeLedger report={result.data} />
-            <p className="text-xs text-muted-foreground">
-              תשלום כרטיס שהושלם בבדיקה מול פלאקארד נרשם ביום הבדיקה. תשלום כרטיס בתשלומים נספר במלואו ביום החיוב.
-            </p>
-          </div>
-        </div>
       )}
     </div>
   );

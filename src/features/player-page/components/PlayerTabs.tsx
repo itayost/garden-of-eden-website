@@ -1,9 +1,9 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import { TabStrip } from "@/components/admin/lists/TabStrip";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { fadeMask, scrollEdges, type ScrollEdges } from "@/lib/utils/scroll-edges";
 import { CARD_LINK_CLASS } from "./PlayerCard";
 import { PLAYER_TABS, playerTabFrom, playerTabSearch, type PlayerTabKey } from "../lib/tabs";
 
@@ -49,7 +49,7 @@ export function PlayerTabs({
     <OpenTabContext.Provider value={openFromLink}>
       <Tabs dir="rtl" value={active} onValueChange={(value) => open(playerTabFrom(value))} className="gap-4 lg:gap-5">
         <div ref={rowRef} className="min-w-0">
-          <TabRow active={active} />
+          <TabStrip label="אזורים בדף המתאמן" tabs={PLAYER_TABS} active={active} />
         </div>
         {notices}
         {PLAYER_TABS.filter((tab) => opened.includes(tab.key)).map((tab) => (
@@ -59,57 +59,6 @@ export function PlayerTabs({
         ))}
       </Tabs>
     </OpenTabContext.Provider>
-  );
-}
-
-function TabRow({ active }: { active: PlayerTabKey }) {
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const [edges, setEdges] = useState<ScrollEdges>({ atStart: true, atEnd: true });
-
-  const readEdges = useCallback(() => {
-    if (scrollerRef.current) setEdges(scrollEdges(scrollerRef.current));
-  }, []);
-
-  useEffect(() => {
-    const el = scrollerRef.current;
-    if (!el) return;
-    const observer = new ResizeObserver(readEdges);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [readEdges]);
-
-  // Bring the open tab into the row, moving only the row and not the page.
-  useEffect(() => {
-    const el = scrollerRef.current;
-    const tab = el?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (!el || !tab) return;
-    const row = el.getBoundingClientRect();
-    const box = tab.getBoundingClientRect();
-    el.scrollBy({ left: box.left + box.width / 2 - (row.left + row.width / 2), behavior: "auto" });
-  }, [active]);
-
-  const mask = fadeMask(true, edges);
-  return (
-    <div className="w-fit max-w-full rounded-xl border border-forest/10 bg-card p-1">
-      <TabsList
-        ref={scrollerRef}
-        onScroll={readEdges}
-        aria-label="אזורים בדף המתאמן"
-        className="flex h-auto w-full justify-start gap-1 rounded-lg bg-transparent p-0"
-        style={{ maskImage: mask, WebkitMaskImage: mask }}
-      >
-        {PLAYER_TABS.map((tab) => (
-          <TabsTrigger
-            key={tab.key}
-            value={tab.key}
-            data-tab={tab.key}
-            className="h-11 rounded-lg px-3.5 font-bold text-muted-foreground hover:text-forest data-[state=active]:bg-forest data-[state=active]:text-brand-lime data-[state=active]:shadow-none lg:h-10"
-          >
-            {tab.label}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-    </div>
   );
 }
 

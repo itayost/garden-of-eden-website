@@ -9,7 +9,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,11 +25,12 @@ import { formatPhoneToLocal } from "@/lib/validations/common";
 import { bulkCreateUsersAction, type BulkImportResult } from "@/lib/actions/admin-users";
 
 interface UserImportDialogProps {
-  trigger?: React.ReactNode;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }
 
-export function UserImportDialog({ trigger }: UserImportDialogProps) {
-  const [open, setOpen] = useState(false);
+/** Opened from the users list's "..." menu, which closes as the dialog opens. */
+export function UserImportDialog({ open, onOpenChange }: UserImportDialogProps) {
   const [file, setFile] = useState<File | null>(null);
   const [validation, setValidation] = useState<CSVValidationResult | null>(null);
   const [importing, setImporting] = useState(false);
@@ -38,7 +38,7 @@ export function UserImportDialog({ trigger }: UserImportDialogProps) {
 
   // Reset state when dialog closes
   const handleOpenChange = (newOpen: boolean) => {
-    setOpen(newOpen);
+    onOpenChange(newOpen);
     if (!newOpen) {
       setFile(null);
       setValidation(null);
@@ -117,14 +117,6 @@ export function UserImportDialog({ trigger }: UserImportDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>
-        {trigger || (
-          <Button variant="outline">
-            <Upload className="h-4 w-4 ml-2" />
-            יבוא מ-CSV
-          </Button>
-        )}
-      </DialogTrigger>
       <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>יבוא משתמשים מ-CSV</DialogTitle>

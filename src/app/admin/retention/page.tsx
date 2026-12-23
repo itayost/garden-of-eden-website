@@ -91,8 +91,8 @@ export default async function RetentionPage({ searchParams }: PageProps) {
   }
 
   return (
-    <div className="container mx-auto px-4 py-6 space-y-6">
-      <h1 className="text-2xl font-bold">שימור לקוחות</h1>
+    <>
+      <h1 className="sr-only">שימור לקוחות</h1>
       <RetentionPageClient
         months={months}
         initialMonth={initialMonth}
@@ -106,6 +106,6 @@ export default async function RetentionPage({ searchParams }: PageProps) {
         absence={absence}
         initialTab={initialTab}
       />
-    </div>
+    </>
   );
 }

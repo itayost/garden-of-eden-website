@@ -38,20 +38,20 @@ export function BranchSwitcher() {
   };
 
   return (
-    <div className="flex items-center gap-2">
-      <MapPin className="h-4 w-4 text-muted-foreground" />
-      <Select value={branchId} onValueChange={handleChange}>
-        <SelectTrigger className="w-40" aria-label="סניף">
-          <SelectValue placeholder="סניף" />
-        </SelectTrigger>
-        <SelectContent>
-          {branches.map((branch) => (
-            <SelectItem key={branch.id} value={branch.id}>
-              {branch.nameHe}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
+    <Select dir="rtl" value={branchId} onValueChange={handleChange}>
+      <SelectTrigger
+        className="h-11 max-w-44 rounded-xl border-forest/15 bg-card shadow-none data-[size=default]:h-11 lg:data-[size=default]:h-10"
+        aria-label="סניף"
+      >
+        <SelectValue placeholder="סניף" />
+      </SelectTrigger>
+      <SelectContent>
+        {branches.map((branch) => (
+          <SelectItem key={branch.id} value={branch.id}>
+            {branch.nameHe}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

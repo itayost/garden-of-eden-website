@@ -2,33 +2,31 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CalendarDays, ChevronLeft, ChevronRight, Plus, ShieldAlert } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, ShieldAlert } from "lucide-react";
 
+import { SlotFormDialog } from "@/components/admin/schedule/SlotFormDialog";
+import { ExceptionFormDialog } from "@/components/admin/schedule/week/ExceptionFormDialog";
+import { TOP_BAR_BUTTON_CLASS, TopBarActions } from "@/components/layout/TopBarActions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { BuildDayButton } from "@/components/admin/schedule/BuildDayButton";
-import { CopyWhatsAppButton } from "@/components/admin/schedule/CopyWhatsAppButton";
-import { DuplicateDayButton } from "@/components/admin/schedule/DuplicateDayButton";
-import { OnDutyStrip } from "@/components/admin/schedule/OnDutyStrip";
-import { SlotFormDialog } from "@/components/admin/schedule/SlotFormDialog";
-import { BuildWeekButton } from "@/components/admin/schedule/week/BuildWeekButton";
-import { ExceptionFormDialog } from "@/components/admin/schedule/week/ExceptionFormDialog";
-import { WeekDayColumn } from "@/components/admin/schedule/week/WeekDayColumn";
 import { useCurrentBranch } from "@/features/branches/components/BranchContext";
 import { BranchSwitcher } from "@/features/branches/components/BranchSwitcher";
 import type { TrainerOption } from "@/lib/actions/admin-trainers-list";
 import { CALENDAR_PATH } from "@/lib/navigation/calendar-views";
 import { findDay, visibleDays } from "@/lib/schedule/calendar";
+import type { DaySessionStatuses } from "@/lib/schedule/day-session-status";
 import { hebrewWeekday } from "@/lib/utils/date";
 import { addDays, shortDate } from "@/lib/utils/iso-date";
-import type { DaySessionStatuses } from "@/lib/schedule/day-session-status";
-import { isBuildableDay, weekRangeLabel, type Week, type WeekDay } from "@/lib/utils/schedule-week";
+import { weekRangeLabel, type Week, type WeekDay } from "@/lib/utils/schedule-week";
 import type { StaffPlanBadge } from "@/types/plans";
 import type { ScheduleSlot, TraineeOption } from "@/types/schedule";
 import { CalendarDayList } from "./CalendarDayList";
 import { CalendarTabs } from "./CalendarTabs";
 import { DateStrip } from "./DateStrip";
+import { CopyDayButton, DayMenu } from "./DayActions";
+import { PhoneDuty } from "./PhoneDay";
 import { RosterSheet } from "./RosterSheet";
+import { WeekGrid } from "./WeekGrid";
 
 interface CalendarViewProps {
   week: Week;
@@ -105,13 +103,9 @@ export function CalendarView({
 
   const days = visibleDays(week);
   const selectedDay = findDay(week, selectedDate);
-  const selectedSlots = selectedDay?.slots ?? [];
   // Looked up from fresh props so router.refresh() updates an open sheet, and
   // a deleted slot closes it.
   const openSlot = days.flatMap((d) => d.slots).find((s) => s.id === openSlotId) ?? null;
-
-  const buildable = week.days.filter(isBuildableDay);
-  const buildableSlotCount = buildable.reduce((total, d) => total + d.unbuiltBands.length, 0);
 
   const hrefFor = (target: string) => `${CALENDAR_PATH}?date=${target}&branch=${branchId}`;
 
@@ -136,86 +130,86 @@ export function CalendarView({
     setExceptionOpen(true);
   };
 
-  const dayLabel = `${hebrewWeekday(selectedDate)} · ${shortDate(selectedDate)}`;
+  const dayLabel = `${hebrewWeekday(selectedDate).replace("יום ", "")} · ${shortDate(selectedDate)}`;
   const inLoadedWeek = (target: string) => target >= weekStart && target <= addDays(weekStart, 6);
   const dayArrow = (delta: number) => {
     const target = addDays(selectedDate, delta);
     return inLoadedWeek(target) ? { onClick: () => selectDay(target) } : { href: hrefFor(target) };
   };
 
+  const addToSelectedDay = () => openSlotForm({ date: selectedDate, slot: null, day: selectedDay });
+  const dayMenu = (place: "bar" | "phone") => (
+    <DayMenu
+      week={week}
+      weekStart={weekStart}
+      date={selectedDate}
+      day={selectedDay}
+      isAdmin={isAdmin}
+      templateFailed={templateFailed}
+      place={place}
+    />
+  );
+
   return (
-    <div className="space-y-5">
-      <CalendarTabs />
-
-      <div className="flex flex-wrap items-center gap-2">
-        {/* Phone: one day at a time. RTL: "previous" points right. */}
-        <div className="flex items-center gap-2 md:hidden">
-          <ArrowButton label="יום קודם" icon="prev" {...dayArrow(-1)} />
-          <span className="flex items-center gap-2 px-1 font-display text-lg">
-            <CalendarDays className="h-4 w-4 text-muted-foreground" />
-            {dayLabel}
-          </span>
-          <ArrowButton label="יום הבא" icon="next" {...dayArrow(1)} />
-        </div>
-
-        {/* Desktop: a week at a time. */}
-        <div className="hidden items-center gap-2 md:flex">
-          <ArrowButton label="שבוע קודם" icon="prev" href={hrefFor(addDays(weekStart, -7))} />
-          <span className="flex items-center gap-2 px-1 font-display text-lg tabular-nums">
-            <CalendarDays className="h-4 w-4 text-muted-foreground" />
-            {weekRangeLabel(weekStart)}
-          </span>
-          <ArrowButton label="שבוע הבא" icon="next" href={hrefFor(addDays(weekStart, 7))} />
-        </div>
-
-        {/* Inside the loaded week "today" is client state: a Link to the same
-            server date would leave the selection where it was. */}
-        {selectedDate !== today &&
-          (inLoadedWeek(today) ? (
-            <Button variant="ghost" size="sm" onClick={() => selectDay(today)}>
-              היום
-            </Button>
-          ) : (
-            <Button variant="ghost" size="sm" asChild>
-              <Link href={`${CALENDAR_PATH}?branch=${branchId}`}>היום</Link>
-            </Button>
-          ))}
-        <BranchSwitcher />
-        <Button variant="ghost" size="icon" asChild aria-label="נוהל בטיחות וחירום">
-          <Link href="/admin/safety">
-            <ShieldAlert className="h-4 w-4 text-destructive" />
-          </Link>
-        </Button>
-      </div>
-
+    <div className="space-y-3.5 lg:space-y-5">
       {!slotsError && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="hidden text-sm text-muted-foreground md:inline">{dayLabel}:</span>
-          <Button
-            variant="brand"
-            onClick={() => openSlotForm({ date: selectedDate, slot: null, day: selectedDay })}
-            className="order-first w-full sm:order-none sm:w-auto"
-          >
-            <Plus className="h-4 w-4" />
-            סלוט חדש
+        <TopBarActions>
+          <span className="hidden text-sm font-bold tabular-nums lg:inline">{dayLabel}:</span>
+          <CopyDayButton day={selectedDay} />
+          {dayMenu("bar")}
+          <Button variant="brand" className={TOP_BAR_BUTTON_CLASS} aria-label="סלוט חדש" onClick={addToSelectedDay}>
+            <Plus aria-hidden="true" />
+            <span>
+              סלוט<span className="max-lg:hidden"> חדש</span>
+            </span>
           </Button>
-          <CopyWhatsAppButton slots={selectedSlots} />
-          {isAdmin && <DuplicateDayButton targetDate={selectedDate} targetHasSlots={selectedSlots.length > 0} />}
-          {isAdmin && !templateFailed && selectedDay && selectedDay.unbuiltBands.length > 0 && (
-            <BuildDayButton
-              targetDate={selectedDate}
-              bandCount={selectedDay.unbuiltBands.length}
-            />
-          )}
-          {isAdmin && !templateFailed && (
-            <div className="hidden md:block">
-              <BuildWeekButton weekStart={weekStart} buildableCount={buildable.length} slotCount={buildableSlotCount} />
-            </div>
-          )}
-        </div>
+        </TopBarActions>
       )}
 
-      {selectedDay && !templateFailed && <OnDutyStrip onDuty={selectedDay.onDuty} canEdit={isAdmin} trainers={trainers} />}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+        <CalendarTabs />
+
+        <div className="flex min-w-0 items-center gap-2">
+          {/* Phone: one day at a time. RTL: "previous" points right. */}
+          <div className="flex items-center gap-2 lg:hidden">
+            <ArrowButton label="יום קודם" icon="prev" {...dayArrow(-1)} />
+            <span className="whitespace-nowrap text-[15px] font-bold tabular-nums">{dayLabel}</span>
+            <ArrowButton label="יום הבא" icon="next" {...dayArrow(1)} />
+          </div>
+
+          {/* Computer: a week at a time. */}
+          <div className="hidden items-center gap-3 lg:flex">
+            <ArrowButton label="שבוע קודם" icon="prev" href={hrefFor(addDays(weekStart, -7))} />
+            <bdi dir="ltr" className="font-display text-2xl leading-none tracking-normal tabular-nums">
+              {weekRangeLabel(weekStart)}
+            </bdi>
+            <ArrowButton label="שבוע הבא" icon="next" href={hrefFor(addDays(weekStart, 7))} />
+          </div>
+
+          {/* Inside the loaded week "today" is client state: a Link to the same
+              server date would leave the selection where it was. */}
+          {selectedDate !== today &&
+            (inLoadedWeek(today) ? (
+              <Button variant="ghost" className="h-11 rounded-xl px-3 lg:h-10" onClick={() => selectDay(today)}>
+                היום
+              </Button>
+            ) : (
+              <Button variant="ghost" className="h-11 rounded-xl px-3 lg:h-10" asChild>
+                <Link href={`${CALENDAR_PATH}?branch=${branchId}`}>היום</Link>
+              </Button>
+            ))}
+        </div>
+
+        <div className="ms-auto flex items-center gap-2">
+          <BranchSwitcher />
+          <Button variant="outline" className="hidden h-10 rounded-xl font-bold lg:inline-flex" asChild>
+            <Link href="/admin/safety">
+              <ShieldAlert className="text-destructive" aria-hidden="true" />
+              נוהל בטיחות
+            </Link>
+          </Button>
+        </div>
+      </div>
 
       {slotsError ? (
         <Card className="border-destructive">
@@ -223,48 +217,37 @@ export function CalendarView({
         </Card>
       ) : (
         <>
-          <div className="space-y-4 md:hidden">
+          <div className="space-y-3.5 lg:hidden">
             <DateStrip days={days} selectedDate={selectedDate} onSelect={selectDay} />
+            <PhoneDuty
+              day={selectedDay}
+              templateFailed={templateFailed}
+              isAdmin={isAdmin}
+              trainers={trainers}
+              menu={dayMenu("phone")}
+            />
             <CalendarDayList
               day={selectedDay}
               onOpenSlot={(slot) => setOpenSlotId(slot.id)}
-              onAddSlot={() => openSlotForm({ date: selectedDate, slot: null, day: selectedDay })}
+              onAddSlot={addToSelectedDay}
               statuses={sessionStatuses[selectedDate] ?? {}}
               statusesLoaded={statusesLoaded}
               builderHrefFor={builderHrefFor}
             />
           </div>
 
-          <div className="hidden space-y-3 md:block">
-            <div className="grid grid-cols-3 gap-3 xl:grid-cols-6">
-              {week.days.map((day) => (
-                <WeekDayColumn
-                  key={day.date}
-                  day={day}
-                  isAdmin={isAdmin}
-                  templateFailed={templateFailed}
-                  isSelected={day.date === selectedDate}
-                  onSelectDay={(target) => selectDay(target.date)}
-                  onAddSlot={(target) => openSlotForm({ date: target.date, slot: null, day: target })}
-                  onOpenSlot={(slot) => setOpenSlotId(slot.id)}
-                  onAddException={openException}
-                />
-              ))}
-            </div>
-            {week.saturday && (
-              <div className="max-w-xs rounded-2xl border border-dashed p-3">
-                <WeekDayColumn
-                  day={week.saturday}
-                  isAdmin={isAdmin}
-                  templateFailed={templateFailed}
-                  isSelected={week.saturday.date === selectedDate}
-                  onSelectDay={(target) => selectDay(target.date)}
-                  onAddSlot={(target) => openSlotForm({ date: target.date, slot: null, day: target })}
-                  onOpenSlot={(slot) => setOpenSlotId(slot.id)}
-                  onAddException={openException}
-                />
-              </div>
-            )}
+          <div className="hidden lg:block">
+            <WeekGrid
+              days={days}
+              selectedDate={selectedDate}
+              isAdmin={isAdmin}
+              templateFailed={templateFailed}
+              trainers={trainers}
+              onSelectDay={selectDay}
+              onAddSlot={(day) => openSlotForm({ date: day.date, slot: null, day })}
+              onOpenSlot={(slot) => setOpenSlotId(slot.id)}
+              onAddException={openException}
+            />
           </div>
         </>
       )}
@@ -322,18 +305,19 @@ type ArrowButtonProps = { label: string; icon: "prev" | "next" } & (
 /** RTL: "previous" is a right-pointing chevron. */
 function ArrowButton({ label, icon, href, onClick }: ArrowButtonProps) {
   const Icon = icon === "prev" ? ChevronRight : ChevronLeft;
+  const className = "size-11 rounded-xl px-0 has-[>svg]:px-0 lg:size-10";
   if (href) {
     return (
-      <Button variant="outline" size="icon" asChild aria-label={label}>
+      <Button variant="outline" className={className} asChild aria-label={label}>
         <Link href={href}>
-          <Icon className="h-4 w-4" />
+          <Icon aria-hidden="true" />
         </Link>
       </Button>
     );
   }
   return (
-    <Button variant="outline" size="icon" onClick={onClick} aria-label={label}>
-      <Icon className="h-4 w-4" />
+    <Button variant="outline" className={className} onClick={onClick} aria-label={label}>
+      <Icon aria-hidden="true" />
     </Button>
   );
 }

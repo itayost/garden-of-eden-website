@@ -15,6 +15,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Check, Loader2, UserMinus } from "lucide-react";
 
+const BUTTON_CLASS = "h-11 gap-1.5 rounded-xl px-3 font-bold xl:h-10";
+
 interface MoveToChurnedButtonProps {
   readonly traineeName: string;
   readonly endDate: string;
@@ -34,12 +36,11 @@ export function MoveToChurnedButton({
   if (alreadyMoved) {
     return (
       <Button
-        size="sm"
         variant="outline"
         disabled
-        className="gap-1.5 text-muted-foreground"
+        className={BUTTON_CLASS}
       >
-        <Check className="h-3.5 w-3.5" />
+        <Check aria-hidden="true" />
         הועבר
       </Button>
     );
@@ -48,13 +49,12 @@ export function MoveToChurnedButton({
   if (!endDate) {
     return (
       <Button
-        size="sm"
         variant="outline"
         disabled
         title="אין תאריך סיום"
-        className="gap-1.5"
+        className={BUTTON_CLASS}
       >
-        <UserMinus className="h-3.5 w-3.5" />
+        <UserMinus aria-hidden="true" />
         העבר
       </Button>
     );
@@ -73,8 +73,8 @@ export function MoveToChurnedButton({
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger asChild>
-        <Button size="sm" variant="outline" className="gap-1.5">
-          <UserMinus className="h-3.5 w-3.5" />
+        <Button variant="outline" className={BUTTON_CLASS}>
+          <UserMinus aria-hidden="true" />
           העבר
         </Button>
       </AlertDialogTrigger>

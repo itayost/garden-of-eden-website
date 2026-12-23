@@ -3,17 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { typedFrom } from "@/lib/supabase/helpers";
 import { verifyAdminOrTrainer } from "@/lib/actions/shared";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { UserPlus } from "lucide-react";
-import { LeadDataTable } from "@/components/admin/leads/LeadDataTable";
-import { LeadExportButton } from "@/components/admin/exports/LeadExportButton";
-import { LeadsTabs } from "@/components/admin/leads/LeadsTabs";
+import { LeadsScreen } from "@/components/admin/leads/LeadsScreen";
 import { listTrainersForAssignmentAction } from "@/lib/actions/admin-trainers-list";
 import { loadRegisteredLeadIds } from "@/features/lead-trainees/lib/queries";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -22,6 +12,7 @@ import {
   LEAD_SELECT_WITH_RELATIONS,
   type Lead,
 } from "@/types/leads";
+import { israelToday } from "@/lib/utils/tasks";
 import type { LeadTab } from "@/types/lead-tabs";
 
 export const metadata: Metadata = {
@@ -30,12 +21,8 @@ export const metadata: Metadata = {
 
 interface PageProps {
   searchParams: Promise<{
-    q?: string;
-    status?: string;
-    haifa?: string;
     tab?: string;
     source?: string;
-    at?: string;
   }>;
 }
 
@@ -103,48 +90,19 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
   const canManage = profile.role === "admin" || profile.role === "trainer";
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold mb-2">ניהול לידים</h1>
-          <p className="text-muted-foreground">ניהול לידים ומעקב אחר פניות</p>
-        </div>
-        <LeadExportButton leads={typedLeads} />
-      </div>
-
-      <LeadsTabs
+    <>
+      <h1 className="sr-only">לידים</h1>
+      <LeadsScreen
+        key={activeTab.id}
+        leads={typedLeads}
+        registeredLeadIds={registeredLeadIds}
         tabs={tabs}
-        activeSlug={activeTab.slug}
+        activeTab={activeTab}
         counts={counts}
-        canManage={canManage}
+        trainers={trainers}
+        canManageTabs={canManage}
+        today={israelToday()}
       />
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <UserPlus className="h-5 w-5" />
-            {activeTab.name} ({typedLeads.length})
-          </CardTitle>
-          <CardDescription>
-            {activeTab.is_default
-              ? "טאב ברירת המחדל — לידים חדשים מגיעים לכאן"
-              : "טאב מותאם של לידים"}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <LeadDataTable
-            data={typedLeads}
-            registeredLeadIds={registeredLeadIds}
-            activeTab={activeTab}
-            tabs={tabs}
-            trainers={trainers}
-            initialSearch={params.q || ""}
-            initialStatus={params.status || null}
-            initialHaifa={params.haifa === "true"}
-            initialAssignedTrainerId={params.at || null}
-          />
-        </CardContent>
-      </Card>
-    </div>
+    </>
   );
 }

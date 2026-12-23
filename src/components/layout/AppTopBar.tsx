@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { BrandMenuTrigger } from "@/components/layout/BrandMenuTrigger";
+import { TopBarActionsSlot } from "@/components/layout/TopBarActions";
 import { cn } from "@/lib/utils";
 import { Eye, LogOut, User as UserIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -87,7 +88,7 @@ export function AppTopBar({
   const displayName = profile?.full_name || localPhone || "משתמש";
 
   const triggerButton = (
-    <Button variant="ghost" className="ms-auto gap-2" aria-label={`תפריט משתמש: ${displayName}`}>
+    <Button variant="ghost" className="gap-2" aria-label={`תפריט משתמש: ${displayName}`}>
       <UserIcon className="h-5 w-5" aria-hidden="true" />
       <span className="hidden sm:inline">{displayName}</span>
     </Button>
@@ -110,43 +111,46 @@ export function AppTopBar({
       >
         {title}
       </span>
-      {mounted ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>{triggerButton}</DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem className="text-muted-foreground">
-              <span dir="ltr">{localPhone}</span>
-            </DropdownMenuItem>
-            {viewAsHref && (
-              <DropdownMenuItem asChild>
-                <Link href={viewAsHref}>
-                  <Eye className="h-4 w-4" />
-                  צפייה כשחקן
-                </Link>
+      <div className="ms-auto flex shrink-0 items-center gap-1 sm:gap-2">
+        <TopBarActionsSlot />
+        {mounted ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>{triggerButton}</DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem className="text-muted-foreground">
+                <span dir="ltr">{localPhone}</span>
               </DropdownMenuItem>
-            )}
-            <DropdownMenuSeparator />
-            {viewing ? (
-              // In a view as player the session is the staff member's own:
-              // signing out here would end it, so this menu leaves the view.
-              <DropdownMenuItem onSelect={() => exitFormRef.current?.requestSubmit()}>
-                <LogOut className="h-4 w-4" />
-                יציאה מהצפייה
-              </DropdownMenuItem>
-            ) : (
-              <DropdownMenuItem
-                onClick={handleLogout}
-                className="text-destructive"
-              >
-                <LogOut className="h-4 w-4" />
-                התנתקות
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : (
-        triggerButton
-      )}
+              {viewAsHref && (
+                <DropdownMenuItem asChild>
+                  <Link href={viewAsHref}>
+                    <Eye className="h-4 w-4" />
+                    צפייה כשחקן
+                  </Link>
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              {viewing ? (
+                // In a view as player the session is the staff member's own:
+                // signing out here would end it, so this menu leaves the view.
+                <DropdownMenuItem onSelect={() => exitFormRef.current?.requestSubmit()}>
+                  <LogOut className="h-4 w-4" />
+                  יציאה מהצפייה
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem
+                  onClick={handleLogout}
+                  className="text-destructive"
+                >
+                  <LogOut className="h-4 w-4" />
+                  התנתקות
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : (
+          triggerButton
+        )}
+      </div>
       {viewing && <form ref={exitFormRef} method="post" action={VIEW_AS_EXIT_PATH} hidden />}
     </header>
   );

@@ -9,7 +9,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import {
   Select,
@@ -21,7 +20,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Clipboard, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { parseLeadsPaste } from "@/lib/utils/parse-leads-paste";
 import { createLeadsBulk } from "@/lib/actions/admin-leads-bulk";
@@ -39,11 +38,12 @@ import {
 interface PasteLeadsDialogProps {
   readonly tabs: readonly LeadTab[];
   readonly activeTabId: string;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
 }
 
-export function PasteLeadsDialog({ tabs, activeTabId }: PasteLeadsDialogProps) {
+export function PasteLeadsDialog({ tabs, activeTabId, open, onOpenChange }: PasteLeadsDialogProps) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [tabId, setTabId] = useState(activeTabId);
@@ -53,11 +53,6 @@ export function PasteLeadsDialog({ tabs, activeTabId }: PasteLeadsDialogProps) {
   const parsed = useMemo(() => parseLeadsPaste(text), [text]);
   const validCount = parsed.valid.length;
   const errorCount = parsed.errors.length;
-
-  const handleOpenChange = (next: boolean) => {
-    if (next) setTabId(activeTabId); // default to the tab in view on each open
-    setOpen(next);
-  };
 
   const handleSubmit = async () => {
     if (validCount === 0) return;
@@ -80,17 +75,11 @@ export function PasteLeadsDialog({ tabs, activeTabId }: PasteLeadsDialogProps) {
 
     router.refresh();
     setText("");
-    setOpen(false);
+    onOpenChange(false);
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>
-        <Button variant="outline" type="button">
-          <Clipboard className="h-4 w-4 me-2" />
-          הדבקה מגיליון
-        </Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl flex flex-col max-h-[85vh]">
         <DialogHeader>
           <DialogTitle>הדבקת לידים מגיליון</DialogTitle>
@@ -99,7 +88,7 @@ export function PasteLeadsDialog({ tabs, activeTabId }: PasteLeadsDialogProps) {
           <DialogDescription className="text-xs leading-relaxed">
             הדבק ישירות בלי כותרת בסדר: <code>שם</code> · <code>טלפון</code> ·{" "}
             <code>מידע נוסף</code> (עמודה לכל שדה, שורה לכל ליד). אפשר גם להדביק עם
-            שורת כותרת — אז העמודות מזוהות לפי השם בכל סדר: <code>שם</code> (חובה),{" "}
+            שורת כותרת, ואז העמודות מזוהות לפי השם בכל סדר: <code>שם</code> (חובה),{" "}
             <code>טלפון</code>, <code>מידע נוסף</code>, <code>הערה</code>,{" "}
             <code>מועדון</code>, <code>שנתון</code>, <code>חיפה</code>.
           </DialogDescription>
@@ -173,17 +162,17 @@ export function PasteLeadsDialog({ tabs, activeTabId }: PasteLeadsDialogProps) {
           {text && (
             <div className="text-sm space-y-2">
               <p>
-                <span className="text-green-700">{validCount} תקינות</span>
+                <span className="text-done-ink">{validCount} תקינות</span>
                 {" · "}
-                <span className="text-red-700">{errorCount} שגיאות</span>
+                <span className="text-destructive">{errorCount} שגיאות</span>
               </p>
               {validCount > 0 && (
                 <ul className="max-h-32 overflow-y-auto text-xs space-y-0.5 border rounded p-2">
                   {parsed.valid.slice(0, 50).map((row, i) => (
-                    <li key={`ok-${i}`} className="text-green-800">
-                      {row.name} — <code>{formatPhoneToLocal(row.phone) || "ללא טלפון"}</code>
+                    <li key={`ok-${i}`} className="text-done-ink">
+                      {row.name}, <code>{formatPhoneToLocal(row.phone) || "ללא טלפון"}</code>
                       {row.additional_info && (
-                        <span className="text-green-700">
+                        <span className="text-done-ink">
                           {" · "}
                           {row.additional_info.length > 40
                             ? row.additional_info.slice(0, 40) + "…"
@@ -202,8 +191,8 @@ export function PasteLeadsDialog({ tabs, activeTabId }: PasteLeadsDialogProps) {
               {errorCount > 0 && (
                 <ul className="max-h-32 overflow-y-auto text-xs space-y-0.5 border rounded p-2">
                   {parsed.errors.map((err) => (
-                    <li key={`${err.line}-${err.message}`} className="text-red-700">
-                      שורה {err.line}: {err.message} — <code>{err.raw}</code>
+                    <li key={`${err.line}-${err.message}`} className="text-destructive">
+                      שורה {err.line}: {err.message}, <code>{err.raw}</code>
                     </li>
                   ))}
                 </ul>
@@ -212,7 +201,7 @@ export function PasteLeadsDialog({ tabs, activeTabId }: PasteLeadsDialogProps) {
           )}
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => setOpen(false)} disabled={submitting}>
+          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={submitting}>
             ביטול
           </Button>
           <Button onClick={handleSubmit} disabled={validCount === 0 || submitting}>

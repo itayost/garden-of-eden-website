@@ -158,9 +158,11 @@ export function NewTraineeSheet({ products, morningConfigured, cardLinksOpen, ca
 
   return (
     <>
-      <Button variant="brand" onClick={() => setOpen(true)}>
-        <UserPlus className="h-4 w-4 me-2" />
-        מתאמן חדש
+      <Button variant="brand" className="h-10 rounded-xl px-4" aria-label="מתאמן חדש" onClick={() => setOpen(true)}>
+        <UserPlus aria-hidden="true" />
+        <span>
+          מתאמן<span className="max-lg:hidden"> חדש</span>
+        </span>
       </Button>
       <Dialog open={open} onOpenChange={(v) => (v ? setOpen(true) : close())}>
         <SheetDialogContent>

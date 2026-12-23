@@ -2,12 +2,14 @@
 
 import type { Dispatch, SetStateAction } from "react";
 import { useCallback, useState, useTransition } from "react";
+import { LIST_CARD_CLASS, LIST_EMPTY_CLASS } from "@/components/admin/lists/list-styles";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { ChurnedColorPicker } from "./ChurnedColorPicker";
-import { ChurnedCustomerRow } from "./ChurnedCustomerRow";
+import { CHURNED_GRID, ChurnedCustomerRow } from "./ChurnedCustomerRow";
 import { PasteChurnedDialog } from "./PasteChurnedDialog";
 import {
   createChurnedCustomer,
@@ -109,67 +111,70 @@ export function ChurnedCustomersTab({
 
   return (
     <div className="space-y-4">
-      <div className="rounded border p-3 space-y-2">
-        <div className="grid gap-2 md:grid-cols-[1fr_auto_1fr_auto_auto] items-center">
-          <Input
-            placeholder="שם לקוח"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-          <Input
-            type="date"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            className="w-40"
-          />
-          <Input
-            placeholder="הערה (אופציונלי)"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          />
+      <form
+        className={cn(LIST_CARD_CLASS, "flex flex-wrap items-center gap-2 p-3.5")}
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleAdd();
+        }}
+      >
+        <Input
+          placeholder="שם לקוח"
+          aria-label="שם לקוח"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className="h-11 min-w-40 flex-1 rounded-xl lg:h-10"
+        />
+        <Input
+          type="date"
+          aria-label="תאריך סיום"
+          value={endDate}
+          onChange={(e) => setEndDate(e.target.value)}
+          className="h-11 w-40 rounded-xl lg:h-10"
+        />
+        <Input
+          placeholder="הערה (אופציונלי)"
+          aria-label="הערה"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          className="h-11 min-w-48 flex-[2] rounded-xl lg:h-10"
+        />
+        <span className="ps-2">
           <ChurnedColorPicker value={noteColor} onChange={setNoteColor} />
-          <Button onClick={handleAdd} disabled={!canAdd || isPending}>
-            {isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin me-2" />
-            ) : (
-              <Plus className="h-4 w-4 me-2" />
-            )}
-            הוסף
-          </Button>
-        </div>
-        <div className="flex justify-end">
-          <PasteChurnedDialog onInserted={handlePasted} />
-        </div>
-      </div>
+        </span>
+        <Button type="submit" className="h-11 rounded-xl font-bold lg:h-10" disabled={!canAdd || isPending}>
+          {isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Plus aria-hidden="true" />}
+          הוסף
+        </Button>
+        <PasteChurnedDialog onInserted={handlePasted} />
+      </form>
 
       {rows.length === 0 ? (
-        <p className="text-center text-muted-foreground py-8">אין רשומות</p>
+        <p className={cn(LIST_CARD_CLASS, LIST_EMPTY_CLASS)}>אין רשומות</p>
       ) : (
-        <div className="rounded border overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50">
-              <tr>
-                <th className="p-2 text-start">שם</th>
-                <th className="p-2 text-start">תאריך סיום</th>
-                <th className="p-2 text-start">הערות</th>
-                <th className="p-2 text-start">מאמן משוייך</th>
-                <th className="p-2 text-start">תאריך עדכון אחרון</th>
-                <th className="p-2 text-start">פעולות</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <ChurnedCustomerRow
-                  key={row.id}
-                  row={row}
-                  trainers={trainers}
-                  onUpdate={handleUpdate}
-                  onAssignTrainer={handleAssignTrainer}
-                  onDelete={handleDelete}
-                />
-              ))}
-            </tbody>
-          </table>
+        <div className={LIST_CARD_CLASS}>
+          <div
+            aria-hidden="true"
+            className={cn("hidden border-b border-forest/10 px-4 py-3 text-[13px] font-medium text-muted-foreground", CHURNED_GRID)}
+          >
+            <span>לקוח</span>
+            <span>מסתיים</span>
+            <span>הערה</span>
+            <span>מאמן משוייך</span>
+            <span>עודכן</span>
+          </div>
+          <ul className="divide-y divide-forest/10">
+            {rows.map((row) => (
+              <ChurnedCustomerRow
+                key={row.id}
+                row={row}
+                trainers={trainers}
+                onUpdate={handleUpdate}
+                onAssignTrainer={handleAssignTrainer}
+                onDelete={handleDelete}
+              />
+            ))}
+          </ul>
         </div>
       )}
     </div>

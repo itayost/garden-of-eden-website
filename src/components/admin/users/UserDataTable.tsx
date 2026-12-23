@@ -1,127 +1,88 @@
 "use client";
 
-import { useState, useMemo, useCallback } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  useReactTable,
+  flexRender,
   getCoreRowModel,
   getPaginationRowModel,
   getSortedRowModel,
-  flexRender,
+  useReactTable,
   type RowSelectionState,
   type SortingState,
 } from "@tanstack/react-table";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { RoleBadge, StatusBadge } from "@/components/ui/badges";
-import { getUserColumns } from "./UserTableColumns";
-import { BulkBranchAssignBar } from "./BulkBranchAssignBar";
-import { UserTableToolbar } from "./UserTableToolbar";
-import { matchesPositionFilter } from "@/lib/admin/position-filter";
-import { UserTablePagination } from "./UserTablePagination";
-import { Badge } from "@/components/ui/badge";
-import { matchesBranchFilter } from "@/lib/admin/branch-filter";
-import { formatPhoneToLocal } from "@/lib/validations/common";
-import { weekTallyLabel } from "@/lib/schedule/training-week";
-import type { ProfileWithBranches, BranchOption } from "@/types/branches";
+import { parseAsBoolean, parseAsString, useQueryState } from "nuqs";
+import { FilterBar, type ListFilter } from "@/components/admin/lists/FilterBar";
+import { LIST_CARD_CLASS, LIST_EMPTY_CLASS, LIST_TABLE_CLASS } from "@/components/admin/lists/list-styles";
+import { ariaSort } from "@/components/admin/lists/SortHeader";
+import { TablePagination } from "@/components/admin/TablePagination";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { StateChip } from "@/features/player-page/components/PlayerCard";
 import { CalendarGuestResults } from "@/features/training-history/components/CalendarGuestResults";
+import { BRANCH_FILTER_ALL, buildBranchFilterOptions } from "@/lib/admin/branch-filter";
+import { POSITION_FILTER_ALL, positionFilterOptions } from "@/lib/admin/position-filter";
+import { filterUsers, USER_FILTER_ALL } from "@/lib/admin/user-filter";
+import { weekTallyLabel } from "@/lib/schedule/training-week";
+import { cn } from "@/lib/utils";
+import { formatPhoneToLocal } from "@/lib/validations/common";
+import { NO_BRANCH_LABEL_HE, type BranchOption, type ProfileWithBranches } from "@/types/branches";
+import { BulkBranchAssignBar } from "./BulkBranchAssignBar";
+import { UsersMenu } from "./UsersActions";
+import {
+  getUserColumns,
+  isStaff,
+  PlanChip,
+  roleLabel,
+  sessionsLeftLabel,
+  UserAvatar,
+  UserName,
+} from "./UserTableColumns";
 
-function getInitials(name: string | null): string {
-  if (!name) return "?";
-  return name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
-}
+const ROLE_OPTIONS = [
+  { value: USER_FILTER_ALL, label: "כל התפקידים" },
+  { value: "admin", label: "מנהל" },
+  { value: "trainer", label: "מאמן" },
+  { value: "trainee", label: "מתאמן" },
+];
+
+const STATUS_OPTIONS = [
+  { value: USER_FILTER_ALL, label: "כל הסטטוסים" },
+  { value: "active", label: "פעיל" },
+  { value: "inactive", label: "לא פעיל" },
+];
 
 interface UserDataTableProps {
   data: ProfileWithBranches[];
   branches: BranchOption[];
-  initialSearch?: string;
-  initialRole?: string | null;
-  initialStatus?: string | null;
-  initialPosition?: string | null;
-  initialBranch?: string | null;
-  initialShowDeleted?: boolean;
-  isAdmin?: boolean;
+  isAdmin: boolean;
   /** Filtering on one of these shows the "השבוע" column (online track). */
-  onlineBranchIds?: readonly string[];
+  onlineBranchIds: readonly string[];
 }
 
-/**
- * Main data table component for admin user list
- * Integrates TanStack Table with toolbar filters and pagination
- * Handles row click navigation to user profile page
- */
-export function UserDataTable({
-  data,
-  branches,
-  initialSearch = "",
-  initialRole = null,
-  initialStatus = null,
-  initialPosition = null,
-  initialBranch = null,
-  initialShowDeleted = false,
-  isAdmin = true,
-  onlineBranchIds = [],
-}: UserDataTableProps) {
+/** Every user the caller may see: filters kept in the address, a table on a computer, rows on a phone. */
+export function UserDataTable({ data, branches, isAdmin, onlineBranchIds }: UserDataTableProps) {
   const router = useRouter();
-
-  // Table state
   const [sorting, setSorting] = useState<SortingState>([]);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
 
-  // Filter state (controlled by toolbar, synced with URL)
-  const [globalFilter, setGlobalFilter] = useState(initialSearch);
-  const [roleFilter, setRoleFilter] = useState<string | null>(initialRole);
-  const [statusFilter, setStatusFilter] = useState<string | null>(initialStatus);
-  const [positionFilter, setPositionFilter] = useState<string | null>(initialPosition);
-  const [branchFilter, setBranchFilter] = useState<string | null>(initialBranch);
-  const showWeek = branchFilter !== null && onlineBranchIds.includes(branchFilter);
+  const [search, setSearch] = useQueryState("q", parseAsString.withDefault(""));
+  const [role, setRole] = useQueryState("role", parseAsString.withDefault(USER_FILTER_ALL));
+  const [status, setStatus] = useQueryState("status", parseAsString.withDefault(USER_FILTER_ALL));
+  const [position, setPosition] = useQueryState("position", parseAsString.withDefault(POSITION_FILTER_ALL));
+  const [branch, setBranch] = useQueryState("branch", parseAsString.withDefault(BRANCH_FILTER_ALL));
+  const [showDeleted, setShowDeleted] = useQueryState("deleted", parseAsBoolean.withDefault(false));
+
+  const showWeek = onlineBranchIds.includes(branch);
   const columns = useMemo(() => getUserColumns({ selectable: isAdmin, week: showWeek }), [isAdmin, showWeek]);
-  const [showDeleted, setShowDeleted] = useState(initialShowDeleted);
+  const shown = useMemo(
+    () => filterUsers(data, { search, role, status, position, branch, showDeleted }),
+    [data, search, role, status, position, branch, showDeleted],
+  );
 
-  // Memoized filtered data based on all criteria
-  const filteredData = useMemo(() => {
-    const searchLower = globalFilter.toLowerCase();
-    const searchPhone = formatPhoneToLocal(globalFilter);
-    return data.filter((user) => {
-      // Hide deleted by default (unless showDeleted is true)
-      if (!showDeleted && user.deleted_at) return false;
-
-      // Global search (matches name or phone)
-      if (globalFilter) {
-        const matchesName = user.full_name?.toLowerCase().includes(searchLower);
-        const matchesPhone = formatPhoneToLocal(user.phone).includes(searchPhone);
-        if (!matchesName && !matchesPhone) return false;
-      }
-
-      // Role filter
-      if (roleFilter && user.role !== roleFilter) return false;
-
-      // Status filter (active/inactive)
-      if (statusFilter) {
-        const isActive = user.is_active;
-        if (statusFilter === "active" && !isActive) return false;
-        if (statusFilter === "inactive" && isActive) return false;
-      }
-
-      if (!matchesPositionFilter(user.position, positionFilter)) return false;
-      if (!matchesBranchFilter(user.branchIds, branchFilter)) return false;
-
-      return true;
-    });
-  }, [data, globalFilter, roleFilter, statusFilter, positionFilter, branchFilter, showDeleted]);
-
-  // Initialize TanStack Table
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
-    data: filteredData,
+    data: shown,
     columns,
     state: { sorting, rowSelection },
     onSortingChange: setSorting,
@@ -137,56 +98,76 @@ export function UserDataTable({
   // A row ticked before a filter change may no longer be on screen; the bulk
   // action only touches users the admin can currently see.
   const selectedUserIds = useMemo(() => {
-    const visible = new Set(filteredData.map((user) => user.id));
+    const visible = new Set(shown.map((user) => user.id));
     return Object.keys(rowSelection).filter((id) => rowSelection[id] && visible.has(id));
-  }, [rowSelection, filteredData]);
+  }, [rowSelection, shown]);
 
-  // Handle row click - navigate to user profile
-  const handleRowClick = useCallback(
-    (userId: string) => {
-      router.push(`/admin/users/${userId}`);
+  const roleFilter: ListFilter = {
+    kind: "select",
+    key: "role",
+    label: "תפקיד",
+    value: role,
+    all: USER_FILTER_ALL,
+    options: ROLE_OPTIONS,
+    onChange: (value) => void setRole(value),
+  };
+  const deletedFilter: ListFilter = {
+    kind: "toggle",
+    key: "deleted",
+    label: "הצג מחוקים",
+    value: showDeleted,
+    onChange: (value) => void setShowDeleted(value),
+  };
+  // A trainer's list holds live trainees only, so neither the role nor the deleted users.
+  const filters: ListFilter[] = [
+    ...(isAdmin ? [roleFilter] : []),
+    {
+      kind: "select",
+      key: "status",
+      label: "חשבון",
+      value: status,
+      all: USER_FILTER_ALL,
+      options: STATUS_OPTIONS,
+      onChange: (value) => void setStatus(value),
     },
-    [router]
-  );
+    {
+      kind: "select",
+      key: "position",
+      label: "עמדה",
+      value: position,
+      all: POSITION_FILTER_ALL,
+      options: positionFilterOptions,
+      onChange: (value) => void setPosition(value),
+    },
+    {
+      kind: "select",
+      key: "branch",
+      label: "סניף",
+      value: branch,
+      all: BRANCH_FILTER_ALL,
+      options: buildBranchFilterOptions(branches),
+      onChange: (value) => void setBranch(value),
+    },
+    ...(isAdmin ? [deletedFilter] : []),
+  ];
 
-  // Toolbar callbacks (memoized to prevent unnecessary rerenders)
-  const handleSearchChange = useCallback((value: string) => {
-    setGlobalFilter(value);
-  }, []);
-
-  const handleRoleChange = useCallback((value: string | null) => {
-    setRoleFilter(value);
-  }, []);
-
-  const handleStatusChange = useCallback((value: string | null) => {
-    setStatusFilter(value);
-  }, []);
-
-  const handlePositionChange = useCallback((value: string | null) => {
-    setPositionFilter(value);
-  }, []);
-
-  const handleBranchChange = useCallback((value: string | null) => {
-    setBranchFilter(value);
-  }, []);
-
-  const handleShowDeletedChange = useCallback((value: boolean) => {
-    setShowDeleted(value);
-  }, []);
+  const rows = table.getRowModel().rows;
+  const countLabel = `${shown.length} ${isAdmin ? "משתמשים" : "מתאמנים"}`;
 
   return (
-    <div className="space-y-4">
-      {/* Toolbar */}
-      <UserTableToolbar
-        onSearchChange={handleSearchChange}
-        onRoleChange={handleRoleChange}
-        onStatusChange={handleStatusChange}
-        onPositionChange={handlePositionChange}
-        onBranchChange={handleBranchChange}
-        branchOptions={branches}
-        onShowDeletedChange={handleShowDeletedChange}
-        isAdmin={isAdmin}
+    <div className="space-y-3 lg:space-y-5">
+      <FilterBar
+        search={search}
+        onSearchChange={(value) => void setSearch(value || null)}
+        searchLabel="שם או טלפון"
+        filters={filters}
+        resultLabel={countLabel}
+        after={<UsersMenu users={data} isAdmin={isAdmin} place="phone" />}
+        className="max-lg:flex-nowrap"
       />
+      <p className="text-sm text-muted-foreground lg:sr-only" aria-live="polite">
+        {countLabel}
+      </p>
 
       {isAdmin && (
         <BulkBranchAssignBar
@@ -196,122 +177,93 @@ export function UserDataTable({
         />
       )}
 
-      {/* Mobile: Card list */}
-      <div className="space-y-2 sm:hidden">
-        {table.getRowModel().rows?.length ? (
-          table.getRowModel().rows.map((row) => {
-            const user = row.original;
-            return (
-              <Link
-                key={row.id}
-                href={`/admin/users/${user.id}`}
-                className="flex items-center gap-3 rounded-xl border border-forest/10 bg-card p-3 cursor-pointer hover:bg-muted/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <Avatar className="h-9 w-9 shrink-0">
-                  <AvatarImage src={user.avatar_url || undefined} />
-                  <AvatarFallback className="text-xs">{getInitials(user.full_name)}</AvatarFallback>
-                </Avatar>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className={`font-medium text-sm truncate ${user.deleted_at ? "text-muted-foreground line-through" : ""}`}>
-                      {user.full_name || "לא צוין"}
-                    </span>
-                    <RoleBadge role={user.role} />
-                    {user.branchNames.map((name) => (
-                      <Badge key={name} variant="secondary" className="text-[10px]">
-                        {name}
-                      </Badge>
-                    ))}
-                  </div>
-                  {user.phone && (
-                    <p className="text-xs text-muted-foreground" dir="ltr">
-                      {formatPhoneToLocal(user.phone)}
-                    </p>
-                  )}
-                  {showWeek && user.role === "trainee" && (
-                    <p className="text-xs text-muted-foreground">השבוע: {weekTallyLabel(user.week)}</p>
-                  )}
-                </div>
-                <StatusBadge isActive={user.is_active} />
-              </Link>
-            );
-          })
+      <div className={LIST_CARD_CLASS}>
+        {rows.length === 0 ? (
+          <p className={LIST_EMPTY_CLASS}>לא נמצאו משתמשים</p>
         ) : (
-          <div className="h-24 flex items-center justify-center text-muted-foreground">
-            לא נמצאו משתמשים
-          </div>
-        )}
-      </div>
-
-      {/* Desktop: Table */}
-      <div className="rounded-md border hidden sm:block">
-        <Table>
-          <TableHeader>
-            {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id}>
-                {headerGroup.headers.map((header) => (
-                  <TableHead key={header.id}>
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(
-                          header.column.columnDef.header,
-                          header.getContext()
-                        )}
-                  </TableHead>
+          <>
+            <Table className={cn("hidden lg:table", LIST_TABLE_CLASS)}>
+              <TableHeader>
+                {table.getHeaderGroups().map((group) => (
+                  <TableRow key={group.id}>
+                    {group.headers.map((header) => (
+                      <TableHead
+                        key={header.id}
+                        aria-sort={ariaSort(header.column)}
+                      >
+                        {flexRender(header.column.columnDef.header, header.getContext())}
+                      </TableHead>
+                    ))}
+                  </TableRow>
                 ))}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {table.getRowModel().rows?.length ? (
-              table.getRowModel().rows.map((row) => (
-                <TableRow
-                  key={row.id}
-                  data-state={row.getIsSelected() && "selected"}
-                  className="cursor-pointer"
-                  onClick={() => handleRowClick(row.original.id)}
-                >
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
-                      {cell.column.id === "full_name" ? (
-                        <Link
-                          href={`/admin/users/${row.original.id}`}
-                          className="rounded-sm text-start font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext()
-                          )}
-                        </Link>
-                      ) : (
-                        flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext()
-                        )
-                      )}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell
-                  colSpan={columns.length}
-                  className="h-24 text-center"
-                >
-                  לא נמצאו משתמשים
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
+              </TableHeader>
+              <TableBody>
+                {rows.map((row) => (
+                  <TableRow
+                    key={row.id}
+                    data-state={row.getIsSelected() && "selected"}
+                    className="cursor-pointer data-[state=selected]:bg-chip"
+                    onClick={() => router.push(`/admin/users/${row.original.id}`)}
+                  >
+                    {row.getVisibleCells().map((cell) => (
+                      <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+
+            <ul className="divide-y divide-forest/10 lg:hidden">
+              {rows.map((row) => (
+                <li key={row.id}>
+                  <UserRow user={row.original} showWeek={showWeek} />
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <div className="border-t border-forest/10 px-2">
+          <TablePagination table={table} showPageSize />
+        </div>
       </div>
 
-      {/* Pagination */}
-      <UserTablePagination table={table} />
-
-      <CalendarGuestResults query={globalFilter} />
+      <CalendarGuestResults query={search} />
     </div>
+  );
+}
+
+function UserRow({ user, showWeek }: { user: ProfileWithBranches; showWeek: boolean }) {
+  const details = [
+    user.branchNames.length > 0 ? user.branchNames.join(", ") : NO_BRANCH_LABEL_HE,
+    sessionsLeftLabel(user),
+    showWeek && user.role === "trainee" ? `השבוע: ${weekTallyLabel(user.week)}` : null,
+  ].filter(Boolean);
+  return (
+    <Link
+      href={`/admin/users/${user.id}`}
+      className="flex items-center gap-3 px-3.5 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+    >
+      <UserAvatar user={user} className="size-10" />
+      <span className="min-w-0 flex-1 leading-snug">
+        <span className="block text-[15px]">
+          <UserName user={user} />
+        </span>
+        {user.phone && (
+          <span className="block text-[13px] tabular-nums text-muted-foreground">
+            <bdi dir="ltr">{formatPhoneToLocal(user.phone)}</bdi>
+          </span>
+        )}
+        <span className="block text-[13px] text-muted-foreground">{details.join(" · ")}</span>
+      </span>
+      <span className="flex shrink-0 flex-col items-end gap-1">
+        <PlanChip user={user} />
+        {isStaff(user) && (
+          <span className="inline-flex h-6 items-center rounded-full border border-forest/15 px-2.5 text-xs font-bold">
+            {roleLabel(user.role)}
+          </span>
+        )}
+        {!user.is_active && <StateChip tone="danger">לא פעיל</StateChip>}
+      </span>
+    </Link>
   );
 }

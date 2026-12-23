@@ -1,12 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users } from "lucide-react";
+import { TopBarActions } from "@/components/layout/TopBarActions";
 import { UserDataTable } from "@/components/admin/users/UserDataTable";
-import { UserImportDialog } from "@/components/admin/users/UserImportDialog";
-import { UserExportButton } from "@/components/admin/users/UserExportButton";
-import { ArboxSyncButton } from "@/components/admin/users/ArboxSyncButton";
+import { ArboxSyncButton, UsersMenu } from "@/components/admin/users/UsersActions";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { newestFirst, readInChunks } from "@/lib/supabase/in-chunks";
 import {
@@ -39,18 +36,7 @@ export const metadata: Metadata = {
   title: "ניהול משתמשים | Garden of Eden",
 };
 
-interface PageProps {
-  searchParams: Promise<{
-    q?: string;
-    role?: string;
-    status?: string;
-    position?: string;
-    branch?: string;
-    deleted?: string;
-  }>;
-}
-
-export default async function AdminUsersPage({ searchParams }: PageProps) {
+export default async function AdminUsersPage() {
   const supabase = await createClient();
 
   // Verify admin role before showing user list
@@ -70,14 +56,13 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
 
   // Admins see everyone (including soft-deleted); the branch filter on the
   // table narrows client-side like the other filters. Trainers see trainees
-  // in their branches only. The branch list, the sellable products and the
-  // search params do not depend on the scope, so they load alongside it.
+  // in their branches only. The branch list and the sellable products do not
+  // depend on the scope, so they load alongside it.
   const adminClient = createAdminClient();
-  const [scopeResult, allBranches, sellable, params] = await Promise.all([
+  const [scopeResult, allBranches, sellable] = await Promise.all([
     getBranchScopeAction(),
     loadAllBranches(adminClient),
     listSellableProductsAction(),
-    searchParams,
   ]);
   // A failed scope read must not widen a trainer's view to the whole academy.
   if ("error" in scopeResult) redirect("/dashboard");
@@ -131,61 +116,28 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
     };
   });
 
-  const activeUserCount = usersWithBranches.filter((u) => !u.deleted_at).length;
-
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-extrabold leading-tight text-forest">
-            {isAdmin ? "ניהול משתמשים" : "מתאמנים"}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {isAdmin
-              ? "צפייה וניהול של כל המשתמשים במערכת"
-              : "צפייה וניהול המתאמנים"}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {sellable.length > 0 && (
-            <NewTraineeSheet products={sellable} morningConfigured={isMorningConfigured()} cardLinksOpen={onlinePaymentsOpen()}
-              cardEntryOpen={isAdmin && onlinePaymentsOpen() && staffCardEntryOpen()} isAdmin={isAdmin} />
-          )}
-          <ArboxSyncButton />
-          {isAdmin && <UserImportDialog />}
-          <UserExportButton users={usersWithBranches.filter((u) => !u.deleted_at)} />
-        </div>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Users className="h-5 w-5" />
-            {isAdmin
-              ? `רשימת משתמשים (${activeUserCount})`
-              : `רשימת מתאמנים (${activeUserCount})`}
-          </CardTitle>
-          <CardDescription>
-            {isAdmin
-              ? "כל המשתמשים הרשומים במערכת"
-              : "כל המתאמנים הרשומים במערכת"}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <UserDataTable
-            data={usersWithBranches}
-            branches={activeBranchOptions}
-            initialSearch={params.q || ""}
-            initialRole={params.role || null}
-            initialStatus={params.status || null}
-            initialPosition={params.position || null}
-            initialBranch={params.branch || null}
-            initialShowDeleted={params.deleted === "true"}
+    <>
+      <h1 className="sr-only">משתמשים</h1>
+      <TopBarActions>
+        <ArboxSyncButton />
+        <UsersMenu users={usersWithBranches} isAdmin={isAdmin} place="bar" />
+        {sellable.length > 0 && (
+          <NewTraineeSheet
+            products={sellable}
+            morningConfigured={isMorningConfigured()}
+            cardLinksOpen={onlinePaymentsOpen()}
+            cardEntryOpen={isAdmin && onlinePaymentsOpen() && staffCardEntryOpen()}
             isAdmin={isAdmin}
-            onlineBranchIds={onlineBranchIds}
           />
-        </CardContent>
-      </Card>
-    </div>
+        )}
+      </TopBarActions>
+      <UserDataTable
+        data={usersWithBranches}
+        branches={activeBranchOptions}
+        isAdmin={isAdmin}
+        onlineBranchIds={onlineBranchIds}
+      />
+    </>
   );
 }

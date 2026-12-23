@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ToolbarDateRange } from "@/components/admin/TableToolbar";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { isValidDateString } from "@/lib/validations/common";
+import { rangeLabel } from "../lib/format";
 import type { RangePreset, ReportRange } from "../lib/range";
 
 const PRESETS: { value: RangePreset; label: string }[] = [
@@ -44,9 +45,22 @@ export function RangeControl({ range }: { range: ReportRange }) {
     else go({ range: preset, from: null, to: null });
   };
 
+  const changeFrom = (value: string) => {
+    setFrom(value);
+    if (isSettledRange(value, to)) go({ range: "custom", from: value, to });
+  };
+  const changeTo = (value: string) => {
+    setTo(value);
+    if (isSettledRange(from, value)) go({ range: "custom", from, to: value });
+  };
+
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div role="radiogroup" aria-label="טווח הדוח" className="inline-flex gap-0.5 rounded-lg bg-muted p-1">
+    <>
+      <div
+        role="radiogroup"
+        aria-label="טווח הדוח"
+        className="flex w-full gap-1 rounded-xl border border-forest/10 bg-card p-1 lg:w-auto"
+      >
         {PRESETS.map((p) => (
           <button
             key={p.value}
@@ -55,28 +69,37 @@ export function RangeControl({ range }: { range: ReportRange }) {
             aria-checked={range.preset === p.value}
             onClick={() => choose(p.value)}
             className={cn(
-              "rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
-              range.preset === p.value && "bg-card text-foreground shadow-sm",
+              "h-11 flex-1 rounded-lg px-4 text-sm font-bold outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring lg:h-10",
+              range.preset === p.value ? "bg-forest text-brand-lime" : "text-muted-foreground hover:text-foreground",
             )}
           >
             {p.label}
           </button>
         ))}
       </div>
-      {range.preset === "custom" && (
-        <ToolbarDateRange
-          startDate={from}
-          endDate={to}
-          onStartDateChange={(value) => {
-            setFrom(value);
-            if (isSettledRange(value, to)) go({ range: "custom", from: value, to });
-          }}
-          onEndDateChange={(value) => {
-            setTo(value);
-            if (isSettledRange(from, value)) go({ range: "custom", from, to: value });
-          }}
-        />
+      {range.preset === "custom" ? (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground max-lg:w-full">
+          <RangeDate label="מתאריך" value={from} onChange={changeFrom} />
+          <span aria-hidden="true">עד</span>
+          <RangeDate label="עד תאריך" value={to} onChange={changeTo} />
+        </div>
+      ) : (
+        <p className="text-[15px] font-medium">{rangeLabel(range)}</p>
       )}
+    </>
+  );
+}
+
+function RangeDate({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  return (
+    <div className="max-lg:flex-1">
+      <Input
+        type="date"
+        aria-label={label}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-11 rounded-xl border-forest/15 bg-card text-foreground lg:h-10 lg:w-[8.75rem]"
+      />
     </div>
   );
 }

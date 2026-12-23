@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Clipboard, Loader2 } from "lucide-react";
+import { ClipboardPaste, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { parseChurnedPaste } from "@/lib/utils/parse-churned-paste";
 import { formatDateShort } from "@/lib/utils/date";
@@ -57,8 +57,8 @@ export function PasteChurnedDialog({ onInserted }: PasteChurnedDialogProps) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" type="button">
-          <Clipboard className="h-4 w-4 me-2" />
+        <Button variant="outline" type="button" className="h-11 rounded-xl font-bold lg:h-10">
+          <ClipboardPaste aria-hidden="true" />
           הדבק רשימה
         </Button>
       </DialogTrigger>
@@ -83,15 +83,15 @@ export function PasteChurnedDialog({ onInserted }: PasteChurnedDialogProps) {
           {text && (
             <div className="text-sm space-y-2">
               <p>
-                <span className="text-green-700">{validCount} תקינות</span>
+                <span className="text-done-ink">{validCount} תקינות</span>
                 {" · "}
-                <span className="text-red-700">{errorCount} שגיאות</span>
+                <span className="text-destructive">{errorCount} שגיאות</span>
               </p>
               {validCount > 0 && (
-                <ul className="max-h-32 overflow-y-auto text-xs space-y-0.5 border rounded p-2">
+                <ul className="max-h-32 overflow-y-auto text-xs space-y-0.5 rounded-xl bg-background p-2">
                   {parsed.valid.slice(0, 50).map((row, i) => (
-                    <li key={`ok-${i}`} className="text-green-800">
-                      {row.name} — <code>{formatDateShort(row.endDate)}</code>
+                    <li key={`ok-${i}`} className="text-done-ink">
+                      {row.name}: <code>{formatDateShort(row.endDate)}</code>
                     </li>
                   ))}
                   {parsed.valid.length > 50 && (
@@ -102,10 +102,10 @@ export function PasteChurnedDialog({ onInserted }: PasteChurnedDialogProps) {
                 </ul>
               )}
               {errorCount > 0 && (
-                <ul className="max-h-32 overflow-y-auto text-xs space-y-0.5 border rounded p-2">
+                <ul className="max-h-32 overflow-y-auto text-xs space-y-0.5 rounded-xl bg-background p-2">
                   {parsed.errors.map((err) => (
-                    <li key={`${err.line}-${err.message}`} className="text-red-700">
-                      שורה {err.line}: {err.message} — <code>{err.raw}</code>
+                    <li key={`${err.line}-${err.message}`} className="text-destructive">
+                      שורה {err.line}: {err.message}, <code>{err.raw}</code>
                     </li>
                   ))}
                 </ul>
@@ -120,7 +120,7 @@ export function PasteChurnedDialog({ onInserted }: PasteChurnedDialogProps) {
           <Button onClick={handleSubmit} disabled={validCount === 0 || submitting}>
             {submitting ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin me-2" />
+                <Loader2 className="animate-spin" aria-hidden="true" />
                 מוסיף...
               </>
             ) : (

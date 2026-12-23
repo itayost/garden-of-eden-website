@@ -3,19 +3,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronLeft, ChevronRight, Settings2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { preferredScrollBehavior } from "@/lib/utils/scroll-behavior";
 import { fadeMask, scrollEdges, type ScrollEdges } from "@/lib/utils/scroll-edges";
-import { LeadTabsManager } from "./LeadTabsManager";
 import type { LeadTab } from "@/types/lead-tabs";
 
 interface LeadsTabsProps {
   tabs: LeadTab[];
   activeSlug: string;
   counts?: Record<string, number>;
-  canManage: boolean;
+  /** Opens the tabs manager; left out for whoever may not. */
+  onManage?: () => void;
 }
 
 /** How far one arrow press moves the row, as a share of its visible width. */
@@ -31,11 +31,10 @@ export function LeadsTabs({
   tabs,
   activeSlug,
   counts,
-  canManage,
+  onManage,
 }: LeadsTabsProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [managerOpen, setManagerOpen] = useState(false);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState<ScrollEdges>(NO_OVERFLOW);
   // The admin area is RTL; read once mounted in case that ever changes.
@@ -45,6 +44,7 @@ export function LeadsTabs({
     const params = new URLSearchParams(searchParams.toString());
     params.set("tab", slug);
     params.delete("source"); // drop the legacy alias when the user picks a tab
+    params.delete("lead"); // the open lead belongs to the tab it was opened in
     return `${pathname}?${params.toString()}`;
   };
 
@@ -95,16 +95,15 @@ export function LeadsTabs({
   const mask = fadeMask(rtl, edges);
 
   return (
-    <>
-      <div className="flex items-center gap-2">
-        <div className="bg-muted text-muted-foreground flex min-w-0 flex-1 items-center gap-0.5 rounded-lg p-[3px]">
+      <div className="flex min-w-0 items-center gap-2 max-lg:w-full">
+        <div className="flex min-w-0 flex-1 items-center gap-0.5 rounded-2xl border border-forest/10 bg-card p-1">
           {overflows && (
             <button
               type="button"
               onClick={() => scrollByStep("start")}
               disabled={edges.atStart}
               aria-label="טאבים קודמים"
-              className="hidden size-8 shrink-0 items-center justify-center rounded-md text-foreground/80 transition-colors hover:bg-background disabled:pointer-events-none disabled:opacity-30 sm:inline-flex"
+              className="hidden size-8 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-chip disabled:pointer-events-none disabled:opacity-30 sm:inline-flex"
             >
               {/* The start of an RTL row is on the right. */}
               <ChevronRight className="size-4 rtl:rotate-0 ltr:rotate-180" />
@@ -133,24 +132,15 @@ export function LeadsTabs({
                   role="tab"
                   aria-selected={active}
                   className={cn(
-                    "inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-md border border-transparent px-3 text-sm font-medium whitespace-nowrap transition-colors sm:h-8",
+                    "inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-3.5 text-sm font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:h-10",
                     active
-                      ? "bg-background text-foreground shadow-sm"
-                      : "text-foreground/80 hover:bg-background/60",
+                      ? "bg-forest font-bold text-brand-lime"
+                      : "text-muted-foreground hover:bg-chip/60",
                   )}
                 >
                   {tab.name}
                   {typeof count === "number" && (
-                    <span
-                      className={cn(
-                        "rounded-full px-1.5 text-xs leading-5 tabular-nums",
-                        active
-                          ? "bg-primary/10 text-primary"
-                          : "bg-foreground/5 text-muted-foreground",
-                      )}
-                    >
-                      {count}
-                    </span>
+                    <span className="text-[13px] tabular-nums">{count}</span>
                   )}
                 </Link>
               );
@@ -163,32 +153,19 @@ export function LeadsTabs({
               onClick={() => scrollByStep("end")}
               disabled={edges.atEnd}
               aria-label="טאבים הבאים"
-              className="hidden size-8 shrink-0 items-center justify-center rounded-md text-foreground/80 transition-colors hover:bg-background disabled:pointer-events-none disabled:opacity-30 sm:inline-flex"
+              className="hidden size-8 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-chip disabled:pointer-events-none disabled:opacity-30 sm:inline-flex"
             >
               <ChevronLeft className="size-4 rtl:rotate-0 ltr:rotate-180" />
             </button>
           )}
         </div>
 
-        {canManage && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setManagerOpen(true)}
-            aria-label="ניהול טאבים"
-            className="h-10 shrink-0 sm:h-8"
-          >
-            <Settings2 className="h-4 w-4" />
-            <span className="hidden sm:inline">ניהול טאבים</span>
+        {onManage && (
+          <Button variant="ghost" onClick={onManage} className="hidden h-10 shrink-0 rounded-xl font-bold lg:inline-flex">
+            <SlidersHorizontal aria-hidden="true" />
+            ניהול טאבים
           </Button>
         )}
       </div>
-
-      <LeadTabsManager
-        open={managerOpen}
-        onOpenChange={setManagerOpen}
-        tabs={tabs}
-      />
-    </>
   );
 }

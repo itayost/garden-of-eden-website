@@ -3,6 +3,7 @@
 import type { MouseEvent } from "react";
 import { Phone } from "lucide-react";
 import { toast } from "sonner";
+import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatPhoneToLocal } from "@/lib/validations/common";
 import { telHref, type CallTarget } from "../lib/rules";
@@ -12,11 +13,14 @@ import { CALL_EVENTS, emitCallEvent } from "../lib/events";
 const REMINDER_NOT_SAVED = "התזכורת לתיעוד השיחה לא נשמרה";
 
 interface CallLinkProps {
-  readonly target: CallTarget;
+  /** What the call is documented under; null opens the dialer with no reminder. */
+  readonly target: CallTarget | null;
   readonly phone: string | null | undefined;
   readonly contactName: string;
-  /** "number" shows the phone with an icon; "icon" is a 44px icon-only target. */
-  readonly variant?: "number" | "icon";
+  /** "number" shows the phone with an icon; "icon" is a 44px icon-only target; "button" is the full "התקשרות". */
+  readonly variant?: "number" | "icon" | "button";
+  /** What the full button says. */
+  readonly label?: string;
   readonly className?: string;
 }
 
@@ -30,13 +34,14 @@ export function CallLink({
   phone,
   contactName,
   variant = "number",
+  label = "התקשרות",
   className,
 }: CallLinkProps) {
   const href = telHref(phone);
   const display = formatPhoneToLocal(phone);
 
   if (!href) {
-    if (variant === "icon") return null;
+    if (variant !== "number") return null;
     return (
       <span dir="ltr" className={cn("text-muted-foreground", className)}>
         {display || "—"}
@@ -47,6 +52,7 @@ export function CallLink({
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     // The link sits inside clickable rows; tapping it must not open the row.
     event.stopPropagation();
+    if (!target) return;
     startCallAttemptAction(target, contactName)
       .then((result) => {
         if ("error" in result) {
@@ -58,6 +64,20 @@ export function CallLink({
       .catch(() => toast.error(REMINDER_NOT_SAVED));
   };
 
+  if (variant === "button") {
+    return (
+      <a
+        href={href}
+        onClick={handleClick}
+        aria-label={`התקשרות ל${contactName}, ${display}`}
+        className={cn(buttonVariants({ size: "tap" }), "font-bold", className)}
+      >
+        <Phone aria-hidden />
+        {label}
+      </a>
+    );
+  }
+
   if (variant === "icon") {
     return (
       <a
@@ -65,11 +85,9 @@ export function CallLink({
         onClick={handleClick}
         aria-label={`התקשרות ל${contactName}`}
         className={cn(
-          "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full",
-          "bg-emerald-600/10 text-emerald-700 transition-colors",
-          "hover:bg-emerald-600/20 active:bg-emerald-600/30",
+          "inline-flex size-11 shrink-0 items-center justify-center rounded-xl",
+          "bg-chip text-forest transition-colors hover:bg-forest/10",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          "dark:text-emerald-400",
           className,
         )}
       >
@@ -84,18 +102,13 @@ export function CallLink({
       onClick={handleClick}
       aria-label={`התקשרות ל${contactName}, ${display}`}
       className={cn(
-        "group inline-flex items-center gap-1.5 rounded-md py-0.5 tabular-nums",
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md py-0.5 font-medium tabular-nums",
         "text-foreground underline-offset-4 hover:underline",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         className,
       )}
     >
-      <span
-        aria-hidden
-        className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600/10 text-emerald-700 transition-colors group-hover:bg-emerald-600/20 dark:text-emerald-400"
-      >
-        <Phone className="h-3.5 w-3.5" />
-      </span>
+      <Phone className="size-4 shrink-0" aria-hidden />
       <span dir="ltr">{display}</span>
     </a>
   );

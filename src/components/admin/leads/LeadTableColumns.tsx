@@ -1,181 +1,114 @@
 "use client";
 
-import { ColumnDef } from "@tanstack/react-table";
-import { ArrowUpDown, CheckCircle2, Circle } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { LeadStatusBadge } from "./LeadStatusBadge";
-import { LeadTabBadge } from "./LeadTabBadge";
-import { formatRelativeTime } from "@/lib/utils/date";
+import type { ColumnDef } from "@tanstack/react-table";
+import { SortHeader } from "@/components/admin/lists/SortHeader";
 import { CallLink } from "@/features/call-reminders/components/CallLink";
 import { RegisteredBadge } from "@/features/lead-trainees/components/RegisteredBadge";
+import { leadAbout, leadAmount } from "@/lib/leads/lead-list";
+import { formatRelativeTime } from "@/lib/utils/date";
+import { daysBetween, shortDateIn } from "@/lib/utils/iso-date";
+import { israelDateStr } from "@/lib/utils/israel-time";
 import type { Lead } from "@/types/leads";
+import { LeadStatusBadge } from "./LeadStatusBadge";
 
-function formatDate(dateString: string): string {
-  return new Date(dateString).toLocaleDateString("he-IL");
-}
-
-function truncate(value: string | null, max = 40): string {
-  if (!value) return "";
-  return value.length > max ? value.slice(0, max) + "…" : value;
-}
-
-interface GetLeadColumnsOptions {
-  showPaidIndicator: boolean;
+interface LeadColumnsOptions {
   /** The leads that have a trainee on the site. */
-  registeredLeadIds: ReadonlySet<string>;
+  registered: ReadonlySet<string>;
+  today: string;
+  onOpen: (lead: Lead) => void;
 }
 
-export function getLeadColumns({ showPaidIndicator, registeredLeadIds }: GetLeadColumnsOptions): ColumnDef<Lead>[] {
-  const cols: ColumnDef<Lead>[] = [];
-
-  if (showPaidIndicator) {
-    cols.push({
-      id: "paid",
-      header: "שולם",
-      cell: ({ row }) => {
-        const paid = (row.original.payment ?? 0) > 0;
-        return paid ? (
-          <CheckCircle2 className="h-4 w-4 text-success" aria-label="שולם" />
-        ) : (
-          <Circle className="h-4 w-4 text-muted-foreground" aria-label="לא שולם" />
-        );
-      },
-      enableSorting: false,
-    });
-  }
-
-  cols.push(
+export function getLeadColumns({ registered, today, onOpen }: LeadColumnsOptions): ColumnDef<Lead>[] {
+  return [
     {
       accessorKey: "name",
-      header: ({ column }) => (
-        <Button
-          variant="ghost"
-          onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-        >
-          שם
-          <ArrowUpDown className="mr-2 h-4 w-4" />
-        </Button>
+      header: ({ column }) => <SortHeader column={column}>שם</SortHeader>,
+      cell: ({ row: { original: lead } }) => (
+        <div className="whitespace-normal py-2 leading-snug">
+          <span className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="rounded-sm text-start font-bold outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpen(lead);
+              }}
+            >
+              {lead.name}
+            </button>
+            {registered.has(lead.id) && <RegisteredBadge />}
+          </span>
+          <LeadAbout lead={lead} />
+        </div>
       ),
-      cell: ({ row }) => (
-        <span className="inline-flex items-center gap-2">
-          {row.original.name}
-          {registeredLeadIds.has(row.original.id) && <RegisteredBadge />}
-        </span>
-      ),
-    },
-    {
-      id: "tab",
-      header: "טאב",
-      cell: ({ row }) => <LeadTabBadge tab={row.original.tab ?? null} />,
-      enableSorting: false,
     },
     {
       accessorKey: "phone",
       header: "טלפון",
-      cell: ({ row }) => (
-        <CallLink
-          target={{ kind: "lead", leadId: row.original.id }}
-          phone={row.original.phone}
-          contactName={row.original.name}
-        />
+      cell: ({ row: { original: lead } }) => (
+        <CallLink target={{ kind: "lead", leadId: lead.id }} phone={lead.phone} contactName={lead.name} />
       ),
-      enableSorting: false,
-    },
-    {
-      accessorKey: "preferred_location",
-      header: "איפה נוח",
-      cell: ({ row }) => row.original.preferred_location || "—",
-      enableSorting: false,
-    },
-    {
-      accessorKey: "club",
-      header: "מועדון",
-      cell: ({ row }) => row.original.club || "—",
-      enableSorting: false,
-    },
-    {
-      accessorKey: "birth_year",
-      header: ({ column }) => (
-        <Button
-          variant="ghost"
-          onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-        >
-          שנתון
-          <ArrowUpDown className="mr-2 h-4 w-4" />
-        </Button>
-      ),
-      cell: ({ row }) => row.original.birth_year ?? "—",
-    },
-    {
-      accessorKey: "additional_info",
-      header: "מידע נוסף",
-      cell: ({ row }) => (
-        <span className="text-muted-foreground" title={row.original.additional_info ?? undefined}>
-          {truncate(row.original.additional_info) || "—"}
-        </span>
-      ),
-      enableSorting: false,
-    },
-    {
-      id: "assigned_trainer",
-      header: "משוייך למאמן",
-      cell: ({ row }) => row.original.assigned_trainer?.full_name || "—",
       enableSorting: false,
     },
     {
       accessorKey: "status",
-      header: ({ column }) => (
-        <Button
-          variant="ghost"
-          onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-        >
-          סטטוס
-          <ArrowUpDown className="mr-2 h-4 w-4" />
-        </Button>
-      ),
-      cell: ({ row }) => <LeadStatusBadge status={row.getValue("status")} />,
+      header: ({ column }) => <SortHeader column={column}>סטטוס</SortHeader>,
+      cell: ({ row: { original: lead } }) => <LeadStatus lead={lead} />,
     },
     {
-      accessorKey: "note",
-      header: "הערות",
-      cell: ({ row }) => (
-        <span className="text-muted-foreground" title={row.original.note ?? undefined}>
-          {truncate(row.original.note) || "—"}
+      id: "assigned_trainer",
+      header: "מאמן",
+      cell: ({ row: { original: lead } }) => (
+        <span className={lead.assigned_trainer?.full_name ? undefined : "text-muted-foreground"}>
+          {lead.assigned_trainer?.full_name || "ללא שיוך"}
         </span>
       ),
       enableSorting: false,
     },
     {
       accessorKey: "created_at",
-      header: ({ column }) => (
-        <Button
-          variant="ghost"
-          onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-        >
-          תאריך
-          <ArrowUpDown className="mr-2 h-4 w-4" />
-        </Button>
+      header: ({ column }) => <SortHeader column={column}>תאריך</SortHeader>,
+      cell: ({ row: { original: lead } }) => (
+        <span className="tabular-nums text-muted-foreground">
+          {shortDateIn(israelDateStr(lead.created_at), today)}
+        </span>
       ),
-      cell: ({ row }) => formatDate(row.getValue("created_at")),
     },
     {
       accessorKey: "updated_at",
-      header: ({ column }) => (
-        <Button
-          variant="ghost"
-          onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-        >
-          עדכון אחרון
-          <ArrowUpDown className="mr-2 h-4 w-4" />
-        </Button>
+      header: ({ column }) => <SortHeader column={column}>עודכן</SortHeader>,
+      cell: ({ row: { original: lead } }) => (
+        <span className="text-muted-foreground">{updatedLabel(lead.updated_at, today)}</span>
       ),
-      cell: ({ row }) => (
-        <span className="whitespace-nowrap text-muted-foreground">
-          {formatRelativeTime(row.getValue("updated_at"))}
-        </span>
-      ),
-    }
-  );
+    },
+  ];
+}
 
-  return cols;
+/** In words for the last week, then the short day, so an old row does not widen the column. */
+function updatedLabel(updatedAt: string, today: string): string {
+  const day = israelDateStr(updatedAt);
+  return daysBetween(day, today) < 7 ? formatRelativeTime(updatedAt) : shortDateIn(day, today);
+}
+
+/** The club and birth year, and where it is easier for them to train. */
+export function LeadAbout({ lead }: { lead: Lead }) {
+  return (
+    <span className="block text-[13px] text-muted-foreground">
+      {leadAbout(lead)}
+      {lead.preferred_location && <span className="block">נוח: {lead.preferred_location}</span>}
+    </span>
+  );
+}
+
+/** The status, and under it what the lead pays. */
+export function LeadStatus({ lead }: { lead: Lead }) {
+  const amount = leadAmount(lead);
+  return (
+    <span className="flex w-fit flex-col items-center gap-0.5">
+      <LeadStatusBadge status={lead.status} />
+      {amount !== null && (
+        <span className="text-[13px] font-medium tabular-nums text-done-ink">₪{amount.toLocaleString("en-US")}</span>
+      )}
+    </span>
+  );
 }

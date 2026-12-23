@@ -15,6 +15,7 @@ const LONG_DAY = new Intl.DateTimeFormat("he-IL", {
   month: "long",
   year: "numeric",
 });
+const WEEKDAY = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 const WEEKDAY_LETTER = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
 
 const asDate = (day: string) => new Date(`${day}T00:00:00Z`);
@@ -25,11 +26,23 @@ export const timeOf = (iso: string): string => TIME.format(new Date(iso));
 /** "יום שני, 12 באוקטובר 2026". */
 export const longDay = (day: string): string => LONG_DAY.format(asDate(day));
 
-/** "ב׳ 12.10", for the per-day list and multi-day rows. */
+/** "ב׳ 12.10", for the rows of refunds and Arbox purchases. */
 export const shortDay = (day: string): string =>
   `${WEEKDAY_LETTER[asDate(day).getUTCDay()]} ${shortDate(day)}`;
 
-/** The page subtitle: one day in full, a range as "6.10 עד 12.10.2026". */
+/** "שני 12.10", for the per-day list. */
+export const namedDay = (day: string): string => `${WEEKDAY[asDate(day).getUTCDay()]} ${shortDate(day)}`;
+
+/** "תשלום אחד" / "3 תשלומים". */
+export const paymentsLabel = (count: number): string => (count === 1 ? "תשלום אחד" : `${count} תשלומים`);
+
+/** What moved on a day: "2 תשלומים, החזר אחד". */
+export function dayMovesLabel(payments: number, refunds: number): string {
+  const refundsLabel = refunds === 1 ? "החזר אחד" : `${refunds} החזרים`;
+  return [payments > 0 && paymentsLabel(payments), refunds > 0 && refundsLabel].filter(Boolean).join(", ");
+}
+
+/** The report's dates in words: one day in full, a range as "6.10 עד 12.10.2026". */
 export function rangeLabel(range: ReportRange): string {
   if (range.from === range.to) return longDay(range.from);
   return `${shortDate(range.from)} עד ${shortDate(range.to)}.${range.to.slice(0, 4)}`;

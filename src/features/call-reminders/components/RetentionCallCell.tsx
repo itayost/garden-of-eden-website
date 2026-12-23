@@ -1,11 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { NotebookPen } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { normalizePhoneIL } from "@/lib/validations/common";
 import { CallLink } from "./CallLink";
-import { RetentionCallDialog } from "./RetentionCallDialog";
+import { RetentionCallButton } from "./RetentionCallButton";
 
 interface RetentionCallCellProps {
   readonly reportMonth: string;
@@ -15,39 +12,21 @@ interface RetentionCallCellProps {
   readonly onSaved?: () => void;
 }
 
-/** The retention "שיחה" cell: call the customer, then document the call. */
+/** A row's call: the dialer, then the call's documentation. */
 export function RetentionCallCell({ reportMonth, phone, traineeName, onSaved }: RetentionCallCellProps) {
-  const [open, setOpen] = useState(false);
   const e164 = normalizePhoneIL(phone);
-
-  if (!e164) return <span className="text-muted-foreground">—</span>;
+  if (!e164) return <span className="text-sm text-muted-foreground">אין טלפון</span>;
 
   return (
-    <div className="flex items-center gap-2 whitespace-nowrap">
+    <div className="flex items-center gap-1.5">
       <CallLink
+        variant="icon"
         target={{ kind: "retention", reportMonth, phone: e164 }}
         phone={e164}
         contactName={traineeName}
+        className="xl:size-10"
       />
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="h-8 gap-1 px-2 text-xs"
-        onClick={() => setOpen(true)}
-        aria-label={`תיעוד שיחה עם ${traineeName}`}
-      >
-        <NotebookPen className="h-3.5 w-3.5" aria-hidden />
-        תיעוד שיחה
-      </Button>
-      <RetentionCallDialog
-        open={open}
-        onOpenChange={setOpen}
-        reportMonth={reportMonth}
-        phone={e164}
-        traineeName={traineeName}
-        onSaved={onSaved}
-      />
+      <RetentionCallButton reportMonth={reportMonth} phone={e164} traineeName={traineeName} onSaved={onSaved} />
     </div>
   );
 }

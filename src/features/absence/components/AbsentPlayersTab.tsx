@@ -1,21 +1,20 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryState, parseAsString } from "nuqs";
-import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { TableToolbar, ToolbarSelect } from "@/components/admin/TableToolbar";
-import { RetentionCallCell } from "@/features/call-reminders/components/RetentionCallCell";
+import { FilterBar } from "@/components/admin/lists/FilterBar";
+import { LIST_CARD_CLASS, LIST_EMPTY_CLASS, LIST_TABLE_CLASS } from "@/components/admin/lists/list-styles";
+import { RetentionCards } from "@/components/admin/retention/RetentionCard";
+import { RetentionLoadError } from "@/components/admin/retention/RetentionLoadError";
+import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RECENT_WINDOW_DAYS } from "@/lib/attendance/recent";
 import { reportMonthOf } from "@/lib/retention/note-key";
-import { shortDate } from "@/lib/utils/iso-date";
-import { branchNamesFor } from "@/features/branches/lib/branch-names";
-import type { BranchOption } from "@/types/branches";
+import { cn } from "@/lib/utils";
 import { ALL_BRANCHES, absentBranchCounts, inPickedBranch, settledBranch } from "../lib/branch-split";
 import type { CallerAbsence } from "../lib/caller";
-import { ABSENT_AFTER_DAYS, ABSENT_SEARCH_PARAM, type AbsentPlayer } from "../lib/rules";
+import { AbsentCard, AbsentRow } from "./AbsentPlayerRow";
+import { ABSENT_AFTER_DAYS, ABSENT_SEARCH_PARAM } from "../lib/rules";
 
 const FILTERS = [
   { value: "waiting", label: "ממתינים לשיחה" },
@@ -54,143 +53,89 @@ export function AbsentPlayersTab({ data, error }: AbsentPlayersTabProps) {
     );
   }, [byStatus, search, branch]);
 
-  if (error || !data) {
-    return (
-      <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-6 text-destructive">
-        {error ?? "לא הצלחנו לטעון את השחקנים שלא מגיעים"}
-      </div>
-    );
-  }
+  if (error || !data) return <RetentionLoadError message={error ?? "לא הצלחנו לטעון את השחקנים שלא מגיעים"} />;
 
   const waiting = data.players.filter((p) => p.calledOn === null).length;
-  const reportMonth = reportMonthOf(data.today);
+  const rowProps = {
+    branches: split ? data.branches : null,
+    reportMonth: reportMonthOf(data.today),
+    onSaved: () => router.refresh(),
+  };
 
   return (
     <div className="space-y-4">
-      <TableToolbar
-        searchValue={search}
+      <FilterBar
+        search={search}
         onSearchChange={(value) => setSearch(value || null)}
-        searchPlaceholder="חיפוש לפי שם..."
-        filters={
-          <>
-            <ToolbarSelect
-              value={filter}
-              onValueChange={(value) => setFilter(FILTERS.find((f) => f.value === value)?.value ?? "waiting")}
-              options={FILTERS.map((f) => ({
-                value: f.value,
-                label: `${f.label} (${f.value === "all" ? data.players.length : waiting})`,
-              }))}
-              placeholder="סינון"
-            />
-            {split && (
-              <ToolbarSelect
-                value={branch}
-                onValueChange={setPickedBranch}
-                options={[
-                  { value: ALL_BRANCHES, label: `כל הסניפים (${byStatus.length})` },
-                  ...branchCounts.map((b) => ({ value: b.id, label: `${b.name} (${b.count})` })),
-                ]}
-                placeholder="סניף"
-                ariaLabel="סינון לפי סניף"
-              />
-            )}
-          </>
-        }
+        filters={[
+          {
+            kind: "select",
+            key: "status",
+            label: "מי ברשימה",
+            value: filter,
+            all: "waiting",
+            options: FILTERS.map((f) => ({
+              value: f.value,
+              label: `${f.label} (${f.value === "all" ? data.players.length : waiting})`,
+            })),
+            onChange: (value) => setFilter(FILTERS.find((f) => f.value === value)?.value ?? "waiting"),
+          },
+          ...(split
+            ? [
+                {
+                  kind: "select" as const,
+                  key: "branch",
+                  label: "סניף",
+                  value: branch,
+                  all: ALL_BRANCHES,
+                  options: [
+                    { value: ALL_BRANCHES, label: `כל הסניפים (${byStatus.length})` },
+                    ...branchCounts.map((b) => ({ value: b.id, label: `${b.name} (${b.count})` })),
+                  ],
+                  onChange: setPickedBranch,
+                },
+              ]
+            : []),
+        ]}
       />
-      <p className="text-xs text-muted-foreground">{ABSENCE_RULE_TEXT}</p>
+      <p className="text-sm text-muted-foreground">{ABSENCE_RULE_TEXT}</p>
       {data.arboxFailed && (
-        <p role="status" className="text-xs text-warning-emphasis">
+        <p role="status" className="text-sm text-attention-ink">
           הכניסות מ-Arbox לא נטענו כרגע, לכן שחקנים שמחוברים ל-Arbox לא מופיעים ברשימה.
         </p>
       )}
 
       {rows.length === 0 ? (
-        <p className="py-8 text-center text-muted-foreground">
+        <p className={cn(LIST_CARD_CLASS, LIST_EMPTY_CLASS)}>
           {filter === "waiting" ? "אין שחקנים שמחכים לשיחה" : "אין כרגע שחקנים שלא מגיעים"}
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-md border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="text-start">שם</TableHead>
-                {split && <TableHead className="text-start">סניף</TableHead>}
-                <TableHead className="text-start">שיחה</TableHead>
-                <TableHead className="text-start">אימון אחרון</TableHead>
-                <TableHead className="text-start">מצב</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((player) => (
-                <AbsentRow
-                  key={player.profileId}
-                  player={player}
-                  branches={split ? data.branches : null}
-                  reportMonth={reportMonth}
-                  onSaved={() => router.refresh()}
-                />
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <>
+          <div className={cn(LIST_CARD_CLASS, "hidden xl:block")}>
+            <Table className={LIST_TABLE_CLASS}>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>שחקן</TableHead>
+                  {split && <TableHead>סניף</TableHead>}
+                  <TableHead>אימון אחרון</TableHead>
+                  <TableHead>מצב</TableHead>
+                  <TableHead>שיחה</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((player) => (
+                  <AbsentRow key={player.profileId} player={player} {...rowProps} />
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <RetentionCards>
+            {rows.map((player) => (
+              <AbsentCard key={player.profileId} player={player} {...rowProps} />
+            ))}
+          </RetentionCards>
+        </>
       )}
     </div>
-  );
-}
-
-function AbsentRow({
-  player,
-  branches,
-  reportMonth,
-  onSaved,
-}: {
-  player: AbsentPlayer;
-  /** The branches to name the player's by; null hides the column. */
-  branches: readonly BranchOption[] | null;
-  reportMonth: string;
-  onSaved: () => void;
-}) {
-  const branchNames = branches === null ? [] : branchNamesFor(player.branchIds, branches);
-  return (
-    <TableRow>
-      <TableCell className="font-medium">
-        <Link href={`/admin/users/${player.profileId}`} className="hover:underline">
-          {player.name}
-        </Link>
-      </TableCell>
-      {branches !== null && (
-        <TableCell className="whitespace-nowrap">
-          {branchNames.length === 0 ? (
-            <span className="text-muted-foreground">-</span>
-          ) : (
-            <div className="flex flex-wrap gap-1">
-              {branchNames.map((name) => (
-                <Badge key={name} variant="secondary" className="font-normal">
-                  {name}
-                </Badge>
-              ))}
-            </div>
-          )}
-        </TableCell>
-      )}
-      <TableCell>
-        <RetentionCallCell reportMonth={reportMonth} phone={player.phone} traineeName={player.name} onSaved={onSaved} />
-      </TableCell>
-      <TableCell className="whitespace-nowrap">
-        <div className="tabular-nums">{shortDate(player.lastTrainedOn)}</div>
-        <div className="text-xs font-semibold text-destructive">לפני {player.daysAway} ימים</div>
-      </TableCell>
-      <TableCell>
-        {player.calledOn === null ? (
-          <Badge variant="outline" className="border-destructive/40 font-normal text-destructive">
-            ממתין לשיחה
-          </Badge>
-        ) : (
-          <Badge variant="outline" className="font-normal">
-            שיחה תועדה ב-{shortDate(player.calledOn)}
-          </Badge>
-        )}
-      </TableCell>
-    </TableRow>
   );
 }

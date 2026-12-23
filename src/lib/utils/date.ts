@@ -69,6 +69,10 @@ export function formatDateTime(date: string | Date | null | undefined): string {
   });
 }
 
+/** Hebrew has its own word for one and for two of these. */
+const ONE_OR_TWO_HOURS: Record<number, string> = { 1: "שעה", 2: "שעתיים" };
+const ONE_OR_TWO_DAYS: Record<number, string> = { 1: "יום", 2: "יומיים" };
+
 /**
  * Format relative time (e.g., "לפני 3 דקות")
  */
@@ -83,17 +87,17 @@ export function formatRelativeTime(date: string | Date): string {
 
   const diffInMinutes = Math.floor(diffInSeconds / 60);
   if (diffInMinutes < 60) {
-    return `לפני ${diffInMinutes} דקות`;
+    return diffInMinutes === 1 ? "לפני דקה" : `לפני ${diffInMinutes} דקות`;
   }
 
   const diffInHours = Math.floor(diffInMinutes / 60);
   if (diffInHours < 24) {
-    return `לפני ${diffInHours} שעות`;
+    return `לפני ${ONE_OR_TWO_HOURS[diffInHours] ?? `${diffInHours} שעות`}`;
   }
 
   const diffInDays = Math.floor(diffInHours / 24);
   if (diffInDays < 7) {
-    return `לפני ${diffInDays} ימים`;
+    return `לפני ${ONE_OR_TWO_DAYS[diffInDays] ?? `${diffInDays} ימים`}`;
   }
 
   // Fall back to full date for older dates

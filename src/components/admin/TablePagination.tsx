@@ -13,11 +13,11 @@ import { ChevronRight, ChevronLeft } from "lucide-react";
 
 interface TablePaginationProps<TData> {
   table: Table<TData>;
-  /** Show page size selector. Defaults to false (shows range display instead). */
+  /** Also offer how many rows a page holds (not on a phone). Defaults to false. */
   showPageSize?: boolean;
   /** Page size options. Defaults to [10, 20, 50]. */
   pageSizeOptions?: number[];
-  /** Label for the items being paginated (e.g. "סרטונים"). Used in range display. */
+  /** Names the rows in the range, such as "סרטונים". */
   itemLabel?: string;
 }
 
@@ -31,7 +31,6 @@ export function TablePagination<TData>({
   pageSizeOptions = [10, 20, 50],
   itemLabel,
 }: TablePaginationProps<TData>) {
-  const pageCount = table.getPageCount();
   const currentPage = table.getState().pagination.pageIndex + 1;
   const pageSize = table.getState().pagination.pageSize;
   const totalRows = table.getFilteredRowModel().rows.length;
@@ -42,15 +41,19 @@ export function TablePagination<TData>({
 
   return (
     <div className="flex items-center justify-between px-2 py-4">
-      {/* Left side: Page size or range display */}
-      {showPageSize ? (
-        <div className="flex items-center gap-2">
+      <span className="text-sm text-muted-foreground tabular-nums">
+        מציג {start}-{end} מתוך {totalRows}
+        {itemLabel ? ` ${itemLabel}` : ""}
+      </span>
+
+      {showPageSize && (
+        <div className="hidden items-center gap-2 sm:flex">
           <span className="text-sm text-muted-foreground">שורות בעמוד</span>
           <Select
             value={String(pageSize)}
             onValueChange={(value) => table.setPageSize(Number(value))}
           >
-            <SelectTrigger className="w-[70px]">
+            <SelectTrigger className="w-[76px] bg-card" aria-label="שורות בעמוד">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -62,20 +65,9 @@ export function TablePagination<TData>({
             </SelectContent>
           </Select>
         </div>
-      ) : (
-        <span className="text-sm text-muted-foreground">
-          מציג {start}-{end} מתוך {totalRows}
-          {itemLabel ? ` ${itemLabel}` : ""}
-        </span>
       )}
 
-      {/* Right side: Page info and navigation */}
       <div className="flex items-center gap-2">
-        {showPageSize && (
-          <span className="text-sm text-muted-foreground">
-            עמוד {currentPage} מתוך {pageCount || 1}
-          </span>
-        )}
         <Button
           variant="outline"
           size="icon"

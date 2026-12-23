@@ -50,7 +50,7 @@ export function BulkBranchAssignBar({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/40 px-4 py-3">
+    <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-forest/10 bg-card px-4 py-3">
       <span className="text-sm font-medium">{selectedUserIds.length} נבחרו</span>
       <Select value={branchId} onValueChange={setBranchId} disabled={pending}>
         <SelectTrigger className="w-44">
@@ -66,9 +66,9 @@ export function BulkBranchAssignBar({
       </Select>
       <Button size="sm" onClick={handleAssign} disabled={pending || !branchId}>
         {pending ? (
-          <Loader2 className="h-4 w-4 animate-spin ms-2" />
+          <Loader2 className="h-4 w-4 animate-spin" />
         ) : (
-          <MapPin className="h-4 w-4 ms-2" />
+          <MapPin className="h-4 w-4" />
         )}
         שיוך לסניף
       </Button>

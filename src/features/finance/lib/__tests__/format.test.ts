@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { longDay, rangeLabel, safeReceiptUrl, shortDay, timeOf } from "../format";
+import { dayMovesLabel, longDay, namedDay, rangeLabel, safeReceiptUrl, shortDay, timeOf } from "../format";
 
 describe("timeOf", () => {
   test("reads the time in Israel, summer and winter", () => {
@@ -13,9 +13,24 @@ describe("day labels", () => {
     expect(longDay("2026-10-12")).toBe("יום שני, 12 באוקטובר 2026");
     expect(shortDay("2026-10-12")).toBe("ב׳ 12.10");
   });
+  test("a named day spells the weekday", () => {
+    expect(namedDay("2026-10-12")).toBe("שני 12.10");
+    expect(namedDay("2026-10-17")).toBe("שבת 17.10");
+  });
   test("a range label names both ends", () => {
     expect(rangeLabel({ from: "2026-10-12", to: "2026-10-12", preset: "day", clipped: false })).toBe("יום שני, 12 באוקטובר 2026");
     expect(rangeLabel({ from: "2026-10-06", to: "2026-10-12", preset: "week", clipped: false })).toBe("6.10 עד 12.10.2026");
+  });
+});
+
+describe("dayMovesLabel", () => {
+  test("counts the payments and the refunds in words", () => {
+    expect(dayMovesLabel(2, 0)).toBe("2 תשלומים");
+    expect(dayMovesLabel(1, 1)).toBe("תשלום אחד, החזר אחד");
+    expect(dayMovesLabel(3, 2)).toBe("3 תשלומים, 2 החזרים");
+  });
+  test("a day with refunds only", () => {
+    expect(dayMovesLabel(0, 1)).toBe("החזר אחד");
   });
 });
 

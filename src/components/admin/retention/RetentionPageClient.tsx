@@ -8,21 +8,13 @@ import {
   useEffect,
   useRef,
 } from "react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { CalendarPlus, Loader2 } from "lucide-react";
+import { LIST_CARD_CLASS, LIST_EMPTY_CLASS } from "@/components/admin/lists/list-styles";
+import { TabStrip } from "@/components/admin/lists/TabStrip";
 import { Button } from "@/components/ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import { RefreshCw, CalendarPlus, Loader2 } from "lucide-react";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
+import { formatReportMonth, MonthControls } from "./MonthControls";
 import { RetentionTable } from "./RetentionTable";
 import { ChurnedCustomersTab } from "./ChurnedCustomersTab";
 import { EndingSoonTab } from "./EndingSoonTab";
@@ -58,16 +50,8 @@ import type {
 } from "@/lib/actions/admin-retention";
 import type { ChurnedCustomer } from "@/lib/actions/admin-churned-customers";
 import type { NoteColor } from "@/lib/validations/churned-customers";
-import { HEBREW_MONTHS } from "@/lib/constants/hebrew-months";
 import { buildChurnedKey } from "@/lib/utils/churned-key";
-import { formatRelativeTime } from "@/lib/utils/date";
 import { toast } from "sonner";
-
-function formatReportMonth(reportMonth: string): string {
-  const [year, monthStr] = reportMonth.split("-");
-  const monthIndex = parseInt(monthStr, 10) - 1;
-  return `${HEBREW_MONTHS[monthIndex]} ${year}`;
-}
 
 function upsertMonthInList(
   months: readonly RetentionReportMonth[],
@@ -119,6 +103,7 @@ export function RetentionPageClient({
   initialTab,
   absence,
 }: RetentionPageClientProps) {
+  const [tab, setTab] = useState(initialTab);
   const absenceData = absence.success ? absence.data : null;
   // Without Arbox, an Arbox member's last training would read as weeks ago: the column is left out.
   const lastTrained = absenceData && !absenceData.arboxFailed ? absenceData : null;
@@ -149,17 +134,6 @@ export function RetentionPageClient({
       new Set(churned.map((c) => buildChurnedKey(c.name, c.end_date))),
     [churned],
   );
-
-  const lastRefreshedAt = useMemo(
-    () =>
-      allMonths.find((m) => m.report_month === selectedMonth)?.created_at ??
-      null,
-    [allMonths, selectedMonth],
-  );
-
-  const lastRefreshedLabel = lastRefreshedAt
-    ? formatRelativeTime(lastRefreshedAt)
-    : null;
 
   const handleMoveToChurned = useCallback(
     async (
@@ -365,254 +339,103 @@ export function RetentionPageClient({
     [selectedMonth],
   );
 
-  const hasData = data !== null;
   // Past months are frozen snapshots — refreshing would overwrite them with
   // live Arbox data whose end-dates have since moved forward.
   const isLocked = selectedMonth < currentMonth;
   const refreshDisabled = isRefreshing || isPending || isLocked;
 
-  const loadingText = (
-    <p className="text-center text-muted-foreground py-8">טוען...</p>
+  const loadingText = <p className={cn(LIST_CARD_CLASS, LIST_EMPTY_CLASS)}>טוען...</p>;
+
+  const generateCta = (
+    <div className={cn(LIST_CARD_CLASS, LIST_EMPTY_CLASS, "space-y-4")}>
+      <p>
+        {isLocked
+          ? `לא נשמר דוח עבור ${formatReportMonth(selectedMonth)}. דוחות של חודשים שהסתיימו נעולים ולא ניתן ליצור אותם כעת.`
+          : `אין דוח עדיין עבור ${formatReportMonth(selectedMonth)}.`}
+      </p>
+      {!isLocked && (
+        <Button size="tap" className="font-bold" onClick={() => handleRefresh(selectedMonth)} disabled={refreshDisabled}>
+          {isRefreshing ? (
+            <Loader2 className="animate-spin" aria-hidden="true" />
+          ) : (
+            <CalendarPlus aria-hidden="true" />
+          )}
+          צור דוח
+        </Button>
+      )}
+    </div>
   );
 
-  const generateCta = isLocked ? (
-    <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-      <p className="text-muted-foreground">
-        לא נשמר דוח עבור {formatReportMonth(selectedMonth)}. דוחות של חודשים
-        שהסתיימו נעולים ולא ניתן ליצור אותם כעת.
-      </p>
-    </div>
-  ) : (
-    <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-      <p className="text-muted-foreground">
-        אין דוח עדיין עבור {formatReportMonth(selectedMonth)}.
-      </p>
-      <Button
-        onClick={() => handleRefresh(selectedMonth)}
-        disabled={refreshDisabled}
-      >
-        {isRefreshing ? (
-          <Loader2 className="size-4 animate-spin" />
-        ) : (
-          <CalendarPlus className="size-4" />
-        )}
-        צור דוח
-      </Button>
-    </div>
-  );
+  const tabs = [
+    { key: "monthly", label: "מנוי חודשי", count: data?.monthly.length },
+    { key: "pro", label: "מנוי PRO", count: data?.pro.length },
+    { key: "training_card", label: "כרטיסת אימונים", count: data?.training_card.length },
+    { key: "ending", label: "מסתיימים בקרוב", count: ending?.ending.length },
+    { key: "absent", label: "לא מגיעים", count: absentWaiting },
+    { key: "churned", label: "לקוחות שעזבו" },
+  ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <Select value={selectedMonth} onValueChange={handleMonthChange}>
-          <SelectTrigger className="w-full sm:w-48">
-            <SelectValue placeholder="בחר חודש" />
-          </SelectTrigger>
-          <SelectContent>
-            {allMonths.map((m) => (
-              <SelectItem key={m.report_month} value={m.report_month}>
-                {formatReportMonth(m.report_month)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+    <Tabs value={tab} onValueChange={setTab} dir="rtl" className="gap-4 lg:gap-5">
+      <TabStrip label="רשימות שימור" tabs={tabs} active={tab} />
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => handleRefresh(selectedMonth)}
-          disabled={refreshDisabled}
-          title={isLocked ? "דוח של חודש שהסתיים נעול" : undefined}
-        >
-          {isRefreshing ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : (
-            <RefreshCw className="size-4" />
-          )}
-          רענן
-        </Button>
+      <TabsContent value="absent">
+        <AbsentPlayersTab data={absenceData} error={absence.success ? null : absence.error} />
+      </TabsContent>
 
-        <CustomMonthPicker
-          disabled={isRefreshing || isPending}
-          currentMonth={currentMonth}
-          onSelect={(reportMonth) =>
-            handleRefresh(reportMonth, { switchTo: true })
-          }
+      {/* Not tied to the month picker, so a month load leaves it in place. */}
+      <TabsContent value="ending">
+        <EndingSoonTab
+          data={ending}
+          error={endingError}
+          trainers={trainers}
+          traineePositions={traineePositions}
+          movedKeys={movedKeys}
+          onSaveNote={handleEndingNote}
+          onAssignTrainer={handleEndingTrainer}
+          onMoveToChurned={handleEndingMove}
+          lastTrained={lastTrained}
         />
+      </TabsContent>
 
-        {isLocked ? (
-          <span className="text-xs text-muted-foreground">
-            🔒 דוח חודש שהסתיים — נעול
-          </span>
-        ) : (
-          lastRefreshedLabel && (
-            <span className="text-xs text-muted-foreground">
-              עודכן {lastRefreshedLabel}
-            </span>
-          )
-        )}
-      </div>
-
-      <Tabs defaultValue={initialTab} dir="rtl">
-        <TabsList className="flex w-full justify-start overflow-x-auto md:grid md:grid-cols-6">
-          <TabsTrigger value="monthly">
-            מנוי חודשי{data ? ` (${data.monthly.length})` : ""}
-          </TabsTrigger>
-          <TabsTrigger value="pro">
-            מנוי PRO{data ? ` (${data.pro.length})` : ""}
-          </TabsTrigger>
-          <TabsTrigger value="training_card">
-            כרטיסת אימונים{data ? ` (${data.training_card.length})` : ""}
-          </TabsTrigger>
-          <TabsTrigger value="ending">
-            מסתיימים בקרוב{ending ? ` (${ending.ending.length})` : ""}
-          </TabsTrigger>
-          <TabsTrigger value="absent">
-            לא מגיעים{absentWaiting !== null ? ` (${absentWaiting})` : ""}
-          </TabsTrigger>
-          <TabsTrigger value="churned">לקוחות שעזבו</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="absent" className="mt-4">
-          <AbsentPlayersTab data={absenceData} error={absence.success ? null : absence.error} />
-        </TabsContent>
-
-        {/* Not tied to the month picker, so a month load leaves it in place. */}
-        <TabsContent value="ending" className="mt-4">
-          <EndingSoonTab
-            data={ending}
-            error={endingError}
-            trainers={trainers}
-            traineePositions={traineePositions}
-            movedKeys={movedKeys}
-            onSaveNote={handleEndingNote}
-            onAssignTrainer={handleEndingTrainer}
-            onMoveToChurned={handleEndingMove}
-            lastTrained={lastTrained}
+      {(["monthly", "pro", "training_card"] as const).map((category) => (
+        <TabsContent key={category} value={category} className="space-y-3">
+          <MonthControls
+            months={allMonths}
+            month={selectedMonth}
+            currentMonth={currentMonth}
+            locked={isLocked}
+            busy={isRefreshing || isPending}
+            refreshing={isRefreshing}
+            onMonth={handleMonthChange}
+            onRefresh={() => handleRefresh(selectedMonth)}
+            onCreate={(month) => handleRefresh(month, { switchTo: true })}
           />
-        </TabsContent>
-
-        {(["monthly", "pro", "training_card"] as const).map((category) => (
-          <TabsContent key={category} value={category} className="mt-4">
-            {isPending ? (
-              loadingText
-            ) : hasData ? (
-              <RetentionTable
-                reportMonth={selectedMonth}
-                entries={data[category]}
-                monthKeys={monthKeys}
-                notes={notes}
-                onSaveNote={handleSaveNote}
-                traineePositions={traineePositions}
-                trainers={trainers}
-                onAssignTrainer={handleAssignTrainer}
-                movedKeys={movedKeys}
-                onMoveToChurned={handleMoveToChurned}
-                lastTrained={lastTrained}
-              />
-            ) : (
-              generateCta
-            )}
-          </TabsContent>
-        ))}
-        <TabsContent value="churned" className="mt-4">
           {isPending ? (
             loadingText
-          ) : (
-            <ChurnedCustomersTab
-              rows={churned}
-              setRows={setChurned}
+          ) : data ? (
+            <RetentionTable
+              reportMonth={selectedMonth}
+              entries={data[category]}
+              monthKeys={monthKeys}
+              notes={notes}
+              onSaveNote={handleSaveNote}
+              traineePositions={traineePositions}
               trainers={trainers}
+              onAssignTrainer={handleAssignTrainer}
+              movedKeys={movedKeys}
+              onMoveToChurned={handleMoveToChurned}
+              lastTrained={lastTrained}
             />
+          ) : (
+            generateCta
           )}
         </TabsContent>
-      </Tabs>
-    </div>
-  );
-}
+      ))}
 
-interface CustomMonthPickerProps {
-  disabled: boolean;
-  currentMonth: string;
-  onSelect: (reportMonth: string) => void;
-}
-
-function CustomMonthPicker({
-  disabled,
-  currentMonth,
-  onSelect,
-}: CustomMonthPickerProps) {
-  const now = new Date();
-  const defaultYear = now.getFullYear();
-  const defaultMonth = now.getMonth() + 1;
-  const [open, setOpen] = useState(false);
-  const [year, setYear] = useState(defaultYear);
-  const [month, setMonth] = useState(defaultMonth);
-
-  const yearOptions = useMemo(
-    () => [defaultYear - 1, defaultYear, defaultYear + 1],
-    [defaultYear],
-  );
-
-  const handleSubmit = () => {
-    const reportMonth = `${year}-${String(month).padStart(2, "0")}-01`;
-    if (reportMonth < currentMonth) {
-      toast.error("לא ניתן ליצור דוח לחודש שהסתיים");
-      return;
-    }
-    onSelect(reportMonth);
-    setOpen(false);
-  };
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" disabled={disabled}>
-          <CalendarPlus className="size-4" />
-          חודש מותאם
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-64 space-y-3" align="start">
-        <div className="space-y-2">
-          <label className="text-xs text-muted-foreground">חודש</label>
-          <Select
-            value={String(month)}
-            onValueChange={(v) => setMonth(parseInt(v, 10))}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {HEBREW_MONTHS.map((label, idx) => (
-                <SelectItem key={idx + 1} value={String(idx + 1)}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-2">
-          <label className="text-xs text-muted-foreground">שנה</label>
-          <Select
-            value={String(year)}
-            onValueChange={(v) => setYear(parseInt(v, 10))}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {yearOptions.map((y) => (
-                <SelectItem key={y} value={String(y)}>
-                  {y}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <Button className="w-full" onClick={handleSubmit} disabled={disabled}>
-          צור דוח לחודש זה
-        </Button>
-      </PopoverContent>
-    </Popover>
+      <TabsContent value="churned">
+        <ChurnedCustomersTab rows={churned} setRows={setChurned} trainers={trainers} />
+      </TabsContent>
+    </Tabs>
   );
 }

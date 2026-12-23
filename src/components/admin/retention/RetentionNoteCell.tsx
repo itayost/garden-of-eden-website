@@ -1,147 +1,127 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import { Pencil } from "lucide-react";
+import { useState } from "react";
+import { Loader2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import { formatRelativeTime } from "@/lib/utils/date";
+import { NOTE_COLOR_BG, type NoteColor } from "@/lib/validations/churned-customers";
 import { ChurnedColorPicker } from "./ChurnedColorPicker";
-import type { NoteColor } from "@/lib/validations/churned-customers";
 
 interface RetentionNoteCellProps {
   note: string;
   noteColor: NoteColor;
+  /** When the note, its colour or its trainer last changed; null when nothing was saved. */
+  updatedAt: string | null;
   onSave: (note: string, noteColor: NoteColor) => Promise<void>;
 }
 
-export function RetentionNoteCell({
-  note,
-  noteColor,
-  onSave,
-}: RetentionNoteCellProps) {
-  const [isEditing, setIsEditing] = useState(false);
-  const [value, setValue] = useState(note);
-  const [color, setColor] = useState<NoteColor>(noteColor);
-  const [isSaving, setIsSaving] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+/** The staff note of a retention row, on its colour: tap the text to write, the dot to change the colour. */
+export function RetentionNoteCell({ note, noteColor, updatedAt, onSave }: RetentionNoteCellProps) {
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    setValue(note);
-  }, [note]);
-
-  useEffect(() => {
-    setColor(noteColor);
-  }, [noteColor]);
-
-  useEffect(() => {
-    if (isEditing && textareaRef.current) {
-      textareaRef.current.focus();
+  const save = async (text: string, color: NoteColor) => {
+    if (text !== note || color !== noteColor) {
+      setSaving(true);
+      try {
+        await onSave(text, color);
+      } finally {
+        setSaving(false);
+      }
     }
-  }, [isEditing]);
-
-  const handleSave = async () => {
-    if (value === note && color === noteColor) {
-      setIsEditing(false);
-      return;
-    }
-    setIsSaving(true);
-    try {
-      await onSave(value, color);
-      setIsEditing(false);
-    } finally {
-      setIsSaving(false);
-    }
+    setEditing(false);
   };
 
-  const handleColorChange = async (next: NoteColor) => {
-    setColor(next);
-    if (isEditing) return;
-    if (next === noteColor) return;
-    setIsSaving(true);
-    try {
-      await onSave(note, next);
-    } finally {
-      setIsSaving(false);
-    }
-  };
+  if (editing) {
+    return <NoteEditor note={note} noteColor={noteColor} saving={saving} onSave={save} onCancel={() => setEditing(false)} />;
+  }
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") {
-      setValue(note);
-      setColor(noteColor);
-      setIsEditing(false);
-    }
-    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-      handleSave();
-    }
-  };
+  const updated = updatedAt && (
+    <span className="text-[13px] text-muted-foreground">עודכן {formatRelativeTime(updatedAt)}</span>
+  );
 
-  if (isEditing) {
+  if (!note && noteColor === "none") {
     return (
-      <div className="flex flex-col gap-1 min-w-[200px]">
-        <Textarea
-          ref={textareaRef}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={handleKeyDown}
-          rows={3}
-          className="text-sm resize-none"
-          disabled={isSaving}
-        />
-        <div className="flex items-center justify-between gap-1">
-          <ChurnedColorPicker
-            value={color}
-            onChange={setColor}
-            disabled={isSaving}
-          />
-          <div className="flex gap-1">
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setValue(note);
-                setColor(noteColor);
-                setIsEditing(false);
-              }}
-              disabled={isSaving}
-              className="h-6 px-2 text-xs"
-            >
-              ביטול
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleSave}
-              disabled={isSaving}
-              className="h-6 px-2 text-xs"
-            >
-              {isSaving ? "שומר..." : "שמור"}
-            </Button>
-          </div>
-        </div>
+      <div>
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-lg px-1 text-sm font-medium text-muted-foreground outline-none hover:text-forest focus-visible:ring-2 focus-visible:ring-ring xl:min-h-9"
+        >
+          <Plus className="size-4" aria-hidden="true" />
+          הוסף הערה
+        </button>
+        {updated && <span className="block px-1">{updated}</span>}
       </div>
     );
   }
 
   return (
-    <div className="flex items-start gap-2 min-w-[160px]">
-      <ChurnedColorPicker
-        value={color}
-        onChange={handleColorChange}
-        disabled={isSaving}
-      />
+    <div className={cn("whitespace-normal rounded-xl px-2.5 py-1.5", NOTE_COLOR_BG[noteColor] || "bg-background")}>
       <button
         type="button"
-        onClick={() => setIsEditing(true)}
-        aria-label={note ? "ערוך הערה" : "הוסף הערה"}
-        className="flex-1 text-sm text-right cursor-pointer hover:bg-muted/50 rounded px-1 py-0.5 transition-colors"
+        onClick={() => setEditing(true)}
+        aria-label={note ? `עריכת ההערה: ${note}` : "הוסף הערה"}
+        className="block w-full whitespace-pre-wrap break-words rounded-md text-start text-sm leading-snug outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring max-xl:py-1"
       >
-        {note ? (
-          <span className="block whitespace-pre-wrap break-words max-w-[300px]">
-            {note}
-          </span>
-        ) : (
-          <Pencil className="h-3.5 w-3.5 text-muted-foreground/50" />
-        )}
+        {note || <span className="text-muted-foreground">הוסף הערה</span>}
       </button>
+      <span className="flex items-center gap-1">
+        <ChurnedColorPicker value={noteColor} onChange={(color) => void save(note, color)} disabled={saving} />
+        {updated}
+      </span>
+    </div>
+  );
+}
+
+function NoteEditor({
+  note,
+  noteColor,
+  saving,
+  onSave,
+  onCancel,
+}: {
+  note: string;
+  noteColor: NoteColor;
+  saving: boolean;
+  onSave: (note: string, noteColor: NoteColor) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [text, setText] = useState(note);
+  const [color, setColor] = useState<NoteColor>(noteColor);
+
+  return (
+    <div className="min-w-52 space-y-2 whitespace-normal">
+      <Textarea
+        autoFocus
+        aria-label="הערה"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onCancel();
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void onSave(text, color);
+        }}
+        rows={3}
+        className="resize-none rounded-xl text-sm"
+        disabled={saving}
+      />
+      <div className="flex items-center gap-1.5">
+        <ChurnedColorPicker value={color} onChange={setColor} disabled={saving} />
+        <Button
+          type="button"
+          className="ms-auto h-11 rounded-xl font-bold xl:h-9"
+          onClick={() => void onSave(text, color)}
+          disabled={saving}
+        >
+          {saving && <Loader2 className="animate-spin" aria-hidden="true" />}
+          שמור
+        </Button>
+        <Button type="button" variant="ghost" className="h-11 rounded-xl xl:h-9" onClick={onCancel} disabled={saving}>
+          ביטול
+        </Button>
+      </div>
     </div>
   );
 }
