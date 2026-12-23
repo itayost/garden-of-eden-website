@@ -33,7 +33,7 @@ export class ReportPage {
     this.page = page;
 
     this.editor = page.getByTestId("report-editor");
-    this.title = page.getByTestId("report-title");
+    this.title = page.getByRole("heading", { level: 1 });
 
     this.fromDateInput = page.locator("#fromDate");
     this.toDateInput = page.locator("#toDate");
@@ -92,25 +92,26 @@ export class ReportPage {
           : "social-skills";
 
     const input = this.page.getByTestId(`${prefix}-add-input`);
-    const button = this.page.getByTestId(`${prefix}-add-button`);
 
+    // The line's field opens on demand and keeps its text on Enter.
+    await this.page.getByTestId(`${prefix}-add-button`).click();
     await input.fill(text);
-    await button.click();
+    await input.press("Enter");
   }
 
   async removeBulletItem(text: string) {
-    const itemInput = this.page.locator(`input[value="${text}"]`);
-    const row = itemInput.locator("xpath=ancestor::li");
-    await row.getByRole("button", { name: "הסר פריט" }).click();
+    await this.page.getByRole("button", { name: `הסרה: ${text}` }).click();
   }
 
   async expectBulletItemVisible(text: string) {
-    await expect(this.page.locator(`input[value="${text}"]`)).toBeVisible();
+    await expect(this.bulletItem(text)).toBeVisible();
   }
 
   async expectBulletItemNotVisible(text: string) {
-    await expect(
-      this.page.locator(`input[value="${text}"]`),
-    ).not.toBeVisible();
+    await expect(this.bulletItem(text)).not.toBeVisible();
+  }
+
+  private bulletItem(text: string) {
+    return this.editor.getByRole("listitem").filter({ hasText: text });
   }
 }

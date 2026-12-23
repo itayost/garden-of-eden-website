@@ -250,9 +250,12 @@ ${(["PAC","SHO","PAS","DRI","DEF","PHY"] as const).map((label, i) => {
     : "";
 
   // Assessment table rows
+  // A test with no value in either column says nothing, so it gets no row.
+  const hasValue = (assessment: PlayerAssessment | null, key: keyof PlayerAssessment) =>
+    assessment !== null && assessment[key] !== null && assessment[key] !== undefined;
   const tableRows = assessments.length === 0
     ? ""
-    : ALL_METRIC_KEYS.map((key) => {
+    : ALL_METRIC_KEYS.filter((key) => hasValue(latest, key) || hasValue(previous, key)).map((key) => {
         const latestVal = latest ? latest[key] : null;
         const prevVal = previous ? previous[key] : null;
         const isCategorical = (CATEGORICAL_METRIC_KEYS as (keyof PlayerAssessment)[]).includes(key);
