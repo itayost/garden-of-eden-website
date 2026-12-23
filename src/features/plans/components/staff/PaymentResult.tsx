@@ -13,10 +13,10 @@ import { resendAgreementLinkAction } from "../../lib/actions/staff-payment";
 /** One outcome line: done, failed, or neutral (null). */
 export function Line({ ok, children }: { ok: boolean | null; children: React.ReactNode }) {
   const Icon = ok === null ? FileText : ok ? CheckCircle2 : XCircle;
-  const color = ok === null ? "text-muted-foreground" : ok ? "text-success" : "text-destructive";
+  const color = ok === null ? "text-muted-foreground" : ok ? "text-done-ink" : "text-destructive";
   return (
-    <li className="flex items-start gap-3 rounded-xl border p-3">
-      <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${color}`} />
+    <li className="flex items-start gap-3 py-3">
+      <Icon className={`mt-0.5 size-5 shrink-0 ${color}`} aria-hidden="true" />
       <div className="min-w-0 flex-1 space-y-1 text-sm">{children}</div>
     </li>
   );
@@ -74,7 +74,7 @@ export function PaymentResult({
 
   return (
     <div className="space-y-4">
-      <ul className="space-y-2">
+      <ul className="divide-y divide-forest/10">
         <Line ok={true}>
           <div className="font-medium">המסלול נרשם</div>
           {result.endsOn && <div className="text-muted-foreground">בתוקף עד {shortDate(result.endsOn)}</div>}
@@ -99,7 +99,7 @@ export function PaymentResult({
                 </a>
                 <button type="button" className="inline-flex items-center gap-1 underline" onClick={() => copy(invoice.url!, "הקישור לחשבונית הועתק")}>
                   <Copy className="h-3 w-3" />
-                  העתק קישור
+                  העתקת קישור
                 </button>
               </div>
             )}
@@ -111,7 +111,7 @@ export function PaymentResult({
             {isAdmin ? (
               <Button size="sm" variant="outline" onClick={retryInvoice} disabled={pending}>
                 {pending ? <Loader2 className="h-3 w-3 me-1 animate-spin" /> : null}
-                נסה שוב
+                ניסיון חוזר
               </Button>
             ) : (
               <div className="text-muted-foreground">המנהל יכול להפיק אותה מחדש מדף ההזמנות.</div>
@@ -145,7 +145,7 @@ export function PaymentResult({
             ) : (
               <Button size="sm" variant="outline" onClick={resend} disabled={pending}>
                 <MessageCircle className="h-3 w-3 me-1" />
-                שלח שוב
+                שליחה חוזרת
               </Button>
             )}
           </Line>
@@ -166,11 +166,11 @@ export function PaymentResult({
       </ul>
 
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" onClick={() => copy(result.agreementUrl, "הקישור לחתימה הועתק")}>
+        <Button variant="outline" size="tap" className="flex-1" onClick={() => copy(result.agreementUrl, "הקישור לחתימה הועתק")}>
           <Copy className="h-4 w-4 me-1" />
-          העתק קישור לחתימה
+          העתקת קישור לחתימה
         </Button>
-        <Button onClick={onClose} className="ms-auto">
+        <Button size="tap" onClick={onClose}>
           סיום
         </Button>
       </div>

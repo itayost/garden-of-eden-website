@@ -9,7 +9,8 @@ import { isValidUUID } from "@/lib/validations/common";
 import { lookupCharge } from "@/lib/payments/pelecard";
 import { canCheckWithPelecard, refundNote } from "@/lib/payments/page-settlement";
 import { closeNewerPaymentLinks, otherPaymentLinkPaidSince } from "../payment-link-supersede";
-import { completeCardPayment, PAID_NOT_SAVED_PREFIX } from "@/features/enrollment/lib/complete-card-payment";
+import { completeCardPayment } from "@/features/enrollment/lib/complete-card-payment";
+import { PAID_NOT_SAVED_PREFIX } from "../order-notes";
 import type { Order } from "@/types/plans";
 
 /**

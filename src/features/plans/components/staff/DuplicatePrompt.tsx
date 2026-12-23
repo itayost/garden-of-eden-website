@@ -17,9 +17,9 @@ export function DuplicatePrompt({
 }) {
   const when = minutesAgo === 0 ? "ממש עכשיו" : `לפני ${minutesAgo} דקות`;
   return (
-    <div className="space-y-4 rounded-xl border border-amber-500/60 bg-amber-50 p-4">
+    <div className="space-y-4 rounded-xl border border-attention-border bg-attention p-4">
       <div className="flex items-start gap-3">
-        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning-emphasis" />
+        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-attention-ink" />
         <p className="text-sm">
           נרשם תשלום זהה למתאמן הזה {when}. להמשיך ולרשום תשלום נוסף?
         </p>

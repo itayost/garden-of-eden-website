@@ -52,7 +52,7 @@ interface PaymentMethodPickerProps<M extends PickerMethod> {
   disabled?: boolean;
 }
 
-/** Thumb-sized buttons; the reference field appears where a reference exists. */
+/** Two columns of buttons, the picked one outlined; the reference field appears where a reference exists. */
 export function PaymentMethodPicker<M extends PickerMethod>({
   method,
   reference,
@@ -69,7 +69,7 @@ export function PaymentMethodPicker<M extends PickerMethod>({
       <div>
         <Label className="mb-2 block">אמצעי תשלום</Label>
         <div
-          className={cn("grid gap-2", methods.length > 3 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3")}
+          className="grid grid-cols-2 gap-2"
           role="radiogroup"
           aria-label="אמצעי תשלום"
         >
@@ -89,13 +89,13 @@ export function PaymentMethodPicker<M extends PickerMethod>({
                   if (!REFERENCE_COPY[value] || (value === "check") !== (method === "check")) onReferenceChange("");
                 }}
                 className={cn(
-                  "flex h-16 flex-col items-center justify-center gap-1 rounded-xl border text-sm font-medium transition-colors",
+                  "flex h-12 items-center gap-2.5 rounded-xl px-3.5 text-start text-sm outline-none ring-inset transition-colors focus-visible:ring-[3px] focus-visible:ring-ring",
                   selected
-                    ? "border-forest bg-forest text-cream"
-                    : "border-border bg-background hover:border-forest/50",
+                    ? "bg-chip font-bold ring-2 ring-forest"
+                    : "bg-background font-medium ring-1 ring-forest/15 hover:bg-chip/50",
                 )}
               >
-                <Icon className="h-5 w-5" />
+                <Icon className="size-[18px] shrink-0" aria-hidden="true" />
                 {PAYMENT_METHOD_LABELS_HE[value]}
               </button>
             );

@@ -10,13 +10,14 @@ describe("contactLabel", () => {
     const matches = {
       ...none,
       trainees: [{ id: "t1", phone: "+972501234567", full_name: "דני כהן" }],
-      leads: [{ phone: PHONE, name: "ליד" }],
+      leads: [{ id: "l1", phone: PHONE, name: "ליד", tabSlug: "paid" }],
       branchesByProfile: new Map([["t1", ["b1"]]]),
     };
     expect(contactLabel(PHONE, "Dani", matches)).toEqual({
       name: "דני כהן",
       kind: "trainee",
       localPhone: "0501234567",
+      pages: [{ label: "לדף של דני", href: "/admin/users/t1" }],
     });
     expect(matchedBranches(PHONE, matches)).toEqual(["b1"]);
   });
@@ -35,12 +36,15 @@ describe("contactLabel", () => {
     };
     const label = contactLabel(PHONE, null, matches);
     expect(label.name).toBe("הורה של יעל ונועם");
+    expect(label.pages.map((page) => page.href)).toEqual(["/admin/users/c1", "/admin/users/c2"]);
     expect(matchedBranches(PHONE, matches)).toEqual(["b1", "b2"]);
   });
 
   it("falls back to a lead, the WhatsApp name, then the number", () => {
-    expect(contactLabel(PHONE, null, { ...none, leads: [{ phone: PHONE, name: "משה" }] }).kind).toBe("lead");
-    expect(contactLabel(PHONE, "Moshe", none)).toEqual({ name: "Moshe", kind: "unknown", localPhone: "0501234567" });
+    const lead = contactLabel(PHONE, null, { ...none, leads: [{ id: "l1", phone: PHONE, name: "משה", tabSlug: "paid" }] });
+    expect(lead.kind).toBe("lead");
+    expect(lead.pages).toEqual([{ label: "לדף הליד", href: "/admin/leads?tab=paid&lead=l1" }]);
+    expect(contactLabel(PHONE, "Moshe", none)).toEqual({ name: "Moshe", kind: "unknown", localPhone: "0501234567", pages: [] });
     expect(contactLabel(PHONE, null, none).name).toBe("0501234567");
     expect(matchedBranches(PHONE, none)).toEqual([]);
   });

@@ -2,7 +2,7 @@
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { cn } from "@/lib/utils";
+import { SegmentChoice } from "./SegmentChoice";
 
 /** How a card sale is paid: a link the parent pays, or the card an Admin types now. */
 export type CardEntry = "link" | "staff";
@@ -39,27 +39,7 @@ export function CardEntryFields({
 }: CardEntryFieldsProps) {
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1" role="radiogroup" aria-label="איך משלמים באשראי">
-        {CHOICES.map((choice) => {
-          const selected = entry === choice.value;
-          return (
-            <button
-              key={choice.value}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              disabled={disabled}
-              onClick={() => onEntryChange(choice.value)}
-              className={cn(
-                "h-11 rounded-lg text-sm font-medium transition-colors",
-                selected ? "bg-background shadow-sm ring-1 ring-border" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {choice.label}
-            </button>
-          );
-        })}
-      </div>
+      <SegmentChoice label="איך משלמים באשראי" options={CHOICES} value={entry} onChange={onEntryChange} disabled={disabled} />
       {entry === "staff" && (
         <div className="flex items-start gap-3 rounded-xl border p-3">
           <Checkbox

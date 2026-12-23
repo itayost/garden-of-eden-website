@@ -2,9 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { typedFrom } from "@/lib/supabase/helpers";
-
-/** Written on a newer unpaid link when an older link for the same child was paid. */
-export const OLDER_LINK_PAID_NOTE = "closed: an older link for this child was paid";
+import { OLDER_LINK_PAID_NOTE } from "./order-notes";
 
 type LinkOrder = { id: string; profile_id: string | null; created_at: string };
 

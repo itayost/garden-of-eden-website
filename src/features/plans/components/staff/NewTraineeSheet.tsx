@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2, UserPlus } from "lucide-react";
+import { UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SheetDialogContent } from "@/components/ui/sheet-dialog";
@@ -18,13 +18,15 @@ import { createNewTraineePaymentLinkAction } from "../../lib/actions/payment-lin
 import { DiscountFields } from "./DiscountFields";
 import { FreeReasonField, freeReasonReady } from "./FreeReasonField";
 import { useDiscount } from "./useDiscount";
-import { DuplicatePrompt } from "./DuplicatePrompt";
 import { PaymentLinkResult, type SheetDone } from "./PaymentLinkResult";
 import { EMPTY_CHEQUE, handMethods, PaymentMethodPicker } from "./PaymentMethodPicker";
 import type { ChequeBankDraft } from "@/lib/plans/cheque";
 import { PaymentResult } from "./PaymentResult";
 import { CardEntryFields, type CardEntry } from "./CardEntryFields";
 import { ProductPicker } from "./ProductPicker";
+import { morningNote, SaleBar } from "./SaleBar";
+import { SheetLines, StartDateLine, WhatsAppLine } from "./SheetLines";
+import { saleAmounts, saleStart, shekels } from "../../lib/sale-summary";
 
 type SheetMethod = ManualPaymentMethod | "card";
 
@@ -97,6 +99,15 @@ export function NewTraineeSheet({ products, morningConfigured, cardLinksOpen, ca
   const typing = card && cardEntryOpen && form.cardEntry === "staff";
   const discount = useDiscount(product, !free);
   const cardAmount = discount.discount?.amountIls ?? product?.price_ils ?? null;
+
+  const today = israelToday();
+  const blocked =
+    !form.productId ||
+    !form.childName ||
+    !form.loginPhone ||
+    Boolean(discount.problem) ||
+    (free && !freeReasonReady(form.freeReason)) ||
+    (typing && !form.phoneConsent);
 
   const people = () => ({
     productId: form.productId,
@@ -172,10 +183,10 @@ export function NewTraineeSheet({ products, morningConfigured, cardLinksOpen, ca
               {done
                 ? "מה ההורה קיבל"
                 : typing
-                  ? "ההורה מקריא את הכרטיס ואתם מקלידים אותו בדף התשלום. המתאמן נוסף עכשיו, המסלול נפתח מיד אחרי החיוב."
+                  ? "ההורה מקריא את הכרטיס ואתם מקלידים אותו בדף התשלום. המתאמן נוסף עכשיו."
                   : card
-                  ? "ההורה יקבל קישור לחתימה ולתשלום באשראי. המתאמן נוסף עכשיו, המסלול נפתח אחרי התשלום."
-                  : "רק מה שההורה לא יכול למלא בעצמו. את השאר ההורה משלים בחתימה מהוואטסאפ."}
+                    ? "המתאמן נוסף עכשיו, וההורה מקבל קישור לחתימה ולתשלום באשראי."
+                    : "את השאר ההורה משלים בחתימה מהוואטסאפ"}
             </DialogDescription>
           </DialogHeader>
 
@@ -194,7 +205,7 @@ export function NewTraineeSheet({ products, morningConfigured, cardLinksOpen, ca
                   <Label htmlFor="nt-login">טלפון וואטסאפ של החניך (להתחברות)</Label>
                   <Input id="nt-login" type="tel" inputMode="tel" dir="ltr" className="h-12 rounded-xl text-base text-right" placeholder="0521234567" value={form.loginPhone} onChange={(e) => set("loginPhone", e.target.value)} disabled={pending} autoComplete="off" />
                 </div>
-                <div className="flex items-center justify-between rounded-xl border p-3">
+                <div className="flex min-h-11 items-center justify-between">
                   <Label htmlFor="nt-same">ההורה משתמש באותו מספר</Label>
                   <Switch id="nt-same" checked={form.sameNumber} onCheckedChange={(v) => set("sameNumber", v)} disabled={pending} />
                 </div>
@@ -210,20 +221,9 @@ export function NewTraineeSheet({ products, morningConfigured, cardLinksOpen, ca
                 </div>
 
                 <ProductPicker products={products} selectedId={form.productId || null} onSelect={(id) => {
-                    set("productId", id);
+                    set("productId", id ?? "");
                     discount.reset();
                   }} disabled={pending} />
-
-                {discount.offered && product && (
-                  <DiscountFields
-                    idPrefix="nt"
-                    listPrice={product.price_ils}
-                    value={discount.draft}
-                    onChange={discount.setDraft}
-                    problem={discount.problem}
-                    disabled={pending}
-                  />
-                )}
 
                 <PaymentMethodPicker
                   methods={handMethods(cardLinksOpen)}
@@ -246,7 +246,7 @@ export function NewTraineeSheet({ products, morningConfigured, cardLinksOpen, ca
                     onEntryChange={(entry) => set("cardEntry", entry)}
                     consent={form.phoneConsent}
                     onConsentChange={(consent) => set("phoneConsent", consent)}
-                    amountLabel={cardAmount === null ? null : `₪${cardAmount.toLocaleString("he-IL")}`}
+                    amountLabel={cardAmount === null ? null : shekels(cardAmount)}
                     disabled={pending}
                   />
                 )}
@@ -254,46 +254,61 @@ export function NewTraineeSheet({ products, morningConfigured, cardLinksOpen, ca
                   <FreeReasonField idPrefix="nt" value={form.freeReason} onChange={(r) => set("freeReason", r)} disabled={pending} />
                 )}
 
-                {!card && (
-                  <div className="space-y-1">
-                    <Label htmlFor="nt-start">תאריך תחילה</Label>
-                    <Input
-                      id="nt-start"
-                      type="date"
-                      className="h-12 rounded-xl text-base"
-                      value={form.startsOn}
-                      min={israelToday()}
-                      max={latestStartDate(israelToday())}
-                      onChange={(e) => set("startsOn", e.target.value)}
+                <SheetLines>
+                  {discount.offered && product && (
+                    <DiscountFields
+                      idPrefix="nt"
+                      listPrice={product.price_ils}
+                      value={discount.draft}
+                      onChange={discount.setDraft}
+                      problem={discount.problem}
                       disabled={pending}
                     />
-                    <p className="text-xs text-muted-foreground">היום או עד 30 יום קדימה. למתאמן עם מסלול פעיל המסלול החדש מתחיל אחריו.</p>
-                  </div>
-                )}
-
-                {!typing && (
-                  <div className="flex items-center justify-between rounded-xl border p-3">
-                    <Label htmlFor="nt-wa">{card ? "שלח להורה את הקישור לתשלום בוואטסאפ" : "שלח אישור וקישור לחתימה בוואטסאפ"}</Label>
-                    <Switch id="nt-wa" checked={form.sendWhatsApp} onCheckedChange={(v) => set("sendWhatsApp", v)} disabled={pending} />
-                  </div>
-                )}
-                {!free && !card && (
-                  <p className="text-xs text-muted-foreground">
-                    {morningConfigured ? "חשבונית מס קבלה תופק אוטומטית ב-Morning." : "חשבונית תופק ידנית ב-Morning עד שהחיבור יוגדר."}
-                  </p>
-                )}
-
-                {duplicate !== null ? (
-                  <DuplicatePrompt minutesAgo={duplicate} onConfirm={() => submit(true)} onCancel={() => setDuplicate(null)} pending={pending} />
-                ) : (
-                  <Button className="h-12 w-full rounded-full text-base" onClick={() => submit(false)} disabled={pending || !form.productId || !form.childName || !form.loginPhone || Boolean(discount.problem) || (free && !freeReasonReady(form.freeReason)) || (typing && !form.phoneConsent)}>
-                    {pending ? <Loader2 className="h-4 w-4 me-2 animate-spin" /> : null}
-                    {typing ? "המשך להקלדת הכרטיס" : card ? "יצירת קישור לתשלום" : "רישום התשלום"}
-                  </Button>
-                )}
+                  )}
+                  {!card && (
+                    <StartDateLine
+                      id="nt-start"
+                      value={form.startsOn}
+                      min={today}
+                      max={latestStartDate(today)}
+                      hint="היום או עד 30 יום קדימה. למתאמן עם מסלול פעיל המסלול החדש מתחיל אחריו."
+                      onChange={(startsOn) => set("startsOn", startsOn)}
+                      disabled={pending}
+                    />
+                  )}
+                  {!typing && (
+                    <WhatsAppLine
+                      id="nt-wa"
+                      label={card ? "הקישור לתשלום להורה בוואטסאפ" : "אישור וקישור לחתימה בוואטסאפ"}
+                      checked={form.sendWhatsApp}
+                      onChange={(v) => set("sendWhatsApp", v)}
+                      disabled={pending}
+                    />
+                  )}
+                </SheetLines>
               </>
             )}
           </div>
+          {!done && (
+            <SaleBar
+              {...saleAmounts({ price: product?.price_ils ?? null, discounted: discount.discount?.amountIls, free })}
+              when={
+                typing
+                  ? "המסלול נפתח מיד אחרי החיוב"
+                  : card
+                    ? "ההורה חותם ומשלם מהקישור, ורק אז המסלול נפתח"
+                    : saleStart({ chosen: form.startsOn, today })
+              }
+              action={typing ? "המשך להקלדת הכרטיס" : card ? "יצירת קישור לתשלום" : "רישום התשלום"}
+              onSubmit={() => submit(false)}
+              blocked={blocked}
+              pending={pending}
+              note={!free && !card ? morningNote(morningConfigured) : null}
+              duplicate={duplicate}
+              onConfirmDuplicate={() => submit(true)}
+              onCancelDuplicate={() => setDuplicate(null)}
+            />
+          )}
         </SheetDialogContent>
       </Dialog>
     </>

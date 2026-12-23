@@ -93,7 +93,7 @@ async function loadPhoneMatches(db: Db, waPhones: readonly string[]): Promise<Ph
     readInChunks(plus, "guardian_phone", () =>
       db.from("profiles").select("id, guardian_phone, full_name").eq("role", "trainee").is("deleted_at", null).order("id"),
     ),
-    readInChunks([...waPhones], "phone", () => db.from("leads").select("id, phone, name").order("id")),
+    readInChunks([...waPhones], "phone", () => db.from("leads").select("id, phone, name, tab:lead_tabs!leads_tab_id_fkey(slug)").order("id")),
   ]);
   const traineeRows = must("profiles by phone", trainees).flatMap((r) =>
     r.phone ? [{ id: r.id, phone: r.phone, full_name: r.full_name }] : [],
@@ -101,7 +101,9 @@ async function loadPhoneMatches(db: Db, waPhones: readonly string[]): Promise<Ph
   const childRows = must("profiles by guardian phone", children).flatMap((r) =>
     r.guardian_phone ? [{ id: r.id, guardian_phone: r.guardian_phone, full_name: r.full_name }] : [],
   );
-  const leadRows = must("leads by phone", leads).flatMap((r) => (r.phone ? [{ phone: r.phone, name: r.name }] : []));
+  const leadRows = must("leads by phone", leads).flatMap((r) =>
+    r.phone ? [{ id: r.id, phone: r.phone, name: r.name, tabSlug: r.tab?.slug ?? null }] : [],
+  );
   const profileIds = [...new Set([...traineeRows, ...childRows].map((r) => r.id))];
   // An empty branch list opens a conversation to every manager, so a failed read throws.
   const branchesByProfile = must("profile_branches", await readBranchIdsByProfile(db, profileIds));

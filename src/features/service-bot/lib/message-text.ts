@@ -2,7 +2,7 @@
  * How a stored message reads on the staff screen. Pure.
  */
 import { israelClock, israelDateStr } from "@/lib/utils/israel-time";
-import { shortDate } from "@/lib/utils/iso-date";
+import { addDays, shortDate, shortDateIn } from "@/lib/utils/iso-date";
 
 const KIND_LABELS: Record<string, string> = {
   image: "תמונה",
@@ -29,6 +29,14 @@ export function messageTime(sentAt: string, now: Date): string {
   const day = israelDateStr(sentAt);
   const clock = israelClock(sentAt);
   return day === israelDateStr(now) ? clock : `${shortDate(day)} ${clock}`;
+}
+
+/** The heading over a day of a conversation: "היום", "אתמול", else its date. */
+export function dayLabel(sentAt: string, now: Date): string {
+  const day = israelDateStr(sentAt);
+  const today = israelDateStr(now);
+  if (day === today) return "היום";
+  return day === addDays(today, -1) ? "אתמול" : shortDateIn(day, today);
 }
 
 /** Who wrote an outgoing message; a customer's needs no name. */

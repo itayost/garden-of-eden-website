@@ -35,19 +35,25 @@ export function ReplyBox({ conversationId, inWindow, callbackReady, callbackText
 
   if (!inWindow) {
     return (
-      <div className="space-y-3 text-sm">
+      <div className="space-y-2.5 text-sm">
         <p className="text-muted-foreground">
           {callbackReady
-            ? "עברו 24 שעות מההודעה האחרונה של הלקוח, ולכן וואטסאפ לא מאפשר לכתוב לו חופשי. אפשר לשלוח לו את ההודעה הקבועה הזו, וכשיענה תוכלו לכתוב חופשי:"
-            : "עברו 24 שעות מההודעה האחרונה של הלקוח, ותבנית הודעת החזרה עוד לא אושרה. כשתאושר, זו ההודעה שתישלח:"}
+            ? "עברו 24 שעות מההודעה האחרונה, ולכן וואטסאפ לא מאפשר לכתוב חופשי. אפשר לשלוח את ההודעה הקבועה, וכשתגיע תשובה אפשר יהיה לכתוב."
+            : "עברו 24 שעות מההודעה האחרונה, וההודעה הקבועה עוד לא אושרה ב-Meta. כשתאושר, זו ההודעה שתישלח:"}
         </p>
-        <blockquote className="rounded-md border-s-4 border-primary/40 bg-muted px-3 py-2">{callbackText}</blockquote>
-        <div className="flex justify-end">
-          <Button onClick={() => run(() => sendStaffCallbackAction(conversationId))} disabled={pending || !callbackReady}>
+        <blockquote className="rounded-xl bg-chip px-3.5 py-2.5">{callbackText}</blockquote>
+        {callbackReady && (
+          <Button
+            variant="brand"
+            size="tap"
+            className="w-full font-bold"
+            onClick={() => run(() => sendStaffCallbackAction(conversationId))}
+            disabled={pending}
+          >
             {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Send aria-hidden />}
-            שלח את ההודעה
+            שליחת ההודעה
           </Button>
-        </div>
+        )}
       </div>
     );
   }
@@ -65,8 +71,9 @@ export function ReplyBox({ conversationId, inWindow, callbackReady, callbackText
         placeholder="כתבו תשובה"
         disabled={pending}
         aria-label="תשובה"
+        className="max-h-40 min-h-16 rounded-xl"
       />
-      <Button onClick={submit} disabled={pending || text.trim() === ""} aria-label="שליחה">
+      <Button variant="brand" size="tap" className="size-11 shrink-0 px-0 has-[>svg]:px-0" onClick={submit} disabled={pending || text.trim() === ""} aria-label="שליחה">
         {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Send aria-hidden />}
       </Button>
     </div>
