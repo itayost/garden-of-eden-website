@@ -8,6 +8,8 @@ import { MeasurementsCard } from "@/components/admin/nutrition/MeasurementsCard"
 import { PersonHeader } from "@/components/admin/lists/PersonHeader";
 import { SleepCard } from "@/components/admin/nutrition/SleepCard";
 import { identityParts } from "@/features/player-page/lib/identity";
+import { assertTraineeInScope } from "@/lib/actions/shared/assert-trainee";
+import { isValidUUID } from "@/lib/validations/common";
 import { getCurrentUser } from "@/lib/supabase/current-user";
 
 interface PageProps {
@@ -24,6 +26,9 @@ export default async function AdminTraineeNutritionPage({
   if (!user) {
     redirect("/auth/login");
   }
+
+  // A trainee outside the caller's branches does not exist for them.
+  if (!isValidUUID(userId) || (await assertTraineeInScope(userId))) notFound();
 
   const [{ data: trainee }, { data: callerProfile }] = await Promise.all([
     supabase

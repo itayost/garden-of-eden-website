@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { verifyAdminOrTrainer } from "@/lib/actions/shared";
 import { typedFrom } from "@/lib/supabase/helpers";
+import { assertTraineeInScope } from "@/lib/actions/shared/assert-trainee";
 import { isValidUUID } from "@/lib/validations/common";
 import type { MealPlanType } from "../../types";
 import { MEAL_PLAN_SLOT_COLUMNS, MEAL_PLAN_TYPES } from "../meal-plan-slots";
@@ -44,6 +45,9 @@ export async function deleteMealPlanPdf(
   if (authError) {
     return { success: false, error: authError };
   }
+
+  const scopeError = await assertTraineeInScope(userId);
+  if (scopeError) return { success: false, error: scopeError };
 
   const supabase = await createClient();
 

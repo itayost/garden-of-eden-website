@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
+import { assertTraineeInScope } from "@/lib/actions/shared/assert-trainee";
 import { isValidUUID } from "@/lib/utils/uuid";
 import { israelToday } from "@/lib/utils/tasks";
 import { AssessmentForm } from "@/features/player-assessments/components/AssessmentForm";
@@ -17,6 +18,9 @@ export default async function EditAssessmentPage({ params }: PageProps) {
   if (!isValidUUID(userId) || !isValidUUID(assessmentId)) {
     notFound();
   }
+
+  // A trainee outside the caller's branches does not exist for them.
+  if (await assertTraineeInScope(userId)) notFound();
 
   const supabase = await createClient();
 

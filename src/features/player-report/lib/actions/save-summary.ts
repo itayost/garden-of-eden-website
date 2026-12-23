@@ -1,6 +1,7 @@
 "use server";
 
 import { verifyAdminOrTrainer } from "@/lib/actions/shared";
+import { assertTraineeInScope } from "@/lib/actions/shared/assert-trainee";
 import { isValidUUID } from "@/lib/validations/common";
 import { createClient } from "@/lib/supabase/server";
 import { MAX_SUMMARY_LENGTH } from "../utils/summary-length";
@@ -17,6 +18,9 @@ export async function saveSummary(
   if (!isValidUUID(userId)) {
     return { error: "מזהה משתמש לא תקין" };
   }
+
+  const scopeError = await assertTraineeInScope(userId);
+  if (scopeError) return { error: scopeError };
 
   const trimmed = summary.trim();
   if (!trimmed) {

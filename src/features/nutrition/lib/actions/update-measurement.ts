@@ -5,6 +5,7 @@ import { verifyAdminOrTrainer } from "@/lib/actions/shared/verify-admin";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { typedFrom } from "@/lib/supabase/helpers";
+import { assertTraineeInScope } from "@/lib/actions/shared/assert-trainee";
 import { isValidUUID } from "@/lib/validations/common";
 import {
   nutritionMeasurementSchema,
@@ -51,6 +52,9 @@ export async function updateMeasurement(
   if (!existing) {
     return { error: "המדידה לא נמצאה" };
   }
+
+  const scopeError = await assertTraineeInScope(existing.user_id);
+  if (scopeError) return { error: scopeError };
 
   const { data: row, error } = (await typedFrom(supabase, "nutrition_measurements")
     .update({ ...parsed.data })

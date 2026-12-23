@@ -7,7 +7,6 @@ import { AssessmentPdfButton } from "@/components/admin/exports/AssessmentPdfBut
 import { PersonHeader } from "@/components/admin/lists/PersonHeader";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { isTraineeInScope } from "@/features/branches/lib/memberships";
 import { ProposalList } from "@/features/goal-proposals/components/ProposalList";
 import { loadTraineeProposals } from "@/features/goal-proposals/lib/queries/views";
 import type { ProposalView } from "@/features/goal-proposals/lib/proposal-view";
@@ -17,6 +16,7 @@ import { AssessmentNotesCard } from "@/features/player-assessments/components/As
 import { CompareCard } from "@/features/player-assessments/components/CompareCard";
 import { RatingsCard } from "@/features/player-assessments/components/RatingsCard";
 import { getBranchScopeAction, verifyAdminOrTrainer } from "@/lib/actions/shared";
+import { assertTraineeInScope } from "@/lib/actions/shared/assert-trainee";
 import { resolveAgeGroup } from "@/lib/age-group-override";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentProfile } from "@/lib/supabase/current-user";
@@ -37,9 +37,9 @@ interface PageProps {
 }
 
 /**
- * The Trainee's open Goal proposals, only when the caller may see this
- * Trainee (the page itself has no branch check yet). A failed read is logged
- * and shows no proposal: the rest of the page still works.
+ * The Trainee's open Goal proposals, those of the caller's branches (the page
+ * itself has checked the Trainee). A failed read is logged and shows no
+ * proposal: the rest of the page still works.
  */
 async function visibleProposals(userId: string): Promise<ProposalView[]> {
   try {
@@ -48,9 +48,7 @@ async function visibleProposals(userId: string): Promise<ProposalView[]> {
     const scopeResult = await getBranchScopeAction();
     if ("error" in scopeResult) return [];
     const { scope } = scopeResult.data;
-    const db = createAdminClient();
-    if (!(await isTraineeInScope(db, scope, userId))) return [];
-    return await loadTraineeProposals(db, userId, scope.kind === "all" ? null : scope.ids);
+    return await loadTraineeProposals(createAdminClient(), userId, scope.kind === "all" ? null : scope.ids);
   } catch (failure) {
     unstable_rethrow(failure);
     console.error("[goal-proposals] loading the Goals card's proposals failed:", failure);
@@ -65,6 +63,9 @@ export default async function PlayerAssessmentsPage({ params }: PageProps) {
   if (!isValidUUID(userId)) {
     notFound();
   }
+
+  // A trainee outside the caller's branches does not exist for them.
+  if (await assertTraineeInScope(userId)) notFound();
 
   const supabase = await createClient();
   const proposalsRead = visibleProposals(userId);

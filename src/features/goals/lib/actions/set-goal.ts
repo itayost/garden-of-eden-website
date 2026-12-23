@@ -6,6 +6,7 @@ import type { PhysicalMetricKey } from "../../types";
 import type { Profile, PlayerGoalRow } from "@/types/database";
 import { isLowerBetterMetric } from "../config/goal-config";
 import { goalRefusal } from "../utils/goal-rules";
+import { assertTraineeInScope } from "@/lib/actions/shared/assert-trainee";
 import { isValidUUID } from "@/lib/validations/common";
 import { isAccountBlocked } from "@/lib/auth/account-block";
 import { getCurrentUser } from "@/lib/supabase/current-user";
@@ -64,6 +65,9 @@ export async function setGoal(params: SetGoalParams): Promise<SetGoalResult> {
   if (targetProfile.role !== "trainee") {
     return { success: false, error: "ניתן להגדיר יעדים רק לחניכים" };
   }
+
+  const scopeError = await assertTraineeInScope(params.userId);
+  if (scopeError) return { success: false, error: scopeError };
 
   // Validate the metric, the target and its side of the baseline
   const refusal = goalRefusal({
