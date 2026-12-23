@@ -65,6 +65,11 @@ export function ExerciseForm({ exercise, categories, machines, onDirty, onClose,
   const { errors, isDirty } = form.formState;
   useEffect(() => onDirty(isDirty), [isDirty, onDirty]);
 
+  // Linked to a machine from the list while open here: only that field moves, other edits stay.
+  const equipmentId = exercise?.equipmentId ?? null;
+  const { resetField } = form;
+  useEffect(() => resetField("equipment_id", { defaultValue: equipmentId }), [equipmentId, resetField]);
+
   const save = form.handleSubmit(
     (values) =>
       startTransition(async () => {

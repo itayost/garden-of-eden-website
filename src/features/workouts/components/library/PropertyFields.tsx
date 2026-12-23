@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useFormContext, useWatch } from "react-hook-form";
+import { useController, useFormContext, useWatch } from "react-hook-form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import {
@@ -103,8 +103,9 @@ export function KindsField() {
 }
 
 export function MachineField({ machines }: { machines: readonly Equipment[] }) {
-  const { control, setValue } = useFormContext<ExerciseInput>();
-  const value = useWatch({ control, name: "equipment_id" });
+  const { control } = useFormContext<ExerciseInput>();
+  // Registered, unlike the fields above: the form resets it alone when the list links a machine.
+  const { field: { value, onChange } } = useController({ control, name: "equipment_id" });
   // While the catalog loads the picked machine has no name yet; the id is kept.
   const loading = Boolean(value) && !machines.some((machine) => machine.id === value);
   return (
@@ -112,7 +113,7 @@ export function MachineField({ machines }: { machines: readonly Equipment[] }) {
       <Select
         dir="rtl"
         value={value ?? NONE}
-        onValueChange={(id) => id && setValue("equipment_id", id === NONE ? null : id, { shouldDirty: true })}
+        onValueChange={(id) => id && onChange(id === NONE ? null : id)}
       >
         <SelectTrigger id="ex-machine" className={`w-full data-[size=default]:h-11 ${FIELD_CLASS}`}>
           <SelectValue />

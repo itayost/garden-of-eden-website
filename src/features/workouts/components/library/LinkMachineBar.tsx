@@ -16,7 +16,8 @@ interface LinkMachineBarProps {
   ids: readonly string[];
   machines: readonly Equipment[];
   onClear: () => void;
-  onLinked: () => void;
+  /** The exercises just linked, and their machine (null when the link was taken off). */
+  onLinked: (ids: readonly string[], equipmentId: string | null) => void;
 }
 
 /** Links the ticked exercises to one studio machine, so scanning its code finds them. */
@@ -26,7 +27,8 @@ export function LinkMachineBar({ ids, machines, onClear, onLinked }: LinkMachine
 
   const link = () =>
     startTransition(async () => {
-      const result = await bulkLinkEquipment([...ids], machine === UNLINK ? null : machine);
+      const equipmentId = machine === UNLINK ? null : machine;
+      const result = await bulkLinkEquipment([...ids], equipmentId);
       if ("error" in result) {
         toast.error(result.error);
         return;
@@ -36,7 +38,7 @@ export function LinkMachineBar({ ids, machines, onClear, onLinked }: LinkMachine
           ? result.updated === 1 ? "הקישור למכשיר הוסר מהתרגיל" : `הקישור למכשיר הוסר מ-${result.updated} תרגילים`
           : result.updated === 1 ? "התרגיל קושר למכשיר" : `${result.updated} תרגילים קושרו למכשיר`,
       );
-      onLinked();
+      onLinked(ids, equipmentId);
     });
 
   return (

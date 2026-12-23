@@ -136,6 +136,11 @@ export function ExerciseLibrary() {
     setVersion((now) => now + 1);
     readCategories();
   };
+  // The open form takes the new machine too, so saving it later does not undo the link.
+  const linked = (ids: readonly string[], equipmentId: string | null) => {
+    setOpen((now) => (now && now !== NEW && ids.includes(now.id) ? { ...now, equipmentId } : now));
+    reload();
+  };
 
   return (
     <div className="space-y-3 lg:space-y-4">
@@ -168,7 +173,7 @@ export function ExerciseLibrary() {
       <div className={cn("items-start gap-5", open && "lg:grid lg:grid-cols-[minmax(0,1fr)_330px] xl:grid-cols-[minmax(0,1fr)_380px]")}>
         <div className={cn("min-w-0 space-y-3", open && "max-lg:hidden")} aria-busy={loading}>
           {ticked.length > 0 && (
-            <LinkMachineBar ids={ticked} machines={machines} onClear={() => setTicked([])} onLinked={reload} />
+            <LinkMachineBar ids={ticked} machines={machines} onClear={() => setTicked([])} onLinked={linked} />
           )}
           {!data && loading ? (
             <ListSkeleton />
@@ -177,14 +182,17 @@ export function ExerciseLibrary() {
               {rows.length === 0 ? (
                 <p className={LIST_EMPTY_CLASS}>{data ? "אין תרגילים שמתאימים לסינון." : "התרגילים לא נטענו."}</p>
               ) : (
-                <ExerciseList
-                  rows={rows}
-                  openId={openId}
-                  ticked={ticked}
-                  onTick={setTicked}
-                  onOpen={show}
-                  compact={open !== null}
-                />
+                // While the next rows load, those on screen are the old ones: not to be ticked or opened.
+                <div inert={loading}>
+                  <ExerciseList
+                    rows={rows}
+                    openId={openId}
+                    ticked={ticked}
+                    onTick={setTicked}
+                    onOpen={show}
+                    compact={open !== null}
+                  />
+                </div>
               )}
               {shownTotal > EXERCISES_PAGE_SIZE && (
                 <div className="border-t border-forest/10 px-2">
