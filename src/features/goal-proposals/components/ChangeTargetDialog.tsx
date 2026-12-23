@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Pencil } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { goalRefusal } from "@/features/goals/lib/utils/goal-rules";
 import type { ProposalView } from "../lib/proposal-view";
+import { PROPOSAL_BUTTON_CLASS } from "./button-class";
 
 interface ChangeTargetDialogProps {
   proposal: Pick<ProposalView, "id" | "metricKey" | "label" | "unit" | "lowerIsBetter" | "baseline" | "target">;
@@ -68,8 +69,7 @@ export function ChangeTargetDialog({ proposal, disabled, onChange }: ChangeTarge
   return (
     <Dialog open={open} onOpenChange={openChange}>
       <DialogTrigger asChild>
-        <Button type="button" size="sm" variant="outline" disabled={disabled}>
-          <Pencil aria-hidden="true" />
+        <Button type="button" variant="outline" className={PROPOSAL_BUTTON_CLASS} disabled={disabled}>
           שנה יעד
         </Button>
       </DialogTrigger>

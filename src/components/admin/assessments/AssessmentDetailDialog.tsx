@@ -1,88 +1,57 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
+import Link from "next/link";
+import { Check, CircleDashed } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { CheckCircle, XCircle } from "lucide-react";
-import type { SectionCompleteness } from "@/types/assessment";
-import type { PlayerAssessment } from "@/types/assessment";
-import type { Profile } from "@/types/database";
-import { isSectionDone } from "./assessment-section-utils";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { isSectionDone } from "@/features/player-assessments/lib/missing-sections";
+import { cn } from "@/lib/utils";
+import { shortDate } from "@/lib/utils/iso-date";
+import type { PlayerAssessment, SectionCompleteness } from "@/types/assessment";
 
 interface AssessmentDetailDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  profile: Profile;
-  // Non-nullable: this dialog is only opened for partial rows (assessment always exists)
+  onClose: () => void;
+  name: string;
   assessment: PlayerAssessment;
-  sections: SectionCompleteness[];
+  sections: readonly SectionCompleteness[];
 }
 
-export function AssessmentDetailDialog({
-  open,
-  onOpenChange,
-  profile,
-  assessment,
-  sections,
-}: AssessmentDetailDialogProps) {
-  const router = useRouter();
-
-  const assessmentDate = new Date(assessment.assessment_date).toLocaleDateString(
-    "he-IL"
-  );
-
-  const handleComplete = () => {
-    onOpenChange(false);
-    router.push(`/admin/assessments/${profile.id}/${assessment.id}/edit`);
-  };
-
+/** A partial assessment's sections, what is in and what is left. */
+export function AssessmentDetailDialog({ onClose, name, assessment, sections }: AssessmentDetailDialogProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-md" aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle>
-            {profile.full_name || "ללא שם"} — {assessmentDate}
+          <DialogTitle className="text-start">
+            {name}, {shortDate(assessment.assessment_date)}
           </DialogTitle>
         </DialogHeader>
-
-        <div className="space-y-3 py-2">
+        <ul className="divide-y divide-forest/10">
           {sections.map((section) => {
             const done = isSectionDone(section);
             return (
-              <div
-                key={section.key}
-                className="flex items-center justify-between text-sm"
-              >
-                <div className="flex items-center gap-2">
-                  {done ? (
-                    <CheckCircle className="h-4 w-4 text-success shrink-0" />
-                  ) : (
-                    <XCircle className="h-4 w-4 text-red-500 shrink-0" />
-                  )}
-                  <span className={done ? "" : "text-muted-foreground"}>
-                    {section.title}
-                  </span>
-                </div>
-                <span className="text-xs text-muted-foreground">
+              <li key={section.key} className={cn("flex items-center gap-2.5 py-2.5 text-sm", !done && "font-bold")}>
+                {done ? (
+                  <Check className="size-4 shrink-0 text-done-ink" aria-label="הושלם" />
+                ) : (
+                  <CircleDashed className="size-4 shrink-0 text-attention-ink" aria-label="חסר" />
+                )}
+                <span className="flex-1">{section.title}</span>
+                <span className="tabular-nums text-muted-foreground">
                   {section.completed}/{section.total}
                 </span>
-              </div>
+              </li>
             );
           })}
-        </div>
-
-        <DialogFooter className="gap-2">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            סגור
+        </ul>
+        <div className="flex gap-2">
+          <Button asChild size="tap" className="font-bold">
+            <Link href={`/admin/assessments/${assessment.user_id}/${assessment.id}/edit`}>השלמת המבדק</Link>
           </Button>
-          <Button onClick={handleComplete}>השלם מבדק</Button>
-        </DialogFooter>
+          <Button type="button" variant="ghost" size="tap" onClick={onClose}>
+            סגירה
+          </Button>
+        </div>
       </DialogContent>
     </Dialog>
   );

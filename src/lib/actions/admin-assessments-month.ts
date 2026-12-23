@@ -13,6 +13,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { byFullName, readInChunks } from "@/lib/supabase/in-chunks";
 import { visibleProfileIds } from "@/features/branches/lib/memberships";
 import { resolveAgeGroup } from "@/lib/age-group-override";
+import { byWhatIsLeft } from "@/features/player-assessments/lib/missing-sections";
 
 export interface AssessmentMonthParams {
   month: number;      // 1–12
@@ -25,6 +26,7 @@ export interface AssessmentMonthParams {
   pageSize: number;
 }
 
+/** One page of trainees; the maps hold only the trainees on it. */
 export interface AssessmentMonthResult {
   profiles: Profile[];
   assessmentByUser: Record<string, PlayerAssessment | null>;
@@ -118,36 +120,14 @@ export async function getAssessmentsByMonth(
       }
     });
 
-    // Compute status and sections for each trainee
-    const assessmentByUser: Record<string, PlayerAssessment | null> = {};
-    const statusByUser: Record<string, AssessmentMonthStatus> = {};
-    const sectionsByUser: Record<string, SectionCompleteness[]> = {};
-
-    let fullCount = 0;
-    let partialCount = 0;
-    let noneCount = 0;
-
-    for (const profile of filteredProfiles) {
-      const assessment = latestByUser[profile.id] ?? null;
-      assessmentByUser[profile.id] = assessment;
-
-      let status: AssessmentMonthStatus;
-      if (!assessment) {
-        status = 'none';
-        noneCount++;
-        sectionsByUser[profile.id] = [];
-      } else if (getAssessmentCompleteness(assessment) === 100) {
-        status = 'full';
-        fullCount++;
-        sectionsByUser[profile.id] = computeSectionCompleteness(assessment);
-      } else {
-        status = 'partial';
-        partialCount++;
-        sectionsByUser[profile.id] = computeSectionCompleteness(assessment);
-      }
-
-      statusByUser[profile.id] = status;
-    }
+    const statusOf = (profile: Profile): AssessmentMonthStatus => {
+      const assessment = latestByUser[profile.id];
+      if (!assessment) return 'none';
+      return getAssessmentCompleteness(assessment) === 100 ? 'full' : 'partial';
+    };
+    const statusByUser = Object.fromEntries(filteredProfiles.map((p) => [p.id, statusOf(p)]));
+    const countOf = (status: AssessmentMonthStatus) =>
+      filteredProfiles.filter((p) => statusByUser[p.id] === status).length;
 
     // Apply status filter (counts are already computed above, before filtering)
     const statusFilter = params.statusFilter && params.statusFilter !== 'all'
@@ -156,21 +136,24 @@ export async function getAssessmentsByMonth(
 
     const filteredByStatus = statusFilter
       ? filteredProfiles.filter((p) => statusByUser[p.id] === statusFilter)
-      : filteredProfiles;
+      : byWhatIsLeft(filteredProfiles, statusByUser);
 
     // Paginate
     const from = params.page * params.pageSize;
     const paginatedProfiles = filteredByStatus.slice(from, from + params.pageSize);
 
+    const onPage = <T>(valueOf: (profile: Profile) => T): Record<string, T> =>
+      Object.fromEntries(paginatedProfiles.map((p) => [p.id, valueOf(p)]));
+
     return {
       profiles: paginatedProfiles,
-      assessmentByUser,
-      statusByUser,
-      sectionsByUser,
+      assessmentByUser: onPage((p) => latestByUser[p.id] ?? null),
+      statusByUser: onPage((p) => statusByUser[p.id]),
+      sectionsByUser: onPage((p) => computeSectionCompleteness(latestByUser[p.id] ?? null)),
       total: filteredByStatus.length,
-      fullCount,
-      partialCount,
-      noneCount,
+      fullCount: countOf('full'),
+      partialCount: countOf('partial'),
+      noneCount: countOf('none'),
     };
   } catch {
     return { ...empty, error: true };

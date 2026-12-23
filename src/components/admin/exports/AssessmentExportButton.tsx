@@ -80,9 +80,9 @@ export function AssessmentExportButton({
   };
 
   return (
-    <Button onClick={handleExport} variant="outline" size="sm" disabled={assessments.length === 0}>
-      <Download className="h-4 w-4 ml-2" />
-      ייצוא CSV
+    <Button onClick={handleExport} variant="outline" size="tap" disabled={assessments.length === 0}>
+      <Download aria-hidden="true" />
+      Excel
     </Button>
   );
 }

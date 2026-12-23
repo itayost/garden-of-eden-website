@@ -1,414 +1,219 @@
 "use client";
 
-import { useState, useTransition, useCallback, useRef } from "react";
-import { useQueryState, parseAsString } from "nuqs";
+import { useState } from "react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { parseAsString, useQueryState } from "nuqs";
+import { toast } from "sonner";
+import { FilterBar, type ListFilter } from "@/components/admin/lists/FilterBar";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { Plus, Pencil, RefreshCw } from "lucide-react";
-import { TableToolbar, ToolbarSelect } from "@/components/admin/TableToolbar";
-import { MonthPicker } from "@/components/admin/assessments/MonthPicker";
+  LIST_CARD_CLASS,
+  LIST_EMPTY_CLASS,
+  LIST_TABLE_CLASS,
+  ROW_BUTTON_CLASS,
+} from "@/components/admin/lists/list-styles";
 import { SimpleTablePagination } from "@/components/admin/TablePagination";
-import {
-  AGE_GROUPS,
-  ASSESSMENT_SECTIONS,
-  getAssessmentCompleteness,
-} from "@/types/assessment";
-import type { AssessmentSectionKey, PlayerAssessment } from "@/types/assessment";
-import type { Profile } from "@/types/database";
-import { getAssessmentsPaginated } from "@/lib/actions/admin-assessments-list";
-import { positionFilterOptions, POSITION_FILTER_ALL } from "@/lib/admin/position-filter";
-import { BRANCH_FILTER_ALL, buildBranchFilterOptions } from "@/lib/admin/branch-filter";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DayNumber } from "@/features/player-page/components/PlayerCard";
+import { useRemoteList } from "@/hooks/useRemoteList";
+import { getAssessmentsPaginated, type AssessmentsPaginatedResult } from "@/lib/actions/admin-assessments-list";
+import { BRANCH_FILTER_ALL } from "@/lib/admin/branch-filter";
+import { POSITION_FILTER_ALL, positionFilterOptions } from "@/lib/admin/position-filter";
+import { cn } from "@/lib/utils";
+import { shortDateIn } from "@/lib/utils/iso-date";
+import { ASSESSMENT_SECTIONS, getAssessmentCompleteness } from "@/types/assessment";
+import type { PlayerAssessment } from "@/types/assessment";
 import type { BranchOption } from "@/types/branches";
-import { AgeGroupBadge } from "@/components/admin/assessments/AgeGroupBadge";
-import { resolveAgeGroup } from "@/lib/age-group-override";
-
-interface AssessmentsTableProps {
-  initialProfiles: Profile[];
-  initialAssessmentsByUser: Record<string, PlayerAssessment[]>;
-  initialTotal: number;
-  branches: BranchOption[];
-}
+import type { Profile } from "@/types/database";
+import { AgeGroupText } from "./AgeGroupText";
+import { AssessmentsViewSwitch } from "./AssessmentsViewSwitch";
+import { ageFilter, branchFilters } from "./list-filters";
 
 const PAGE_SIZE = 20;
-
-const ageGroupOptions = [
-  { value: "all", label: "כל קבוצות הגיל" },
-  ...AGE_GROUPS.map((g) => ({ value: g.id, label: g.labelHe })),
-];
-
 const TEST_FILTER_ALL = "all";
-const testFilterOptions = [
-  { value: TEST_FILTER_ALL, label: "כל המבדקים" },
-  ...ASSESSMENT_SECTIONS.map((s) => ({ value: s.key, label: s.title })),
-];
 
-const ASSESSMENT_SECTION_KEYS = new Set<string>(
-  ASSESSMENT_SECTIONS.map((s) => s.key),
-);
-
-function asSectionKey(value: string): AssessmentSectionKey | undefined {
-  return ASSESSMENT_SECTION_KEYS.has(value)
-    ? (value as AssessmentSectionKey)
-    : undefined;
+interface AssessmentsTableProps {
+  today: string;
+  branches: BranchOption[];
+  /** The server's answer to the address the page opened with. */
+  initialData: AssessmentsPaginatedResult;
 }
 
-interface FilterValues {
-  page: number;
-  search: string;
-  ageGroup: string;
-  position: string;
-  test: string;
-  branch: string;
-}
-
-export function AssessmentsTable({
-  initialProfiles,
-  initialAssessmentsByUser,
-  initialTotal,
-  branches,
-}: AssessmentsTableProps) {
-  const [profiles, setProfiles] = useState(initialProfiles);
-  const [assessmentsByUser, setAssessmentsByUser] = useState(initialAssessmentsByUser);
-  const [total, setTotal] = useState(initialTotal);
+/** Every trainee, with how many assessments they have and the last one. */
+export function AssessmentsTable({ today, branches, initialData }: AssessmentsTableProps) {
   const [search, setSearch] = useQueryState("q", parseAsString.withDefault(""));
-  const [ageGroup, setAgeGroup] = useQueryState("age", parseAsString.withDefault("all"));
-  const [position, setPosition] = useQueryState(
-    "position",
-    parseAsString.withDefault(POSITION_FILTER_ALL),
-  );
-  const [test, setTest] = useQueryState(
-    "test",
-    parseAsString.withDefault(TEST_FILTER_ALL),
-  );
-  const [branch, setBranch] = useQueryState(
-    "branch",
-    parseAsString.withDefault(BRANCH_FILTER_ALL),
-  );
+  const [age, setAge] = useQueryState("age", parseAsString.withDefault("all"));
+  const [position, setPosition] = useQueryState("position", parseAsString.withDefault(POSITION_FILTER_ALL));
+  const [test, setTest] = useQueryState("test", parseAsString.withDefault(TEST_FILTER_ALL));
+  const [branch, setBranch] = useQueryState("branch", parseAsString.withDefault(BRANCH_FILTER_ALL));
   const [page, setPage] = useState(0);
-  const [isPending, startTransition] = useTransition();
-  const requestIdRef = useRef(0);
 
-  const currentFilters: FilterValues = {
+  const query = {
     page,
-    search,
-    ageGroup,
-    position,
-    test,
-    branch,
+    pageSize: PAGE_SIZE,
+    search: search || undefined,
+    ageGroupId: age !== "all" ? age : undefined,
+    position: position !== POSITION_FILTER_ALL ? position : undefined,
+    test: ASSESSMENT_SECTIONS.find((section) => section.key === test)?.key,
+    branchId: branch !== BRANCH_FILTER_ALL ? branch : undefined,
   };
+  const { data, loading } = useRemoteList(query, getAssessmentsPaginated, initialData, () =>
+    toast.error("שגיאה בטעינת הנתונים"),
+  );
+  if (!data) return null;
 
-  const fetchData = useCallback((filters: FilterValues) => {
-    const currentRequestId = ++requestIdRef.current;
-    startTransition(async () => {
-      const result = await getAssessmentsPaginated({
-        page: filters.page,
-        pageSize: PAGE_SIZE,
-        search: filters.search || undefined,
-        ageGroupId: filters.ageGroup !== "all" ? filters.ageGroup : undefined,
-        position:
-          filters.position !== POSITION_FILTER_ALL ? filters.position : undefined,
-        test: filters.test !== TEST_FILTER_ALL ? asSectionKey(filters.test) : undefined,
-        branchId: filters.branch !== BRANCH_FILTER_ALL ? filters.branch : undefined,
-      });
-      if (currentRequestId === requestIdRef.current) {
-        setProfiles(result.profiles);
-        setAssessmentsByUser(result.assessmentsByUser);
-        setTotal(result.total);
-      }
-    });
-  }, []);
-
-  const handleSearchChange = (value: string) => {
-    setSearch(value || null);
+  /** A new filter starts from the first page; the "all" value leaves the address. */
+  const pick = (set: (value: string | null) => unknown, all: string) => (value: string) => {
+    void set(value === all ? null : value);
     setPage(0);
-    fetchData({ ...currentFilters, page: 0, search: value });
   };
-
-  const handleAgeGroupChange = (value: string) => {
-    setAgeGroup(value === "all" ? null : value);
-    setPage(0);
-    fetchData({ ...currentFilters, page: 0, ageGroup: value });
-  };
-
-  const handlePositionChange = (value: string) => {
-    setPosition(value === POSITION_FILTER_ALL ? null : value);
-    setPage(0);
-    fetchData({ ...currentFilters, page: 0, position: value });
-  };
-
-  const handleTestChange = (value: string) => {
-    setTest(value === TEST_FILTER_ALL ? null : value);
-    setPage(0);
-    fetchData({ ...currentFilters, page: 0, test: value });
-  };
-
-  const handleBranchChange = (value: string) => {
-    setBranch(value === BRANCH_FILTER_ALL ? null : value);
-    setPage(0);
-    fetchData({ ...currentFilters, page: 0, branch: value });
-  };
-
-  const handlePageChange = (newPage: number) => {
-    setPage(newPage);
-    fetchData({ ...currentFilters, page: newPage });
-  };
+  const filters: ListFilter[] = [
+    ageFilter(age, pick(setAge, "all")),
+    {
+      kind: "select",
+      key: "position",
+      label: "עמדה",
+      value: position,
+      all: POSITION_FILTER_ALL,
+      options: positionFilterOptions,
+      onChange: pick(setPosition, POSITION_FILTER_ALL),
+    },
+    {
+      kind: "select",
+      key: "test",
+      label: "סוג מבדק",
+      value: test,
+      all: TEST_FILTER_ALL,
+      options: [
+        { value: TEST_FILTER_ALL, label: "כל המבדקים" },
+        ...ASSESSMENT_SECTIONS.map((section) => ({ value: section.key, label: section.title })),
+      ],
+      onChange: pick(setTest, TEST_FILTER_ALL),
+    },
+    ...branchFilters(branches, branch, pick(setBranch, BRANCH_FILTER_ALL)),
+  ];
+  // The totals are of everyone the viewer sees, so a narrowed list does not show them.
+  const narrowed = Boolean(query.search || query.ageGroupId || query.position || query.test);
 
   return (
-    <div className="space-y-4">
-      <TableToolbar
-        searchValue={search}
-        onSearchChange={handleSearchChange}
-        searchPlaceholder="חיפוש לפי שם..."
-        filters={
+    <div className="space-y-3 lg:space-y-4">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <AssessmentsViewSwitch active="all" />
+        <FilterBar
+          search={search}
+          onSearchChange={pick(setSearch, "")}
+          filters={filters}
+          resultLabel={`${data.total} שחקנים`}
+        />
+      </div>
+      {!narrowed && data.total > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {data.total} שחקנים, {data.traineesWithAssessments} עם מבדק (
+          {Math.round((data.traineesWithAssessments / data.total) * 100)}%), {data.totalAssessments} מבדקים
+        </p>
+      )}
+
+      <div className={cn(LIST_CARD_CLASS, "transition-opacity", loading && "opacity-60")} aria-busy={loading}>
+        {data.profiles.length === 0 ? (
+          <p className={LIST_EMPTY_CLASS}>{narrowed ? "לא נמצאו שחקנים מתאימים" : "אין שחקנים רשומים"}</p>
+        ) : (
           <>
-            <ToolbarSelect
-              value={ageGroup || "all"}
-              onValueChange={handleAgeGroupChange}
-              options={ageGroupOptions}
-              placeholder="קבוצת גיל"
-            />
-            <ToolbarSelect
-              value={position || POSITION_FILTER_ALL}
-              onValueChange={handlePositionChange}
-              options={positionFilterOptions}
-              placeholder="עמדה"
-            />
-            <ToolbarSelect
-              value={test || TEST_FILTER_ALL}
-              onValueChange={handleTestChange}
-              options={testFilterOptions}
-              placeholder="מבדק"
-            />
-            {branches.length > 0 && (
-              <ToolbarSelect
-                value={branch || BRANCH_FILTER_ALL}
-                onValueChange={handleBranchChange}
-                options={buildBranchFilterOptions(branches).filter(
-                  (o) => o.value !== "none",
-                )}
-                placeholder="סניף"
-              />
-            )}
-          </>
-        }
-        actions={
-          <div className="flex items-center gap-2">
-            <MonthPicker />
-            {isPending && <RefreshCw className="h-4 w-4 animate-spin text-muted-foreground shrink-0" />}
-          </div>
-        }
-      />
-
-      {profiles.length > 0 ? (
-        <>
-          {/* Mobile: Card list */}
-          <div className="space-y-2 sm:hidden">
-            {profiles.map((profile) => {
-              const userAssessments = assessmentsByUser[profile.id] || [];
-              const latestAssessment = userAssessments[0];
-              const completeness = latestAssessment
-                ? getAssessmentCompleteness(latestAssessment)
-                : 0;
-
-              return (
-                <div key={profile.id} className="p-3 rounded-lg border space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="font-medium text-sm">
-                      {profile.full_name || "ללא שם"}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <AgeGroupBadge profile={profile} className="text-xs" />
-                      <Badge variant="secondary" className="text-xs">
-                        {userAssessments.length} מבדקים
-                      </Badge>
-                    </div>
-                  </div>
-                  {latestAssessment && (
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <span>
-                        אחרון:{" "}
-                        {new Date(
-                          latestAssessment.assessment_date
-                        ).toLocaleDateString("he-IL")}
-                      </span>
-                      <Badge
-                        variant={
-                          completeness >= 80
-                            ? "default"
-                            : completeness >= 50
-                              ? "secondary"
-                              : "outline"
-                        }
-                        className="text-xs"
-                      >
-                        {completeness}%
-                      </Badge>
-                    </div>
-                  )}
-                  <div className="flex gap-2">
-                    <Button asChild size="sm" variant="outline" className="flex-1">
-                      <Link href={`/admin/assessments/${profile.id}`}>
-                        צפייה
-                      </Link>
-                    </Button>
-                    {latestAssessment && completeness < 100 ? (
-                      <Button asChild size="sm" className="flex-1">
-                        <Link
-                          href={`/admin/assessments/${profile.id}/${latestAssessment.id}/edit`}
-                        >
-                          <Pencil className="h-4 w-4 ml-1" />
-                          השלם מבדק
-                        </Link>
-                      </Button>
-                    ) : (
-                      <Button asChild size="sm" className="flex-1">
-                        <Link href={`/admin/assessments/${profile.id}/new`}>
-                          <Plus className="h-4 w-4 ml-1" />
-                          מבדק חדש
-                        </Link>
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Desktop: Table */}
-          <div className="hidden sm:block">
-            <Table>
+            <Table className={cn("hidden lg:table", LIST_TABLE_CLASS)}>
               <TableHeader>
                 <TableRow>
-                  <TableHead>שם</TableHead>
+                  <TableHead>שחקן</TableHead>
                   <TableHead>קבוצת גיל</TableHead>
                   <TableHead>מבדקים</TableHead>
-                  <TableHead>מבדק אחרון</TableHead>
+                  <TableHead>אחרון</TableHead>
                   <TableHead>שלמות</TableHead>
-                  <TableHead>פעולות</TableHead>
+                  <TableHead>
+                    <span className="sr-only">פעולה</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {profiles.map((profile) => {
-                  const userAssessments = assessmentsByUser[profile.id] || [];
-                  const latestAssessment = userAssessments[0];
-                  const group = resolveAgeGroup(profile);
-                  const completeness = latestAssessment
-                    ? getAssessmentCompleteness(latestAssessment)
-                    : 0;
-
+                {data.profiles.map((profile) => {
+                  const mine = data.assessmentsByUser[profile.id] ?? [];
                   return (
                     <TableRow key={profile.id}>
-                      <TableCell className="font-medium">
-                        {profile.full_name || "ללא שם"}
+                      <TableCell className="font-bold">
+                        <PlayerLink profile={profile} />
                       </TableCell>
                       <TableCell>
-                        {group ? (
-                          <AgeGroupBadge profile={profile} />
-                        ) : (
-                          <span className="text-muted-foreground text-sm">
-                            לא הוגדר
-                          </span>
-                        )}
+                        <AgeGroupText profile={profile} />
                       </TableCell>
+                      <TableCell className="tabular-nums">{mine.length}</TableCell>
                       <TableCell>
-                        <Badge variant="secondary">
-                          {userAssessments.length}
-                        </Badge>
+                        {mine[0] ? <DayNumber>{shortDateIn(mine[0].assessment_date, today)}</DayNumber> : "-"}
                       </TableCell>
-                      <TableCell>
-                        {latestAssessment ? (
-                          <span className="text-sm">
-                            {new Date(
-                              latestAssessment.assessment_date
-                            ).toLocaleDateString("he-IL")}
-                          </span>
-                        ) : (
-                          <span className="text-muted-foreground text-sm">
-                            ---
-                          </span>
-                        )}
+                      <TableCell className="tabular-nums">
+                        {mine[0] ? `${getAssessmentCompleteness(mine[0])}%` : "-"}
                       </TableCell>
-                      <TableCell>
-                        {latestAssessment ? (
-                          <Badge
-                            variant={
-                              completeness >= 80
-                                ? "default"
-                                : completeness >= 50
-                                  ? "secondary"
-                                  : "outline"
-                            }
-                          >
-                            {completeness}%
-                          </Badge>
-                        ) : (
-                          <span className="text-muted-foreground text-sm">
-                            ---
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex gap-2">
-                          <Button asChild size="sm" variant="outline">
-                            <Link href={`/admin/assessments/${profile.id}`}>
-                              צפייה
-                            </Link>
-                          </Button>
-                          {latestAssessment && completeness < 100 ? (
-                            <Button asChild size="sm">
-                              <Link
-                                href={`/admin/assessments/${profile.id}/${latestAssessment.id}/edit`}
-                              >
-                                <Pencil className="h-4 w-4 ml-1" />
-                                השלם מבדק
-                              </Link>
-                            </Button>
-                          ) : (
-                            <Button asChild size="sm">
-                              <Link
-                                href={`/admin/assessments/${profile.id}/new`}
-                              >
-                                <Plus className="h-4 w-4 ml-1" />
-                                מבדק חדש
-                              </Link>
-                            </Button>
-                          )}
-                        </div>
+                      <TableCell className="text-end">
+                        <RowAction profile={profile} latest={mine[0]} />
                       </TableCell>
                     </TableRow>
                   );
                 })}
               </TableBody>
             </Table>
-          </div>
 
-          <SimpleTablePagination
-            totalItems={total}
-            pageSize={PAGE_SIZE}
-            currentPage={page}
-            onPageChange={handlePageChange}
-            itemLabel="שחקנים"
-          />
-        </>
-      ) : (
-        <div className="text-center py-8 text-muted-foreground">
-          {search ||
-          (ageGroup && ageGroup !== "all") ||
-          (position && position !== POSITION_FILTER_ALL) ||
-          (test && test !== TEST_FILTER_ALL)
-            ? "לא נמצאו שחקנים מתאימים"
-            : "אין שחקנים רשומים"}
-        </div>
-      )}
+            <ul className="divide-y divide-forest/10 lg:hidden">
+              {data.profiles.map((profile) => {
+                const mine = data.assessmentsByUser[profile.id] ?? [];
+                return (
+                  <li key={profile.id} className="flex items-center gap-3 px-3.5 py-2.5">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[15px] font-bold">
+                        <PlayerLink profile={profile} />
+                      </p>
+                      <p className="mt-0.5 text-[13.5px] text-muted-foreground">
+                        <AgeGroupText profile={profile} missing="בלי קבוצת גיל" />
+                        {" · "}
+                        {mine[0]
+                          ? `${mine.length === 1 ? "מבדק אחד" : `${mine.length} מבדקים`}, אחרון ב-${shortDateIn(mine[0].assessment_date, today)} (${getAssessmentCompleteness(mine[0])}%)`
+                          : "אין מבדקים"}
+                      </p>
+                    </div>
+                    <RowAction profile={profile} latest={mine[0]} />
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div className="border-t border-forest/10 px-2 empty:hidden">
+              <SimpleTablePagination
+                totalItems={data.total}
+                pageSize={PAGE_SIZE}
+                currentPage={page}
+                onPageChange={setPage}
+                itemLabel="שחקנים"
+              />
+            </div>
+          </>
+        )}
+      </div>
     </div>
+  );
+}
+
+function PlayerLink({ profile }: { profile: Profile }) {
+  return (
+    <Link href={`/admin/assessments/${profile.id}`} className="underline-offset-4 hover:underline">
+      {profile.full_name || "ללא שם"}
+    </Link>
+  );
+}
+
+/** Finishing the last assessment comes before starting another. */
+function RowAction({ profile, latest }: { profile: Profile; latest: PlayerAssessment | undefined }) {
+  const base = `/admin/assessments/${profile.id}`;
+  const unfinished = latest !== undefined && getAssessmentCompleteness(latest) < 100;
+  return (
+    <Button asChild variant="secondary" className={ROW_BUTTON_CLASS}>
+      <Link href={unfinished ? `${base}/${latest.id}/edit` : `${base}/new`}>
+        {unfinished ? "השלמה" : "מבדק חדש"}
+      </Link>
+    </Button>
   );
 }
