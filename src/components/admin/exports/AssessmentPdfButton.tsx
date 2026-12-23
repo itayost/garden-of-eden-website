@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { FileText, Loader2 } from "lucide-react";
+import { Download, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import type { PlayerAssessment } from "@/types/assessment";
 
@@ -59,15 +59,15 @@ export function AssessmentPdfButton({
     <Button
       onClick={handleExport}
       variant="outline"
-      size="sm"
+      size="tap"
       disabled={assessments.length === 0 || loading}
     >
       {loading ? (
-        <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+        <Loader2 className="animate-spin" aria-hidden="true" />
       ) : (
-        <FileText className="h-4 w-4 ml-2" />
+        <Download aria-hidden="true" />
       )}
-      {loading ? "מייצא..." : "ייצוא PDF"}
+      {loading ? "מייצא..." : "PDF"}
     </Button>
   );
 }

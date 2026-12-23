@@ -79,7 +79,6 @@ export interface GoalsListProps {
  */
 export interface GoalManagementPanelProps {
   userId: string;
-  playerName: string;
   currentMetrics: Partial<Record<PhysicalMetricKey, number | null>>;
   existingGoals: PlayerGoalRow[];
   /** Shown first in the card, above the open Goals: the Trainee's Goal proposals. */

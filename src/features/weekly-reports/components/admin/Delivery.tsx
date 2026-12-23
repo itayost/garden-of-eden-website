@@ -1,5 +1,5 @@
-import { Check, CircleHelp, Clock, Minus, X } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Check, CircleHelp, Minus, X } from "lucide-react";
+import { StateChip, type ChipTone } from "@/features/player-page/components/PlayerCard";
 import { cn } from "@/lib/utils";
 import { shortDate } from "@/lib/utils/iso-date";
 import { israelClock, israelDateStr } from "@/lib/utils/israel-time";
@@ -10,7 +10,6 @@ import {
   type MessageOutcome,
   type MessageState,
 } from "../../lib/delivery-status";
-import { StatusChip } from "./StatusChip";
 
 /** The chip's short words; the panel says the longer headline. */
 const CHIP_LABEL: Record<DeliveryOverall, string> = {
@@ -21,61 +20,36 @@ const CHIP_LABEL: Record<DeliveryOverall, string> = {
   unknown: "לא נרשם",
 };
 
-type Tone = "quiet" | "success" | "warning" | "danger";
-
-/** A row that did not go out only because nothing was needed reads quiet, not red. */
-function toneOf(delivery: DeliveryStatus): Tone {
-  if (delivery.overall === "sent") return "success";
-  if (delivery.overall === "partly") return "warning";
+/** A report that did not go out only because nothing was needed reads quiet, not red. */
+function toneOf(delivery: DeliveryStatus): ChipTone {
+  if (delivery.overall === "sent") return "done";
+  if (delivery.overall === "partly") return "attention";
   if (delivery.overall === "not_sent" && delivery.failed) return "danger";
-  return "quiet";
+  return "neutral";
 }
 
-const CHIP_TONE: Record<Tone, string> = {
-  quiet: "border-transparent bg-muted text-muted-foreground",
-  success: "border-transparent bg-success text-success-foreground",
-  warning: "border-transparent bg-warning/20 text-warning-emphasis",
-  danger: "border-transparent bg-destructive/15 text-destructive",
-};
-
-const PANEL_TONE: Record<Tone, string> = {
-  quiet: "border-border bg-muted/40",
-  success: "border-success/30 bg-success/10",
-  warning: "border-warning/40 bg-warning/10",
-  danger: "border-destructive/30 bg-destructive/10",
-};
-
-const HEAD_ICON: Record<DeliveryOverall, typeof Check> = {
-  waiting: Clock,
-  sent: Check,
-  partly: Check,
-  not_sent: X,
-  unknown: CircleHelp,
-};
-
-/**
- * The status chip until the report leaves the queue, then whether it reached
- * the family: "נשלח", "נשלח חלקית", "לא נשלח".
- */
-export function ReportChip({
-  status,
-  delivery,
-  className,
-}: {
+interface ReportChipProps {
   status: string;
   delivery: DeliveryStatus | null;
-  className?: string;
-}) {
-  if (!hasLeftQueue(delivery)) return <StatusChip status={status} className={className} />;
-  return (
-    <Badge variant="outline" className={cn(CHIP_TONE[toneOf(delivery)], className)}>
-      {CHIP_LABEL[delivery.overall]}
-    </Badge>
-  );
+  /** In a list: only what needs a look, since the filter already names the rest. */
+  exceptionsOnly?: boolean;
+}
+
+/**
+ * "מעוכב" while the report waits for a person, then whether it reached the
+ * family: "נשלח", "נשלח חלקית", "לא נשלח". A waiting report has no chip.
+ */
+export function ReportChip({ status, delivery, exceptionsOnly = false }: ReportChipProps) {
+  if (hasLeftQueue(delivery)) {
+    if (exceptionsOnly && delivery.overall === "sent") return null;
+    return <StateChip tone={toneOf(delivery)}>{CHIP_LABEL[delivery.overall]}</StateChip>;
+  }
+  if (status === "held") return <StateChip tone="attention">מעוכב</StateChip>;
+  return status === "approved" && !exceptionsOnly ? <StateChip tone="done">אושר</StateChip> : null;
 }
 
 const MESSAGE_ICON: Record<MessageState, { icon: typeof Check; tone: string }> = {
-  sent: { icon: Check, tone: "text-success" },
+  sent: { icon: Check, tone: "text-done-ink" },
   not_needed: { icon: Minus, tone: "text-muted-foreground" },
   failed: { icon: X, tone: "text-destructive" },
   unknown: { icon: CircleHelp, tone: "text-muted-foreground" },
@@ -105,22 +79,22 @@ function MessageIcon({ state, className }: { state: MessageState; className?: st
 export function DeliveryLine({ delivery }: { delivery: DeliveryStatus }) {
   const why = delivery.messages.find((m) => m.state === "failed" || m.state === "unknown");
   if (delivery.messages.length === 0) {
-    return <p className="truncate text-xs text-muted-foreground">{delivery.detail ?? delivery.headline}</p>;
+    return <span className="truncate text-[13px] text-muted-foreground">{delivery.detail ?? delivery.headline}</span>;
   }
   return (
-    <p className="flex min-w-0 items-center gap-x-2.5 text-xs text-muted-foreground">
+    <span className="flex min-w-0 items-center gap-x-2.5 text-[13px] text-muted-foreground">
       {delivery.messages.map((m) => {
         const seen = seenWords(m);
         return (
           <span key={m.who} className="inline-flex shrink-0 items-center gap-0.5" title={m.text}>
             <MessageIcon state={m.state} className="size-3.5" />
             {WHO[m.who]}
-            {seen && <span className={m.seen ? "text-success" : undefined}>, {seen.short}</span>}
+            {seen && <span className={m.seen ? "text-done-ink" : undefined}>, {seen.short}</span>}
           </span>
         );
       })}
       {why && <span className="truncate">{why.text}</span>}
-    </p>
+    </span>
   );
 }
 
@@ -129,45 +103,29 @@ function sentAtText(sentAt: string): string {
 }
 
 /**
- * The reader's delivery box: whether the report reached the family, when,
- * each WhatsApp message with its outcome, and whether it was opened.
+ * The reader's delivery lines, once the report was approved: when it went,
+ * each WhatsApp message with its outcome, and whether it was opened. The chip
+ * beside the name already says how it ended.
  */
 export function DeliveryPanel({ delivery, sentAt }: { delivery: DeliveryStatus; sentAt: string | null }) {
-  const HeadIcon = HEAD_ICON[delivery.overall];
+  const sent = sentAt && delivery.messages.length > 0 ? sentAtText(sentAt) : null;
   return (
-    <section
-      aria-label="מצב שליחה"
-      className={cn("space-y-1.5 rounded-lg border px-3 py-2.5 text-sm", PANEL_TONE[toneOf(delivery)])}
-    >
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-        <HeadIcon className="size-4 shrink-0" aria-hidden="true" />
-        <span className="font-bold">{delivery.headline}</span>
-        {sentAt && delivery.messages.length > 0 && (
-          <span className="text-xs text-muted-foreground">{sentAtText(sentAt)}</span>
-        )}
-      </p>
-      {delivery.detail && <p className="text-xs text-muted-foreground">{delivery.detail}</p>}
-      {delivery.messages.length > 0 && (
-        <ul className="space-y-1">
-          {delivery.messages.map((m) => {
-            const seen = seenWords(m);
-            return (
-              <li key={m.who} className="flex items-start gap-1.5 text-xs">
-                <MessageIcon state={m.state} className="mt-px size-3.5" />
-                <span>
-                  {m.text}
-                  {seen && (
-                    <span className={cn("font-semibold", m.seen ? "text-success" : "text-muted-foreground")}>
-                      {" "}
-                      · {seen.long}
-                    </span>
-                  )}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+    <section aria-label="מצב שליחה" className="divide-y divide-forest/10 border-y border-forest/10 text-[15px]">
+      {(delivery.detail || sent) && (
+        <p className="py-2.5">{[sent && `יצא ב-${sent}`, delivery.detail].filter(Boolean).join(". ")}</p>
       )}
+      {delivery.messages.map((m) => {
+        const seen = seenWords(m);
+        return (
+          <p key={m.who} className="flex items-start gap-2 py-2.5">
+            <MessageIcon state={m.state} className="mt-1 size-4" />
+            <span className={cn(m.state === "failed" && "font-semibold")}>
+              {m.text}
+              {seen && <span className={m.seen ? "font-semibold text-done-ink" : "text-muted-foreground"}>. {seen.long}</span>}
+            </span>
+          </p>
+        );
+      })}
     </section>
   );
 }

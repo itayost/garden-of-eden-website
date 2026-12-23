@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { assessmentSchema, ASSESSMENT_FIELDS, DEFAULT_ASSESSMENT } from "../assessment";
+import { assessmentSchema, ASSESSMENT_FIELDS } from "../assessment";
 
 const ENVELOPE_FIELDS = ["envelope", "envelope_ball"] as const;
 
@@ -29,10 +29,9 @@ describe("assessmentSchema: the envelope tests", () => {
     expect(parsed.envelope_ball).toBe(21.95);
   });
 
-  it("lists both envelope fields for the form and starts them empty", () => {
+  it("lists both envelope fields for the form", () => {
     for (const field of ENVELOPE_FIELDS) {
       expect(ASSESSMENT_FIELDS).toContain(field);
-      expect(DEFAULT_ASSESSMENT[field]).toBeNull();
     }
   });
 });

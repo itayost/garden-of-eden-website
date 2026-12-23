@@ -3,8 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check, ExternalLink, Loader2, Pencil, RefreshCw, Save, Smartphone, X } from "lucide-react";
+import { ChevronDown, Loader2 } from "lucide-react";
+import { LIST_CARD_CLASS } from "@/components/admin/lists/list-styles";
 import { Button } from "@/components/ui/button";
+import { CARD_LINK_CLASS } from "@/features/player-page/components/PlayerCard";
 import { cn } from "@/lib/utils";
 import { approveRefusal } from "../../lib/approval";
 import { PARENT_TARGET_WORDS, PLAYER_TARGET_WORDS } from "../../lib/guardrails";
@@ -13,19 +15,16 @@ import { queueHref, storyHref, type QueueLocation } from "../../lib/queue-view";
 import type { ReportAudience } from "../../lib/report-token";
 import { reportWeekLabel } from "../../lib/report-week";
 import { sentenceFacts } from "../../lib/sentence-facts";
-import { ConfirmActionDialog } from "./ConfirmActionDialog";
 import { DeliveryPanel, ReportChip } from "./Delivery";
 import { FactSheetView } from "./FactSheetView";
-import { HoldDialog } from "./HoldDialog";
-import { GenderPicker, HoldReasons, MissedYouPreview, TextField, WordCount } from "./ReaderParts";
+import { ReaderActions } from "./ReaderActions";
+import { AudienceTabs, GenderPicker, HoldReasons, MissedYouPreview, TextField } from "./ReaderParts";
 import { SentenceText } from "./SentenceText";
 import { useReportActions } from "./useReportActions";
 
-const HOLDABLE = ["pending", "approved", "held"];
-
 interface ReportReaderProps {
   report: ReportDetail;
-  /** The queue's place without ?report=; "אשר והבא" opens the next row in it. */
+  /** The queue's place without ?report=; "אישור והבא" opens the next row in it. */
   location: QueueLocation;
   /** The row after this one in the list in view, or null after the last. */
   nextId: string | null;
@@ -36,15 +35,16 @@ interface ReportReaderProps {
 /** True when a key press belongs to a field, a dialog's button or a shortcut of the browser. */
 function isTyping(event: KeyboardEvent): boolean {
   const target = event.target as HTMLElement | null;
-  const field = target?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']");
+  const field = target?.closest("input, textarea, select, [contenteditable='true'], [role='dialog'], [role='alertdialog'], [role='menu']");
   return field !== null || event.metaKey || event.ctrlKey || event.altKey;
 }
 
 /**
  * One report, read sentence by sentence with its facts beside it. Read is the
- * default; ערוך opens both texts for editing. אשר והבא approves and opens the
- * next report of the list, so a morning's work never goes back to the list.
- * On a computer A approves and E edits.
+ * default; עריכה opens both texts. "אישור והבא" approves and opens the next
+ * report of the list, so a morning's work never goes back to the list. The
+ * actions stay in view: at the card's foot on a computer, where A approves
+ * and E edits, and at the bottom of the screen on a phone.
  */
 export function ReportReader({ report, location, nextId, position }: ReportReaderProps) {
   const router = useRouter();
@@ -58,15 +58,19 @@ export function ReportReader({ report, location, nextId, position }: ReportReade
   const [playerText, setPlayerText] = useState(report.playerText ?? "");
   const [parentText, setParentText] = useState(report.parentText ?? "");
 
+  const isReport = report.kind === "report";
   const isOpen = report.status === "pending" || report.status === "held";
-  const written = report.kind === "report" && report.writtenAt !== null;
+  const written = isReport && report.writtenAt !== null;
   const editable = written && isOpen;
   const dirty = playerText !== (report.playerText ?? "") || parentText !== (report.parentText ?? "");
   const hasTexts = playerText.trim() !== "" && parentText.trim() !== "";
   const missingGender = report.holdReasons.some((reason) => reason.code === "missing_gender");
+  const asksGender = missingGender && isOpen;
   // The server checks again; this only keeps A and the button from asking for a refusal.
   const refusal = approveRefusal(report);
-  const canApprove = !locked && isOpen && !dirty && hasTexts && report.kind === "report" && refusal === null;
+  const canApprove = !locked && isOpen && !dirty && hasTexts && isReport && refusal === null;
+  // What a report still in the queue offers; "התגעגענו" can only be held, once.
+  const hasActions = isReport ? isOpen || report.status === "approved" : report.status === "pending" || report.status === "approved";
 
   const views = useMemo(() => {
     const sheet = report.stored?.sheet;
@@ -102,160 +106,73 @@ export function ReportReader({ report, location, nextId, position }: ReportReade
     return () => window.removeEventListener("keydown", onKey);
   }, [actions, canApprove, editable, editing]);
 
-  const meta = [
-    report.kind === "missed_you" ? "התגעגענו" : "דוח שבועי",
-    reportWeekLabel(report.weekStart),
+  const about = [
     report.branchNames.join(", "),
+    // Opened from a link, the report may be of another week than the list's.
+    report.weekStart === location.week ? "" : `שבוע ${reportWeekLabel(report.weekStart)}`,
+    position ? `${position.index + 1} מתוך ${position.total}` : "",
   ].filter((part) => part !== "");
-
-  const holdButton = (
-    <HoldDialog variant="ghost" disabled={locked || !HOLDABLE.includes(report.status)} onHold={actions.hold} />
-  );
-
-  const actionBar =
-    report.kind === "missed_you" ? (
-      report.status === "pending" || report.status === "approved" ? holdButton : null
-    ) : editing ? (
-      <>
-        <Button type="button" variant="ghost" onClick={cancelEdit} disabled={locked}>
-          <X aria-hidden="true" />
-          ביטול
-        </Button>
-        <Button type="button" onClick={save} disabled={locked || !dirty || !hasTexts} className="flex-1 lg:flex-none">
-          {busy === "save" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Save aria-hidden="true" />}
-          שמור שינויים
-        </Button>
-      </>
-    ) : (
-      <>
-        {holdButton}
-        <ConfirmActionDialog
-          title="לכתוב את הדוח מחדש?"
-          description="המודל יכתוב את שני הטקסטים מאותו דף עובדות. הטקסט הנוכחי, כולל עריכות, יוחלף."
-          confirmLabel="כתוב מחדש"
-          busyLabel="כותב..."
-          onConfirm={actions.rewrite}
-          trigger={
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="כתוב מחדש"
-              title="כתוב מחדש"
-              disabled={locked || !isOpen || missingGender || report.stored === null}
-            >
-              <RefreshCw aria-hidden="true" />
-            </Button>
-          }
-        />
-        <Button type="button" variant="outline" onClick={() => setEditing(true)} disabled={locked || !editable}>
-          <Pencil aria-hidden="true" />
-          ערוך
-        </Button>
-        <Button
-          type="button"
-          onClick={actions.approve}
-          disabled={!canApprove}
-          title={refusal ?? undefined}
-          className="flex-1 lg:flex-none"
-        >
-          {busy === "approve" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Check aria-hidden="true" />}
-          {nextId ? "אשר והבא" : "אשר"}
-          <kbd className="ms-1 hidden rounded border border-primary-foreground/40 px-1 text-[10px] font-semibold lg:inline">A</kbd>
-        </Button>
-      </>
-    );
+  const shownText = (audience === "player" ? report.playerText : report.parentText) ?? "";
 
   return (
-    <article className="flex min-h-full flex-col" aria-label={`הדוח של ${report.fullName}`}>
-      <header className="sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 border-b bg-background/95 px-4 py-3 backdrop-blur lg:px-6">
-        <Link href={closeHref} replace scroll={false} className="rounded-md p-1 text-muted-foreground hover:text-foreground lg:hidden" aria-label="חזרה לרשימה">
-          <ArrowRight className="size-5" aria-hidden="true" />
-        </Link>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="truncate text-lg font-bold">{report.fullName}</h2>
-            <ReportChip status={report.status} delivery={report.delivery} />
-            {position && (
-              <span className="text-xs tabular-nums text-muted-foreground">
-                {position.index + 1} מתוך {position.total}
-              </span>
-            )}
+    <article
+      className={cn(
+        LIST_CARD_CLASS,
+        "lg:max-h-[calc(100dvh-5.75rem)] lg:overflow-y-auto",
+        hasActions && "max-lg:mb-20",
+      )}
+      aria-label={`הדוח של ${report.fullName}`}
+    >
+      <div className="space-y-4 p-4 lg:p-6">
+        <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+          <div className="min-w-0">
+            <h2 className="flex flex-wrap items-center gap-2.5 text-xl font-bold">
+              <Link
+                href={`/admin/users/${report.traineeId}`}
+                className="underline decoration-forest/25 underline-offset-[6px] hover:decoration-forest"
+              >
+                {report.fullName}
+              </Link>
+              <ReportChip status={report.status} delivery={report.delivery} />
+            </h2>
+            <p className="mt-1 text-[13.5px] text-muted-foreground">{about.join(" · ")}</p>
           </div>
-          <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-            {meta.join(" · ")}
-            <span aria-hidden="true">·</span>
-            <Link href={`/admin/users/${report.traineeId}`} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
-              <ExternalLink className="size-3" aria-hidden="true" />
-              לדף החניך
+          {written && !editing && (
+            <Link
+              href={storyHref(report.id, audience, { branch: location.branch, tab: location.tab })}
+              className={CARD_LINK_CLASS}
+            >
+              {report.status === "sent" ? "איך הסטורי נראה" : "איך הסטורי ייראה"}
             </Link>
-          </p>
-        </div>
-        {actionBar && <div className="hidden items-center gap-2 lg:flex">{actionBar}</div>}
-      </header>
+          )}
+        </header>
 
-      <div className="flex-1 space-y-4 px-4 py-4 lg:px-6">
-        {report.delivery && <DeliveryPanel delivery={report.delivery} sentAt={report.sentAt} />}
-        {written && !editing && (
-          <Link
-            href={storyHref(report.id, audience, { branch: location.branch, tab: location.tab })}
-            className="flex items-center justify-center gap-2 rounded-lg border border-dashed px-3 py-2.5 text-sm font-semibold text-primary hover:bg-muted/50"
-          >
-            <Smartphone className="size-4" aria-hidden="true" />
-            {report.status === "sent" ? "איך הסטורי נראה" : "איך הסטורי ייראה"}
-          </Link>
-        )}
-        {missingGender && isOpen && <GenderPicker busy={busy} locked={locked} onPick={actions.setGender} />}
-        <HoldReasons reasons={report.holdReasons} />
+        {report.delivery && !isOpen && <DeliveryPanel delivery={report.delivery} sentAt={report.sentAt} />}
+        {asksGender && <GenderPicker busy={busy} locked={locked} onPick={actions.setGender} />}
+        <HoldReasons reasons={asksGender ? report.holdReasons.filter(({ code }) => code !== "missing_gender") : report.holdReasons} />
 
-        {report.kind === "missed_you" ? (
+        {!isReport ? (
           <MissedYouPreview firstName={report.firstName} />
         ) : editing ? (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 xl:grid-cols-2">
             <TextField id="player-text" label="לשחקן" value={playerText} target={PLAYER_TARGET_WORDS} onChange={setPlayerText} />
             <TextField id="parent-text" label="להורה" value={parentText} target={PARENT_TARGET_WORDS} onChange={setParentText} />
-            <p className="text-xs text-muted-foreground lg:col-span-2">{"{שם}"} יוחלף בשם הפרטי. כל מספר נבדק שוב מול הנתונים בשמירה.</p>
+            <p className="text-[13px] text-muted-foreground xl:col-span-2">
+              {"{שם}"} יוחלף בשם הפרטי. כל מספר נבדק שוב מול הנתונים בשמירה.
+            </p>
           </div>
+        ) : !written ? (
+          asksGender ? null : <p className="text-[15px] text-muted-foreground">הטקסט עוד לא נכתב</p>
         ) : (
           <>
-            <div role="tablist" aria-label="למי" className="flex w-max gap-1 rounded-lg bg-muted p-1 lg:hidden">
-              {(["player", "parent"] as const).map((who) => (
-                <button
-                  key={who}
-                  type="button"
-                  role="tab"
-                  aria-selected={audience === who}
-                  onClick={() => setAudience(who)}
-                  className={cn(
-                    "rounded-md px-3 py-1 text-sm font-medium",
-                    audience === who ? "bg-background shadow-sm" : "text-muted-foreground",
-                  )}
-                >
-                  {who === "player" ? "לשחקן" : "להורה"}
-                </button>
-              ))}
-            </div>
-            <div className="grid gap-6 lg:grid-cols-2 lg:gap-0 lg:divide-x lg:divide-x-reverse">
-              {(["player", "parent"] as const).map((who) => (
-                <section key={who} className={cn("space-y-2 lg:px-4 first:lg:ps-0 last:lg:pe-0", audience !== who && "hidden lg:block")}>
-                  <h3 className="flex items-baseline justify-between gap-2 text-sm font-bold text-muted-foreground">
-                    {/* On a phone the tab above already names the reader. */}
-                    <span className="sr-only lg:not-sr-only">{who === "player" ? "לשחקן" : "להורה"}</span>
-                    <WordCount
-                      text={(who === "player" ? report.playerText : report.parentText) ?? ""}
-                      target={who === "player" ? PLAYER_TARGET_WORDS : PARENT_TARGET_WORDS}
-                    />
-                  </h3>
-                  {views ? (
-                    <SentenceText paragraphs={views[who]} />
-                  ) : (
-                    <p className="whitespace-pre-line leading-relaxed">{(who === "player" ? report.playerText : report.parentText) ?? "הטקסט עוד לא נכתב"}</p>
-                  )}
-                </section>
-              ))}
-            </div>
+            <AudienceTabs audience={audience} onPick={setAudience} report={report} />
+            {views ? (
+              <SentenceText paragraphs={views[audience]} />
+            ) : (
+              <p className="whitespace-pre-line leading-relaxed">{shownText}</p>
+            )}
             {(report.editedByName || report.editRatio !== null) && (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[13px] text-muted-foreground">
                 {report.editedByName ? `נערך על ידי ${report.editedByName}` : "נערך"}
                 {report.editRatio !== null ? ` (${Math.round(report.editRatio * 100)}% שינוי)` : ""}
               </p>
@@ -264,19 +181,49 @@ export function ReportReader({ report, location, nextId, position }: ReportReade
         )}
 
         {report.stored && (
-          <details className="group rounded-lg border bg-muted/30">
-            <summary className="cursor-pointer list-none px-4 py-2.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+          <details className="group border-t border-forest/10">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 text-[15px] font-bold outline-none focus-visible:ring-[3px] focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
               דף העובדות המלא
+              <ChevronDown className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
             </summary>
-            <div className="border-t px-4 py-3">
+            <div className="pb-2 pt-1">
               <FactSheetView sheet={report.stored.sheet} body={report.stored.body} firstName={report.firstName} />
             </div>
           </details>
         )}
       </div>
 
-      {actionBar && (
-        <footer className="sticky bottom-0 flex items-center gap-2 border-t bg-background px-4 py-3 lg:hidden">{actionBar}</footer>
+      {hasActions && (
+        <footer className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 border-t border-forest/10 bg-card p-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] lg:sticky lg:inset-x-auto lg:px-6 lg:py-3.5">
+          {editing ? (
+            <>
+              <Button
+                type="button"
+                size="tap"
+                onClick={save}
+                disabled={locked || !dirty || !hasTexts}
+                className="font-bold max-lg:flex-1"
+              >
+                {busy === "save" && <Loader2 className="animate-spin" aria-hidden="true" />}
+                שמירת השינויים
+              </Button>
+              <Button type="button" variant="ghost" size="tap" onClick={cancelEdit} disabled={locked}>
+                ביטול
+              </Button>
+            </>
+          ) : (
+            <ReaderActions
+              actions={actions}
+              open={isReport && isOpen && !missingGender}
+              canApprove={canApprove}
+              refusal={refusal}
+              hasNext={nextId !== null}
+              canEdit={editable}
+              onEdit={() => setEditing(true)}
+              canRewrite={report.stored !== null}
+            />
+          )}
+        </footer>
       )}
     </article>
   );

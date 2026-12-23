@@ -37,7 +37,7 @@ export async function saveReportTextsAction(input: TextsInput): Promise<ActionRe
     if (!EDITABLE.includes(report.status)) return { error: "אפשר לערוך רק דוח שממתין לאישור או מעוכב" };
     // An unwritten row is still the write job's: a text saved into it would be written over.
     if (report.writtenAt === null || report.original === null) {
-      return { error: "עדיין אין טקסט לעריכה. אפשר ללחוץ על כתוב מחדש" };
+      return { error: "עדיין אין טקסט לעריכה. אפשר ללחוץ על כתיבה מחדש" };
     }
     if (report.stored === null) return { error: "אין דף עובדות לדוח הזה" };
 

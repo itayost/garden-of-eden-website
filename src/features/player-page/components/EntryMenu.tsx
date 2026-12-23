@@ -9,11 +9,15 @@ interface EntryMenuProps {
   name: string;
   /** Left out where the viewer may not edit. */
   onEdit?: () => void;
-  onDelete: () => void;
+  /** What editing is called here, such as "החלפת הקובץ". */
+  editLabel?: string;
+  /** Left out where the viewer may not delete. */
+  onDelete?: () => void;
 }
 
 /** Editing and deleting one written entry, behind a quiet button at the row's end. */
-export function EntryMenu({ name, onEdit, onDelete }: EntryMenuProps) {
+export function EntryMenu({ name, onEdit, editLabel = "עריכה", onDelete }: EntryMenuProps) {
+  const acts = [onEdit && editLabel, onDelete && "מחיקה"].filter(Boolean).join(" או ");
   return (
     <DropdownMenu dir="rtl">
       <DropdownMenuTrigger asChild>
@@ -21,7 +25,7 @@ export function EntryMenu({ name, onEdit, onDelete }: EntryMenuProps) {
           variant="ghost"
           size="tap"
           className="w-11 shrink-0 px-0 has-[>svg]:px-0 lg:h-9 lg:w-9"
-          aria-label={`עריכה או מחיקה, ${name}`}
+          aria-label={`${acts}, ${name}`}
         >
           <Ellipsis aria-hidden="true" />
         </Button>
@@ -29,12 +33,14 @@ export function EntryMenu({ name, onEdit, onDelete }: EntryMenuProps) {
       <DropdownMenuContent align="end" className="min-w-40">
         {onEdit && (
           <DropdownMenuItem className="min-h-11" onSelect={onEdit}>
-            עריכה
+            {editLabel}
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem variant="destructive" className="min-h-11" onSelect={onDelete}>
-          מחיקה
-        </DropdownMenuItem>
+        {onDelete && (
+          <DropdownMenuItem variant="destructive" className="min-h-11" onSelect={onDelete}>
+            מחיקה
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

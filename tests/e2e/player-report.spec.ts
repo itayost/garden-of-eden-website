@@ -36,7 +36,7 @@ test.describe("Player Report Generation", () => {
     await reportPage.goto(traineeUserId);
 
     // Title
-    await expect(reportPage.title).toContainText("סיכום פעילות שחקן");
+    await expect(reportPage.title).toContainText(traineeName);
 
     // Details section
     await expect(reportPage.detailsSection).toBeVisible();
@@ -47,7 +47,7 @@ test.describe("Player Report Generation", () => {
 
     // PDF button
     await expect(reportPage.downloadPdfButton).toBeVisible();
-    await expect(reportPage.downloadPdfButton).toContainText("הורד PDF");
+    await expect(reportPage.downloadPdfButton).toContainText("הורדת PDF");
 
     // Date range controls
     await expect(reportPage.fromDateInput).toBeVisible();
@@ -155,14 +155,14 @@ test.describe("Player Report Generation", () => {
     await reportPage.downloadPdfButton.click();
 
     // Button should show loading state
-    await expect(reportPage.downloadPdfButton).toContainText("מייצר PDF...");
+    await expect(reportPage.downloadPdfButton).toContainText("מכין את הקובץ...");
 
     // Wait for download to start
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toContain("סיכום-שחקן");
 
     // Button should return to normal
-    await expect(reportPage.downloadPdfButton).toContainText("הורד PDF");
+    await expect(reportPage.downloadPdfButton).toContainText("הורדת PDF");
   });
 
   test("unauthenticated user is redirected to login", async ({ browser }) => {

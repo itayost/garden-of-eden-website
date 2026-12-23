@@ -1,537 +1,306 @@
 "use client";
 
-import { useState, useTransition, useEffect, useCallback } from "react";
-import { parseAsString, useQueryState } from "nuqs";
+import { useState } from "react";
 import Link from "next/link";
+import { parseAsInteger, parseAsString, useQueryState, useQueryStates } from "nuqs";
 import { toast } from "sonner";
-import { RefreshCw, Users, ClipboardCheck, AlertCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FilterBar, type ListFilter } from "@/components/admin/lists/FilterBar";
+import { FilterChips, type FilterChip } from "@/components/admin/lists/FilterChips";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { TableToolbar, ToolbarSelect } from "@/components/admin/TableToolbar";
-import { MonthPicker } from "@/components/admin/assessments/MonthPicker";
+  LIST_CARD_CLASS,
+  LIST_EMPTY_CLASS,
+  LIST_TABLE_CLASS,
+  ROW_BUTTON_CLASS,
+} from "@/components/admin/lists/list-styles";
 import { SimpleTablePagination } from "@/components/admin/TablePagination";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { missingText } from "@/features/player-assessments/lib/missing-sections";
 import {
-  AGE_GROUPS,
-  getAssessmentCompleteness,
-  computeSectionCompleteness,
-} from "@/types/assessment";
-import { AssessmentStatusBadge } from "./AssessmentStatusBadge";
-import { AssessmentSectionPopover } from "./AssessmentSectionPopover";
-import { AssessmentDetailDialog } from "./AssessmentDetailDialog";
-import { getAssessmentsByMonth } from "@/lib/actions/admin-assessments-month";
-import { BRANCH_FILTER_ALL, buildBranchFilterOptions } from "@/lib/admin/branch-filter";
-import type { BranchOption } from "@/types/branches";
-import type { AssessmentMonthResult } from "@/lib/actions/admin-assessments-month";
+  monthFromParams,
+  monthKey,
+  monthOptions,
+  parseMonthKey,
+} from "@/features/player-assessments/lib/month-param";
+import { DayNumber, StateChip } from "@/features/player-page/components/PlayerCard";
+import { useRemoteList } from "@/hooks/useRemoteList";
+import { getAssessmentsByMonth, type AssessmentMonthResult } from "@/lib/actions/admin-assessments-month";
+import { BRANCH_FILTER_ALL } from "@/lib/admin/branch-filter";
+import { cn } from "@/lib/utils";
+import { shortDate } from "@/lib/utils/iso-date";
 import type { AssessmentMonthStatus } from "@/types/assessment";
+import type { BranchOption } from "@/types/branches";
 import type { Profile } from "@/types/database";
-import type { PlayerAssessment } from "@/types/assessment";
-import { AgeGroupBadge } from "@/components/admin/assessments/AgeGroupBadge";
-import { resolveAgeGroup } from "@/lib/age-group-override";
-
-interface AssessmentsMonthViewProps {
-  month: number;
-  year: number;
-  branches: BranchOption[];
-}
+import { AgeGroupText } from "./AgeGroupText";
+import { AssessmentDetailDialog } from "./AssessmentDetailDialog";
+import { AssessmentsViewSwitch } from "./AssessmentsViewSwitch";
+import { ageFilter, branchFilters } from "./list-filters";
 
 const PAGE_SIZE = 20;
 
-const ageGroupOptions = [
-  { value: "all", label: "כל קבוצות הגיל" },
-  ...AGE_GROUPS.map((g) => ({ value: g.id, label: g.labelHe })),
-];
+type StatusFilter = AssessmentMonthStatus | "all";
 
-const STATUS_FILTER_OPTIONS: {
-  value: string;
-  label: string;
-  status: AssessmentMonthStatus | "all";
-}[] = [
-  { value: "all", label: "הכל", status: "all" },
-  { value: "full", label: "מלא", status: "full" },
-  { value: "partial", label: "חלקי", status: "partial" },
-  { value: "none", label: "חסר", status: "none" },
-];
+const STATUS_CHIP = {
+  partial: { tone: "attention", label: "חלקי" },
+  none: { tone: "neutral", label: "ללא מבדק" },
+  full: { tone: "done", label: "מלא" },
+} as const;
 
-const MONTHS_HE = [
-  "",
-  "ינואר",
-  "פברואר",
-  "מרץ",
-  "אפריל",
-  "מאי",
-  "יוני",
-  "יולי",
-  "אוגוסט",
-  "ספטמבר",
-  "אוקטובר",
-  "נובמבר",
-  "דצמבר",
-];
+/** The query of one page of the month, as the server action takes it. */
+export interface MonthQuery {
+  month: number;
+  year: number;
+  search?: string;
+  ageGroupId?: string;
+  statusFilter: StatusFilter;
+  branchId?: string;
+  page: number;
+  pageSize: number;
+}
 
-export function AssessmentsMonthView({ month, year, branches }: AssessmentsMonthViewProps) {
+interface AssessmentsMonthViewProps {
+  today: string;
+  branches: BranchOption[];
+  /** The server's answer to the address the page opened with. */
+  initialData: AssessmentMonthResult | null;
+}
+
+const readMonth = async (query: MonthQuery) => {
+  const result = await getAssessmentsByMonth(query);
+  if (result.error) throw new Error("month read failed");
+  return result;
+};
+
+/** Who had an assessment in a month, who has part of one and who has none. */
+export function AssessmentsMonthView({ today, branches, initialData }: AssessmentsMonthViewProps) {
+  const [params, setParams] = useQueryStates({ month: parseAsInteger, year: parseAsInteger });
   const [search, setSearch] = useQueryState("q", parseAsString.withDefault(""));
-  const [ageGroup, setAgeGroup] = useQueryState(
-    "age",
-    parseAsString.withDefault("all")
-  );
-  const [astatus, setAstatus] = useQueryState(
-    "astatus",
-    parseAsString.withDefault("all")
-  );
-  const [branch, setBranch] = useQueryState(
-    "branch",
-    parseAsString.withDefault(BRANCH_FILTER_ALL)
-  );
-
+  const [age, setAge] = useQueryState("age", parseAsString.withDefault("all"));
+  const [status, setStatus] = useQueryState("astatus", parseAsString.withDefault("all"));
+  const [branch, setBranch] = useQueryState("branch", parseAsString.withDefault(BRANCH_FILTER_ALL));
   const [page, setPage] = useState(0);
-  const [data, setData] = useState<AssessmentMonthResult | null>(null);
-  const [isPending, startTransition] = useTransition();
+  const [detailsOf, setDetailsOf] = useState<Profile | null>(null);
 
-  // For the detail dialog
-  const [dialogProfile, setDialogProfile] = useState<Profile | null>(null);
-  const [dialogAssessment, setDialogAssessment] =
-    useState<PlayerAssessment | null>(null);
-  const [dialogSections, setDialogSections] = useState<
-    ReturnType<typeof computeSectionCompleteness>
-  >([]);
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const shown = monthFromParams(params.month, params.year, today);
+  const picked: StatusFilter = status in STATUS_CHIP ? (status as AssessmentMonthStatus) : "all";
 
-  const fetchData = useCallback(
-    (currentPage: number) => {
-      startTransition(async () => {
-        const result = await getAssessmentsByMonth({
-          month,
-          year,
-          search: search || undefined,
-          ageGroupId: ageGroup !== "all" ? ageGroup : undefined,
-          statusFilter: (astatus as AssessmentMonthStatus | "all") || "all",
-          branchId: branch !== BRANCH_FILTER_ALL ? branch : undefined,
-          page: currentPage,
-          pageSize: PAGE_SIZE,
-        });
-
-        if (result.error) {
-          toast.error("שגיאה בטעינת נתונים");
-          return; // retain stale data
-        }
-        setData(result);
-      });
-    },
-    [month, year, search, ageGroup, astatus, branch]
-  );
-
-  // Fetch on mount and when month/year/filters/page change
-  useEffect(() => {
-    fetchData(page);
-  }, [fetchData, page]);
-
-  const handlePageChange = (newPage: number) => {
-    setPage(newPage);
+  const query: MonthQuery = {
+    ...shown,
+    search: search || undefined,
+    ageGroupId: age !== "all" ? age : undefined,
+    statusFilter: picked,
+    branchId: branch !== BRANCH_FILTER_ALL ? branch : undefined,
+    page,
+    pageSize: PAGE_SIZE,
   };
+  const { data, loading } = useRemoteList(query, readMonth, initialData, () => toast.error("שגיאה בטעינת הנתונים"));
 
-  const handleStatusCardClick = (status: AssessmentMonthStatus) => {
-    const current = astatus || "all";
-    void setAstatus(current === status ? null : status);
+  /** A new filter starts from the first page. */
+  const fromStart = <T,>(set: (value: T) => unknown) => (value: T) => {
+    void set(value);
     setPage(0);
   };
 
-  const handleSearchChange = (v: string | null) => {
-    void setSearch(v || null);
-    setPage(0);
-  };
-
-  const handleAgeGroupChange = (v: string) => {
-    void setAgeGroup(v === "all" ? null : v);
-    setPage(0);
-  };
-
-  const handleBranchChange = (v: string) => {
-    void setBranch(v === BRANCH_FILTER_ALL ? null : v);
-    setPage(0);
-  };
-
-  const handleStatusPillClick = (value: string) => {
-    void setAstatus(value === "all" ? null : value);
-    setPage(0);
-  };
-
-  const handleOpenDialog = (
-    profile: Profile,
-    assessment: PlayerAssessment
-  ) => {
-    const sections = data?.sectionsByUser[profile.id] ?? [];
-    setDialogProfile(profile);
-    setDialogAssessment(assessment);
-    setDialogSections(sections);
-    setDialogOpen(true);
-  };
-
-  const activeStatus = astatus || "all";
-  const monthLabel = `${MONTHS_HE[month]} ${year}`;
+  const filters: ListFilter[] = [
+    ageFilter(age, fromStart((value) => setAge(value === "all" ? null : value))),
+    ...branchFilters(
+      branches,
+      branch,
+      fromStart((value) => setBranch(value === BRANCH_FILTER_ALL ? null : value)),
+    ),
+  ];
+  const chips: FilterChip<StatusFilter>[] = [
+    { key: "all", label: "הכל", count: data && data.fullCount + data.partialCount + data.noneCount },
+    { key: "partial", label: "חלקי", count: data?.partialCount },
+    { key: "none", label: "ללא מבדק", count: data?.noneCount },
+    { key: "full", label: "מלא", count: data?.fullCount },
+  ];
+  const detailsAssessment = detailsOf && data?.assessmentByUser[detailsOf.id];
 
   return (
-    <div className="space-y-6">
-      {/* Summary Cards */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <button
-          type="button"
-          aria-pressed={activeStatus === "full"}
-          onClick={() => handleStatusCardClick("full")}
-          className="w-full rounded-xl text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+    <div className="space-y-3 lg:space-y-4">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+        <AssessmentsViewSwitch active="month" />
+        <Select
+          dir="rtl"
+          value={monthKey(shown)}
+          onValueChange={fromStart((key: string) => setParams(parseMonthKey(key)))}
         >
-          <Card
-            className={`h-full cursor-pointer transition-colors ${
-              activeStatus === "full"
-                ? "border-primary ring-1 ring-primary"
-                : "hover:border-primary/50"
-            }`}
+          <SelectTrigger
+            aria-label="חודש"
+            className="h-11 w-full rounded-xl border-forest/15 bg-card shadow-none data-[size=default]:h-11 lg:w-44"
           >
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium text-green-700">
-                מבדק מלא
-              </CardTitle>
-              <ClipboardCheck className="h-4 w-4 text-success" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{data?.fullCount ?? "—"}</div>
-              <p className="text-xs text-muted-foreground">{monthLabel}</p>
-            </CardContent>
-          </Card>
-        </button>
-
-        <button
-          type="button"
-          aria-pressed={activeStatus === "partial"}
-          onClick={() => handleStatusCardClick("partial")}
-          className="w-full rounded-xl text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-        >
-          <Card
-            className={`h-full cursor-pointer transition-colors ${
-              activeStatus === "partial"
-                ? "border-amber-500 ring-1 ring-amber-500"
-                : "hover:border-amber-300"
-            }`}
-          >
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium text-amber-700">
-                מבדק חלקי
-              </CardTitle>
-              <AlertCircle className="h-4 w-4 text-warning-emphasis" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
-                {data?.partialCount ?? "—"}
-              </div>
-              <p className="text-xs text-muted-foreground">{monthLabel}</p>
-            </CardContent>
-          </Card>
-        </button>
-
-        <button
-          type="button"
-          aria-pressed={activeStatus === "none"}
-          onClick={() => handleStatusCardClick("none")}
-          className="w-full rounded-xl text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-        >
-          <Card
-            className={`h-full cursor-pointer transition-colors ${
-              activeStatus === "none"
-                ? "border-destructive ring-1 ring-destructive"
-                : "hover:border-destructive/30"
-            }`}
-          >
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">
-                ללא מבדק
-              </CardTitle>
-              <Users className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{data?.noneCount ?? "—"}</div>
-              <p className="text-xs text-muted-foreground">{monthLabel}</p>
-            </CardContent>
-          </Card>
-        </button>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent className="max-h-80">
+            {monthOptions(today, shown).map(({ value, label }) => (
+              <SelectItem key={value} value={value}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
-      {/* Table Card */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>שחקנים — {monthLabel}</CardTitle>
-            {isPending && (
-              <RefreshCw className="h-4 w-4 animate-spin text-muted-foreground" />
-            )}
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {/* Toolbar */}
-          <TableToolbar
-            searchValue={search}
-            onSearchChange={handleSearchChange}
-            searchPlaceholder="חיפוש לפי שם..."
-            filters={
-              <>
-                <ToolbarSelect
-                  value={ageGroup || "all"}
-                  onValueChange={handleAgeGroupChange}
-                  options={ageGroupOptions}
-                  placeholder="קבוצת גיל"
-                />
-                {branches.length > 0 && (
-                  <ToolbarSelect
-                    value={branch || BRANCH_FILTER_ALL}
-                    onValueChange={handleBranchChange}
-                    options={buildBranchFilterOptions(branches).filter(
-                      (o) => o.value !== "none",
-                    )}
-                    placeholder="סניף"
-                  />
-                )}
-              </>
-            }
-            actions={<MonthPicker />}
-          />
+      <div className="flex flex-col-reverse gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <FilterChips
+          label="סטטוס המבדק החודש"
+          chips={chips}
+          picked={picked}
+          onPick={fromStart((key: StatusFilter) => setStatus(key === "all" ? null : key))}
+        />
+        <FilterBar
+          search={search}
+          onSearchChange={fromStart((value: string) => setSearch(value || null))}
+          filters={filters}
+          resultLabel={data ? `${data.total} שחקנים` : undefined}
+        />
+      </div>
 
-          {/* Status filter pills */}
-          <div className="flex gap-2 flex-wrap">
-            {STATUS_FILTER_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                onClick={() => handleStatusPillClick(opt.value)}
-                className={`px-3 py-1 rounded-full text-sm border transition-colors ${
-                  activeStatus === opt.value
-                    ? "border-primary bg-primary/10 text-primary font-medium"
-                    : "border-border hover:border-primary/50"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Table — desktop */}
-          {data && data.profiles.length > 0 ? (
-            <>
-              <div className="hidden sm:block">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>שם</TableHead>
-                      <TableHead>קבוצת גיל</TableHead>
-                      <TableHead>סטטוס</TableHead>
-                      <TableHead>שלמות</TableHead>
-                      <TableHead>פעולות</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {data.profiles.map((profile) => {
-                      const status = data.statusByUser[profile.id];
-                      const assessment = data.assessmentByUser[profile.id];
-                      const sections = data.sectionsByUser[profile.id] ?? [];
-                      const group = resolveAgeGroup(profile);
-                      const completeness = assessment
-                        ? getAssessmentCompleteness(assessment)
-                        : null;
-
-                      return (
-                        <TableRow key={profile.id}>
-                          <TableCell className="font-medium">
-                            {profile.full_name || "ללא שם"}
-                          </TableCell>
-                          <TableCell>
-                            {group ? (
-                              <AgeGroupBadge profile={profile} />
-                            ) : (
-                              <span className="text-muted-foreground text-sm">
-                                לא הוגדר
-                              </span>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            <AssessmentStatusBadge status={status} />
-                          </TableCell>
-                          <TableCell>
-                            {status === "partial" && assessment ? (
-                              <AssessmentSectionPopover sections={sections}>
-                                <button className="cursor-pointer">
-                                  <Badge
-                                    variant="secondary"
-                                    className="bg-amber-100 text-amber-800 border border-amber-300 hover:bg-amber-200"
-                                  >
-                                    {completeness}%
-                                  </Badge>
-                                </button>
-                              </AssessmentSectionPopover>
-                            ) : status === "full" ? (
-                              <Badge>100%</Badge>
-                            ) : (
-                              <span className="text-muted-foreground text-sm">
-                                —
-                              </span>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex gap-2">
-                              {status === "full" && (
-                                <Button asChild size="sm" variant="outline">
-                                  <Link
-                                    href={`/admin/assessments/${profile.id}`}
-                                  >
-                                    צפייה
-                                  </Link>
-                                </Button>
-                              )}
-                              {status === "partial" && assessment && (
-                                <>
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() =>
-                                      handleOpenDialog(profile, assessment)
-                                    }
-                                  >
-                                    פרטים
-                                  </Button>
-                                  <Button asChild size="sm">
-                                    <Link
-                                      href={`/admin/assessments/${profile.id}/${assessment.id}/edit`}
-                                    >
-                                      השלם מבדק
-                                    </Link>
-                                  </Button>
-                                </>
-                              )}
-                              {status === "none" && (
-                                <Button asChild size="sm">
-                                  <Link
-                                    href={`/admin/assessments/${profile.id}/new`}
-                                  >
-                                    + מבדק חדש
-                                  </Link>
-                                </Button>
-                              )}
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
-
-              {/* Mobile card list */}
-              <div className="space-y-2 sm:hidden">
+      <div className={cn(LIST_CARD_CLASS, "transition-opacity", loading && data && "opacity-60")} aria-busy={loading}>
+        {!data || data.profiles.length === 0 ? (
+          <p className={LIST_EMPTY_CLASS}>{loading ? "טוען..." : "לא נמצאו שחקנים"}</p>
+        ) : (
+          <>
+            <Table className={cn("hidden lg:table", LIST_TABLE_CLASS)}>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>שחקן</TableHead>
+                  <TableHead>קבוצת גיל</TableHead>
+                  <TableHead>מבדק החודש</TableHead>
+                  <TableHead>סטטוס</TableHead>
+                  <TableHead>מה חסר</TableHead>
+                  <TableHead>
+                    <span className="sr-only">פעולה</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {data.profiles.map((profile) => {
-                  const status = data.statusByUser[profile.id];
                   const assessment = data.assessmentByUser[profile.id];
-                  const completeness = assessment
-                    ? getAssessmentCompleteness(assessment)
-                    : null;
-
+                  const chip = STATUS_CHIP[data.statusByUser[profile.id]];
                   return (
-                    <div
-                      key={profile.id}
-                      className="p-3 rounded-lg border space-y-2"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-medium text-sm">
-                          {profile.full_name || "ללא שם"}
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          <AgeGroupBadge profile={profile} className="text-xs" />
-                          <AssessmentStatusBadge status={status} />
-                        </div>
-                      </div>
-                      {status === "partial" && completeness !== null && (
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          <span>שלמות: {completeness}%</span>
-                        </div>
-                      )}
-                      <div className="flex gap-2">
-                        {status === "full" && (
-                          <Button
-                            asChild
-                            size="sm"
-                            variant="outline"
-                            className="flex-1"
+                    <TableRow key={profile.id}>
+                      <TableCell className="font-bold">
+                        <PlayerLink profile={profile} />
+                      </TableCell>
+                      <TableCell>
+                        <AgeGroupText profile={profile} />
+                      </TableCell>
+                      <TableCell>
+                        {assessment ? <DayNumber>{shortDate(assessment.assessment_date)}</DayNumber> : "-"}
+                      </TableCell>
+                      <TableCell>
+                        <StateChip tone={chip.tone}>{chip.label}</StateChip>
+                      </TableCell>
+                      <TableCell className="max-w-72 whitespace-normal">
+                        {data.statusByUser[profile.id] === "partial" && (
+                          <button
+                            type="button"
+                            onClick={() => setDetailsOf(profile)}
+                            className="rounded text-start font-semibold underline decoration-forest/30 underline-offset-4 outline-none hover:decoration-forest focus-visible:ring-[3px] focus-visible:ring-ring"
                           >
-                            <Link href={`/admin/assessments/${profile.id}`}>
-                              צפייה
-                            </Link>
-                          </Button>
+                            {missingText(data.sectionsByUser[profile.id] ?? [])}
+                          </button>
                         )}
-                        {status === "partial" && assessment && (
-                          <>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="flex-1"
-                              onClick={() =>
-                                handleOpenDialog(profile, assessment)
-                              }
-                            >
-                              פרטים
-                            </Button>
-                            <Button asChild size="sm" className="flex-1">
-                              <Link
-                                href={`/admin/assessments/${profile.id}/${assessment.id}/edit`}
-                              >
-                                השלם
-                              </Link>
-                            </Button>
-                          </>
-                        )}
-                        {status === "none" && (
-                          <Button asChild size="sm" className="flex-1">
-                            <Link
-                              href={`/admin/assessments/${profile.id}/new`}
-                            >
-                              + מבדק חדש
-                            </Link>
-                          </Button>
-                        )}
-                      </div>
-                    </div>
+                      </TableCell>
+                      <TableCell className="text-end">
+                        <RowAction profile={profile} data={data} />
+                      </TableCell>
+                    </TableRow>
                   );
                 })}
-              </div>
+              </TableBody>
+            </Table>
 
+            <ul className="divide-y divide-forest/10 lg:hidden">
+              {data.profiles.map((profile) => {
+                const rowStatus = data.statusByUser[profile.id];
+                const assessment = data.assessmentByUser[profile.id];
+                const chip = STATUS_CHIP[rowStatus];
+                return (
+                  <li key={profile.id} className="flex items-center gap-3 px-3.5 py-2.5">
+                    <div className="min-w-0 flex-1">
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-bold">
+                        <PlayerLink profile={profile} />
+                        {rowStatus !== "none" && <StateChip tone={chip.tone}>{chip.label}</StateChip>}
+                      </p>
+                      <p className="mt-0.5 text-[13.5px] text-muted-foreground">
+                        <AgeGroupText profile={profile} missing="בלי קבוצת גיל" />
+                        {rowStatus !== "partial" && " · "}
+                        {rowStatus === "partial" ? (
+                          <button
+                            type="button"
+                            onClick={() => setDetailsOf(profile)}
+                            className="block text-start underline decoration-forest/30 underline-offset-4"
+                          >
+                            חסר: {missingText(data.sectionsByUser[profile.id] ?? [])}
+                          </button>
+                        ) : assessment ? (
+                          `נעשה ב-${shortDate(assessment.assessment_date)}`
+                        ) : (
+                          "עוד לא נעשה החודש"
+                        )}
+                      </p>
+                    </div>
+                    <RowAction profile={profile} data={data} />
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div className="border-t border-forest/10 px-2 empty:hidden">
               <SimpleTablePagination
                 totalItems={data.total}
                 pageSize={PAGE_SIZE}
                 currentPage={page}
-                onPageChange={handlePageChange}
+                onPageChange={setPage}
                 itemLabel="שחקנים"
               />
-            </>
-          ) : (
-            <div className="text-center py-8 text-muted-foreground">
-              {isPending ? "טוען..." : "לא נמצאו שחקנים"}
             </div>
-          )}
-        </CardContent>
-      </Card>
+          </>
+        )}
+      </div>
 
-      {/* Detail dialog */}
-      {dialogProfile && dialogAssessment && (
+      {detailsOf && detailsAssessment && (
         <AssessmentDetailDialog
-          open={dialogOpen}
-          onOpenChange={setDialogOpen}
-          profile={dialogProfile}
-          assessment={dialogAssessment}
-          sections={dialogSections}
+          name={detailsOf.full_name || "ללא שם"}
+          assessment={detailsAssessment}
+          sections={data?.sectionsByUser[detailsOf.id] ?? []}
+          onClose={() => setDetailsOf(null)}
         />
       )}
     </div>
+  );
+}
+
+function PlayerLink({ profile }: { profile: Profile }) {
+  return (
+    <Link href={`/admin/assessments/${profile.id}`} className="underline-offset-4 hover:underline">
+      {profile.full_name || "ללא שם"}
+    </Link>
+  );
+}
+
+/** The one thing to do with the trainee this month. */
+function RowAction({ profile, data }: { profile: Profile; data: AssessmentMonthResult }) {
+  const assessment = data.assessmentByUser[profile.id];
+  const base = `/admin/assessments/${profile.id}`;
+  if (!assessment) {
+    return (
+      <Button asChild variant="secondary" className={ROW_BUTTON_CLASS}>
+        <Link href={`${base}/new`}>מבדק חדש</Link>
+      </Button>
+    );
+  }
+  return data.statusByUser[profile.id] === "partial" ? (
+    <Button asChild variant="secondary" className={ROW_BUTTON_CLASS}>
+      <Link href={`${base}/${assessment.id}/edit`}>השלמה</Link>
+    </Button>
+  ) : (
+    <Button asChild variant="outline" className={ROW_BUTTON_CLASS}>
+      <Link href={base}>צפייה</Link>
+    </Button>
   );
 }

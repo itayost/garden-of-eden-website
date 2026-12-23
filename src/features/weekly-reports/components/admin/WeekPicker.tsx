@@ -19,7 +19,7 @@ interface WeekPickerProps {
  * report and goes back to the default tab. shallow: false re-renders the
  * server page, which loads the week.
  */
-export function WeekPicker({ weeks, value, current, className = "w-full sm:w-56" }: WeekPickerProps) {
+export function WeekPicker({ weeks, value, current, className = "h-11 min-w-0 flex-1 rounded-xl border-forest/15 bg-card shadow-none lg:h-10 lg:w-60 lg:flex-none" }: WeekPickerProps) {
   const [, setQuery] = useQueryStates(
     { week: parseAsString, tab: parseAsString, report: parseAsString },
     { shallow: false },
@@ -27,6 +27,7 @@ export function WeekPicker({ weeks, value, current, className = "w-full sm:w-56"
 
   return (
     <Select
+      dir="rtl"
       value={value}
       onValueChange={(week) => void setQuery({ week: week === current ? null : week, tab: null, report: null })}
     >

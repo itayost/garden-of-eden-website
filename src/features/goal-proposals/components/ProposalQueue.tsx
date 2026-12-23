@@ -26,7 +26,7 @@ export function ProposalQueue({ proposals, emptyText }: ProposalQueueProps) {
           ...(group.assessmentDate ? [`מבדק מ-${shortDate(group.assessmentDate)}`] : []),
         ];
         return (
-          <li key={group.traineeId} className="min-w-0 space-y-3 rounded-xl border bg-muted/30 p-3 sm:p-4">
+          <li key={group.traineeId} className="min-w-0 rounded-2xl border border-forest/10 bg-card p-4">
             <div className="space-y-0.5">
               <Link
                 href={`/admin/assessments/${group.traineeId}`}
@@ -36,9 +36,11 @@ export function ProposalQueue({ proposals, emptyText }: ProposalQueueProps) {
               </Link>
               {details.length > 0 && <p className="text-xs text-muted-foreground">{details.join(" · ")}</p>}
             </div>
-            {group.proposals.map((proposal) => (
-              <ProposalCard key={proposal.id} proposal={proposal} />
-            ))}
+            <div className="divide-y divide-forest/10">
+              {group.proposals.map((proposal) => (
+                <ProposalCard key={proposal.id} proposal={proposal} />
+              ))}
+            </div>
           </li>
         );
       })}

@@ -2,25 +2,27 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { FileDown, Loader2 } from "lucide-react";
+import { Download, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import type { ReportData } from "../types";
-import type { BulletItem } from "./ReportBulletList";
+import type { ReportDraft } from "../lib/utils/report-draft";
 
 interface PlayerReportPdfButtonProps {
   data: ReportData;
-  strengths: readonly BulletItem[];
-  weaknesses: readonly BulletItem[];
-  socialSkills: readonly BulletItem[];
-  summary: string;
+  draft: ReportDraft;
+  /** The file reached the computer, with the draft as it was. */
+  onDownloaded: () => void;
+  className?: string;
+  testId?: string;
 }
 
 export function PlayerReportPdfButton({
   data,
-  strengths,
-  weaknesses,
-  socialSkills,
-  summary,
+  draft: { strengths, weaknesses, socialSkills, summary },
+  onDownloaded,
+  className,
+  testId,
 }: PlayerReportPdfButtonProps) {
   const [generating, setGenerating] = useState(false);
 
@@ -70,22 +72,25 @@ export function PlayerReportPdfButton({
       link.click();
       document.body.removeChild(link);
       setTimeout(() => URL.revokeObjectURL(url), 200);
+      onDownloaded();
     } catch (err) {
       console.error("[PlayerReportPdfButton] PDF generation failed:", err);
-      toast.error("שגיאה ביצירת ה-PDF, נסה שוב");
+      toast.error("שגיאה ביצירת ה-PDF, נסו שוב");
     } finally {
       setGenerating(false);
     }
   };
 
   return (
-    <Button onClick={handleGenerate} disabled={generating} data-testid="download-pdf">
-      {generating ? (
-        <Loader2 className="h-4 w-4 ml-2 animate-spin" />
-      ) : (
-        <FileDown className="h-4 w-4 ml-2" />
-      )}
-      {generating ? "מייצר PDF..." : "הורד PDF"}
+    <Button
+      variant="brand"
+      onClick={handleGenerate}
+      disabled={generating}
+      className={cn("rounded-xl font-bold", className)}
+      data-testid={testId}
+    >
+      {generating ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
+      {generating ? "מכין את הקובץ..." : "הורדת PDF"}
     </Button>
   );
 }

@@ -1,18 +1,13 @@
 import { createClient } from "@/lib/supabase/server";
 import { notFound, redirect } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { ArrowRight } from "lucide-react";
-import Link from "next/link";
 import type { Profile, UserRole } from "@/types/database";
-import dynamic from "next/dynamic";
 import { getNutritionData } from "@/features/nutrition";
-
-const SleepChart = dynamic(
-  () => import("@/features/nutrition").then(m => ({ default: m.SleepChart }))
-);
 import { MealPlanPdfUpload } from "@/components/admin/nutrition/MealPlanPdfUpload";
 import { RecommendationForm } from "@/components/admin/nutrition/RecommendationForm";
 import { MeasurementsCard } from "@/components/admin/nutrition/MeasurementsCard";
+import { PersonHeader } from "@/components/admin/lists/PersonHeader";
+import { SleepCard } from "@/components/admin/nutrition/SleepCard";
+import { identityParts } from "@/features/player-page/lib/identity";
 import { getCurrentUser } from "@/lib/supabase/current-user";
 
 interface PageProps {
@@ -54,40 +49,20 @@ export default async function AdminTraineeNutritionPage({
   const nutritionData = await getNutritionData(userId);
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-2">
-        <Button variant="ghost" size="sm" asChild>
-          <Link href="/admin/nutrition">
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-        </Button>
-        <div>
-          <h1 className="text-2xl font-bold">
-            ניהול תזונה - {trainee.full_name || "ללא שם"}
-          </h1>
-          <p className="text-muted-foreground">
-            עריכת תוכנית תזונה והמלצות
-          </p>
+    <div className="space-y-5 lg:space-y-6">
+      <PersonHeader
+        person={trainee}
+        back={{ href: "/admin/nutrition", label: "חזרה לרשימה" }}
+        subtitle={identityParts({ ...trainee, phone: null, branchNames: [] }).main.join(" · ")}
+      />
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6">
+        <div className="min-w-0 space-y-4 lg:space-y-6">
+          <MealPlanPdfUpload userId={userId} existingPlan={nutritionData.mealPlan} />
+          <RecommendationForm userId={userId} existingRecommendation={nutritionData.recommendation} />
+          <MeasurementsCard userId={userId} dateOfBirth={trainee.birthdate} currentUserRole={currentUserRole} />
         </div>
+        <SleepCard data={nutritionData.sleepData} />
       </div>
-
-      <SleepChart data={nutritionData.sleepData} />
-
-      <MeasurementsCard
-        userId={userId}
-        dateOfBirth={trainee.birthdate}
-        currentUserRole={currentUserRole}
-      />
-
-      <MealPlanPdfUpload
-        userId={userId}
-        existingPlan={nutritionData.mealPlan}
-      />
-
-      <RecommendationForm
-        userId={userId}
-        existingRecommendation={nutritionData.recommendation}
-      />
     </div>
   );
 }

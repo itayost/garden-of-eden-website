@@ -2,16 +2,9 @@
 
 import { useState, useActionState } from "react";
 import { toast } from "sonner";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Lightbulb } from "lucide-react";
+import { PlayerCard } from "@/features/player-page/components/PlayerCard";
 import type { NutritionRecommendationRow } from "@/features/nutrition/types";
 import { upsertRecommendation } from "@/features/nutrition";
 
@@ -52,32 +45,23 @@ export function RecommendationForm({
   );
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Lightbulb className="h-5 w-5" />
-          המלצות תזונה אישיות
-        </CardTitle>
-        <CardDescription>
-          כתבו המלצות תזונה מותאמות אישית לחניך
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form action={formAction} className="space-y-4">
-          <Textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            rows={10}
-            placeholder="הזן המלצות תזונה אישיות לחניך..."
-            className="resize-none"
-          />
-          <div className="flex justify-end">
-            <Button type="submit" disabled={isPending}>
-              {isPending ? "שומר..." : "שמור המלצות"}
-            </Button>
-          </div>
-        </form>
-      </CardContent>
-    </Card>
+    <PlayerCard title="המלצות אישיות">
+      <form action={formAction} className="space-y-3">
+        <Textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          rows={6}
+          aria-label="המלצות אישיות"
+          placeholder="מה לאכול לפני ואחרי אימון, שתייה, ארוחות שחסרות"
+          className="min-h-36 rounded-xl border-forest/50 bg-card text-[15px] shadow-none"
+        />
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="submit" variant="brand" size="tap" disabled={isPending}>
+            {isPending ? "שומר..." : "שמירת ההמלצות"}
+          </Button>
+          <p className="min-w-0 flex-1 text-sm text-muted-foreground">השחקן רואה אותן במסך התזונה שלו</p>
+        </div>
+      </form>
+    </PlayerCard>
   );
 }

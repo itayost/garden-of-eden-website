@@ -1,6 +1,6 @@
 /**
- * The approval queue's words and choices: which tab a row is in, the counts
- * line, the status chips, "נוספו נתונים", and the week and
+ * The approval queue's words and choices: which tab a row is in, the week in
+ * one sentence, "נוספו נתונים", and the week and
  * tab the URL asks for. Pure: the loaders and the page put them together.
  */
 import { isValidDateString } from "@/lib/validations/common";
@@ -104,44 +104,30 @@ export function nextReportId(rows: readonly { id: string }[], currentId: string)
   return rows[at + 1]?.id ?? null;
 }
 
-const PREVIEW_LENGTH = 90;
-
-/** The start of a text on one line, the name filled in, cut at a word; none before it is written. */
-export function textPreview(text: string | null, firstName: string): string | null {
-  const flat = text?.replaceAll("{שם}", firstName).replace(/\s+/g, " ").trim() ?? "";
-  if (flat === "") return null;
-  if (flat.length <= PREVIEW_LENGTH) return flat;
-  const cut = flat.slice(0, PREVIEW_LENGTH);
-  const lastSpace = cut.lastIndexOf(" ");
-  return `${(lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
+/**
+ * "68 דוחות" and "9 לטיפול, 2 מהם מעוכבים": the week's reports in words.
+ * "התגעגענו", the absent and the Goal proposals are not reports of the week.
+ */
+export function weekSummary(counts: TabCounts): { total: string | null; todo: string | null } {
+  const { held } = counts;
+  const todo = held + counts.pending;
+  const total = todo + counts.approved + counts.sent;
+  return {
+    total: total === 0 ? null : total === 1 ? "דוח אחד" : `${total} דוחות`,
+    todo: todo === 0 ? null : `${todo === 1 ? "אחד" : todo} לטיפול${heldPart(held, todo)}`,
+  };
 }
 
-const COUNT_WORDS: readonly { tab: QueueTab; one: string; many: string }[] = [
-  { tab: "pending", one: "ממתין", many: "ממתינים" },
-  { tab: "held", one: "מעוכב", many: "מעוכבים" },
-  { tab: "approved", one: "אושר", many: "אושרו" },
-  { tab: "sent", one: "נשלח", many: "נשלחו" },
-];
-
-/** "12 ממתינים · 3 מעוכבים · 40 נשלחו": the week's reports, zeros left out. */
-export function countsLine(counts: TabCounts): string {
-  const parts = COUNT_WORDS.filter((w) => counts[w.tab] > 0).map(
-    (w) => `${counts[w.tab]} ${counts[w.tab] === 1 ? w.one : w.many}`,
-  );
-  return parts.length > 0 ? parts.join(" · ") : "אין דוחות בשבוע הזה";
+function heldPart(held: number, todo: number): string {
+  if (held === 0) return "";
+  if (held === todo) return held === 1 ? ", והוא מעוכב" : ", כולם מעוכבים";
+  return held === 1 ? ", אחד מהם מעוכב" : `, ${held} מהם מעוכבים`;
 }
 
-const STATUS_LABELS: Readonly<Record<string, string>> = {
-  pending: "ממתין לאישור",
-  held: "מעוכב",
-  approved: "אושר",
-  sent: "נשלח",
-  not_sent: "לא נשלח",
-  listed: "לא הגיע 3 שבועות",
-};
-
-export function statusLabel(status: string): string {
-  return Object.hasOwn(STATUS_LABELS, status) ? STATUS_LABELS[status] : status;
+/** "3 אימונים" from the Fact sheet's count, which is stored as json; null when there is none. */
+export function trainingsLabel(total: unknown): string | null {
+  if (typeof total !== "number" || total <= 0) return null;
+  return total === 1 ? "אימון אחד" : `${total} אימונים`;
 }
 
 /**

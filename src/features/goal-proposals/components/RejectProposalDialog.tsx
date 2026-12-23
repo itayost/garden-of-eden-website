@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, X } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { PROPOSAL_BUTTON_CLASS } from "./button-class";
 
 const REASON_MAX = 200;
 
@@ -48,8 +49,7 @@ export function RejectProposalDialog({ proposalId, label, disabled, onReject }: 
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
       <DialogTrigger asChild>
-        <Button type="button" size="sm" variant="ghost" disabled={disabled}>
-          <X aria-hidden="true" />
+        <Button type="button" variant="ghost" className={PROPOSAL_BUTTON_CLASS} disabled={disabled}>
           דחה
         </Button>
       </DialogTrigger>
@@ -71,7 +71,7 @@ export function RejectProposalDialog({ proposalId, label, disabled, onReject }: 
             />
           </div>
           <DialogFooter>
-            <Button type="submit" variant="destructive" disabled={busy}>
+            <Button type="submit" disabled={busy}>
               {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
               דחה הצעה
             </Button>

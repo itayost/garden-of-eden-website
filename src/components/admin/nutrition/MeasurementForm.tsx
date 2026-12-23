@@ -136,7 +136,7 @@ export function MeasurementForm({
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label htmlFor="measurement_date">תאריך</Label>
           <Input
@@ -229,7 +229,7 @@ export function MeasurementForm({
             })}
           />
           <p className="text-xs text-muted-foreground">
-            מחושב אוטומטית מגובה ומשקל. ניתן להזנה ידנית.
+            מחושב מהגובה והמשקל, אפשר גם לתקן ביד.
           </p>
         </div>
 
@@ -263,7 +263,7 @@ export function MeasurementForm({
                 v === "" || v === null || v === undefined ? null : Number(v),
             })}
           />
-          <p className="text-xs text-muted-foreground">גלוי רק לתזונאי/מאמן/אדמין.</p>
+          <p className="text-xs text-muted-foreground">נראה רק לצוות.</p>
         </div>
       </div>
 
@@ -285,13 +285,13 @@ export function MeasurementForm({
         </p>
       )}
 
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onCancel} disabled={isPending}>
-          ביטול
+      <div className="flex gap-2">
+        <Button type="submit" size="tap" className="font-bold max-sm:flex-1" disabled={isPending}>
+          {isPending && <Loader2 className="animate-spin" aria-hidden="true" />}
+          {existing ? "שמירת השינויים" : "הוספת המדידה"}
         </Button>
-        <Button type="submit" disabled={isPending}>
-          {isPending && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
-          {existing ? "שמור שינויים" : "הוסף מדידה"}
+        <Button type="button" variant="ghost" size="tap" onClick={onCancel} disabled={isPending}>
+          ביטול
         </Button>
       </div>
     </form>

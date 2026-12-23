@@ -1,10 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
-import Link from "next/link";
 import { isValidUUID } from "@/lib/utils/uuid";
-import { Button } from "@/components/ui/button";
-import { ArrowRight } from "lucide-react";
-import { AssessmentForm } from "@/components/admin/AssessmentForm";
+import { israelToday } from "@/lib/utils/tasks";
+import { AssessmentForm } from "@/features/player-assessments/components/AssessmentForm";
 import type { Profile } from "@/types/database";
 import type { PlayerAssessment } from "@/types/assessment";
 
@@ -33,44 +31,22 @@ export default async function NewAssessmentPage({ params }: PageProps) {
     notFound();
   }
 
-  // Fetch the most recent assessment for comparison
-  const { data: previousAssessments } = await supabase
+  // The recent assessments, for the last value of each field
+  const { data: earlier } = await supabase
     .from("player_assessments")
     .select("*")
     .eq("user_id", userId)
     .is("deleted_at", null)
     .order("assessment_date", { ascending: false })
-    .limit(1);
-
-  const previousAssessment = previousAssessments?.[0] as PlayerAssessment | undefined;
+    .limit(10);
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center gap-4">
-        <Button asChild variant="ghost" size="sm">
-          <Link href={`/admin/assessments/${userId}`}>
-            <ArrowRight className="h-4 w-4 ml-2" />
-            חזרה לשחקן
-          </Link>
-        </Button>
-      </div>
-
-      <div>
-        <h1 className="text-2xl font-bold">מבדק חדש</h1>
-        <p className="text-muted-foreground">
-          עבור {profile.full_name || "שחקן"}
-        </p>
-      </div>
-
-      {/* Form */}
-      <div className="max-w-4xl">
-        <AssessmentForm
-          userId={userId}
-          playerName={profile.full_name || "שחקן"}
-          previousAssessment={previousAssessment || null}
-        />
-      </div>
-    </div>
+    <AssessmentForm
+      userId={userId}
+      title={`מבדק חדש, ${profile.full_name || "שחקן"}`}
+      today={israelToday()}
+      existing={null}
+      earlier={(earlier ?? []) as PlayerAssessment[]}
+    />
   );
 }
