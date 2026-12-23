@@ -30,11 +30,14 @@ import { LEAD_UNASSIGNED_VALUE, type Lead, type LeadStatus } from "@/types/leads
 import { leadPhoneSearchFragment } from "@/lib/validations/leads";
 import { formatPhoneToLocal } from "@/lib/validations/common";
 import { CallLink } from "@/features/call-reminders/components/CallLink";
+import { RegisteredBadge } from "@/features/lead-trainees/components/RegisteredBadge";
 import type { LeadTab } from "@/types/lead-tabs";
 import type { TrainerOption } from "@/lib/actions/admin-trainers-list";
 
 interface LeadDataTableProps {
   data: Lead[];
+  /** The leads that have a trainee on the site. */
+  registeredLeadIds: string[];
   activeTab: LeadTab;
   tabs: LeadTab[];
   trainers: TrainerOption[];
@@ -46,6 +49,7 @@ interface LeadDataTableProps {
 
 export function LeadDataTable({
   data,
+  registeredLeadIds,
   activeTab,
   tabs,
   trainers,
@@ -67,9 +71,10 @@ export function LeadDataTable({
   const [sheetOpen, setSheetOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
 
+  const registered = useMemo(() => new Set(registeredLeadIds), [registeredLeadIds]);
   const columns = useMemo(
-    () => getLeadColumns({ showPaidIndicator: activeTab.slug === "paid" }),
-    [activeTab.slug]
+    () => getLeadColumns({ showPaidIndicator: activeTab.slug === "paid", registeredLeadIds: registered }),
+    [activeTab.slug, registered]
   );
 
   const filteredData = useMemo(() => {
@@ -193,6 +198,7 @@ export function LeadDataTable({
                       {lead.name}
                     </span>
                     <LeadStatusBadge status={lead.status} />
+                    {registered.has(lead.id) && <RegisteredBadge />}
                     <LeadTabBadge tab={lead.tab ?? null} className="shrink-0" />
                     {lead.flow_age_group !== null ? (
                       <span className="h-2 w-2 rounded-full bg-green-500 shrink-0" />

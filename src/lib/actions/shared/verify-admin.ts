@@ -2,6 +2,7 @@
 
 import { cache } from "react";
 import type { User } from "@supabase/supabase-js";
+import { isAccountBlocked } from "@/lib/auth/account-block";
 import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
 
 /**
@@ -48,7 +49,7 @@ export const verifyAdmin = cache(async (): Promise<AdminVerifyResult> => {
 
   const profile = await getCurrentProfile();
 
-  if (profile?.deleted_at != null || profile?.role !== "admin") {
+  if (!profile || isAccountBlocked(profile) || profile.role !== "admin") {
     return { error: "נדרשת הרשאת מנהל", user: null, adminProfile: null };
   }
 
@@ -93,7 +94,7 @@ export const verifyAdminOrTrainer = cache(async (): Promise<TrainerVerifyResult>
 
   if (
     !profile ||
-    profile.deleted_at != null ||
+    isAccountBlocked(profile) ||
     (profile.role !== "admin" && profile.role !== "trainer")
   ) {
     return { error: "נדרשת הרשאת מנהל או מאמן", user: null, profile: null };

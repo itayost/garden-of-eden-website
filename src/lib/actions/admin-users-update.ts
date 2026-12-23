@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { userEditSchema, type UserEditFormData, getFieldChanges, getActionType } from "@/lib/validations/user-edit";
+import { signInBanChange } from "@/lib/auth/sign-in-ban";
 import { verifyAdminOrTrainer } from "@/lib/actions/shared";
 import { isValidUUID, formatPhoneToInternational } from "@/lib/validations/common";
 import {
@@ -138,15 +139,19 @@ export async function updateUserAction(
       return { success: true, message: "לא בוצעו שינויים" };
     }
 
-    // 8. If phone changed, update auth.users via Admin API
+    // 8. If the phone changed, or the role and account state block or unblock
+    // the sign-in, update auth.users via Admin API
+    const nextAccount = { role, is_active, deleted_at: targetProfile.deleted_at };
     const formattedPhone = phone ? formatPhoneToInternational(phone) : null;
     const phoneChanged = changes.some((c) => c.field === "phone");
 
-    if (phoneChanged && formattedPhone) {
-      const { error: authUpdateError } = await adminClient.auth.admin.updateUserById(userId, {
-        phone: formattedPhone,
-        phone_confirm: true,
-      });
+    const authChange = {
+      ...(phoneChanged && formattedPhone ? { phone: formattedPhone, phone_confirm: true } : {}),
+      ...signInBanChange(targetProfile, nextAccount),
+    };
+
+    if (Object.keys(authChange).length > 0) {
+      const { error: authUpdateError } = await adminClient.auth.admin.updateUserById(userId, authChange);
 
       if (authUpdateError) {
         if (authUpdateError.message?.includes("already registered") ||
@@ -176,14 +181,16 @@ export async function updateUserAction(
 
     if (profileError) {
       console.error("Profile update error:", profileError);
-      if (phoneChanged && targetProfile.phone) {
-        const { error: rollbackError } =
-          await adminClient.auth.admin.updateUserById(userId, {
-            phone: formatPhoneToInternational(targetProfile.phone),
-            phone_confirm: true,
-          });
+      const authRollback = {
+        ...(phoneChanged && targetProfile.phone
+          ? { phone: formatPhoneToInternational(targetProfile.phone), phone_confirm: true }
+          : {}),
+        ...signInBanChange(nextAccount, targetProfile),
+      };
+      if (Object.keys(authRollback).length > 0) {
+        const { error: rollbackError } = await adminClient.auth.admin.updateUserById(userId, authRollback);
         if (rollbackError) {
-          console.error("Auth phone rollback error:", rollbackError);
+          console.error("Auth rollback error:", rollbackError);
         }
       }
       return { error: "שגיאה בעדכון הפרופיל" };

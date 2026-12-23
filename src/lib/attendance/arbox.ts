@@ -17,9 +17,9 @@ export interface ArboxEntrances {
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}/;
 
-async function readEntrances(from: string, to: string): Promise<readonly EntranceReportEntry[] | null> {
+async function readEntrances(from: string, to: string, patient: boolean): Promise<readonly EntranceReportEntry[] | null> {
   try {
-    return await fetchEntranceReport(from, to);
+    return await fetchEntranceReport(from, to, { patient });
   } catch (error) {
     console.error(
       "[attendance] Arbox entrance report failed:",
@@ -33,15 +33,17 @@ async function readEntrances(from: string, to: string): Promise<readonly Entranc
  * The Arbox entrances of these profiles from `from` to `to`, by profile, in
  * date order. No read when no profile is linked to Arbox. A failed read (no
  * ARBOX_API_KEY, Arbox down) is logged and reported as `failed`, never thrown.
+ * `patient` (a night job) waits out a busy Arbox first (fetchEntranceReport()).
  */
 export async function loadArboxEntrances(
   profiles: readonly { id: string; arboxUserId: number | null }[],
   from: string,
   to: string,
+  options: { patient?: boolean } = {},
 ): Promise<ArboxEntrances> {
   const linked = profiles.flatMap((p) => (p.arboxUserId === null ? [] : [{ id: p.id, arboxId: p.arboxUserId }]));
   if (linked.length === 0) return { byProfile: new Map(), failed: false };
-  const entries = await readEntrances(from, to);
+  const entries = await readEntrances(from, to, options.patient ?? false);
   if (entries === null) return { byProfile: new Map(), failed: true };
 
   const profilesByArboxId = groupBy(linked, (p) => String(p.arboxId));
@@ -69,19 +71,20 @@ const SPANS_AT_ONCE = 3;
 /**
  * loadArboxEntrances() over a long range, read in spans of `spanDays` at once,
  * so no single read nears the report's silent page cap (ARBOX_MAX_PAGES), and
- * SPANS_AT_ONCE spans at a time. Any failed span fails the whole read.
+ * SPANS_AT_ONCE spans at a time. Arbox refuses a range over 31 days (400), so
+ * a longer one must come through here. Any failed span fails the whole read.
  */
 export async function loadArboxEntrancesInSpans(
   profiles: readonly { id: string; arboxUserId: number | null }[],
   from: string,
   to: string,
-  spanDays = 7,
+  { spanDays = 7, patient = false }: { spanDays?: number; patient?: boolean } = {},
 ): Promise<ArboxEntrances> {
   const starts: string[] = [];
   for (let start = from; start <= to; start = addDays(start, spanDays)) starts.push(start);
   const readSpan = (start: string) => {
     const end = addDays(start, spanDays - 1);
-    return loadArboxEntrances(profiles, start, end < to ? end : to);
+    return loadArboxEntrances(profiles, start, end < to ? end : to, { patient });
   };
   let reads: readonly ArboxEntrances[] = [];
   for (let i = 0; i < starts.length; i += SPANS_AT_ONCE) {

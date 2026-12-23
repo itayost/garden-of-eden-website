@@ -38,6 +38,25 @@ export const FORBIDDEN_PHRASES: readonly string[] = [
   "הפרעה",
 ];
 
+/**
+ * The phrases that make a coach's free text medical: such a text never goes to
+ * the model, whatever category it was written under.
+ */
+const MEDICAL_PHRASES: readonly string[] = [
+  "פציעה",
+  "פצוע",
+  "נפצע",
+  "כאב",
+  "כואב",
+  "אבחנה",
+  "אבחון",
+  "רופא",
+  "תרופה",
+  "פיזיותרפיה",
+  "דיכאון",
+  "חרדה",
+];
+
 const PREFIX = "[והבלמשכ]{0,3}";
 
 const FINAL_LETTERS: Readonly<Record<string, string>> = { ך: "כ", ם: "מ", ן: "נ", ף: "פ", ץ: "צ" };
@@ -63,6 +82,14 @@ function phrasePattern(phrase: string): RegExp {
 }
 
 const PATTERNS = FORBIDDEN_PHRASES.map((phrase) => ({ phrase, pattern: phrasePattern(phrase) }));
+
+const MEDICAL_PATTERNS = MEDICAL_PHRASES.map(phrasePattern);
+
+/** Whether a coach's text speaks of pain, an injury or another medical matter. */
+export function isMedicalText(text: string): boolean {
+  const normalized = normalizeHebrew(text);
+  return MEDICAL_PATTERNS.some((pattern) => pattern.test(normalized));
+}
 
 /** The forbidden phrases found in the text, each once, in list order. */
 export function forbiddenIn(text: string): string[] {

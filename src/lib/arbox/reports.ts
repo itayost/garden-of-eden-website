@@ -1,4 +1,5 @@
-import { ARBOX_BASE_URL, ARBOX_PAGE_LIMIT, ARBOX_MAX_PAGES } from "./constants";
+import { ARBOX_PAGE_LIMIT, ARBOX_MAX_PAGES } from "./constants";
+import { arboxGet, ARBOX_MAX_ATTEMPTS } from "./fetch";
 
 export interface EntranceReportEntry {
   readonly user_id: number | null;
@@ -17,46 +18,30 @@ interface ArboxReportResponse {
   readonly extra: readonly unknown[];
 }
 
-async function fetchEntranceReportPage(
-  from: string,
-  to: string,
-  page: number,
-): Promise<readonly EntranceReportEntry[]> {
-  const apiKey = process.env.ARBOX_API_KEY;
-  if (!apiKey) {
-    throw new Error("ARBOX_API_KEY is not set");
-  }
-
-  const url = `${ARBOX_BASE_URL}/reports/entranceReport?fromDate=${encodeURIComponent(from)}&toDate=${encodeURIComponent(to)}&page=${page}&limit=${ARBOX_PAGE_LIMIT}`;
-  const res = await fetch(url, {
-    headers: {
-      "api-key": apiKey,
-      Accept: "application/json",
-    },
-    cache: "no-store",
-  });
-
-  if (!res.ok) {
-    throw new Error(`Arbox entrance report failed: ${res.status}`);
-  }
-
-  const json: ArboxReportResponse = await res.json();
-  return json.data;
-}
-
+/**
+ * Every entrance from `from` to `to`. `patient` waits and tries again when
+ * Arbox is busy (429) or down (5xx), up to about half a minute a page: for a
+ * night job, never for a page someone is waiting on.
+ */
 export async function fetchEntranceReport(
   from: string,
   to: string,
+  options: { patient?: boolean } = {},
 ): Promise<readonly EntranceReportEntry[]> {
   if (!from || !to || from > to) {
     throw new Error("Invalid date range for entrance report");
   }
 
+  const firstAttempt = options.patient ? 1 : ARBOX_MAX_ATTEMPTS;
+  const range = `fromDate=${encodeURIComponent(from)}&toDate=${encodeURIComponent(to)}`;
   let all: readonly EntranceReportEntry[] = [];
   let page = 1;
 
   while (page <= ARBOX_MAX_PAGES) {
-    const entries = await fetchEntranceReportPage(from, to, page);
+    const { data: entries } = await arboxGet<ArboxReportResponse>(
+      `/reports/entranceReport?${range}&page=${page}&limit=${ARBOX_PAGE_LIMIT}`,
+      firstAttempt,
+    );
     all = [...all, ...entries];
     if (entries.length < ARBOX_PAGE_LIMIT) break;
     page++;

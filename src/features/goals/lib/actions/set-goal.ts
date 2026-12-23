@@ -7,6 +7,7 @@ import type { Profile, PlayerGoalRow } from "@/types/database";
 import { isLowerBetterMetric } from "../config/goal-config";
 import { goalRefusal } from "../utils/goal-rules";
 import { isValidUUID } from "@/lib/validations/common";
+import { isAccountBlocked } from "@/lib/auth/account-block";
 import { getCurrentUser } from "@/lib/supabase/current-user";
 
 interface SetGoalParams {
@@ -41,11 +42,11 @@ export async function setGoal(params: SetGoalParams): Promise<SetGoalResult> {
 
   const { data: profile } = (await supabase
     .from("profiles")
-    .select("role")
+    .select("role, is_active, deleted_at")
     .eq("id", user.id)
-    .single()) as { data: Pick<Profile, "role"> | null };
+    .single()) as { data: Pick<Profile, "role" | "is_active" | "deleted_at"> | null };
 
-  if (!profile?.role || !["trainer", "admin"].includes(profile.role)) {
+  if (!profile?.role || isAccountBlocked(profile) || !["trainer", "admin"].includes(profile.role)) {
     return { success: false, error: "רק מאמנים יכולים להגדיר יעדים" };
   }
 

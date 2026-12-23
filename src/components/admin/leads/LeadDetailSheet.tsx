@@ -39,6 +39,7 @@ import { LeadContactLogForm } from "./LeadContactLogForm";
 import { LeadContactTimeline } from "./LeadContactTimeline";
 import { CallLink } from "@/features/call-reminders/components/CallLink";
 import { LeadCloseDealDialog } from "./LeadCloseDealDialog";
+import { LeadTraineesCard } from "@/features/lead-trainees/components/LeadTraineesCard";
 import { TrainerAssignmentSelect } from "./TrainerAssignmentSelect";
 import {
   leadUpdateSchema,
@@ -99,6 +100,8 @@ export function LeadDetailSheet({ lead, open, onOpenChange, trainers, tabs }: Le
   const [flowResponses, setFlowResponses] = useState<LeadFlowResponse[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [closeDealOpen, setCloseDealOpen] = useState(false);
+  // A saved phone may change who the lead is linked to: the card loads again.
+  const [savedCount, setSavedCount] = useState(0);
 
   const {
     register,
@@ -187,6 +190,7 @@ export function LeadDetailSheet({ lead, open, onOpenChange, trainers, tabs }: Le
         return;
       }
       toast.success("ליד עודכן בהצלחה");
+      setSavedCount((count) => count + 1);
       router.refresh();
     } catch {
       toast.error("שגיאה בעדכון ליד");
@@ -326,6 +330,8 @@ export function LeadDetailSheet({ lead, open, onOpenChange, trainers, tabs }: Le
                 סגירת עסקה
               </Button>
             )}
+
+            <LeadTraineesCard key={`${lead.id}-${savedCount}`} leadId={lead.id} />
 
             {/* Flow Data Summary */}
             {hasFlowData && (

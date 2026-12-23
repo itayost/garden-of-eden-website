@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { verifyAdminOrTrainer } from "@/lib/actions/shared";
+import { assertTraineeInScope } from "@/lib/actions/shared/assert-trainee";
 import { isValidUUID } from "@/lib/validations/common";
 import { addCommunicationNoteSchema } from "@/lib/validations/communication-log";
 
@@ -20,7 +21,8 @@ export interface CommunicationNote {
 
 /**
  * Fetch all non-deleted communication notes for a trainee, newest first.
- * Staff-only (admin/trainer); RLS also enforces this.
+ * Staff-only, and a trainer only for trainees of their branches (RLS checks the
+ * role, not the branch).
  */
 export async function getCommunicationNotes(
   traineeId: string,
@@ -33,6 +35,9 @@ export async function getCommunicationNotes(
   if (authError) {
     return { error: authError, data: [] };
   }
+
+  const scopeError = await assertTraineeInScope(traineeId);
+  if (scopeError) return { error: scopeError, data: [] };
 
   const supabase = await createClient();
 
@@ -74,6 +79,9 @@ export async function addCommunicationNote(
   const { error: authError, user, profile } = await verifyAdminOrTrainer();
   if (authError) return { error: authError, data: null };
 
+  const scopeError = await assertTraineeInScope(traineeId);
+  if (scopeError) return { error: scopeError, data: null };
+
   const supabase = await createClient();
 
   const { data: inserted, error: insertError } = await supabase
@@ -111,12 +119,17 @@ export async function deleteCommunicationNote(
   const { error: authError, user, profile } = await verifyAdminOrTrainer();
   if (authError) return { error: authError };
 
+  const scopeError = await assertTraineeInScope(traineeId);
+  if (scopeError) return { error: scopeError };
+
   const supabase = await createClient();
 
   const { data: note, error: fetchError } = await supabase
     .from("trainee_communication_log")
     .select("author_id")
     .eq("id", noteId)
+    // The note must be of the trainee whose branch was just checked.
+    .eq("trainee_id", traineeId)
     .is("deleted_at", null)
     .maybeSingle();
 
@@ -133,6 +146,7 @@ export async function deleteCommunicationNote(
     .from("trainee_communication_log")
     .update({ deleted_at: new Date().toISOString(), deleted_by: user!.id })
     .eq("id", noteId)
+    .eq("trainee_id", traineeId)
     .is("deleted_at", null);
 
   if (updateError) {

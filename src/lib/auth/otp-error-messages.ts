@@ -4,6 +4,8 @@
  * omit the code, so known English messages are matched as a fallback.
  */
 
+import { ACCOUNT_BLOCKED_TEXT } from "./account-block";
+
 export const OTP_SEND_ERROR_FALLBACK = "שגיאה בשליחת קוד האימות. נסו שוב";
 
 const UNREGISTERED_PHONE = "מספר הטלפון אינו רשום במערכת. פנו למועדון לצורך רישום";
@@ -19,7 +21,7 @@ const MESSAGES_BY_CODE: Readonly<Record<string, string>> = {
   phone_provider_disabled: "התחברות בטלפון אינה זמינה כרגע. פנו למועדון",
   validation_failed: INVALID_PHONE,
   otp_expired: CODE_WRONG_OR_EXPIRED,
-  user_banned: "החשבון חסום. פנו למועדון",
+  user_banned: ACCOUNT_BLOCKED_TEXT,
 };
 
 const MESSAGE_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [

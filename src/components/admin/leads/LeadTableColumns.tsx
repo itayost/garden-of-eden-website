@@ -7,6 +7,7 @@ import { LeadStatusBadge } from "./LeadStatusBadge";
 import { LeadTabBadge } from "./LeadTabBadge";
 import { formatRelativeTime } from "@/lib/utils/date";
 import { CallLink } from "@/features/call-reminders/components/CallLink";
+import { RegisteredBadge } from "@/features/lead-trainees/components/RegisteredBadge";
 import type { Lead } from "@/types/leads";
 
 function formatDate(dateString: string): string {
@@ -20,9 +21,11 @@ function truncate(value: string | null, max = 40): string {
 
 interface GetLeadColumnsOptions {
   showPaidIndicator: boolean;
+  /** The leads that have a trainee on the site. */
+  registeredLeadIds: ReadonlySet<string>;
 }
 
-export function getLeadColumns({ showPaidIndicator }: GetLeadColumnsOptions): ColumnDef<Lead>[] {
+export function getLeadColumns({ showPaidIndicator, registeredLeadIds }: GetLeadColumnsOptions): ColumnDef<Lead>[] {
   const cols: ColumnDef<Lead>[] = [];
 
   if (showPaidIndicator) {
@@ -52,6 +55,12 @@ export function getLeadColumns({ showPaidIndicator }: GetLeadColumnsOptions): Co
           שם
           <ArrowUpDown className="mr-2 h-4 w-4" />
         </Button>
+      ),
+      cell: ({ row }) => (
+        <span className="inline-flex items-center gap-2">
+          {row.original.name}
+          {registeredLeadIds.has(row.original.id) && <RegisteredBadge />}
+        </span>
       ),
     },
     {

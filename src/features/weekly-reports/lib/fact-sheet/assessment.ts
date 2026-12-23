@@ -3,20 +3,19 @@
  *
  * Improvements are named with their change; regressions are only counted: the
  * report is about progress, and staff see the numbers in the Assessment
- * screens. The Assessment's written notes are never read.
+ * screens. The card rating stays out too: the app shows it to staff only, and
+ * players of one group would compare it. The written notes are never read.
  */
 
 import { compareAssessments } from "@/features/assessment-comparison/lib/comparison-utils";
-import { calculateCardRatings } from "@/lib/assessment-to-rating";
 import { ASSESSMENT_LABELS_HE } from "@/types/assessment";
 import type { AssessmentFacts, TraineeWeekInput } from "./types";
 
 export function assessmentFacts(input: TraineeWeekInput["assessment"]): AssessmentFacts | null {
-  const { inWeek, previous, groupStats } = input;
+  const { inWeek, previous } = input;
   if (inWeek === null) return null;
-  const rating = groupStats ? calculateCardRatings(inWeek, groupStats).overall_rating : null;
   if (previous === null) {
-    return { date: inWeek.assessment_date, first: true, improvements: [], unchanged: 0, regressions: 0, rating };
+    return { date: inWeek.assessment_date, first: true, improvements: [], unchanged: 0, regressions: 0 };
   }
   const comparison = compareAssessments(previous, inWeek);
   const improvements = Object.entries(comparison.deltas)
@@ -28,6 +27,5 @@ export function assessmentFacts(input: TraineeWeekInput["assessment"]): Assessme
     improvements,
     unchanged: comparison.summary.unchanged,
     regressions: comparison.summary.regressions,
-    rating,
   };
 }

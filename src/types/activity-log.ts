@@ -43,6 +43,7 @@ export const ACTIVITY_ACTION_LABELS_HE = {
   age_group_override_changed: "קבוצת גיל שונתה",
   plays_up_changed: "סימון A שונה",
   course_access_mark_changed: "סימון גישה לקורסים",
+  weekly_report_stop_changed: "שליחת הדוח השבועי שונתה",
   view_as_started: "צפייה כשחקן נפתחה",
   view_as_ended: "צפייה כשחקן נסגרה",
   online_intake_doctor_cleared: "אישור רופא לשאלון קליטה סומן",
@@ -64,6 +65,7 @@ export const FIELD_LABELS_HE: Record<string, string> = {
   branches: "סניפים",
   age_group_override: "קבוצת גיל",
   plays_up: "סימון A (עולה שנתון)",
+  weekly_report: "דוח שבועי",
 };
 
 // Hebrew labels for role values
