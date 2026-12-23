@@ -51,6 +51,9 @@ function toRpcExercises(exercises: ValidatedExercises) {
     target_duration_seconds: exercise.targetDurationSeconds,
     target_distance_m: exercise.targetDistanceM,
     notes_he: exercise.notes,
+    block_index: exercise.blockIndex,
+    tempo: exercise.tempo,
+    rest_seconds: exercise.restSeconds,
   }));
 }
 
@@ -75,7 +78,7 @@ export async function createTemplateAction(
     };
   }
 
-  const { name, description, exercises } = validated.data;
+  const { name, description, kind, blocks, exercises } = validated.data;
   const supabase = await createClient();
 
   const { data: created, error: insertError } = await typedFrom(
@@ -85,6 +88,7 @@ export async function createTemplateAction(
     .insert({
       name,
       description,
+      kind,
       created_by: user!.id,
       created_by_name: profile!.full_name ?? "מאמן",
     })
@@ -102,6 +106,7 @@ export async function createTemplateAction(
     "replace_template_exercises",
     {
       p_template_id: templateId,
+      p_blocks: blocks,
       p_exercises: toRpcExercises(exercises),
     },
   );
@@ -146,7 +151,7 @@ export async function updateTemplateAction(
     };
   }
 
-  const { id, name, description, exercises } = validated.data;
+  const { id, name, description, blocks, exercises } = validated.data;
   const supabase = await createClient();
 
   // `.update().eq()` on a missing row reports no error and changes nothing, so
@@ -169,6 +174,7 @@ export async function updateTemplateAction(
     "replace_template_exercises",
     {
       p_template_id: id,
+      p_blocks: blocks,
       p_exercises: toRpcExercises(exercises),
     },
   );
@@ -238,7 +244,7 @@ export async function duplicateTemplateAction(
     "session_templates",
   )
     .select(
-      "id, name, description, exercises:session_template_exercises(exercise_id, order_index, target_sets, target_reps_he, target_load_he, target_reps, target_weight_kg, target_duration_seconds, target_distance_m, notes_he)",
+      "id, name, description, kind, blocks, exercises:session_template_exercises(exercise_id, order_index, target_sets, target_reps_he, target_load_he, target_reps, target_weight_kg, target_duration_seconds, target_distance_m, notes_he, block_index, tempo, rest_seconds)",
     )
     .eq("id", validated.data.templateId)
     .maybeSingle();
@@ -252,6 +258,8 @@ export async function duplicateTemplateAction(
   const template = source as {
     name: string;
     description: string | null;
+    kind: string;
+    blocks: unknown;
     exercises: Record<string, unknown>[];
   };
 
@@ -264,6 +272,7 @@ export async function duplicateTemplateAction(
       // otherwise fail the CHECK instead of duplicating.
       name: `${template.name} (עותק)`.slice(0, 100),
       description: template.description,
+      kind: template.kind,
       created_by: user!.id,
       created_by_name: profile!.full_name ?? "מאמן",
     })
@@ -285,6 +294,7 @@ export async function duplicateTemplateAction(
     "replace_template_exercises",
     {
       p_template_id: newId,
+      p_blocks: template.blocks,
       p_exercises: ordered.map((exercise, index) => ({
         ...exercise,
         order_index: index,

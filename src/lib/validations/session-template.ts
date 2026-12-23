@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 import {
+  blocksHoldRows,
+  blocksSchema,
   MAX_EXERCISES_PER_SESSION,
   MAX_TEXT_LENGTH,
   optionalText,
@@ -23,17 +25,22 @@ const templateBodySchema = z.object({
     .min(1, "יש להזין שם לתבנית")
     .max(MAX_NAME_LENGTH, `השם ארוך מדי (מקסימום ${MAX_NAME_LENGTH} תווים)`),
   description: optionalText(MAX_TEXT_LENGTH),
+  blocks: blocksSchema,
   exercises: z
     .array(sessionExerciseSchema)
     .min(1, "יש להוסיף לפחות תרגיל אחד")
     .max(MAX_EXERCISES_PER_SESSION, "יותר מדי תרגילים בתבנית"),
 });
 
-export const createTemplateSchema = templateBodySchema;
+const BLOCK_MISSING = { message: "תרגיל שייך לבלוק שלא קיים", path: ["blocks"] };
 
-export const updateTemplateSchema = templateBodySchema.extend({
-  id: uuidSchema,
-});
+export const createTemplateSchema = templateBodySchema
+  .extend({ kind: z.enum(["session", "block"]).default("session") })
+  .refine(blocksHoldRows, BLOCK_MISSING);
+
+export const updateTemplateSchema = templateBodySchema
+  .extend({ id: uuidSchema })
+  .refine(blocksHoldRows, BLOCK_MISSING);
 
 export const templateIdSchema = z.object({ templateId: uuidSchema });
 

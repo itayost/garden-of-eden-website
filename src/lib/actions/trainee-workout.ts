@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 
-import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { typedFrom } from "@/lib/supabase/helpers";
 import { israelToday } from "@/lib/utils/tasks";
@@ -39,8 +38,6 @@ type MySessionsResult =
 
 type LogResult = { success: true; data: ExerciseLog } | { error: string };
 
-type CompleteResult = { success: true } | { error: string };
-
 /**
  * The caller's sessions for today (Israel date), earliest hour first.
  *
@@ -69,7 +66,7 @@ async function readMySessions(subject: Subject, day: string): Promise<MySessions
   const { db: supabase, userId } = subject;
 
   const { data, error } = await typedFrom(supabase, "training_sessions")
-    .select(`${SESSION_SELECT_WITH_EXERCISES}, slot:daily_schedule_slots(start_time)`)
+    .select(`${SESSION_SELECT_WITH_EXERCISES}, slot:daily_schedule_slots(start_time), summary:post_workout_forms(id)`)
     .eq("trainee_id", userId)
     .eq("session_date", day);
 
@@ -172,6 +169,8 @@ export async function logExerciseAction(input: ExerciseLogInput): Promise<LogRes
         distance_m: distanceM,
         note_he: note ?? existing.note_he,
         equipment_id: equipmentId ?? existing.equipment_id,
+        // Numbers were typed, so it is no longer "as the coach wrote".
+        as_planned: false,
         logged_at: new Date().toISOString(),
       })
       .eq("id", existing.id)
@@ -225,66 +224,6 @@ export async function logExerciseAction(input: ExerciseLogInput): Promise<LogRes
 
   revalidatePath("/dashboard/workout");
   return { success: true, data: created as ExerciseLog };
-}
-
-/**
- * Marks the caller's own session complete.
- *
- * The ownership check runs on the user-scoped client (RLS returns only own
- * sessions); the write then goes through the admin client because trainees
- * deliberately have no UPDATE policy on training_sessions — RLS cannot
- * restrict columns, and a general trainee write could alter built_by or the
- * exercise targets. This action is the narrow completion path instead.
- */
-export async function completeMySessionAction(
-  sessionId: string,
-): Promise<CompleteResult> {
-  const supabase = await createClient();
-  const user = await getCurrentUser();
-  if (!user) return { error: "לא מחובר" };
-
-  if (!isValidUUID(sessionId)) return { error: "מזהה אימון לא תקין" };
-
-  const [{ data: session }, held] = await Promise.all([
-    typedFrom(supabase, "training_sessions")
-      .select(
-        "id, trainee_id, session_date, completed_at, exercises:training_session_exercises(id, logs:exercise_logs(id))",
-      )
-      .eq("id", sessionId)
-      .eq("trainee_id", user.id)
-      .maybeSingle(),
-    waitingForDoctor(user.id),
-  ]);
-
-  if (!session) return { error: "האימון לא נמצא" };
-  if (session.completed_at) return { success: true };
-  if (held) return { error: DOCTOR_HOLD_MESSAGE };
-  if (!mayLogSession(session.session_date, israelToday())) return { error: WEEK_CLOSED_MESSAGE };
-
-  // Completion means every exercise has a log — enforced here, not just by
-  // the disabled button, or a direct call could show staff a completed
-  // session with nothing done.
-  const exercises = (session.exercises ?? []) as { id: string; logs: { id: string }[] }[];
-  const unlogged = exercises.filter((exercise) => exercise.logs.length === 0);
-  if (exercises.length === 0 || unlogged.length > 0) {
-    return { error: `נשארו ${unlogged.length || exercises.length} תרגילים ללא רישום` };
-  }
-
-  const adminClient = createAdminClient();
-  const { error } = await typedFrom(adminClient, "training_sessions")
-    .update({ completed_at: new Date().toISOString() })
-    .eq("id", sessionId)
-    .eq("trainee_id", user.id);
-
-  if (error) {
-    console.error("Complete session error:", error);
-    return { error: "שגיאה בסיום האימון" };
-  }
-
-  revalidatePath("/dashboard/workout");
-  revalidatePath("/dashboard");
-  revalidatePath("/admin/schedule");
-  return { success: true };
 }
 
 /** Resolves a scanned code to active equipment. Any signed-in user. */

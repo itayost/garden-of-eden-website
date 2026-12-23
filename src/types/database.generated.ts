@@ -1599,6 +1599,7 @@ export type Database = {
       }
       exercise_logs: {
         Row: {
+          as_planned: boolean
           distance_m: number | null
           duration_seconds: number | null
           equipment_id: string | null
@@ -1614,6 +1615,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          as_planned?: boolean
           distance_m?: number | null
           duration_seconds?: number | null
           equipment_id?: string | null
@@ -1628,6 +1630,7 @@ export type Database = {
           weight_kg?: number | null
         }
         Update: {
+          as_planned?: boolean
           distance_m?: number | null
           duration_seconds?: number | null
           equipment_id?: string | null
@@ -3641,9 +3644,11 @@ export type Database = {
           comments: string | null
           contact_info: string | null
           difficulty_level: number | null
+          duration_minutes: number | null
           full_name: string
           id: string
           satisfaction_level: number | null
+          session_id: string | null
           submitted_at: string | null
           trainer_id: string | null
           training_date: string
@@ -3654,9 +3659,11 @@ export type Database = {
           comments?: string | null
           contact_info?: string | null
           difficulty_level?: number | null
+          duration_minutes?: number | null
           full_name: string
           id?: string
           satisfaction_level?: number | null
+          session_id?: string | null
           submitted_at?: string | null
           trainer_id?: string | null
           training_date: string
@@ -3666,15 +3673,24 @@ export type Database = {
           comments?: string | null
           contact_info?: string | null
           difficulty_level?: number | null
+          duration_minutes?: number | null
           full_name?: string
           id?: string
           satisfaction_level?: number | null
+          session_id?: string | null
           submitted_at?: string | null
           trainer_id?: string | null
           training_date?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "post_workout_forms_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "training_sessions"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "post_workout_forms_trainer_id_fkey"
             columns: ["trainer_id"]
@@ -4066,10 +4082,12 @@ export type Database = {
       }
       session_template_exercises: {
         Row: {
+          block_index: number
           exercise_id: string
           id: string
           notes_he: string | null
           order_index: number
+          rest_seconds: number | null
           target_distance_m: number | null
           target_duration_seconds: number | null
           target_load_he: string | null
@@ -4078,13 +4096,16 @@ export type Database = {
           target_sets: number | null
           target_weight_kg: number | null
           template_id: string
+          tempo: string | null
         }
         ComputedFields: never
         Insert: {
+          block_index?: number
           exercise_id: string
           id?: string
           notes_he?: string | null
           order_index?: number
+          rest_seconds?: number | null
           target_distance_m?: number | null
           target_duration_seconds?: number | null
           target_load_he?: string | null
@@ -4093,12 +4114,15 @@ export type Database = {
           target_sets?: number | null
           target_weight_kg?: number | null
           template_id: string
+          tempo?: string | null
         }
         Update: {
+          block_index?: number
           exercise_id?: string
           id?: string
           notes_he?: string | null
           order_index?: number
+          rest_seconds?: number | null
           target_distance_m?: number | null
           target_duration_seconds?: number | null
           target_load_he?: string | null
@@ -4107,6 +4131,7 @@ export type Database = {
           target_sets?: number | null
           target_weight_kg?: number | null
           template_id?: string
+          tempo?: string | null
         }
         Relationships: [
           {
@@ -4127,30 +4152,36 @@ export type Database = {
       }
       session_templates: {
         Row: {
+          blocks: Json | null
           created_at: string
           created_by: string
           created_by_name: string
           description: string | null
           id: string
+          kind: string
           name: string
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          blocks?: Json | null
           created_at?: string
           created_by: string
           created_by_name: string
           description?: string | null
           id?: string
+          kind?: string
           name: string
           updated_at?: string
         }
         Update: {
+          blocks?: Json | null
           created_at?: string
           created_by?: string
           created_by_name?: string
           description?: string | null
           id?: string
+          kind?: string
           name?: string
           updated_at?: string
         }
@@ -5364,10 +5395,12 @@ export type Database = {
       }
       training_session_exercises: {
         Row: {
+          block_index: number
           exercise_id: string
           id: string
           notes_he: string | null
           order_index: number
+          rest_seconds: number | null
           session_id: string
           target_distance_m: number | null
           target_duration_seconds: number | null
@@ -5376,13 +5409,16 @@ export type Database = {
           target_reps_he: string | null
           target_sets: number | null
           target_weight_kg: number | null
+          tempo: string | null
         }
         ComputedFields: never
         Insert: {
+          block_index?: number
           exercise_id: string
           id?: string
           notes_he?: string | null
           order_index?: number
+          rest_seconds?: number | null
           session_id: string
           target_distance_m?: number | null
           target_duration_seconds?: number | null
@@ -5391,12 +5427,15 @@ export type Database = {
           target_reps_he?: string | null
           target_sets?: number | null
           target_weight_kg?: number | null
+          tempo?: string | null
         }
         Update: {
+          block_index?: number
           exercise_id?: string
           id?: string
           notes_he?: string | null
           order_index?: number
+          rest_seconds?: number | null
           session_id?: string
           target_distance_m?: number | null
           target_duration_seconds?: number | null
@@ -5405,6 +5444,7 @@ export type Database = {
           target_reps_he?: string | null
           target_sets?: number | null
           target_weight_kg?: number | null
+          tempo?: string | null
         }
         Relationships: [
           {
@@ -5425,6 +5465,7 @@ export type Database = {
       }
       training_sessions: {
         Row: {
+          blocks: Json | null
           built_by: string
           built_by_name: string
           completed_at: string | null
@@ -5439,6 +5480,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          blocks?: Json | null
           built_by: string
           built_by_name: string
           completed_at?: string | null
@@ -5452,6 +5494,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          blocks?: Json | null
           built_by?: string
           built_by_name?: string
           completed_at?: string | null
@@ -6018,14 +6061,22 @@ export type Database = {
           cues_he: string | null
           default_distance_m: number | null
           default_duration_seconds: number | null
+          default_load_he: string | null
           default_reps: number | null
+          default_reps_he: string | null
+          default_rest_seconds: number | null
           default_sets: number | null
+          default_tempo: string | null
           default_weight_kg: number | null
           equipment: string | null
           equipment_id: string | null
+          equipment_kinds: string[]
           goal_he: string | null
           id: string
+          level: number | null
+          library_key: string | null
           main_category: string
+          movement_pattern: string | null
           name_en: string | null
           name_he: string | null
           order_index: number
@@ -6039,14 +6090,22 @@ export type Database = {
           cues_he?: string | null
           default_distance_m?: number | null
           default_duration_seconds?: number | null
+          default_load_he?: string | null
           default_reps?: number | null
+          default_reps_he?: string | null
+          default_rest_seconds?: number | null
           default_sets?: number | null
+          default_tempo?: string | null
           default_weight_kg?: number | null
           equipment?: string | null
           equipment_id?: string | null
+          equipment_kinds?: string[]
           goal_he?: string | null
           id?: string
+          level?: number | null
+          library_key?: string | null
           main_category: string
+          movement_pattern?: string | null
           name_en?: string | null
           name_he?: string | null
           order_index?: number
@@ -6059,14 +6118,22 @@ export type Database = {
           cues_he?: string | null
           default_distance_m?: number | null
           default_duration_seconds?: number | null
+          default_load_he?: string | null
           default_reps?: number | null
+          default_reps_he?: string | null
+          default_rest_seconds?: number | null
           default_sets?: number | null
+          default_tempo?: string | null
           default_weight_kg?: number | null
           equipment?: string | null
           equipment_id?: string | null
+          equipment_kinds?: string[]
           goal_he?: string | null
           id?: string
+          level?: number | null
+          library_key?: string | null
           main_category?: string
+          movement_pattern?: string | null
           name_en?: string | null
           name_he?: string | null
           order_index?: number
@@ -6523,7 +6590,7 @@ export type Database = {
         Returns: undefined
       }
       replace_session_exercises: {
-        Args: { p_exercises: Json; p_session_id: string }
+        Args: { p_blocks?: Json; p_exercises: Json; p_session_id: string }
         Returns: undefined
       }
       replace_slot_roster: {
@@ -6531,7 +6598,7 @@ export type Database = {
         Returns: undefined
       }
       replace_template_exercises: {
-        Args: { p_exercises: Json; p_template_id: string }
+        Args: { p_blocks?: Json; p_exercises: Json; p_template_id: string }
         Returns: undefined
       }
       save_slot_workout: {

@@ -2,17 +2,12 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
 import Link from "next/link";
 import {
-  Check,
   CheckCircle2,
-  ChevronDown,
   Clock,
   Dumbbell,
-  Loader2,
   Lock,
-  PlayCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -21,27 +16,24 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CardIcon, PageHeader } from "@/components/dashboard/home-card";
 import { cn } from "@/lib/utils";
-import { completeMySessionAction } from "@/lib/actions/trainee-workout";
+import { logAsPlannedAction } from "@/lib/actions/trainee-workout-done";
 import type { PreviousLogMap } from "@/lib/actions/trainee-workout";
 import { hebrewWeekday } from "@/lib/utils/date";
+import { shortDate } from "@/lib/utils/iso-date";
 import { WEEK_CLOSED_MESSAGE } from "@/lib/schedule/training-week";
 import { IntakePromptCard } from "@/features/online-intake/components/IntakePromptCard";
-import {
-  formatDuration,
-  formatMeasures,
-  resolveDefaults,
-} from "@/lib/utils/performance-profile";
+import { groupByBlock, readBlocks } from "@/lib/workouts/blocks";
+import { oneTapMeasures } from "@/lib/workouts/planned-log";
 import type {
   SessionEquipmentRef,
   SessionExercise,
   TodaySession,
 } from "@/types/training-session";
 import { CompletionCelebration } from "./CompletionCelebration";
-import {
-  LogExerciseDialog,
-  type LogDialogTarget,
-  type LogDialogValues,
-} from "./LogExerciseDialog";
+import { exerciseName, isLogged, toDialogTarget } from "./exercise-view";
+import { FinishSummary } from "./FinishSummary";
+import { LogExerciseDialog, type LogDialogTarget } from "./LogExerciseDialog";
+import { WorkoutBlock } from "./WorkoutBlock";
 
 /** Why the day's sessions are shown read only. */
 export type WorkoutLock = "doctor" | "other_week";
@@ -69,103 +61,6 @@ interface TodayWorkoutProps {
   freeLogEquipment: SessionEquipmentRef | null;
 }
 
-function exerciseName(exercise: SessionExercise): string {
-  return exercise.exercise?.name_he ?? exercise.exercise?.name_en ?? "תרגיל";
-}
-
-/** Target as compact pills: "3×8-10" reads faster than a sentence. */
-function targetPills(exercise: SessionExercise): string[] {
-  const pills: string[] = [];
-  // The numeric target wins over the free text when the trainer gave one;
-  // "8-10" and "עד כשל" still render exactly as typed.
-  const repsLabel =
-    exercise.target_reps_he || (exercise.target_reps ? `${exercise.target_reps}` : null);
-  const setsReps = [
-    exercise.target_sets ? `${exercise.target_sets}` : null,
-    repsLabel,
-  ]
-    .filter(Boolean)
-    .join("×");
-  if (setsReps) pills.push(`יעד ${setsReps}`);
-
-  if (exercise.target_load_he) pills.push(exercise.target_load_he);
-  else if (exercise.target_weight_kg !== null)
-    pills.push(`${exercise.target_weight_kg} ק"ג`);
-
-  if (exercise.target_duration_seconds !== null)
-    pills.push(formatDuration(exercise.target_duration_seconds));
-  if (exercise.target_distance_m !== null)
-    pills.push(`${exercise.target_distance_m} מ׳`);
-
-  return pills;
-}
-
-function loggedLine(exercise: SessionExercise): string | null {
-  const log = exercise.logs?.[0];
-  return log ? formatMeasures(log) : null;
-}
-
-
-
-/**
- * Where a fresh log form starts.
- *
- * Precedence: the trainer's target, then what the trainee did last time on
- * this exercise, then the exercise/equipment defaults. Each measure resolves
- * independently — a target of "3 sets" still inherits last time's weight.
- */
-function buildPrefill(
-  exercise: SessionExercise,
-  previous: PreviousLogMap[string] | undefined,
-): LogDialogValues {
-  const defaults = resolveDefaults(
-    exercise.exercise ?? null,
-    exercise.exercise?.equipment_ref ?? null,
-  );
-
-  return {
-    sets: exercise.target_sets ?? previous?.sets ?? defaults.sets,
-    reps: exercise.target_reps ?? previous?.reps ?? defaults.reps,
-    weightKg:
-      exercise.target_weight_kg ?? previous?.weight_kg ?? defaults.weightKg,
-    durationSeconds:
-      exercise.target_duration_seconds ??
-      previous?.duration_seconds ??
-      defaults.durationSeconds,
-    distanceM:
-      exercise.target_distance_m ?? previous?.distance_m ?? defaults.distanceM,
-  };
-}
-
-/** The dialog target for a session exercise, with its machine profile. */
-function toDialogTarget(
-  exercise: SessionExercise,
-  equipmentId: string | null,
-  previousLogs: PreviousLogMap,
-): LogDialogTarget {
-  const log = exercise.logs?.[0];
-  const previous = previousLogs[exercise.exercise_id];
-
-  return {
-    exerciseId: exercise.exercise_id,
-    exerciseName: exerciseName(exercise),
-    sessionExerciseId: exercise.id,
-    equipmentId: equipmentId ?? exercise.exercise?.equipment_id ?? null,
-    equipment: exercise.exercise?.equipment_ref ?? null,
-    existing: log
-      ? {
-          sets: log.sets,
-          reps: log.reps,
-          weightKg: log.weight_kg,
-          durationSeconds: log.duration_seconds,
-          distanceM: log.distance_m,
-        }
-      : undefined,
-    prefill: buildPrefill(exercise, previous),
-    previous: previous ?? null,
-  };
-}
-
 export function TodayWorkout({
   day,
   lock,
@@ -185,8 +80,9 @@ export function TodayWorkout({
   // Which one that is became a decision, and it was made on the server.
   const session = sessions.find((candidate) => candidate.id === openId) ?? null;
   const others = sessions.filter((candidate) => candidate.id !== openId);
-  const [completing, setCompleting] = useState(false);
-  const [openCues, setOpenCues] = useState<Record<string, boolean>>({});
+  /** The session whose summary is open in the exercises' place. */
+  const [finishingId, setFinishingId] = useState<string | null>(null);
+  const [pendingId, setPendingId] = useState<string | null>(null);
 
   const focusExercise = useMemo(
     () => session?.exercises.find((exercise) => exercise.id === focusId) ?? null,
@@ -223,21 +119,24 @@ export function TodayWorkout({
     setDialogInstance((n) => n + 1);
   };
 
-  const handleComplete = async () => {
-    if (!session) return;
-    setCompleting(true);
+  /** One tap logs the coach's target; with no numbers to log by, the form opens. */
+  const markDone = async (exercise: SessionExercise) => {
+    if (!oneTapMeasures(exercise, exercise.exercise?.equipment_ref ?? null)) {
+      openLog(exercise);
+      return;
+    }
+    setPendingId(exercise.id);
     try {
-      const result = await completeMySessionAction(session.id);
+      const result = await logAsPlannedAction(exercise.id);
       if ("error" in result) {
         toast.error(result.error);
         return;
       }
-      toast.success("סיימת את האימון! עבודה מעולה");
       router.refresh();
     } catch {
-      toast.error("שגיאה בסיום האימון");
+      toast.error("שגיאה בשמירת הרישום");
     } finally {
-      setCompleting(false);
+      setPendingId(null);
     }
   };
 
@@ -252,8 +151,7 @@ export function TodayWorkout({
   }
 
   const loggedCount =
-    session?.exercises.filter((exercise) => (exercise.logs?.length ?? 0) > 0)
-      .length ?? 0;
+    session?.exercises.filter(isLogged).length ?? 0;
   const totalCount = session?.exercises.length ?? 0;
   const allLogged = totalCount > 0 && loggedCount === totalCount;
   const isCompleted = Boolean(session?.completed_at);
@@ -269,6 +167,20 @@ export function TodayWorkout({
       (sum, exercise) => sum + (exercise.logs?.[0]?.weight_kg ?? 0),
       0,
     ) ?? 0;
+
+  if (session && finishingId === session.id && allLogged && canLog && !isCompleted) {
+    return (
+      <FinishSummary
+        sessionId={session.id}
+        line={`${totalCount === 1 ? "תרגיל אחד" : `${totalCount} תרגילים`} · ${hebrewWeekday(session.session_date)}, ${shortDate(session.session_date)}`}
+        onBack={() => setFinishingId(null)}
+        onDone={() => {
+          toast.success("סיימת את האימון! עבודה מעולה");
+          router.refresh();
+        }}
+      />
+    );
+  }
 
   return (
     // pb-24 clears the sticky CTA on mobile; desktop keeps the button in flow.
@@ -342,125 +254,21 @@ export function TodayWorkout({
             />
           )}
 
-          <div className="space-y-2.5">
-            {session.exercises.map((exercise, index) => {
-              const logged = loggedLine(exercise);
-              const pills = targetPills(exercise);
-              const cuesOpen = openCues[exercise.id] ?? false;
-              return (
-                <motion.div key={exercise.id} layout>
-                  <Card
-                    className={cn(
-                      "py-0 text-forest transition-colors",
-                      logged && "border-done-ink/15 bg-done",
-                    )}
-                  >
-                    <CardContent className="flex items-start gap-3 px-4 py-3">
-                      {logged ? (
-                        <motion.span
-                          initial={{ scale: 0 }}
-                          animate={{ scale: 1 }}
-                          transition={{ type: "spring", stiffness: 300, damping: 16 }}
-                          className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-done-ink text-white"
-                        >
-                          <Check className="h-4 w-4" strokeWidth={3} />
-                        </motion.span>
-                      ) : (
-                        <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-chip text-sm font-extrabold text-forest">
-                          {index + 1}
-                        </span>
-                      )}
-
-                      <div className="min-w-0 flex-1 space-y-1.5">
-                        <p className="font-bold leading-tight">
-                          {exerciseName(exercise)}
-                        </p>
-
-                        {pills.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {pills.map((pill) => (
-                              <span
-                                key={pill}
-                                className="rounded-full bg-chip px-2.5 py-0.5 text-[11px] text-forest tabular-nums"
-                              >
-                                {pill}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                        {logged && (
-                          <p className="text-sm font-bold text-done-ink tabular-nums">
-                            בוצע · {logged}
-                          </p>
-                        )}
-
-                        {exercise.exercise?.cues_he && (
-                          <div>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setOpenCues((prev) => ({
-                                  ...prev,
-                                  [exercise.id]: !cuesOpen,
-                                }))
-                              }
-                              className="flex items-center gap-0.5 text-xs text-muted-foreground underline-offset-2 hover:underline"
-                              aria-expanded={cuesOpen}
-                            >
-                              איך מבצעים?
-                              <ChevronDown
-                                className={cn(
-                                  "h-3 w-3 transition-transform",
-                                  cuesOpen && "rotate-180",
-                                )}
-                              />
-                            </button>
-                            {cuesOpen && (
-                              <p className="mt-1 text-xs text-muted-foreground">
-                                {exercise.exercise.cues_he}
-                              </p>
-                            )}
-                          </div>
-                        )}
-
-                        {exercise.exercise?.video_url && (
-                          <a
-                            href={exercise.exercise.video_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-forest underline-offset-2 hover:underline"
-                          >
-                            <PlayCircle className="h-4 w-4" />
-                            סרטון הדגמה
-                          </a>
-                        )}
-
-                        {exercise.notes_he && (
-                          <p className="text-xs text-muted-foreground">
-                            הערת מאמן: {exercise.notes_he}
-                          </p>
-                        )}
-                      </div>
-
-                      {canLog && (
-                      <Button
-                        size="sm"
-                        variant={logged ? "soft" : "brand"}
-                        className="self-center rounded-xl"
-                        onClick={() => openLog(exercise)}
-                      >
-                        {logged ? "עדכון" : "בוצע"}
-                      </Button>
-                      )}
-                    </CardContent>
-                  </Card>
-                </motion.div>
-              );
-            })}
+          <div className="space-y-3">
+            {groupByBlock(readBlocks(session.blocks), session.exercises).map((group) => (
+              <WorkoutBlock
+                key={group.letter || "plain"}
+                group={group}
+                canLog={canLog}
+                pendingId={pendingId}
+                onDone={markDone}
+                onEdit={openLog}
+              />
+            ))}
           </div>
 
-          {isCompleted && (
+          {/* A workout finished with its summary has already told the coach. */}
+          {isCompleted && !session.summary?.length && (
             <Button asChild variant="soft" size="tap" className="w-full">
               <Link
                 href={`/dashboard/forms/post-workout?trainer=${session.built_by}&date=${session.session_date}`}
@@ -476,17 +284,18 @@ export function TodayWorkout({
                 variant="brand"
                 size="tap"
                 className="h-12 w-full text-base"
-                onClick={handleComplete}
-                disabled={completing || !allLogged}
+                onClick={() => {
+                  setFinishingId(session.id);
+                  window.scrollTo({ top: 0 });
+                }}
+                disabled={!allLogged}
               >
-                {completing ? (
-                  <Loader2 className="me-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <CheckCircle2 className="me-2 h-4 w-4" />
-                )}
+                <CheckCircle2 />
                 {allLogged
                   ? "סיימתי את האימון"
-                  : `נשארו ${totalCount - loggedCount} תרגילים`}
+                  : totalCount - loggedCount === 1
+                    ? "נשאר תרגיל אחד"
+                    : `נשארו ${totalCount - loggedCount} תרגילים`}
               </Button>
             </div>
           )}

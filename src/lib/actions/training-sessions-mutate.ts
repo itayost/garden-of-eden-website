@@ -14,8 +14,14 @@ import {
 } from "@/lib/validations/training-session";
 import type { TrainingSession } from "@/types/training-session";
 
+/** A stored exercise row, in the order it was saved. */
+interface StoredRow {
+  id: string;
+  exerciseId: string;
+}
+
 type UpsertResult =
-  | { success: true; data: { id: string } }
+  | { success: true; data: { id: string; rows: StoredRow[] } }
   | { error: string; fieldErrors?: Record<string, string[]> };
 
 type DeleteResult = { success: true } | { error: string };
@@ -28,9 +34,10 @@ function revalidateSessions() {
  * Creates or replaces the session of one trainee on one day.
  *
  * Trainers build sessions, not just admins — verifyAdminOrTrainer, matching
- * the staff FOR ALL RLS policy. The exercise list is replaced atomically via
- * the replace_session_exercises RPC so a failure can never leave a session
- * with a lost or partial list.
+ * the staff FOR ALL RLS policy. The blocks and the exercise list are saved in
+ * one transaction by the replace_session_exercises RPC, so a failure can never
+ * leave a session with a lost or partial list; it updates a row that is still
+ * there in place, so what the trainee already logged on it stays.
  */
 export async function upsertSessionAction(
   input: UpsertSessionInput,
@@ -46,7 +53,7 @@ export async function upsertSessionAction(
     };
   }
 
-  const { traineeId, sessionDate, slotId, notes, exercises } = validated.data;
+  const { traineeId, sessionDate, slotId, notes, blocks, exercises } = validated.data;
   const supabase = await createClient();
 
   // The session must belong to a real, active trainee account — free-text
@@ -148,7 +155,9 @@ export async function upsertSessionAction(
 
   const { error: rpcError } = await rpcClient.rpc("replace_session_exercises", {
     p_session_id: sessionId,
+    p_blocks: blocks,
     p_exercises: exercises.map((exercise, index) => ({
+      id: exercise.id,
       exercise_id: exercise.exerciseId,
       order_index: index,
       target_sets: exercise.targetSets,
@@ -159,6 +168,9 @@ export async function upsertSessionAction(
       target_duration_seconds: exercise.targetDurationSeconds,
       target_distance_m: exercise.targetDistanceM,
       notes_he: exercise.notes,
+      block_index: exercise.blockIndex,
+      tempo: exercise.tempo,
+      rest_seconds: exercise.restSeconds,
     })),
   });
 
@@ -205,9 +217,21 @@ export async function upsertSessionAction(
     }
   }
 
+  // The screen stays open after a save, so it needs the ids its new rows got.
+  // The save itself has landed: without them the next one matches by exercise.
+  const { data: storedRows, error: rowsError } = await typedFrom(supabase, "training_session_exercises")
+    .select("id, exercise_id")
+    .eq("session_id", sessionId)
+    .order("order_index", { ascending: true });
+  if (rowsError) console.error("Read saved session rows error:", rowsError);
+  const rows = ((storedRows ?? []) as { id: string; exercise_id: string }[]).map((row) => ({
+    id: row.id,
+    exerciseId: row.exercise_id,
+  }));
+
   revalidateSessions();
 
-  return { success: true, data: { id: sessionId } };
+  return { success: true, data: { id: sessionId, rows } };
 }
 
 /** Deletes a session. Planning data — deletion is allowed for staff. */

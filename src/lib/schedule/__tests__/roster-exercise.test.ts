@@ -134,4 +134,19 @@ describe("toRosterExercises", () => {
   test("returns an empty list for a session with no exercises", () => {
     expect(toRosterExercises([])).toEqual([]);
   });
+
+  test("in blocks the exercises are named by them, with tempo and rest", () => {
+    const rows = [
+      row({ id: "a", order_index: 0, block_index: 0 }),
+      row({ id: "b", order_index: 1, block_index: 1, target_reps_he: "8", tempo: "3-1-1", rest_seconds: 90 }),
+    ];
+    const blocks = [
+      { name: "חימום", type: "regular", rounds: null, minutes: null },
+      { name: "כוח", type: "superset", rounds: 4, minutes: null },
+    ];
+    const exercises = toRosterExercises(rows, blocks);
+    expect(exercises.map((exercise) => exercise.code)).toEqual(["A1", "B1"]);
+    expect(exercises[1].target).toContain("3-1-1");
+    expect(exercises[1].target).toContain("90");
+  });
 });

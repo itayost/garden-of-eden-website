@@ -40,6 +40,9 @@ export function makeBuilderRow(
     targetDurationSeconds: "",
     targetDistanceM: "",
     notes: "",
+    tempo: "",
+    restSeconds: "",
+    blockIndex: 0,
     equipment: null,
     ...base,
   };
@@ -94,6 +97,9 @@ export function rowsToExerciseInput(rows: SessionBuilderRow[]) {
     targetDurationSeconds: row.targetDurationSeconds,
     targetDistanceM: row.targetDistanceM,
     notes: row.notes,
+    tempo: row.tempo,
+    restSeconds: row.restSeconds,
+    blockIndex: row.blockIndex,
   }));
 }
 
@@ -113,6 +119,8 @@ export function exerciseToBuilderRow(
     key,
     exerciseId: exercise.id,
     exerciseName: exercise.nameHe ?? exercise.nameEn ?? "תרגיל",
+    tempo: exercise.defaultTempo ?? "",
+    restSeconds: numText(exercise.defaultRestSeconds),
   });
 
   const machine = exercise.equipmentProfile;
@@ -168,6 +176,9 @@ export function templateToBuilderRows(
       targetDurationSeconds: numText(exercise.target_duration_seconds),
       targetDistanceM: numText(exercise.target_distance_m),
       notes: exercise.notes_he ?? "",
+      tempo: exercise.tempo ?? "",
+      restSeconds: numText(exercise.rest_seconds),
+      blockIndex: exercise.block_index,
       equipment: exercise.exercise?.equipment_ref ?? null,
       seededFromEquipment: false,
     }),
@@ -241,6 +252,9 @@ export function sessionToBuilderRows(session: TrainingSession): SessionBuilderRo
       targetDurationSeconds: numText(exercise.target_duration_seconds),
       targetDistanceM: numText(exercise.target_distance_m),
       notes: exercise.notes_he ?? "",
+      tempo: exercise.tempo ?? "",
+      restSeconds: numText(exercise.rest_seconds),
+      blockIndex: exercise.block_index,
       equipment: exercise.exercise?.equipment_ref ?? null,
     }),
   );

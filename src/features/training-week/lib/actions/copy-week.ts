@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { typedFrom } from "@/lib/supabase/helpers";
 import { addDays } from "@/lib/utils/iso-date";
 import { rowsToExerciseInput, sessionToBuilderRows } from "@/lib/utils/session-import";
+import { readBlocks } from "@/lib/workouts/blocks";
 import { isValidDateString, isValidUUID } from "@/lib/validations/common";
 import { SESSION_SELECT_WITH_EXERCISES, type TrainingSession } from "@/types/training-session";
 
@@ -66,6 +67,7 @@ export async function copyWeekAction(
         sessionDate: date,
         slotId: null,
         notes: source.notes_he ?? undefined,
+        blocks: readBlocks(source.blocks),
         exercises: rowsToExerciseInput(sessionToBuilderRows(source)),
       });
     }),

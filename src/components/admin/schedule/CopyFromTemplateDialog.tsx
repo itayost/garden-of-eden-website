@@ -22,15 +22,34 @@ import {
 } from "@/components/ui/select";
 import { getTemplateAction } from "@/lib/actions/session-templates";
 import { templateToBuilderRows } from "@/lib/utils/session-import";
-import type { SessionTemplateSummary } from "@/types/session-template";
-import type { SessionBuilderRow } from "@/types/training-session";
+import { rowSummary } from "@/features/workouts/components/blocks/ExerciseRow";
+import { blockLetter } from "@/lib/workouts/blocks";
+import { allRows, toBuilderBlocks, type BuilderBlock } from "@/lib/workouts/builder-blocks";
+import type { SessionTemplateKind, SessionTemplateSummary } from "@/types/session-template";
 
 interface CopyFromTemplateDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   templates: SessionTemplateSummary[];
-  onImport: (rows: SessionBuilderRow[]) => void;
+  onImport: (blocks: BuilderBlock[]) => void;
+  /** What is listed: whole sessions, or the blocks kept for reuse. */
+  kind?: SessionTemplateKind;
 }
+
+const WORDS = {
+  session: {
+    title: "העתקה מתבנית",
+    about: "תבנית אימון שמורה תיובא כנקודת התחלה, ואפשר לערוך ממנה.",
+    field: "תבנית",
+    pick: "בחירת תבנית",
+  },
+  block: {
+    title: "הוספת בלוק שמור",
+    about: "הבלוק נוסף בסוף האימון, ואפשר לערוך אותו.",
+    field: "בלוק",
+    pick: "בחירת בלוק",
+  },
+} as const;
 
 /**
  * Loads a saved session template into the builder as a starting point.
@@ -45,9 +64,10 @@ export function CopyFromTemplateDialog({
   onOpenChange,
   templates,
   onImport,
+  kind = "session",
 }: CopyFromTemplateDialogProps) {
   const [templateId, setTemplateId] = useState<string>("");
-  const [previewRows, setPreviewRows] = useState<SessionBuilderRow[]>([]);
+  const [preview, setPreview] = useState<BuilderBlock[]>([]);
   const [loading, setLoading] = useState(false);
   // Guards against a slow earlier fetch landing after a fast later one and
   // overwriting the preview with the WRONG template's exercises.
@@ -55,7 +75,7 @@ export function CopyFromTemplateDialog({
 
   const handleTemplateChange = async (value: string) => {
     setTemplateId(value);
-    setPreviewRows([]);
+    setPreview([]);
     setLoading(true);
     requestedIdRef.current = value;
     try {
@@ -70,7 +90,7 @@ export function CopyFromTemplateDialog({
         toast.error("התבנית לא נמצאה");
         return;
       }
-      setPreviewRows(templateToBuilderRows(result.data));
+      setPreview(toBuilderBlocks(result.data.blocks, templateToBuilderRows(result.data)));
     } catch {
       if (requestedIdRef.current === value) toast.error("שגיאה בטעינת התבנית");
     } finally {
@@ -78,13 +98,16 @@ export function CopyFromTemplateDialog({
     }
   };
 
+  const words = WORDS[kind];
+  const count = allRows(preview).length;
+
   const handleImport = () => {
-    if (previewRows.length === 0) {
+    if (count === 0) {
       toast.error("אין תרגילים בתבנית הזו");
       return;
     }
-    onImport(previewRows);
-    toast.success(`יובאו ${previewRows.length} תרגילים`);
+    onImport(preview);
+    toast.success(`יובאו ${count} תרגילים`);
     onOpenChange(false);
   };
 
@@ -92,18 +115,16 @@ export function CopyFromTemplateDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>העתקה מתבנית</DialogTitle>
-          <DialogDescription>
-            תבנית אימון שמורה תיובא כנקודת התחלה, ואפשר לערוך ממנה.
-          </DialogDescription>
+          <DialogTitle>{words.title}</DialogTitle>
+          <DialogDescription>{words.about}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="copy-template">תבנית</Label>
+            <Label htmlFor={`copy-${kind}`}>{words.field}</Label>
             <Select value={templateId} onValueChange={handleTemplateChange}>
-              <SelectTrigger id="copy-template">
-                <SelectValue placeholder="בחירת תבנית" />
+              <SelectTrigger id={`copy-${kind}`}>
+                <SelectValue placeholder={words.pick} />
               </SelectTrigger>
               <SelectContent>
                 {templates.map((template) => (
@@ -122,33 +143,24 @@ export function CopyFromTemplateDialog({
             </div>
           )}
 
-          {previewRows.length > 0 && (
+          {count > 0 && (
             <div className="max-h-52 space-y-0 overflow-y-auto rounded-md border">
-              {previewRows.map((row, index) => {
-                const targets = [
-                  row.targetSets ? `${row.targetSets} סטים` : null,
-                  row.targetRepsNum ? `${row.targetRepsNum} חזרות` : row.targetReps || null,
-                  row.targetWeightKg ? `${row.targetWeightKg} ק"ג` : row.targetLoad || null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ");
-                return (
+              {preview.flatMap((block, b) =>
+                block.rows.map((row, r) => (
                   <div
                     key={row.key}
                     className="flex items-baseline justify-between gap-2 border-b px-3 py-2 text-sm last:border-b-0"
                   >
                     <span className="min-w-0 truncate">
-                      <span className="text-muted-foreground">{index + 1}. </span>
+                      <span dir="ltr" className="text-muted-foreground tabular-nums">
+                        {preview.length > 1 ? `${blockLetter(b)}${r + 1}` : r + 1}
+                      </span>{" "}
                       {row.exerciseName}
                     </span>
-                    {targets && (
-                      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                        {targets}
-                      </span>
-                    )}
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{rowSummary(row, block.type)}</span>
                   </div>
-                );
-              })}
+                )),
+              )}
             </div>
           )}
 
@@ -161,8 +173,8 @@ export function CopyFromTemplateDialog({
             >
               ביטול
             </Button>
-            <Button onClick={handleImport} disabled={loading || previewRows.length === 0}>
-              ייבוא {previewRows.length > 0 ? `(${previewRows.length})` : ""}
+            <Button onClick={handleImport} disabled={loading || count === 0}>
+              ייבוא {count > 0 ? `(${count})` : ""}
             </Button>
           </div>
         </div>

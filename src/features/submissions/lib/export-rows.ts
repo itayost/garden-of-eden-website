@@ -28,6 +28,7 @@ const ROWS: { [K in FormKind]: (s: FormRows[K]) => CsvRow } = {
     "מאמן": s.trainer?.full_name ?? "",
     "קושי (1-10)": s.difficulty_level ?? "",
     "שביעות רצון (1-10)": s.satisfaction_level ?? "",
+    "דקות אימון": s.duration_minutes ?? "",
     "הערות": s.comments ?? "",
     "תאריך אימון": day(s.training_date),
     "תאריך הגשה": day(s.submitted_at),

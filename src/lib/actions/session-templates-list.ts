@@ -19,7 +19,8 @@ type SummariesResult =
   | { error: string };
 
 /**
- * Every template with its exercise count, newest edit first.
+ * Every template, whole sessions and saved blocks alike, with its exercise
+ * count, newest edit first.
  *
  * Loaded by both the templates tab and the session builder page, so it stays
  * a count-only query — the full exercise list is fetched on selection.
@@ -31,7 +32,7 @@ export async function listTemplatesAction(): Promise<SummariesResult> {
   const supabase = await createClient();
   const { data, error } = await typedFrom(supabase, "session_templates")
     .select(
-      "id, name, description, created_by_name, updated_at, exercises:session_template_exercises(id)",
+      "id, name, description, kind, created_by_name, updated_at, exercises:session_template_exercises(id)",
     )
     .order("updated_at", { ascending: false });
 
@@ -44,6 +45,7 @@ export async function listTemplatesAction(): Promise<SummariesResult> {
     id: string;
     name: string;
     description: string | null;
+    kind: SessionTemplateSummary["kind"];
     created_by_name: string;
     updated_at: string;
     exercises: { id: string }[];
@@ -55,6 +57,7 @@ export async function listTemplatesAction(): Promise<SummariesResult> {
       id: row.id,
       name: row.name,
       description: row.description,
+      kind: row.kind,
       createdByName: row.created_by_name,
       exerciseCount: row.exercises?.length ?? 0,
       updatedAt: row.updated_at,

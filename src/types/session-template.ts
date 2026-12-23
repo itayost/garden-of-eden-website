@@ -26,7 +26,7 @@ import {
  * No logs embed — a template is planned, never performed.
  */
 export const TEMPLATE_SELECT_WITH_EXERCISES =
-  `*, exercises:session_template_exercises(id, template_id, exercise_id, order_index, target_sets, target_reps_he, target_load_he, target_reps, target_weight_kg, target_duration_seconds, target_distance_m, notes_he, exercise:workout_exercises(id, name_he, name_en, main_category, sub_category, equipment, equipment_id, cues_he, equipment_ref:equipment(${EQUIPMENT_PROFILE_COLUMNS})))`;
+  `*, exercises:session_template_exercises(id, template_id, exercise_id, order_index, target_sets, target_reps_he, target_load_he, target_reps, target_weight_kg, target_duration_seconds, target_distance_m, notes_he, block_index, tempo, rest_seconds, exercise:workout_exercises(id, name_he, name_en, main_category, sub_category, equipment, equipment_id, cues_he, equipment_ref:equipment(${EQUIPMENT_PROFILE_COLUMNS})))`;
 
 export interface SessionTemplateExercise {
   id: string;
@@ -42,6 +42,10 @@ export interface SessionTemplateExercise {
   target_duration_seconds: number | null;
   target_distance_m: number | null;
   notes_he: string | null;
+  /** Which of the template's blocks it is in; 0 in a plain one. */
+  block_index: number;
+  tempo: string | null;
+  rest_seconds: number | null;
   /** Joined library row, for display and for restoring the machine profile. */
   exercise?: {
     id: string;
@@ -57,8 +61,14 @@ export interface SessionTemplateExercise {
   } | null;
 }
 
+/** A whole session, or one block a coach keeps for reuse (בלוק שמור). */
+export type SessionTemplateKind = "session" | "block";
+
 export interface SessionTemplate {
   id: string;
+  kind: SessionTemplateKind;
+  /** The stored block list; read it through readBlocks(). Null = a plain list. */
+  blocks: unknown;
   name: string;
   description: string | null;
   created_by: string;
@@ -71,6 +81,7 @@ export interface SessionTemplate {
 /** Row shape for the templates list and the builder's import dropdown. */
 export interface SessionTemplateSummary {
   id: string;
+  kind: SessionTemplateKind;
   name: string;
   description: string | null;
   createdByName: string;

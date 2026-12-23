@@ -33,7 +33,7 @@ const MAX_ROSTER_TRAINEES = 60;
  * without the logs and equipment profiles the builder needs.
  */
 const ROSTER_SESSION_SELECT =
-  "id, trainee_id, completed_at, exercises:training_session_exercises(id, order_index, target_sets, target_reps_he, target_reps, target_load_he, target_weight_kg, target_duration_seconds, target_distance_m, notes_he, exercise:workout_exercises(name_he, name_en))";
+  "id, trainee_id, completed_at, blocks, exercises:training_session_exercises(id, order_index, block_index, tempo, rest_seconds, target_sets, target_reps_he, target_reps, target_load_he, target_weight_kg, target_duration_seconds, target_distance_m, notes_he, exercise:workout_exercises(name_he, name_en))";
 
 type SessionResult =
   | { success: true; data: TrainingSession | null }
@@ -233,6 +233,7 @@ export async function getRosterSessionsAction(
     id: string;
     trainee_id: string;
     completed_at: string | null;
+    blocks: unknown;
     exercises: SessionExerciseRow[] | null;
   }[];
 
@@ -244,7 +245,7 @@ export async function getRosterSessionsAction(
         {
           id: row.id,
           completed_at: row.completed_at,
-          exercises: toRosterExercises(row.exercises ?? []),
+          exercises: toRosterExercises(row.exercises ?? [], row.blocks),
         },
       ]),
     ),
@@ -273,7 +274,7 @@ export async function getSessionExercisesAction(traineeId: string, sessionId: st
     console.error("Get session exercises error:", error);
     return { error: "שגיאה בטעינת התרגילים" };
   }
-  return { success: true, data: toRosterExercises((data?.exercises ?? []) as SessionExerciseRow[]) };
+  return { success: true, data: toRosterExercises((data?.exercises ?? []) as SessionExerciseRow[], data?.blocks) };
 }
 
 /**

@@ -244,6 +244,8 @@ function template(
 ): SessionTemplate {
   return {
     id: "t-1",
+    kind: "session",
+    blocks: null,
     name: "פלג גוף עליון א",
     description: null,
     created_by: "u-1",
@@ -264,6 +266,9 @@ function template(
         target_duration_seconds: null,
         target_distance_m: null,
         notes_he: "לאט בירידה",
+        block_index: 1,
+        tempo: "3-1-1",
+        rest_seconds: 90,
         exercise: {
           id: "e-1",
           name_he: "לחיצת חזה",
@@ -287,6 +292,9 @@ function template(
         target_duration_seconds: null,
         target_distance_m: null,
         notes_he: null,
+        block_index: 0,
+        tempo: null,
+        rest_seconds: null,
         exercise: {
           id: "e-2",
           name_he: "שכיבות סמיכה",
