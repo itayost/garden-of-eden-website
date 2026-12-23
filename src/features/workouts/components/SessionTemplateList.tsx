@@ -13,7 +13,35 @@ import {
   duplicateTemplateAction,
 } from "@/lib/actions/session-templates";
 import { formatDate } from "@/lib/utils/date";
-import type { SessionTemplateSummary } from "@/types/session-template";
+import { ChipCount, FILTER_CHIP_ROW_CLASS, filterChipClass } from "@/components/admin/lists/FilterChips";
+import type { SessionTemplateKind, SessionTemplateSummary } from "@/types/session-template";
+
+const KINDS = {
+  session: {
+    label: "אימונים",
+    href: "/admin/workouts/templates",
+    copied: "התבנית שוכפלה",
+    copy: "שכפול התבנית",
+    remove: "מחיקת התבנית",
+    removeAbout: "פעולה זו תמחק את התבנית לצמיתות. אימונים שנבנו ממנה בעבר לא יושפעו.",
+    removed: "התבנית נמחקה",
+    removeFailed: "שגיאה במחיקת התבנית",
+    none: "אין תבניות אימון עדיין.",
+    how: 'בונים אימון למתאמן ולוחצים "שמירה כתבנית" כדי ליצור אחת.',
+  },
+  block: {
+    label: "בלוקים",
+    href: "/admin/workouts/templates?kind=block",
+    copied: "הבלוק שוכפל",
+    copy: "שכפול הבלוק",
+    remove: "מחיקת הבלוק",
+    removeAbout: "פעולה זו תמחק את הבלוק השמור לצמיתות. אימונים שהוא נוסף אליהם לא יושפעו.",
+    removed: "הבלוק נמחק",
+    removeFailed: "שגיאה במחיקת הבלוק",
+    none: "אין בלוקים שמורים עדיין.",
+    how: 'בתפריט של בלוק באימון לוחצים "שמירה כבלוק לשימוש חוזר".',
+  },
+} as const;
 
 interface TemplateCardProps {
   template: SessionTemplateSummary;
@@ -21,6 +49,7 @@ interface TemplateCardProps {
 }
 
 function TemplateCard({ template, onRefresh }: TemplateCardProps) {
+  const words = KINDS[template.kind];
   const [duplicating, startDuplicate] = useTransition();
 
   const handleDuplicate = () => {
@@ -30,7 +59,7 @@ function TemplateCard({ template, onRefresh }: TemplateCardProps) {
         toast.error(result.error);
         return;
       }
-      toast.success("התבנית שוכפלה");
+      toast.success(words.copied);
       onRefresh();
     });
   };
@@ -45,7 +74,7 @@ function TemplateCard({ template, onRefresh }: TemplateCardProps) {
           {template.name}
         </Link>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          {template.exerciseCount} תרגילים · {template.createdByName} ·{" "}
+          {template.exerciseCount === 1 ? "תרגיל אחד" : `${template.exerciseCount} תרגילים`} · {template.createdByName} ·{" "}
           {formatDate(template.updatedAt)}
         </p>
         {template.description && (
@@ -61,7 +90,7 @@ function TemplateCard({ template, onRefresh }: TemplateCardProps) {
           size="sm"
           onClick={handleDuplicate}
           disabled={duplicating}
-          aria-label="שכפל תבנית"
+          aria-label={words.copy}
         >
           {duplicating ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -72,14 +101,14 @@ function TemplateCard({ template, onRefresh }: TemplateCardProps) {
         </Button>
 
         <DeleteConfirmDialog
-          title={`מחיקת תבנית: ${template.name}`}
-          description="פעולה זו תמחק את התבנית לצמיתות. אימונים שנבנו ממנה בעבר לא יושפעו."
-          successMessage="התבנית נמחקה"
-          errorMessage="שגיאה במחיקת התבנית"
+          title={`${words.remove}: ${template.name}`}
+          description={words.removeAbout}
+          successMessage={words.removed}
+          errorMessage={words.removeFailed}
           onDelete={() => deleteTemplateAction(template.id)}
           onSuccess={onRefresh}
           trigger={
-            <Button variant="ghost" size="sm" aria-label="מחק תבנית">
+            <Button variant="ghost" size="sm" aria-label={words.remove}>
               <span className="text-sm text-destructive">מחק</span>
             </Button>
           }
@@ -91,36 +120,41 @@ function TemplateCard({ template, onRefresh }: TemplateCardProps) {
 
 interface SessionTemplateListProps {
   templates: SessionTemplateSummary[];
+  /** Which list is open: whole sessions, or the blocks kept for reuse. */
+  kind: SessionTemplateKind;
 }
 
 /**
- * The templates tab.
+ * The templates tab: whole sessions, and the blocks kept for reuse.
  *
- * There is no "new template" button on purpose: a template is born from a real
- * session a trainer composed for a real trainee, via "שמירה כתבנית" in the
- * session builder. Starting from an empty form here would just be a second,
+ * There is no "new template" button on purpose: both are born from a real
+ * session a trainer composed for a real trainee, in the session builder. Starting from an empty form here would just be a second,
  * worse builder.
  */
-export function SessionTemplateList({ templates }: SessionTemplateListProps) {
+export function SessionTemplateList({ templates, kind }: SessionTemplateListProps) {
   const router = useRouter();
   const refresh = () => router.refresh();
+  const shown = templates.filter((template) => template.kind === kind);
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
-        <p className="text-sm text-muted-foreground">{templates.length} תבניות</p>
-      </div>
+      <nav aria-label="סוג התבנית" className={FILTER_CHIP_ROW_CLASS}>
+        {(["session", "block"] as const).map((key) => (
+          <Link key={key} href={KINDS[key].href} aria-current={key === kind ? "page" : undefined} className={filterChipClass(key === kind)}>
+            {KINDS[key].label}
+            <ChipCount>{templates.filter((template) => template.kind === key).length}</ChipCount>
+          </Link>
+        ))}
+      </nav>
 
-      {templates.length === 0 ? (
+      {shown.length === 0 ? (
         <div className="py-12 text-center text-muted-foreground">
-          <p>אין תבניות אימון עדיין.</p>
-          <p className="mt-1 text-sm">
-            בנה אימון למתאמן בלוח היומי ולחץ &quot;שמירה כתבנית&quot; כדי ליצור אחת.
-          </p>
+          <p>{KINDS[kind].none}</p>
+          <p className="mt-1 text-sm">{KINDS[kind].how}</p>
         </div>
       ) : (
         <div className="space-y-2">
-          {templates.map((template) => (
+          {shown.map((template) => (
             <TemplateCard
               key={template.id}
               template={template}

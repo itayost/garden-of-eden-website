@@ -10,9 +10,11 @@ function TargetPart({ part }: { part: string }) {
 export function ExerciseLines({ exercises }: { exercises: readonly RosterExercise[] }) {
   return (
     <ol className="space-y-1.5">
-      {exercises.map((exercise, index) => (
+      {exercises.map((exercise) => (
         <li key={exercise.id} className="flex gap-2 text-sm">
-          <span className="w-4 shrink-0 text-xs tabular-nums text-muted-foreground">{index + 1}.</span>
+          <span dir="ltr" className="min-w-5 shrink-0 text-start text-xs leading-5 tabular-nums text-muted-foreground">
+            {exercise.code}
+          </span>
           <span className="min-w-0">
             <span className="font-medium">{exercise.name}</span>
             {exercise.target && (

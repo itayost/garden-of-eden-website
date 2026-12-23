@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
 import { SessionTemplateEditor } from "@/features/workouts/components/SessionTemplateEditor";
-import { getTemplateAction } from "@/lib/actions/session-templates";
+import { getTemplateAction, listTemplatesAction } from "@/lib/actions/session-templates";
 import { verifyAdminOrTrainer } from "@/lib/actions/shared";
 import { isValidUUID } from "@/lib/validations/common";
 
@@ -21,12 +21,15 @@ export default async function SessionTemplatePage({ params }: PageProps) {
   const { id } = await params;
   if (!isValidUUID(id)) notFound();
 
-  const result = await getTemplateAction(id);
+  const [result, templates] = await Promise.all([getTemplateAction(id), listTemplatesAction()]);
 
   if ("error" in result) {
     return <p className="py-12 text-center text-destructive">{result.error}</p>;
   }
   if (!result.data) notFound();
 
-  return <SessionTemplateEditor template={result.data} />;
+  // A failed list only costs the "בלוק שמור" button.
+  const savedBlocks = "success" in templates ? templates.data.filter((template) => template.kind === "block") : [];
+
+  return <SessionTemplateEditor template={result.data} savedBlocks={savedBlocks} />;
 }

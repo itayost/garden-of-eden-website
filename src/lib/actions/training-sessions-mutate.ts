@@ -28,9 +28,10 @@ function revalidateSessions() {
  * Creates or replaces the session of one trainee on one day.
  *
  * Trainers build sessions, not just admins — verifyAdminOrTrainer, matching
- * the staff FOR ALL RLS policy. The exercise list is replaced atomically via
- * the replace_session_exercises RPC so a failure can never leave a session
- * with a lost or partial list.
+ * the staff FOR ALL RLS policy. The blocks and the exercise list are saved in
+ * one transaction by the replace_session_exercises RPC, so a failure can never
+ * leave a session with a lost or partial list; it updates a row that is still
+ * there in place, so what the trainee already logged on it stays.
  */
 export async function upsertSessionAction(
   input: UpsertSessionInput,
@@ -46,7 +47,7 @@ export async function upsertSessionAction(
     };
   }
 
-  const { traineeId, sessionDate, slotId, notes, exercises } = validated.data;
+  const { traineeId, sessionDate, slotId, notes, blocks, exercises } = validated.data;
   const supabase = await createClient();
 
   // The session must belong to a real, active trainee account — free-text
@@ -148,7 +149,9 @@ export async function upsertSessionAction(
 
   const { error: rpcError } = await rpcClient.rpc("replace_session_exercises", {
     p_session_id: sessionId,
+    p_blocks: blocks,
     p_exercises: exercises.map((exercise, index) => ({
+      id: exercise.id,
       exercise_id: exercise.exerciseId,
       order_index: index,
       target_sets: exercise.targetSets,
@@ -159,6 +162,9 @@ export async function upsertSessionAction(
       target_duration_seconds: exercise.targetDurationSeconds,
       target_distance_m: exercise.targetDistanceM,
       notes_he: exercise.notes,
+      block_index: exercise.blockIndex,
+      tempo: exercise.tempo,
+      rest_seconds: exercise.restSeconds,
     })),
   });
 

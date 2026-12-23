@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -32,31 +32,40 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ExercisePicker } from "@/features/workouts/components/ExercisePicker";
-import type { WorkoutExercise, WorkoutProgram } from "@/features/workouts/lib/types";
+import { BlocksEditor, takeAdded } from "@/features/workouts/components/blocks/BlocksEditor";
+import { BlockTypeMenu } from "@/features/workouts/components/blocks/BlockTypeMenu";
+import { freshKey } from "@/features/workouts/components/blocks/fresh-key";
+import { TopBarActions, TOP_BAR_BUTTON_CLASS } from "@/components/layout/TopBarActions";
+import type { WorkoutProgram } from "@/features/workouts/lib/types";
 import {
   deleteSessionAction,
   getPreviousSessionAction,
   upsertSessionAction,
 } from "@/lib/actions/training-sessions";
+import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/utils/date";
-import {
-  exerciseToBuilderRow,
-  rowsToExerciseInput,
-  sessionToBuilderRows,
-} from "@/lib/utils/session-import";
 import { formatMeasures } from "@/lib/utils/performance-profile";
+import { sessionToBuilderRows } from "@/lib/utils/session-import";
 import { WeekActions } from "@/features/training-week/components/WeekActions";
-import { MAX_EXERCISES_PER_SESSION } from "@/lib/validations/training-session";
+import { MAX_BLOCKS } from "@/lib/workouts/blocks";
+import {
+  addPlainRows,
+  allRows,
+  blocksToInput,
+  importBlocks,
+  newBlock,
+  toBuilderBlocks,
+  type AddResult,
+  type BuilderBlock,
+} from "@/lib/workouts/builder-blocks";
 import type { SessionTemplateSummary } from "@/types/session-template";
-import type {
-  SessionBuilderRow,
-  TrainingSession,
-} from "@/types/training-session";
+import type { SessionExercise, TrainingSession } from "@/types/training-session";
 import { CopyFromProgramDialog } from "./CopyFromProgramDialog";
 import { CopyFromTemplateDialog } from "./CopyFromTemplateDialog";
 import { SaveAsTemplateDialog } from "./SaveAsTemplateDialog";
-import { SessionRowsEditor } from "./SessionRowsEditor";
+
+/** What the trainee did, in one line. */
+const loggedLine = (log: NonNullable<SessionExercise["logs"]>[number]) => (log.as_planned ? "בוצע לפי היעד" : `בוצע: ${formatMeasures(log)}`);
 
 interface SessionBuilderProps {
   traineeId: string;
@@ -96,10 +105,13 @@ export function SessionBuilder({
   backHref: backHrefOverride,
 }: SessionBuilderProps) {
   const router = useRouter();
-  const [rows, setRows] = useState<SessionBuilderRow[]>(
-    session ? sessionToBuilderRows(session) : [],
+  const [blocks, setBlocks] = useState<BuilderBlock[]>(() =>
+    toBuilderBlocks(session?.blocks ?? null, session ? sessionToBuilderRows(session) : []),
   );
-  const [pickerOpen, setPickerOpen] = useState(false);
+  // Every act makes a new list, so "not the one last saved" is "changed".
+  const [savedBlocks, setSavedBlocks] = useState(blocks);
+  const changed = blocks !== savedBlocks;
+  const rows = useMemo(() => allRows(blocks), [blocks]);
   const [copyProgramOpen, setCopyProgramOpen] = useState(false);
   const [copyTemplateOpen, setCopyTemplateOpen] = useState(false);
   const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
@@ -112,6 +124,7 @@ export function SessionBuilder({
   const [deleting, setDeleting] = useState(false);
   const [loadingPrevious, setLoadingPrevious] = useState(false);
 
+  const sessionTemplates = templates.filter((template) => template.kind === "session");
   const backHref =
     backHrefOverride ?? `/admin/schedule?date=${date}${branchId ? `&branch=${branchId}` : ""}`;
 
@@ -123,7 +136,7 @@ export function SessionBuilder({
     const map: Record<string, string> = {};
     for (const exercise of session?.exercises ?? []) {
       const log = exercise.logs?.[0];
-      if (log) map[exercise.id] = formatMeasures(log);
+      if (log) map[exercise.id] = loggedLine(log);
     }
     return map;
   }, [session]);
@@ -135,49 +148,21 @@ export function SessionBuilder({
       .map((exercise) => ({
         id: exercise.id,
         name: exercise.exercise?.name_he ?? exercise.exercise?.name_en ?? "תרגיל",
-        line: formatMeasures(exercise.logs![0]),
+        line: loggedLine(exercise.logs![0]),
       }));
   }, [session, rows]);
 
-  /**
-   * Appends rows up to the per-session cap, naming what was left out.
-   *
-   * Refusing at save time instead would throw away a composition the trainer
-   * had already tuned; refusing silently would be worse.
-   *
-   * Reads `rows` from the render rather than a setRows updater: it toasts, and
-   * React may call an updater more than once, which would fire the toast
-   * twice. Both callers run from a user event, so `rows` is current.
-   */
-  const appendCapped = (incoming: SessionBuilderRow[]) => {
-    const room = MAX_EXERCISES_PER_SESSION - rows.length;
-    if (incoming.length > room) {
-      toast.error(
-        `אפשר עד ${MAX_EXERCISES_PER_SESSION} תרגילים באימון — ${incoming.length - Math.max(room, 0)} לא נוספו`,
-      );
-    }
-    if (room <= 0) return;
-    setRows([...rows, ...incoming.slice(0, room)]);
-  };
+  // Leaving with unsaved work asks first; closing the tab is the browser's own question.
+  useEffect(() => {
+    if (!changed) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [changed]);
 
-  // Imports MERGE into the current list rather than replacing it — wiping
-  // rows the trainer already tuned would be silent data loss. Exercises
-  // already present keep their edited targets; only new ones are appended.
-  const mergeRows = (incoming: SessionBuilderRow[]) => {
-    const existingIds = new Set(rows.map((row) => row.exerciseId));
-    appendCapped(incoming.filter((row) => !existingIds.has(row.exerciseId)));
-  };
-
-  const addExercises = (exercises: WorkoutExercise[]) => {
-    appendCapped(
-      exercises.map((exercise, index) =>
-        exerciseToBuilderRow(
-          exercise,
-          `new-${exercise.id}-${rows.length + index}-${Date.now()}`,
-        ),
-      ),
-    );
-  };
+  // Everything brought in joins what is there: wiping exercises the trainer
+  // already tuned would be silent data loss.
+  const bringIn = (result: AddResult) => setBlocks(takeAdded(result));
 
   const loadPrevious = async () => {
     setLoadingPrevious(true);
@@ -191,14 +176,9 @@ export function SessionBuilder({
         toast.error("אין אימון קודם למתאמן הזה");
         return;
       }
-      mergeRows(
-        sessionToBuilderRows(result.data).map((row, index) => ({
-          ...row,
-          key: `prev-${row.exerciseId}-${index}`,
-        })),
-      );
+      bringIn(importBlocks(blocks, toBuilderBlocks(result.data.blocks, sessionToBuilderRows(result.data)), freshKey));
       toast.success(
-        `נטען האימון מ-${formatDate(result.data.session_date)} — אפשר לערוך ולשמור`,
+        `נטען האימון מ-${formatDate(result.data.session_date)}, אפשר לערוך ולשמור`,
       );
     } catch {
       toast.error("שגיאה בטעינת האימון הקודם");
@@ -214,18 +194,24 @@ export function SessionBuilder({
     }
     setSaving(true);
     try {
+      const input = blocksToInput(blocks);
+      const stored = new Set(session?.exercises?.map((exercise) => exercise.id));
+      const sent = rows.map((row) => (stored.has(row.key) ? row.key : null));
       const result = await upsertSessionAction({
         traineeId,
         sessionDate: date,
         slotId,
         notes: null,
-        exercises: rowsToExerciseInput(rows),
+        blocks: input.blocks,
+        // A stored row says which one it is, so what the trainee logged on it stays with it.
+        exercises: input.exercises.map((exercise, index) => ({ ...exercise, id: sent[index] })),
       });
       if ("error" in result) {
         toast.error(result.error);
         return;
       }
       toast.success("האימון נשמר");
+      setSavedBlocks(blocks);
       if (!weekStrip) router.push(backHref);
       router.refresh();
     } catch {
@@ -300,14 +286,9 @@ export function SessionBuilder({
         </div>
       )}
 
-      {/* Add is the primary act; the three copy sources are one intent and
-          share a menu; saving as a template is an export, so it sits apart. */}
+      {/* The three copy sources are one intent and share a menu; saving as a
+          template is an export, so it sits apart, beside deleting. */}
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" onClick={() => setPickerOpen(true)}>
-          <Plus className="me-2 h-4 w-4" />
-          הוספת תרגילים
-        </Button>
-
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" disabled={loadingPrevious}>
@@ -322,7 +303,7 @@ export function SessionBuilder({
           <DropdownMenuContent align="start">
             <DropdownMenuItem
               onSelect={() => setCopyTemplateOpen(true)}
-              disabled={templates.length === 0}
+              disabled={sessionTemplates.length === 0}
             >
               <BookmarkPlus className="me-2 h-4 w-4" />
               מתבנית
@@ -353,13 +334,18 @@ export function SessionBuilder({
           <BookmarkPlus className="me-2 h-4 w-4" />
           שמירה כתבנית
         </Button>
+        {session && (
+          <Button variant="outline" size="icon" className="text-destructive" aria-label="מחיקת האימון" onClick={() => setDeleteOpen(true)}>
+            <Trash2 />
+          </Button>
+        )}
       </div>
 
-      <SessionRowsEditor
-        rows={rows}
-        onRowsChange={setRows}
+      <BlocksEditor
+        blocks={blocks}
+        onChange={setBlocks}
         logByRowKey={logByRowKey}
-        emptyMessage="אין תרגילים עדיין — הוסף מהמאגר, ייבא מתבנית או מתוכנית, או שכפל אימון קודם."
+        savedBlocks={templates.filter((template) => template.kind === "block")}
       />
 
       {orphanedLogs.length > 0 && (
@@ -370,7 +356,7 @@ export function SessionBuilder({
             </p>
             {orphanedLogs.map((log) => (
               <p key={log.id} className="text-xs text-muted-foreground tabular-nums">
-                {log.name} —{" "}
+                {log.name}:{" "}
                 <span className="font-medium text-done-ink">{log.line}</span>
               </p>
             ))}
@@ -378,58 +364,58 @@ export function SessionBuilder({
         </Card>
       )}
 
-      {/* Sticky on mobile so the trainer never scrolls back up to save. */}
-      <div className="fixed inset-x-0 bottom-0 z-40 flex justify-between gap-2 bg-gradient-to-t from-background via-background/95 to-transparent px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-6 md:static md:bg-none md:p-0">
-        {session ? (
-          <Button
-            variant="outline"
-            className="text-destructive"
-            onClick={() => setDeleteOpen(true)}
-          >
-            <Trash2 className="me-2 h-4 w-4" />
-            מחיקה
-          </Button>
-        ) : (
-          <span />
-        )}
-
+      {/* The save button is in the top bar on a computer; below that it stays
+          at the bottom of the screen, with a block to add beside it. */}
+      <TopBarActions>
+        {changed && <span className="hidden text-[13.5px] text-muted-foreground lg:inline">יש שינויים שלא נשמרו</span>}
         <Button
           variant="brand"
-          className="flex-1 rounded-xl md:flex-initial md:px-8"
+          className={cn(TOP_BAR_BUTTON_CLASS, "hidden px-7 lg:inline-flex")}
           onClick={handleSave}
           disabled={saving || rows.length === 0}
         >
-          {saving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
-          שמירת האימון
+          {saving && <Loader2 className="animate-spin" />}
+          שמירה
+        </Button>
+      </TopBarActions>
+      <div className="z-40 flex gap-2 border-t border-forest/10 bg-background px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] max-md:fixed max-md:inset-x-0 max-md:bottom-0 md:sticky md:-mx-4 md:bottom-0 lg:hidden">
+        <BlockTypeMenu onPick={(type) => setBlocks([...blocks, newBlock(freshKey(), type)])}>
+          <Button variant="outline" size="tap" className="h-12" disabled={blocks.length >= MAX_BLOCKS}>
+            <Plus />
+            בלוק
+          </Button>
+        </BlockTypeMenu>
+        <Button
+          variant="brand"
+          size="tap"
+          className="h-12 flex-1"
+          onClick={handleSave}
+          disabled={saving || rows.length === 0}
+        >
+          {saving && <Loader2 className="animate-spin" />}
+          שמירה
         </Button>
       </div>
-
-      <ExercisePicker
-        open={pickerOpen}
-        onClose={() => setPickerOpen(false)}
-        onAdd={addExercises}
-        alreadyAddedIds={rows.map((row) => row.exerciseId)}
-      />
 
       <CopyFromTemplateDialog
         open={copyTemplateOpen}
         onOpenChange={setCopyTemplateOpen}
-        templates={templates}
-        onImport={mergeRows}
+        templates={sessionTemplates}
+        onImport={(incoming) => bringIn(importBlocks(blocks, incoming, freshKey))}
       />
 
       <CopyFromProgramDialog
         open={copyProgramOpen}
         onOpenChange={setCopyProgramOpen}
         programs={programs}
-        onImport={mergeRows}
+        onImport={(incoming) => bringIn(addPlainRows(blocks, incoming, freshKey()))}
       />
 
       <SaveAsTemplateDialog
         key={saveTemplateInstance}
         open={saveTemplateOpen}
         onOpenChange={setSaveTemplateOpen}
-        rows={rows}
+        blocks={blocks}
         defaultName={`אימון ${formatDate(date)}`}
       />
 

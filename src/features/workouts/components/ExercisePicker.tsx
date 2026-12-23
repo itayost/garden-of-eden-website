@@ -17,6 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { listExercises, listMainCategories } from "@/features/workouts/lib/actions";
 import {
   MOVEMENT_PATTERN_KEYS,
@@ -43,6 +44,10 @@ interface ExercisePickerProps {
    * a program grid legitimately repeats an exercise, a session does not.
    */
   alreadyAddedIds?: string[];
+  /** What the picking is for, such as "הוספה לבלוק B". */
+  title?: string;
+  /** One exercise only, handed over the moment it is tapped. */
+  single?: boolean;
 }
 
 function exerciseLabel(exercise: WorkoutExercise): string {
@@ -66,6 +71,8 @@ export function ExercisePicker({
   onClose,
   onAdd,
   alreadyAddedIds,
+  title = "בחר תרגילים",
+  single = false,
 }: ExercisePickerProps) {
   const [mainCategory, setMainCategory] = useState<string>("");
   const [pattern, setPattern] = useState<string>("");
@@ -164,6 +171,11 @@ export function ExercisePicker({
   };
 
   const toggle = (exercise: WorkoutExercise) => {
+    if (single) {
+      onAdd([exercise]);
+      handleOpenChange(false);
+      return;
+    }
     setSelected((prev) =>
       prev.some((item) => item.id === exercise.id)
         ? prev.filter((item) => item.id !== exercise.id)
@@ -206,7 +218,7 @@ export function ExercisePicker({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <SheetDialogContent dir="rtl" className="sm:max-w-2xl" aria-describedby={undefined}>
         <DialogHeader className="px-4 pt-4 pb-3 text-start sm:px-6 sm:pt-6">
-          <DialogTitle>בחר תרגילים</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
 
         {/* Filters */}
@@ -259,7 +271,7 @@ export function ExercisePicker({
             </div>
           ) : (
             <>
-              {selectablePage.length > 0 && (
+              {!single && selectablePage.length > 0 && (
                 <div className="flex justify-start border-b px-4 py-1.5 sm:px-6">
                   <Button
                     type="button"
@@ -288,6 +300,7 @@ export function ExercisePicker({
                         ].join(" ")}
                       >
                         <Checkbox
+                          className={cn(single && "sr-only")}
                           checked={isSelected}
                           disabled={isAdded}
                           onCheckedChange={() => toggle(exercise)}
@@ -343,7 +356,7 @@ export function ExercisePicker({
 
         {/* Selection tray. Always rendered so the count never shifts the layout
             as the trainer picks. */}
-        <div className="space-y-2 border-t bg-background px-4 py-3 sm:px-6">
+        <div className={cn("space-y-2 border-t bg-background px-4 py-3 sm:px-6", single && "hidden")}>
           {selected.length > 0 && (
             <div className="flex gap-1.5 overflow-x-auto pb-1">
               {selected.map((exercise) => (

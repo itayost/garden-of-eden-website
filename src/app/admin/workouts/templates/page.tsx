@@ -9,15 +9,19 @@ export const metadata: Metadata = {
   title: "תבניות אימון | Garden of Eden",
 };
 
-export default async function SessionTemplatesPage() {
+interface PageProps {
+  searchParams: Promise<{ kind?: string }>;
+}
+
+export default async function SessionTemplatesPage({ searchParams }: PageProps) {
   const { error: authError } = await verifyAdminOrTrainer();
   if (authError) redirect("/dashboard");
 
-  const result = await listTemplatesAction();
+  const [result, { kind }] = await Promise.all([listTemplatesAction(), searchParams]);
 
   if ("error" in result) {
     return <p className="py-12 text-center text-destructive">{result.error}</p>;
   }
 
-  return <SessionTemplateList templates={result.data} />;
+  return <SessionTemplateList templates={result.data} kind={kind === "block" ? "block" : "session"} />;
 }

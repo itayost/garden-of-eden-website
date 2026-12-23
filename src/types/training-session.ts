@@ -20,7 +20,7 @@ import {
  * RLS scopes which log rows each caller sees.
  */
 export const SESSION_SELECT_WITH_EXERCISES =
-  `*, exercises:training_session_exercises(id, session_id, exercise_id, order_index, target_sets, target_reps_he, target_load_he, target_reps, target_weight_kg, target_duration_seconds, target_distance_m, notes_he, exercise:workout_exercises(id, name_he, name_en, main_category, sub_category, equipment, equipment_id, cues_he, video_url, default_sets, default_reps, default_weight_kg, default_duration_seconds, default_distance_m, equipment_ref:equipment(${EQUIPMENT_PROFILE_COLUMNS})), logs:exercise_logs(id, sets, reps, weight_kg, duration_seconds, distance_m, note_he, logged_at))`;
+  `*, exercises:training_session_exercises(id, session_id, exercise_id, order_index, target_sets, target_reps_he, target_load_he, target_reps, target_weight_kg, target_duration_seconds, target_distance_m, notes_he, block_index, tempo, rest_seconds, exercise:workout_exercises(id, name_he, name_en, main_category, sub_category, equipment, equipment_id, cues_he, video_url, default_sets, default_reps, default_weight_kg, default_duration_seconds, default_distance_m, equipment_ref:equipment(${EQUIPMENT_PROFILE_COLUMNS})), logs:exercise_logs(id, sets, reps, weight_kg, duration_seconds, distance_m, note_he, as_planned, logged_at))`;
 
 /** The equipment profile embedded alongside a session exercise. */
 export type SessionEquipmentRef = EquipmentProfile;
@@ -39,6 +39,11 @@ export interface SessionExercise {
   target_duration_seconds: number | null;
   target_distance_m: number | null;
   notes_he: string | null;
+  /** Which of the session's blocks it is in; 0 in a plain session. */
+  block_index: number;
+  /** "3-1-1": seconds down, hold, up. */
+  tempo: string | null;
+  rest_seconds: number | null;
   /** Joined library row, for display. */
   exercise?: {
     id: string;
@@ -69,6 +74,8 @@ export interface SessionExercise {
     duration_seconds: number | null;
     distance_m: number | null;
     note_he: string | null;
+    /** One tap on "done": what the coach wrote, with no numbers typed. */
+    as_planned: boolean;
     logged_at: string;
   }[];
 }
@@ -87,6 +94,8 @@ export interface TrainingSession {
   completed_at: string | null;
   /** Not null while this session is the slot's group workout, untouched. */
   slot_workout_synced_at: string | null;
+  /** The stored block list; read it through readBlocks(). Null = a plain list. */
+  blocks: unknown;
   exercises: SessionExercise[];
   created_at: string;
   updated_at: string;
@@ -117,6 +126,10 @@ export interface SessionBuilderRow {
   targetDurationSeconds: string;
   targetDistanceM: string;
   notes: string;
+  tempo: string;
+  restSeconds: string;
+  /** The block it was loaded from; the builder's own blocks decide on save. */
+  blockIndex: number;
   /**
    * The linked machine's profile, resolved when the row was added. Decides
    * which inputs this row renders; null means a plain free-text row.
@@ -136,4 +149,6 @@ export interface SessionBuilderRow {
 export interface TodaySession extends TrainingSession {
   /** HH:MM, or null for a session that belongs to no slot. */
   slotStartTime: string | null;
+  /** The trainee's summary of this session, when it was sent. */
+  summary?: { id: string }[];
 }
