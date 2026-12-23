@@ -1,36 +1,87 @@
 "use client";
 
-import { ColumnDef } from "@tanstack/react-table";
-import { Badge } from "@/components/ui/badge";
-import { RoleBadge, StatusBadge } from "@/components/ui/badges";
+import type { Column, ColumnDef } from "@tanstack/react-table";
+import Link from "next/link";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowUpDown } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import type { ProfileWithBranches } from "@/types/branches";
-import { NO_BRANCH_LABEL_HE } from "@/types/branches";
-import { PlanStatusBadge } from "@/features/plans/components/PlanStatusBadge";
-import { formatPhoneToLocal } from "@/lib/validations/common";
+import { StateChip } from "@/features/player-page/components/PlayerCard";
+import { initialsOf } from "@/features/player-page/lib/identity";
 import { weekTallyLabel } from "@/lib/schedule/training-week";
+import { cn } from "@/lib/utils";
+import { formatPhoneToLocal } from "@/lib/validations/common";
+import { NO_BRANCH_LABEL_HE, type ProfileWithBranches } from "@/types/branches";
+import { PLAN_STATUS_LABELS_HE, type PlanStatus } from "@/types/plans";
 
-/**
- * Get initials from full name for avatar fallback
- * Returns up to 2 uppercase letters
- */
-function getInitials(name: string | null): string {
-  if (!name) return "?";
-  return name
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
+const ROLE_LABELS_HE: Record<string, string> = { admin: "מנהל", trainer: "מאמן" };
+
+/** A missing role reads as trainee, the column default. */
+export const roleLabel = (role: string | null) => ROLE_LABELS_HE[role ?? ""] ?? "מתאמן";
+
+export const isStaff = (user: ProfileWithBranches) => user.role === "admin" || user.role === "trainer";
+
+/** The plan to show; endsOn is empty for the medical-only marker, which is no plan. */
+const planOf = (user: ProfileWithBranches) => (user.planBadge?.endsOn ? user.planBadge : null);
+
+const PLAN_TONE: Partial<Record<PlanStatus, "attention" | "danger">> = {
+  ending_soon: "attention",
+  expired: "danger",
+};
+
+/** Only a plan that needs a look is a chip. */
+export function PlanChip({ user }: { user: ProfileWithBranches }) {
+  const plan = planOf(user);
+  const tone = plan && PLAN_TONE[plan.status];
+  return tone ? <StateChip tone={tone}>{PLAN_STATUS_LABELS_HE[plan.status]}</StateChip> : null;
+}
+
+/** "5 נותרו" for a Card; nothing for a plan with no session count. */
+export function sessionsLeftLabel(user: ProfileWithBranches): string | null {
+  const left = planOf(user)?.sessionsLeft;
+  if (left === null || left === undefined) return null;
+  return left === 1 ? "אימון אחד נותר" : `${left} נותרו`;
+}
+
+export function UserAvatar({ user, className }: { user: ProfileWithBranches; className?: string }) {
+  return (
+    <Avatar className={cn("size-[38px] shrink-0", className)}>
+      <AvatarImage src={user.avatar_url || undefined} alt="" className="object-cover object-top" />
+      <AvatarFallback className="bg-chip text-xs font-bold">{initialsOf(user.full_name)}</AvatarFallback>
+    </Avatar>
+  );
+}
+
+export function UserName({ user }: { user: ProfileWithBranches }) {
+  return (
+    <span className={cn("font-bold", user.deleted_at && "font-medium text-muted-foreground line-through")}>
+      {user.full_name || "לא צוין"}
+    </span>
+  );
+}
+
+function SortHeader({ column, children }: { column: Column<ProfileWithBranches>; children: React.ReactNode }) {
+  const sorted = column.getIsSorted();
+  const Icon = sorted === "asc" ? ArrowUp : sorted === "desc" ? ArrowDown : ArrowUpDown;
+  return (
+    <button
+      type="button"
+      onClick={() => column.toggleSorting(sorted === "asc")}
+      className={cn(
+        "-mx-2 inline-flex h-9 items-center gap-1.5 rounded-lg px-2 outline-none hover:bg-chip/60 focus-visible:ring-[3px] focus-visible:ring-ring",
+        sorted && "font-bold text-foreground",
+      )}
+    >
+      {children}
+      <Icon className="size-3.5" aria-hidden="true" />
+    </button>
+  );
 }
 
 const selectColumn: ColumnDef<ProfileWithBranches> = {
   id: "select",
   header: ({ table }) => (
     <Checkbox
+      className="size-[18px] bg-card"
       checked={table.getIsAllPageRowsSelected()}
       onCheckedChange={(value) => table.toggleAllPageRowsSelected(value === true)}
       aria-label="בחר את כל השורות בעמוד"
@@ -39,6 +90,7 @@ const selectColumn: ColumnDef<ProfileWithBranches> = {
   ),
   cell: ({ row }) => (
     <Checkbox
+      className="size-[18px] bg-card"
       checked={row.getIsSelected()}
       onCheckedChange={(value) => row.toggleSelected(value === true)}
       aria-label="בחר שורה"
@@ -50,107 +102,71 @@ const selectColumn: ColumnDef<ProfileWithBranches> = {
 
 const baseColumns: ColumnDef<ProfileWithBranches>[] = [
   {
-    id: "avatar",
-    header: "",
-    cell: ({ row }) => (
-      <Avatar className="h-8 w-8">
-        <AvatarImage src={row.original.avatar_url || undefined} />
-        <AvatarFallback>{getInitials(row.original.full_name)}</AvatarFallback>
-      </Avatar>
-    ),
-    enableSorting: false,
-  },
-  {
     accessorKey: "full_name",
-    header: ({ column }) => (
-      <Button
-        variant="ghost"
-        onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-      >
-        שם
-        <ArrowUpDown className="mr-2 h-4 w-4" />
-      </Button>
+    header: ({ column }) => <SortHeader column={column}>שם</SortHeader>,
+    cell: ({ row: { original: user } }) => (
+      <div className="flex items-center gap-3">
+        <UserAvatar user={user} />
+        <div className="min-w-0 leading-snug">
+          <Link
+            href={`/admin/users/${user.id}`}
+            onClick={(e) => e.stopPropagation()}
+            className="rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <UserName user={user} />
+          </Link>
+          {user.phone && (
+            <span className="block text-[13px] tabular-nums text-muted-foreground">
+              <bdi dir="ltr">{formatPhoneToLocal(user.phone)}</bdi>
+            </span>
+          )}
+        </div>
+      </div>
     ),
-    cell: ({ row }) => (
-      <span className={row.original.deleted_at ? "text-muted-foreground line-through" : ""}>
-        {row.getValue("full_name") || "לא צוין"}
-      </span>
-    ),
-  },
-  {
-    accessorKey: "phone",
-    header: "טלפון",
-    cell: ({ row }) => (
-      <span dir="ltr" className="text-right">
-        {formatPhoneToLocal(row.getValue("phone")) || "-"}
-      </span>
-    ),
-    enableSorting: false,
-  },
-  {
-    accessorKey: "role",
-    header: ({ column }) => (
-      <Button
-        variant="ghost"
-        onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-      >
-        תפקיד
-        <ArrowUpDown className="mr-2 h-4 w-4" />
-      </Button>
-    ),
-    cell: ({ row }) => <RoleBadge role={row.getValue("role")} />,
   },
   {
     id: "branches",
     header: "סניף",
-    cell: ({ row }) =>
-      row.original.branchNames.length === 0 ? (
-        <span className="text-xs text-muted-foreground">{NO_BRANCH_LABEL_HE}</span>
+    cell: ({ row: { original: user } }) =>
+      user.branchNames.length === 0 ? (
+        <span className="text-muted-foreground">{NO_BRANCH_LABEL_HE}</span>
       ) : (
-        <div className="flex flex-wrap gap-1">
-          {row.original.branchNames.map((name) => (
-            <Badge key={name} variant="secondary" className="text-xs">
-              {name}
-            </Badge>
-          ))}
-        </div>
+        user.branchNames.join(", ")
       ),
     enableSorting: false,
   },
   {
-    accessorKey: "is_active",
-    header: ({ column }) => (
-      <Button
-        variant="ghost"
-        onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-      >
-        סטטוס
-        <ArrowUpDown className="mr-2 h-4 w-4" />
-      </Button>
-    ),
-    cell: ({ row }) => <StatusBadge isActive={row.getValue("is_active")} />,
-  },
-  {
     id: "plan",
     header: "מסלול",
-    cell: ({ row }) => {
-      const badge = row.original.planBadge;
-      // endsOn is empty for the medical-only marker: no plan to show.
-      if (!badge || !badge.endsOn) {
-        return <span className="text-xs text-muted-foreground">-</span>;
-      }
+    cell: ({ row: { original: user } }) => {
+      const plan = planOf(user);
+      if (!plan) return <span className="text-muted-foreground">{isStaff(user) ? "-" : "אין מסלול"}</span>;
+      const left = sessionsLeftLabel(user);
       return (
-        <div className="flex items-center gap-1.5">
-          <PlanStatusBadge status={badge.status} className="text-xs" />
-          {badge.sessionsLeft !== null && (
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {badge.sessionsLeft} נותרו
-            </span>
-          )}
+        <div className="flex items-center gap-2.5">
+          {PLAN_TONE[plan.status] ? <PlanChip user={user} /> : <span>{PLAN_STATUS_LABELS_HE[plan.status]}</span>}
+          {left && <span className="text-[13px] tabular-nums text-muted-foreground">{left}</span>}
         </div>
       );
     },
     enableSorting: false,
+  },
+  {
+    accessorKey: "role",
+    header: ({ column }) => <SortHeader column={column}>תפקיד</SortHeader>,
+    cell: ({ row: { original: user } }) => (
+      <span className={isStaff(user) ? "font-bold" : undefined}>{roleLabel(user.role)}</span>
+    ),
+  },
+  {
+    accessorKey: "is_active",
+    header: ({ column }) => <SortHeader column={column}>חשבון</SortHeader>,
+    cell: ({ row: { original: user } }) =>
+      user.is_active ? (
+        <span className="text-muted-foreground">פעיל</span>
+      ) : (
+        <StateChip tone="danger">לא פעיל</StateChip>
+      ),
   },
 ];
 
@@ -158,10 +174,8 @@ const baseColumns: ColumnDef<ProfileWithBranches>[] = [
 const weekColumn: ColumnDef<ProfileWithBranches> = {
   id: "week",
   header: "השבוע",
-  cell: ({ row }) => (
-    <span className={`text-xs tabular-nums ${row.original.week?.built ? "" : "text-muted-foreground"}`}>
-      {weekTallyLabel(row.original.week)}
-    </span>
+  cell: ({ row: { original: user } }) => (
+    <span className={cn("tabular-nums", !user.week?.built && "text-muted-foreground")}>{weekTallyLabel(user.week)}</span>
   ),
   enableSorting: false,
 };

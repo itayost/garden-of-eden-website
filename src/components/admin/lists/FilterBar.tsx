@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { useDebouncedCallback } from "use-debounce";
 import { Search, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,10 +30,25 @@ interface DateFilter {
   onChange: (value: string) => void;
 }
 
-export type ListFilter = SelectFilter | DateFilter;
+interface ToggleFilter {
+  kind: "toggle";
+  key: string;
+  label: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+}
 
-const isOn = (filter: ListFilter) =>
-  filter.kind === "select" ? filter.value !== filter.all : filter.value !== "";
+export type ListFilter = SelectFilter | DateFilter | ToggleFilter;
+
+const isOn = (filter: ListFilter) => {
+  if (filter.kind === "toggle") return filter.value;
+  return filter.kind === "select" ? filter.value !== filter.all : filter.value !== "";
+};
+
+const clearFilter = (filter: ListFilter) => {
+  if (filter.kind === "toggle") filter.onChange(false);
+  else filter.onChange(filter.kind === "select" ? filter.all : "");
+};
 
 interface FilterBarProps {
   search: string;
@@ -42,6 +58,8 @@ interface FilterBarProps {
   filters: readonly ListFilter[];
   /** Shown beside the search on every screen, such as the month. */
   children?: React.ReactNode;
+  /** Last in the line, such as a phone's "..." menu. */
+  after?: React.ReactNode;
   /** Names what the phone's "הצגה" button shows: "64 שחקנים". */
   resultLabel?: string;
   className?: string;
@@ -57,6 +75,7 @@ export function FilterBar({
   searchLabel = "חיפוש לפי שם",
   filters,
   children,
+  after,
   resultLabel,
   className,
 }: FilterBarProps) {
@@ -94,6 +113,7 @@ export function FilterBar({
       </div>
       {children}
       <Filters filters={filters} resultLabel={resultLabel} />
+      {after}
     </div>
   );
 }
@@ -103,8 +123,7 @@ export function Filters({ filters, resultLabel }: Pick<FilterBarProps, "filters"
   const [open, setOpen] = useState(false);
   if (filters.length === 0) return null;
   const on = filters.filter(isOn);
-  const clear = () =>
-    on.forEach((filter) => filter.onChange(filter.kind === "select" ? filter.all : ""));
+  const clear = () => on.forEach(clearFilter);
 
   return (
     <>
@@ -155,6 +174,7 @@ function InlineFilter({ filter }: { filter: ListFilter }) {
   if (filter.kind === "select") {
     return <FilterSelect filter={filter} className="h-10 max-w-52 rounded-xl border-forest/15 bg-card" />;
   }
+  if (filter.kind === "toggle") return <FilterToggle filter={filter} className="h-10 px-1" />;
   return (
     <div className="flex items-center gap-1.5">
       <Label htmlFor={id} className="whitespace-nowrap text-sm font-medium text-muted-foreground">
@@ -173,6 +193,7 @@ function InlineFilter({ filter }: { filter: ListFilter }) {
 
 function StackedFilter({ filter }: { filter: ListFilter }) {
   const id = useId();
+  if (filter.kind === "toggle") return <FilterToggle filter={filter} className="h-11" />;
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{filter.label}</Label>
@@ -188,6 +209,19 @@ function StackedFilter({ filter }: { filter: ListFilter }) {
         />
       )}
     </div>
+  );
+}
+
+function FilterToggle({ filter, className }: { filter: ToggleFilter; className: string }) {
+  return (
+    <Label className={cn("cursor-pointer gap-2 text-sm font-medium", className)}>
+      <Checkbox
+        checked={filter.value}
+        onCheckedChange={(checked) => filter.onChange(checked === true)}
+        className="size-[18px] bg-card"
+      />
+      {filter.label}
+    </Label>
   );
 }
 

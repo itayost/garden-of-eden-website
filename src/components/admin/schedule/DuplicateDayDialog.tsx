@@ -3,7 +3,7 @@
 import { useCurrentBranch } from "@/features/branches/components/BranchContext";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CopyPlus, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -15,28 +15,23 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { addDays } from "@/lib/utils/iso-date";
 import { Label } from "@/components/ui/label";
 import { duplicateDayAction } from "@/lib/actions/daily-schedule";
 
-interface DuplicateDayButtonProps {
+interface DuplicateDayDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   /** The day currently viewed — the duplication TARGET. */
   targetDate: string;
-  /** The action refuses to duplicate onto a non-empty day; disable upfront. */
-  targetHasSlots: boolean;
 }
 
-export function DuplicateDayButton({
-  targetDate,
-  targetHasSlots,
-}: DuplicateDayButtonProps) {
+/** Copies another day's board, rosters included, onto an empty day. Key it by the target: the source starts a day before. */
+export function DuplicateDayDialog({ open, onOpenChange, targetDate }: DuplicateDayDialogProps) {
   const { branchId } = useCurrentBranch();
   const router = useRouter();
-  const [open, setOpen] = useState(false);
   const [fromDate, setFromDate] = useState(addDays(targetDate, -1));
   const [loading, setLoading] = useState(false);
 
@@ -49,7 +44,7 @@ export function DuplicateDayButton({
         return;
       }
       toast.success(`שוכפלו ${result.count} סלוטים`);
-      setOpen(false);
+      onOpenChange(false);
       router.refresh();
     } catch {
       toast.error("שגיאה בשכפול היום");
@@ -59,18 +54,7 @@ export function DuplicateDayButton({
   };
 
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger asChild>
-        {/* Icon-only on a phone — see CopyWhatsAppButton. */}
-        <Button
-          variant="outline"
-          disabled={targetHasSlots}
-          aria-label="שכפל מיום קודם"
-        >
-          <CopyPlus className="h-4 w-4" />
-          <span className="hidden sm:inline">שכפל מיום קודם</span>
-        </Button>
-      </AlertDialogTrigger>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>שכפול לוח</AlertDialogTitle>

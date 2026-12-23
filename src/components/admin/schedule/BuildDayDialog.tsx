@@ -3,7 +3,7 @@
 import { useCurrentBranch } from "@/features/branches/components/BranchContext";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarRange, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -15,28 +15,22 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
 import { buildDayFromWeeklyScheduleAction } from "@/lib/actions/daily-schedule";
 
-interface BuildDayButtonProps {
+interface BuildDayDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   /** The day currently viewed — the build target. */
   targetDate: string;
   /** Working stretches with no slot on this day yet: what the build adds. */
   bandCount: number;
-  /** The week view puts this in a column, where the daily board's sizing does not fit. */
-  compact?: boolean;
 }
 
-export function BuildDayButton({
-  targetDate,
-  bandCount,
-  compact = false,
-}: BuildDayButtonProps) {
+/** Confirms adding the day's missing hours from the standing week. */
+export function BuildDayDialog({ open, onOpenChange, targetDate, bandCount }: BuildDayDialogProps) {
   const { branchId } = useCurrentBranch();
   const router = useRouter();
-  const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleBuild = async () => {
@@ -47,8 +41,8 @@ export function BuildDayButton({
         toast.error(result.error);
         return;
       }
-      toast.success(`נבנו ${result.count} סלוטים — נותר להשלים שמות`);
-      setOpen(false);
+      toast.success(`נבנו ${result.count} סלוטים, נותר להשלים שמות`);
+      onOpenChange(false);
       router.refresh();
     } catch {
       toast.error("שגיאה בבניית הלוח");
@@ -58,28 +52,12 @@ export function BuildDayButton({
   };
 
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger asChild>
-        <Button
-          variant="outline"
-          size={compact ? "sm" : "default"}
-          className={compact ? "w-full text-xs" : undefined}
-          disabled={bandCount === 0}
-          aria-label="בנה מהתבנית השבועית"
-        >
-          <CalendarRange className="h-4 w-4" />
-          {/* Icon-only on a phone on the daily board; a column always has room
-              for the words, and an unlabelled icon there would be a riddle. */}
-          <span className={compact ? undefined : "hidden sm:inline"}>
-            בנה מהתבנית השבועית
-          </span>
-        </Button>
-      </AlertDialogTrigger>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>בניית היום מהתבנית השבועית</AlertDialogTitle>
           <AlertDialogDescription>
-            ייווצרו {bandCount} סלוטים לפי השיבוץ השבועי — שעה, מאמן ומיקום.
+            ייווצרו {bandCount} סלוטים לפי השיבוץ השבועי: שעה, מאמן ומיקום.
             רשימות המתאמנים יישארו ריקות ויש להשלים אותן. רצועות ״חיזוק במידת
             הצורך״ לא ייבנו.
           </AlertDialogDescription>

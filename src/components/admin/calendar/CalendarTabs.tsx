@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, CalendarRange } from "lucide-react";
 
 import { useCurrentBranch } from "@/features/branches/components/BranchContext";
 import { cn } from "@/lib/utils";
@@ -14,8 +13,8 @@ import {
 } from "@/lib/navigation/calendar-views";
 
 const TABS = [
-  { href: CALENDAR_PATH, label: CALENDAR_LABEL, Icon: CalendarDays },
-  { href: CALENDAR_TEMPLATE_PATH, label: CALENDAR_TEMPLATE_LABEL, Icon: CalendarRange },
+  { href: CALENDAR_PATH, label: CALENDAR_LABEL },
+  { href: CALENDAR_TEMPLATE_PATH, label: CALENDAR_TEMPLATE_LABEL },
 ] as const;
 
 /**
@@ -30,7 +29,7 @@ export function CalendarTabs() {
 
   return (
     <nav aria-label="תצוגות היומן" className="flex w-full gap-1 rounded-xl border border-forest/10 bg-card p-1 sm:w-fit">
-      {TABS.map(({ href, label, Icon }) => {
+      {TABS.map(({ href, label }) => {
         const active = pathname === href;
         return (
           <Link
@@ -45,7 +44,6 @@ export function CalendarTabs() {
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            <Icon className="h-4 w-4 shrink-0" />
             {label}
           </Link>
         );

@@ -3,7 +3,7 @@
 import { useCurrentBranch } from "@/features/branches/components/BranchContext";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarRange, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -15,12 +15,12 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
 import { buildWeekFromWeeklyScheduleAction } from "@/lib/actions/daily-schedule";
 
-interface BuildWeekButtonProps {
+interface BuildWeekDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   /** The Sunday of the week on screen. */
   weekStart: string;
   /** Days the action would seed, counted with the same rule it uses. */
@@ -30,23 +30,13 @@ interface BuildWeekButtonProps {
 }
 
 /**
- * Adds the week's missing hours from the template in one press.
- *
- * Hidden rather than disabled when there is nothing to build: on a week that is
- * already done, a permanently greyed button is just noise. The per-day buttons
- * stay where they are, and remain the only way to backfill a day already past.
+ * Confirms adding the week's missing hours from the template in one press. The
+ * per-day build remains the only way to backfill a day already past.
  */
-export function BuildWeekButton({
-  weekStart,
-  buildableCount,
-  slotCount,
-}: BuildWeekButtonProps) {
+export function BuildWeekDialog({ open, onOpenChange, weekStart, buildableCount, slotCount }: BuildWeekDialogProps) {
   const { branchId } = useCurrentBranch();
   const router = useRouter();
-  const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-
-  if (buildableCount === 0) return null;
 
   const handleBuild = async () => {
     setLoading(true);
@@ -57,9 +47,9 @@ export function BuildWeekButton({
         return;
       }
       toast.success(
-        `נבנו ${result.count} סלוטים ב-${result.dayCount} ימים — נותר להשלים שמות`,
+        `נבנו ${result.count} סלוטים ב-${result.dayCount} ימים, נותר להשלים שמות`,
       );
-      setOpen(false);
+      onOpenChange(false);
       router.refresh();
     } catch {
       toast.error("שגיאה בבניית השבוע");
@@ -69,13 +59,7 @@ export function BuildWeekButton({
   };
 
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger asChild>
-        <Button variant="outline">
-          <CalendarRange className="h-4 w-4" />
-          בנה את כל השבוע
-        </Button>
-      </AlertDialogTrigger>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>בניית השבוע מהתבנית השבועית</AlertDialogTitle>
