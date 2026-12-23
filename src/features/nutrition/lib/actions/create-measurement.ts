@@ -5,6 +5,7 @@ import { verifyAdminOrTrainer } from "@/lib/actions/shared/verify-admin";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { typedFrom } from "@/lib/supabase/helpers";
+import { assertTraineeInScope } from "@/lib/actions/shared/assert-trainee";
 import { isValidUUID } from "@/lib/validations/common";
 import {
   nutritionMeasurementSchema,
@@ -30,6 +31,9 @@ export async function createMeasurement(
   if (!isValidUUID(userId)) {
     return { error: "מזהה משתמש לא תקין" };
   }
+
+  const scopeError = await assertTraineeInScope(userId);
+  if (scopeError) return { error: scopeError };
 
   const parsed = nutritionMeasurementSchema.safeParse(input);
   if (!parsed.success) {

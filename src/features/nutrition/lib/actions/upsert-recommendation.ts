@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { verifyAdminOrTrainer } from "@/lib/actions/shared";
+import { assertTraineeInScope } from "@/lib/actions/shared/assert-trainee";
 import { isValidUUID } from "@/lib/validations/common";
 
 interface UpsertRecommendationResult {
@@ -24,6 +25,9 @@ export async function upsertRecommendation(
   if (!isValidUUID(userId)) {
     return { success: false, error: "מזהה משתמש לא תקין" };
   }
+
+  const scopeError = await assertTraineeInScope(userId);
+  if (scopeError) return { success: false, error: scopeError };
 
   if (!recommendationText || recommendationText.trim().length < 10) {
     return { success: false, error: "ההמלצה חייבת להכיל לפחות 10 תווים" };

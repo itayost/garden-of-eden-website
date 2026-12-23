@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import type { Profile } from "@/types/database";
+import { assertTraineeInScope } from "@/lib/actions/shared/assert-trainee";
 import { isValidUUID } from "@/lib/validations/common";
 import { isAccountBlocked } from "@/lib/auth/account-block";
 import { getCurrentUser } from "@/lib/supabase/current-user";
@@ -49,6 +50,9 @@ export async function deleteGoal(goalId: string): Promise<DeleteGoalResult> {
   if (!goalToDelete) {
     return { success: false, error: "היעד לא נמצא" };
   }
+
+  const scopeError = await assertTraineeInScope(goalToDelete.user_id);
+  if (scopeError) return { success: false, error: scopeError };
 
   const { error } = await supabase
     .from("player_goals")

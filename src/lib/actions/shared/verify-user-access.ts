@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { assertTraineeInScope } from "@/lib/actions/shared/assert-trainee";
 import { isAccountBlocked } from "@/lib/auth/account-block";
 import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/current-user";
 
@@ -18,7 +19,7 @@ export type UserAccessResult =
  *
  * - If the caller IS the target user, access is granted (self-access).
  * - If the caller is NOT the target user, access is granted only if
- *   the caller has "trainer" or "admin" role.
+ *   the caller is an admin, or a trainer of one of the target's branches.
  * - If the caller is not authenticated, access is denied.
  *
  * Returns the supabase client so callers can reuse it for subsequent queries
@@ -56,6 +57,10 @@ export async function verifyUserAccess(
     !profile.role ||
     !["trainer", "admin"].includes(profile.role)
   ) {
+    return { authorized: false, supabase };
+  }
+
+  if (await assertTraineeInScope(userId)) {
     return { authorized: false, supabase };
   }
 

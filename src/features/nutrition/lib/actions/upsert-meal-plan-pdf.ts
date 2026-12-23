@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { verifyAdminOrTrainer } from "@/lib/actions/shared";
 import { typedFrom } from "@/lib/supabase/helpers";
+import { assertTraineeInScope } from "@/lib/actions/shared/assert-trainee";
 import { isValidUUID } from "@/lib/validations/common";
 import type { MealPlanType, TraineeMealPlanRow } from "../../types";
 import {
@@ -49,6 +50,9 @@ export async function upsertMealPlanPdf(
     return { success: false, error: authResult.error };
   }
   const { user } = authResult;
+
+  const scopeError = await assertTraineeInScope(userId);
+  if (scopeError) return { success: false, error: scopeError };
 
   const supabase = await createClient();
   const { url: urlCol, path: pathCol } = MEAL_PLAN_SLOT_COLUMNS[planType];

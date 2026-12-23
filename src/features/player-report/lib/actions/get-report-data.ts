@@ -1,6 +1,7 @@
 "use server";
 
 import { verifyAdminOrTrainer } from "@/lib/actions/shared";
+import { assertTraineeInScope } from "@/lib/actions/shared/assert-trainee";
 import { isValidUUID, isValidDateRange } from "@/lib/validations/common";
 import { createClient } from "@/lib/supabase/server";
 import { fetchEntranceReport, calculateWeeklyAverage } from "@/lib/arbox/reports";
@@ -30,6 +31,9 @@ export async function getReportData(
   if (!isValidDateRange(fromDate, toDate)) {
     return { error: "טווח תאריכים לא תקין", data: null };
   }
+
+  const scopeError = await assertTraineeInScope(userId);
+  if (scopeError) return { error: scopeError, data: null };
 
   const supabase = await createClient();
 

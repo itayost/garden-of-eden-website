@@ -9,6 +9,7 @@ import {
 } from "@/lib/api/auth";
 import { uploadToStorage } from "@/lib/api/storage";
 import { checkRateLimit, getRateLimitIdentifier } from "@/lib/rate-limit";
+import { assertTraineeInScope } from "@/lib/actions/shared/assert-trainee";
 import { isValidUUID } from "@/lib/validations/common";
 import { MEAL_PLAN_TYPES } from "@/features/nutrition/lib/meal-plan-slots";
 
@@ -78,6 +79,12 @@ export async function POST(request: NextRequest) {
 
     if (!targetTrainee) {
       return badRequestResponse("חניך לא נמצא");
+    }
+
+    // 3c. The trainee must be in the caller's branches
+    const scopeError = await assertTraineeInScope(traineeUserId);
+    if (scopeError) {
+      return unauthorizedResponse(scopeError);
     }
 
     // 4. Validate PDF file
