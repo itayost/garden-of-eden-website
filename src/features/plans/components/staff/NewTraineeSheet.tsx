@@ -158,7 +158,7 @@ export function NewTraineeSheet({ products, morningConfigured, cardLinksOpen, ca
 
   return (
     <>
-      <Button onClick={() => setOpen(true)}>
+      <Button variant="brand" onClick={() => setOpen(true)}>
         <UserPlus className="h-4 w-4 me-2" />
         מתאמן חדש
       </Button>

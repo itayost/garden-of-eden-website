@@ -22,7 +22,7 @@ import type { StaffPlanBadge } from "@/types/plans";
 const STATUS: Record<WorklistRow["status"], { label: (row: WorklistRow) => string; className: string; Icon: typeof Plus }> = {
   not_built: { label: () => "לא נבנה", className: "bg-secondary text-secondary-foreground", Icon: Plus },
   built: { label: (row) => `נבנה · ${row.exerciseCount} תרגילים`, className: "bg-primary text-primary-foreground", Icon: Dumbbell },
-  completed: { label: () => "הושלם", className: "bg-success text-success-foreground", Icon: Check },
+  completed: { label: () => "הושלם", className: "bg-done text-done-ink", Icon: Check },
 };
 
 interface SessionWorklistProps {
@@ -116,14 +116,14 @@ export function SessionWorklist({
           </div>
 
           {summariesFailed && (
-            <p className="flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <p className="flex items-center gap-2 rounded-lg border border-attention-border bg-attention px-3 py-2 text-sm text-attention-ink">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               סטטוס האימונים לא נטען. ייתכן שחלק מהאימונים כבר נבנו.
             </p>
           )}
 
           {visible.length === 0 ? (
-            <p className="rounded-xl border border-dashed py-8 text-center text-sm text-muted-foreground">
+            <p className="rounded-2xl border border-forest/10 bg-card py-8 text-center text-sm text-muted-foreground">
               אין תוצאות לסינון הזה
             </p>
           ) : (
@@ -131,8 +131,8 @@ export function SessionWorklist({
               {visible.map((group) => {
                 const palette = trainerColor(group.trainers[0]?.id ?? null);
                 return (
-                  <section key={group.slotId} className="overflow-hidden rounded-2xl border">
-                    <header className={cn("flex flex-wrap items-center gap-2 px-4 py-2", palette.bg)}>
+                  <section key={group.slotId} className="overflow-hidden rounded-2xl border border-forest/10 bg-card">
+                    <header className={cn("flex flex-wrap items-center gap-2 border-b border-forest/10 px-4 py-2", palette.bg)}>
                       <span className="font-display text-lg tabular-nums text-forest">{group.startTime}</span>
                       <span className={cn("h-2.5 w-2.5 rounded-full", palette.dot)} aria-hidden="true" />
                       <span className={cn("font-extrabold", palette.text)}>{group.trainers.map((t) => t.name).join(", ") || "ללא מאמן"}</span>
@@ -204,7 +204,7 @@ export function SessionWorklist({
                               <button
                                 type="button"
                                 onClick={() => setHealthFor({ id: row.traineeId, name: row.traineeName })}
-                                className="rounded-full p-0.5 text-warning-emphasis hover:bg-amber-100"
+                                className="rounded-full p-0.5 text-warning-emphasis hover:bg-attention-chip"
                                 aria-label={`מידע רפואי של ${row.traineeName}`}
                               >
                                 <HeartPulse className="h-4 w-4" />
@@ -234,7 +234,7 @@ export function SessionWorklist({
 
 function EmptyState({ text, calendarHref }: { text: string; calendarHref: string }) {
   return (
-    <Card className="border-2 border-dashed">
+    <Card>
       <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
         <p className="text-muted-foreground">{text}</p>
         <Button asChild>
@@ -255,7 +255,7 @@ function FilterLink({ href, active, label }: { href: string; active: boolean; la
       aria-current={active ? "true" : undefined}
       className={cn(
         "rounded-full border px-3 py-1 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        active ? "border-forest bg-forest text-cream" : "bg-background hover:bg-muted",
+        active ? "border-forest bg-forest font-bold text-brand-lime" : "border-forest/15 bg-card hover:bg-muted",
       )}
     >
       {label}

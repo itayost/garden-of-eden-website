@@ -7,7 +7,8 @@
  *
  * Six hand-picked hues that stay distinct from the app's semantic colors:
  * grass green means "done" and gold means "celebration", so neither is a
- * trainer identity.
+ * trainer identity. Only the dot carries the hue: the card stays white and
+ * the name forest, as everywhere else on the staff screens (2026-12-22).
  */
 
 export interface TrainerPalette {
@@ -20,18 +21,18 @@ export interface TrainerPalette {
 }
 
 export const TRAINER_PALETTES: readonly TrainerPalette[] = [
-  { dot: "bg-blue-600", text: "text-blue-700", bg: "bg-blue-50" },
-  { dot: "bg-pink-600", text: "text-pink-700", bg: "bg-pink-50" },
-  { dot: "bg-teal-600", text: "text-teal-700", bg: "bg-teal-50" },
-  { dot: "bg-violet-600", text: "text-violet-700", bg: "bg-violet-50" },
-  { dot: "bg-orange-600", text: "text-orange-700", bg: "bg-orange-50" },
-  { dot: "bg-cyan-600", text: "text-cyan-700", bg: "bg-cyan-50" },
+  { dot: "bg-blue-600", text: "text-forest", bg: "bg-card" },
+  { dot: "bg-pink-600", text: "text-forest", bg: "bg-card" },
+  { dot: "bg-teal-600", text: "text-forest", bg: "bg-card" },
+  { dot: "bg-violet-600", text: "text-forest", bg: "bg-card" },
+  { dot: "bg-orange-600", text: "text-forest", bg: "bg-card" },
+  { dot: "bg-cyan-600", text: "text-forest", bg: "bg-card" },
 ];
 
 const NEUTRAL_PALETTE: TrainerPalette = {
   dot: "bg-muted-foreground",
   text: "text-muted-foreground",
-  bg: "bg-muted/40",
+  bg: "bg-card",
 };
 
 export function trainerColor(trainerId: string | null | undefined): TrainerPalette {

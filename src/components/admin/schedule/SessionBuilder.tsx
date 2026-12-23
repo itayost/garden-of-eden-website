@@ -293,7 +293,7 @@ export function SessionBuilder({
       </div>
 
       {weekStrip && (
-        <div className="space-y-3 rounded-2xl border p-3">
+        <div className="space-y-3 rounded-2xl border border-forest/10 bg-card p-3">
           {weekStrip}
           {/* Unsaved rows on an empty day keep that day out of the copy. */}
           <WeekActions traineeId={traineeId} day={date} keepOpenDay={!session && rows.length > 0} />
@@ -363,7 +363,7 @@ export function SessionBuilder({
       />
 
       {orphanedLogs.length > 0 && (
-        <Card className="rounded-2xl border-dashed py-0">
+        <Card className="py-0">
           <CardContent className="space-y-1 px-4 py-3">
             <p className="text-xs font-semibold text-muted-foreground">
               רישומים של המתאמן לתרגילים שהוסרו מהאימון:
@@ -371,7 +371,7 @@ export function SessionBuilder({
             {orphanedLogs.map((log) => (
               <p key={log.id} className="text-xs text-muted-foreground tabular-nums">
                 {log.name} —{" "}
-                <span className="font-medium text-green-700">{log.line}</span>
+                <span className="font-medium text-done-ink">{log.line}</span>
               </p>
             ))}
           </CardContent>
@@ -394,7 +394,8 @@ export function SessionBuilder({
         )}
 
         <Button
-          className="flex-1 rounded-xl bg-forest font-bold hover:bg-forest-light md:flex-initial md:px-8"
+          variant="brand"
+          className="flex-1 rounded-xl md:flex-initial md:px-8"
           onClick={handleSave}
           disabled={saving || rows.length === 0}
         >

@@ -88,7 +88,7 @@ export const TraineeCardEditor = memo(function TraineeCardEditor({
   }, [open]);
 
   return (
-    <div ref={rootRef} className={cn("scroll-mt-4 rounded-xl border bg-card", open && "ring-1 ring-primary/40")}>
+    <div ref={rootRef} className={cn("scroll-mt-4 rounded-2xl border border-forest/10 bg-card", open && "ring-1 ring-primary/40")}>
       <button
         type="button"
         onClick={onOpen}
@@ -100,7 +100,7 @@ export const TraineeCardEditor = memo(function TraineeCardEditor({
           {!open && marks.length > 0 && (
             <span className="mt-1 flex flex-wrap gap-1">
               {marks.map((m) => (
-                <span key={m.key} className="rounded-md bg-amber-500/15 px-1.5 text-xs font-medium text-amber-800 dark:text-amber-300">
+                <span key={m.key} className="rounded-md bg-attention-ink/15 px-1.5 text-xs font-medium text-attention-ink">
                   {m.mark}
                 </span>
               ))}

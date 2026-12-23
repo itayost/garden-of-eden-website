@@ -132,12 +132,57 @@
 }
 
 /*
+ * One green across the site: the trainee area's leftover primary uses (the
+ * open bottom-menu item, ticked checkboxes, progress bars) take forest like
+ * the staff screens. On body so the trainee dialogs follow too.
+ */
+body:has(.trainee-area) {
+  --primary: #0A1F0A;
+  --primary-foreground: #FFFFFF;
+}
+
+/*
  * Every shadcn Card in the trainee area takes the home card's shape: 18px
  * radius and no shadow. Scoped here so the staff screens that share these
  * components (charts, rankings, nutrition) keep their own look.
  */
-.trainee-area [data-slot="card"] {
+.trainee-area [data-slot="card"],
+body:has(.staff-area) [data-slot="card"] {
   border-radius: var(--radius-2xl);
+  box-shadow: none;
+}
+
+/*
+ * The staff screens share the trainee area's look (Itay, 2026-12-22): paper
+ * ground, white cards, forest in place of the old grass green, the chip
+ * colour for secondary surfaces. Lime stays for a screen's one main action
+ * (Button variant="brand"). Set on body through :has() so dialogs, sheets
+ * and menus, which Radix portals to body, take the same tokens; inside them
+ * the surface stays white.
+ */
+body:has(.staff-area) {
+  --background: #F5F5F0;
+  --primary: #0A1F0A;
+  --primary-foreground: #FFFFFF;
+  --secondary: #EDF0E6;
+  --secondary-foreground: #0A1F0A;
+  --outline-surface: var(--card);
+  /* The open menu item reads like an open tab: forest with lime text. */
+  --sidebar-primary: #0A1F0A;
+  --sidebar-primary-foreground: #CDEA68;
+}
+
+body:has(.staff-area)
+  :is(
+    [data-slot="dialog-content"],
+    [data-slot="alert-dialog-content"],
+    [data-slot="sheet-content"]
+  ) {
+  --background: var(--card);
+}
+
+/* Outline buttons are white with a hairline, flat like the cards. */
+body:has(.staff-area) [data-slot="button"][data-variant="outline"] {
   box-shadow: none;
 }
 

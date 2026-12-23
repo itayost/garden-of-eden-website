@@ -220,8 +220,8 @@ export function UserTableToolbar({
         )}
       </div>
 
-      {/* Create User Button */}
-      <Button asChild>
+      {/* Create User Button: the page's lime button is the new trainee sheet. */}
+      <Button asChild variant="outline">
         <Link href="/admin/users/create">
           <UserPlus className="h-4 w-4" />
           {isAdmin ? "יצירת משתמש" : "יצירת מתאמן"}

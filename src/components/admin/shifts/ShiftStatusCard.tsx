@@ -287,18 +287,18 @@ export function ShiftStatusCard({
         isSyncing={isSyncing}
         onRetry={syncQueue}
       />
-      <Card className="border-2 border-dashed">
-        <CardContent className="pt-6">
+      <Card>
+        <CardContent>
           <div className="flex items-center justify-between flex-wrap gap-4">
             <div className="flex items-center gap-3">
-              <div className="bg-primary/10 rounded-xl p-3">
-                <Clock className="h-6 w-6 text-primary" />
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-chip text-forest">
+                <Clock className="size-5" />
               </div>
               <div>
-                <h3 className="font-semibold text-lg">סטטוס משמרת</h3>
+                <h3 className="text-base font-bold">סטטוס משמרת</h3>
                 {activeShift ? (
                   <div className="flex items-center gap-2 mt-1">
-                    <Badge variant="default" className={isPending ? "bg-warning text-warning-foreground" : "bg-success text-success-foreground"}>
+                    <Badge variant="default" className={isPending ? "bg-attention-chip text-attention-ink" : "bg-done text-done-ink"}>
                       {pendingClockOut
                         ? "ממתין לסנכרון סיום"
                         : isPendingClockIn
@@ -306,7 +306,7 @@ export function ShiftStatusCard({
                           : "במשמרת"}
                     </Badge>
                     {activeShift.shift_period === "morning" && (
-                      <Badge variant="outline" className="text-amber-700">
+                      <Badge variant="outline" className="text-attention-ink">
                         בוקר
                       </Badge>
                     )}
@@ -318,7 +318,7 @@ export function ShiftStatusCard({
                     )}
                   </div>
                 ) : statusUnknown ? (
-                  <p className="text-sm text-amber-800 dark:text-amber-300">
+                  <p className="text-sm text-attention-ink">
                     לא הצלחנו לבדוק אם יש לך משמרת פתוחה
                   </p>
                 ) : (
@@ -330,7 +330,7 @@ export function ShiftStatusCard({
             <div className="flex items-center gap-4">
               {activeShift && (
                 <div className="text-end">
-                  <p className="text-3xl font-mono font-bold tabular-nums">
+                  <p className="font-display text-4xl leading-none tabular-nums">
                     {elapsed}
                   </p>
                   <p className="text-xs text-muted-foreground">
@@ -406,6 +406,7 @@ export function ShiftStatusCard({
                   <Button
                     onClick={handleClockIn}
                     disabled={loading || isSyncing}
+                    variant="brand"
                     size="lg"
                     className="min-w-[140px]"
                     aria-describedby={actionError ? actionErrorId : undefined}

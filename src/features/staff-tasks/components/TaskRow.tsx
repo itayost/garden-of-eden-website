@@ -9,8 +9,8 @@ import type { StaffTask, TaskTone } from "../lib/types";
 import { TaskIcon } from "./TaskIcon";
 
 const DUE_STYLE: Record<TaskTone, string> = {
-  late: "bg-red-50 text-red-700 font-semibold dark:bg-red-950/50 dark:text-red-300",
-  today: "bg-amber-50 text-amber-800 font-semibold dark:bg-amber-950/50 dark:text-amber-300",
+  late: "bg-destructive/5 text-destructive font-semibold",
+  today: "bg-attention text-attention-ink font-semibold",
   soon: "bg-muted text-muted-foreground",
   later: "bg-muted text-muted-foreground",
 };
@@ -72,7 +72,7 @@ export function TaskRow({ task, primary }: { task: StaffTask; primary: boolean }
       </div>
       <Button
         asChild
-        variant={primary ? "default" : "outline"}
+        variant={primary ? "brand" : "outline"}
         className="col-start-2 h-11 justify-self-start px-4 font-semibold sm:col-start-3 sm:row-start-1 sm:h-10"
       >
         <Link href={task.href}>{task.actionLabel}</Link>

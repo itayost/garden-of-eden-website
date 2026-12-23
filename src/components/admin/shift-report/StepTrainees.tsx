@@ -29,7 +29,7 @@ interface StepTraineesProps {
 
 function LoadNotice({ children }: { children: React.ReactNode }) {
   return (
-    <p className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
+    <p className="flex items-start gap-2 rounded-lg border border-attention-border bg-attention-ink/10 px-3 py-2 text-sm text-attention-ink">
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
       <span>{children}</span>
     </p>
@@ -169,7 +169,7 @@ export function StepTrainees({
         <section className="space-y-2" aria-labelledby="stars-heading">
           <div>
             <h2 id="stars-heading" className="flex scroll-mt-4 items-center gap-1.5 text-base font-bold">
-              <Star className="h-4 w-4 text-amber-500" aria-hidden="true" />
+              <Star className="h-4 w-4 text-attention-ink" aria-hidden="true" />
               כוכבי האימון
             </h2>
             <p className="text-sm text-muted-foreground">

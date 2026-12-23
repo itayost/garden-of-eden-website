@@ -78,7 +78,7 @@ export default async function AdminDashboardPage() {
         <span className="text-sm text-muted-foreground">
           {DATE_LINE.format(now)} · {board.roleLine}
         </span>
-        <h1 className="text-3xl font-extrabold tracking-tight">
+        <h1 className="text-[28px] font-extrabold leading-tight text-forest">
           {greeting(getIsraelTime(now).hour)}
           {board.firstName ? `, ${board.firstName}` : ""}
         </h1>
@@ -93,7 +93,7 @@ export default async function AdminDashboardPage() {
       />
 
       {briefText && (
-        <div className="flex flex-col gap-1 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-[14.5px] leading-relaxed sm:flex-row sm:items-baseline sm:gap-3 dark:border-amber-900 dark:bg-amber-950/30">
+        <div className="flex flex-col gap-1 rounded-2xl border border-attention-border bg-attention px-4 py-3 text-[14.5px] leading-relaxed sm:flex-row sm:items-baseline sm:gap-3">
           <strong className="whitespace-nowrap font-bold">בריף היום</strong>
           <span className="whitespace-pre-line text-foreground/85">{briefText}</span>
         </div>
@@ -102,7 +102,7 @@ export default async function AdminDashboardPage() {
       {failed.length > 0 && (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-attention-border bg-attention px-4 py-3 text-sm text-attention-ink"
         >
           <p className="min-w-0 flex-[1_1_240px]">
             <strong className="font-semibold">חלק מהדף לא נטען:</strong> {failed.join(", ")}.{" "}

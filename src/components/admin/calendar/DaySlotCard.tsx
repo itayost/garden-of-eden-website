@@ -15,7 +15,7 @@ import { PlaysUpMark } from "@/components/admin/schedule/PlaysUpMark";
 const CHIP = {
   not_built: { className: "bg-secondary text-secondary-foreground hover:bg-secondary/80", Icon: Plus },
   built: { className: "bg-primary text-primary-foreground hover:bg-primary/90", Icon: Dumbbell },
-  completed: { className: "bg-success text-success-foreground hover:bg-success/90", Icon: Check },
+  completed: { className: "bg-done text-done-ink hover:bg-done/80", Icon: Check },
 } as const;
 
 interface DaySlotCardProps {

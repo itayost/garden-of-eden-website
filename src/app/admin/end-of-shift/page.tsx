@@ -62,7 +62,7 @@ export default async function EndOfShiftPage({ searchParams }: EndOfShiftPagePro
     console.error("Load shift report error:", reportResult.error);
     return (
       <div className="mx-auto max-w-2xl space-y-6">
-        <h1 className="text-2xl font-bold sm:text-3xl">דוח סוף אימון</h1>
+        <h1 className="text-[28px] font-extrabold leading-tight text-forest">דוח סוף אימון</h1>
         <div role="alert" className="space-y-3 rounded-xl border border-destructive/40 bg-destructive/10 p-4">
           <p className="font-semibold text-destructive">לא הצלחנו לבדוק אם כבר נשלח דוח ליום הזה</p>
           <p className="text-sm text-muted-foreground">
@@ -98,7 +98,7 @@ export default async function EndOfShiftPage({ searchParams }: EndOfShiftPagePro
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
-        <h1 className="mb-2 text-2xl font-bold sm:text-3xl">דוח סוף אימון</h1>
+        <h1 className="mb-2 text-[28px] font-extrabold leading-tight text-forest">דוח סוף אימון</h1>
         <p className="text-muted-foreground">
           {existingReport
             ? "עריכת הדוח שכבר נשלח ליום הזה. השינויים נשמרים רק בסוף השלב השני."

@@ -170,7 +170,7 @@ export function SessionRowsEditor({
                 </div>
 
                 {row.seededFromEquipment && (
-                  <p className="text-[11px] font-medium text-amber-700">
+                  <p className="text-[11px] font-medium text-attention-ink">
                     ברירת מחדל מהציוד
                     {row.equipment ? ` · ${row.equipment.name_he}` : ""}
                   </p>
@@ -280,7 +280,7 @@ export function SessionRowsEditor({
                 </div>
 
                 {loggedLine && (
-                  <p className="text-xs font-medium text-green-700 tabular-nums">
+                  <p className="text-xs font-medium text-done-ink tabular-nums">
                     בוצע בפועל: {loggedLine}
                   </p>
                 )}

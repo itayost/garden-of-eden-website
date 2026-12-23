@@ -344,7 +344,7 @@ export function RosterSheet({
             */}
             <Link
               href={`/admin/schedule/slot/${slot.id}?branch=${branchId}`}
-              className="flex min-h-12 items-center justify-between gap-3 rounded-xl border px-3 py-2 text-sm transition-colors hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-forest/10 bg-card px-3 py-2 text-sm transition-colors hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className="flex items-center gap-2 font-medium">
                 <Dumbbell className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -358,7 +358,7 @@ export function RosterSheet({
             </Link>
 
             {active.length === 0 ? (
-              <p className="rounded-xl border border-dashed py-6 text-center text-sm text-muted-foreground">
+              <p className="rounded-xl border border-forest/10 bg-card py-6 text-center text-sm text-muted-foreground">
                 אין רשומים לסלוט הזה
               </p>
             ) : (
