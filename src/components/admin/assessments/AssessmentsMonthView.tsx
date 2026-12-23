@@ -233,7 +233,7 @@ export function AssessmentsMonthView({ today, branches, initialData }: Assessmen
                           <button
                             type="button"
                             onClick={() => setDetailsOf(profile)}
-                            className="text-start underline decoration-forest/30 underline-offset-4"
+                            className="block text-start underline decoration-forest/30 underline-offset-4"
                           >
                             חסר: {missingText(data.sectionsByUser[profile.id] ?? [])}
                           </button>
