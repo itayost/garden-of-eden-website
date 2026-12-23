@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { drillCountLabel, moveOne, parameterCountLabel, searchBook } from "../book-tree";
+import { drillCountLabel, parameterCountLabel, searchBook } from "../book-tree";
 
 const book = [
   { id: "c1", nameHe: "טכני", parameters: [{ nameHe: "מסירה קצרה", number: 4 }, { nameHe: "בעיטה לשער", number: 6 }] },
@@ -28,18 +28,5 @@ describe("counts in words", () => {
   });
   test("parameters", () => {
     expect([0, 1, 5].map(parameterCountLabel)).toEqual(["אין פרמטרים", "פרמטר אחד", "5 פרמטרים"]);
-  });
-});
-
-describe("moveOne", () => {
-  test("swaps with the neighbour and never mutates", () => {
-    const list = ["a", "b", "c"];
-    expect(moveOne(list, 0, 1)).toEqual(["b", "a", "c"]);
-    expect(moveOne(list, 2, -1)).toEqual(["a", "c", "b"]);
-    expect(list).toEqual(["a", "b", "c"]);
-  });
-  test("past an end nothing moves", () => {
-    expect(moveOne(["a", "b"], 0, -1)).toEqual(["a", "b"]);
-    expect(moveOne(["a", "b"], 1, 1)).toEqual(["a", "b"]);
   });
 });

@@ -30,5 +30,10 @@ export function useEditPanel(rowId: (id: string) => string, initial: string | nu
   const open = (id: string) => {
     if (id !== openId && mayLeave()) setOpenId(id);
   };
-  return { openId, open, close, mayLeave, onDirty: () => setDirty(true), panel };
+  /** Opens an entry with nothing left to save, such as the one a form just added. */
+  const show = (id: string) => {
+    setDirty(false);
+    setOpenId(id);
+  };
+  return { openId, open, show, close, mayLeave, onDirty: () => setDirty(true), setDirty, dirty, panel };
 }

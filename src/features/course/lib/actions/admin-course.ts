@@ -653,18 +653,25 @@ export async function deleteLesson(
   return { success: true };
 }
 
-/** Every course, for the admin switcher. Staff only. */
-export async function listCourses(): Promise<{ slug: string; titleHe: string }[]> {
+export interface CourseOption {
+  id: string;
+  slug: string;
+  titleHe: string;
+  isPublished: boolean;
+}
+
+/** Every course in the players' order, for the staff switcher. Staff only. */
+export async function listCourses(): Promise<CourseOption[]> {
   const { error } = await verifyAdminOrTrainer();
   if (error) return [];
   const { data, error: readError } = await createAdminClient()
     .from("courses")
-    .select("slug, title_he")
+    .select("id, slug, title_he, is_published")
     .order("order_index", { ascending: true })
     .order("id", { ascending: true });
   if (readError) {
     console.error("listCourses failed:", readError);
     return [];
   }
-  return (data ?? []).map((c) => ({ slug: c.slug, titleHe: c.title_he }));
+  return (data ?? []).map((c) => ({ id: c.id, slug: c.slug, titleHe: c.title_he, isPublished: c.is_published }));
 }

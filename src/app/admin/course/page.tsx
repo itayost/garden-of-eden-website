@@ -1,15 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { BarChart3, GraduationCap } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { verifyAdminOrTrainer } from "@/lib/actions/shared";
 import { listCourseAdminTree, listCourses } from "@/features/course/lib/actions/admin-course";
-import { CourseSwitcher } from "@/features/course/components/admin/CourseSwitcher";
-import { CourseNotice } from "@/features/course/components/CourseNotice";
 import { DIGITAL_COURSE_SLUG } from "@/features/course/lib/course-slugs";
-import { CourseAdminClient } from "@/features/course/components/admin/CourseAdminClient";
-import { NewCourseDialog } from "@/features/course/components/admin/NewCourseDialog";
+import { CourseNav } from "@/features/course/components/admin/CourseNav";
+import { CourseScreen } from "@/features/course/components/admin/CourseScreen";
 import { CourseSweepNotice } from "@/features/course/components/admin/CourseSweepNotice";
+import { Card } from "@/components/ui/card";
 import { getCourseSweepSpan } from "@/features/course/lib/course-access-context";
 import { courseSweepNotice } from "@/lib/course-access/status";
 import { israelDateStr } from "@/lib/utils/israel-time";
@@ -26,10 +22,8 @@ interface AdminCoursePageProps {
 
 export default async function AdminCoursePage({ searchParams }: AdminCoursePageProps) {
   const slug = (await searchParams).course ?? DIGITAL_COURSE_SLUG;
-  // Trainers reach /admin/* too, and they are authorised for the progress
-  // report. The role has to be known here so a trainer is not shown the CMS's
-  // "no course yet, run the seed script" state, which is both wrong and useless
-  // advice for them.
+  // Trainers reach /admin/* too, and may read the progress but not edit the
+  // content, so they are not shown the admins' "no course yet".
   const { profile } = await verifyAdminOrTrainer();
   const isAdmin = profile?.role === "admin";
   const [course, courses, sweepSpan] = await Promise.all([
@@ -39,43 +33,20 @@ export default async function AdminCoursePage({ searchParams }: AdminCoursePageP
   ]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="mb-2 flex items-center gap-2 text-3xl font-bold">
-            <GraduationCap className="h-7 w-7" aria-hidden="true" />
-            קורסים
-          </h1>
-          <p className="text-muted-foreground">
-            {isAdmin
-              ? "ניהול פרקים ושיעורים, שמות ופרסום"
-              : "מעקב אחר התקדמות המתאמנים בקורס"}
-          </p>
-        </div>
-        <Button asChild variant="outline">
-          <Link href={`/admin/course/progress?course=${slug}`}>
-            <BarChart3 className="h-4 w-4 ms-2" />
-            התקדמות מתאמנים
-          </Link>
-        </Button>
-      </div>
-
-      {isAdmin && <CourseSweepNotice notice={courseSweepNotice(sweepSpan, israelDateStr(new Date()))} />}
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <CourseSwitcher courses={courses} current={slug} basePath="/admin/course" />
-        {isAdmin && course && <NewCourseDialog />}
-      </div>
-
-      {!isAdmin ? (
-        <CourseNotice message="עריכת תכני הקורס פתוחה למנהלים בלבד. אפשר לצפות בהתקדמות המתאמנים בכפתור שלמעלה." />
-      ) : course ? (
-        <CourseAdminClient key={course.id} course={course} />
+    <div className="space-y-4">
+      <h1 className="sr-only">קורסים</h1>
+      {isAdmin ? (
+        <>
+          <CourseSweepNotice notice={courseSweepNotice(sweepSpan, israelDateStr(new Date()))} />
+          <CourseScreen key={course?.id ?? "none"} course={course} courses={courses} />
+        </>
       ) : (
-        <div className="space-y-4">
-          <CourseNotice message="עדיין לא נוצר קורס." />
-          <NewCourseDialog />
-        </div>
+        <>
+          <CourseNav courses={courses} current={slug} page="content" />
+          <Card className="p-8 text-center text-sm text-muted-foreground">
+            עריכת התוכן פתוחה למנהלים בלבד. אפשר לראות איך המתאמנים מתקדמים בלשונית &quot;התקדמות&quot;.
+          </Card>
+        </>
       )}
     </div>
   );

@@ -24,3 +24,10 @@ export function groupBy<T>(items: readonly T[], keyOf: (item: T) => string): Map
 export function countBy(keys: readonly string[]): Map<string, number> {
   return new Map([...groupBy(keys, (key) => key)].map(([key, same]) => [key, same.length]));
 }
+
+/** The list with the entry at `index` moved one place; unchanged past either end. */
+export function moveOne<T>(list: readonly T[], index: number, step: -1 | 1): T[] {
+  const target = index + step;
+  if (index < 0 || index >= list.length || target < 0 || target >= list.length) return [...list];
+  return list.map((entry, i) => (i === index ? list[target] : i === target ? list[index] : entry));
+}

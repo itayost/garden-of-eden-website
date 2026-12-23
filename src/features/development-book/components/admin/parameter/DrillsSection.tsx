@@ -5,7 +5,7 @@ import { MoveButtons } from "@/components/admin/lists/MoveButtons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { StateChip } from "@/features/player-page/components/PlayerCard";
-import { moveOne } from "@/features/development-book/lib/book-tree";
+import { moveOne } from "@/lib/utils/collections";
 import {
   emptyDrill,
   removeDrill,

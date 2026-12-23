@@ -17,7 +17,8 @@ import {
   type AdminBookCategory,
   type AdminBookParameter,
 } from "@/features/development-book/lib/actions/admin-book-categories";
-import { drillCountLabel, moveOne, type FoundParameter } from "@/features/development-book/lib/book-tree";
+import { drillCountLabel, type FoundParameter } from "@/features/development-book/lib/book-tree";
+import { moveOne } from "@/lib/utils/collections";
 
 /** The number, the name and what the parameter holds; the whole of it opens the editor. */
 function ParameterLink({ parameter, place }: { parameter: AdminBookParameter; place?: string }) {

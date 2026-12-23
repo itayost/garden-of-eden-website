@@ -7,7 +7,7 @@ import { MoveButtons } from "@/components/admin/lists/MoveButtons";
 import { AreaField, TextField } from "@/components/admin/lists/TextFields";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { moveOne } from "@/features/development-book/lib/book-tree";
+import { moveOne } from "@/lib/utils/collections";
 import { emptyAge, type AgeRow } from "@/features/development-book/lib/parameter-form";
 import { AGE_GROUPS, LEGACY_AGE_GROUP } from "@/lib/validations/book-parameter";
 
