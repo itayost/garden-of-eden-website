@@ -10,6 +10,7 @@ import {
   draftChanges,
   duplicateWeek,
   isChanged,
+  isTemplateChanged,
   lastBuiltWeek,
   lengthText,
   listedDays,
@@ -137,6 +138,15 @@ describe("templates", () => {
     "2026-12-29": { blocks: [block("a", "x")], label: null },
     "2026-12-31": { blocks: [block("b", "y")], label: null },
     "2027-01-04": { blocks: [block("c", "z")], label: null },
+  });
+  it("have something to save when a workout is only taken out", () => {
+    expect(isTemplateChanged(built, built)).toBe(false);
+    expect(isTemplateChanged(clearDay(built, "2026-12-31"), built)).toBe(true);
+    expect(isTemplateChanged(setDay(built, "2026-12-31", { blocks: [block("e")] }), built)).toBe(true);
+    // Added and taken out again before a save.
+    const added = setDay(built, "2027-01-05", { blocks: [block("d", "w")] });
+    expect(isTemplateChanged(added, built)).toBe(true);
+    expect(isTemplateChanged(clearDay(added, "2027-01-05"), built)).toBe(false);
   });
   it("keep each week's workouts in their order", () => {
     expect(templatePlaces(built).map(({ week, index }) => [week, index])).toEqual([[0, 0], [0, 1], [1, 0]]);

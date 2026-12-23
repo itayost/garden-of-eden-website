@@ -10,8 +10,7 @@ import type { ProgramTemplate } from "@/features/training-programs/lib/types";
 import type { WorkoutProgram } from "@/features/workouts/lib/types";
 import { weekdayOf } from "@/lib/utils/weekly-schedule";
 import {
-  draftChanges,
-  isChanged,
+  isTemplateChanged,
   lastBuiltWeek,
   lengthText,
   placesAsNumbered,
@@ -59,7 +58,7 @@ export function ProgramTemplateBoard({ template, grids, templates }: ProgramTemp
 
   const frame = draft.frame ?? BLANK;
   const places = placesAsNumbered(draft);
-  const changed = isChanged(draftChanges(draft, saved, new Set()));
+  const changed = isTemplateChanged(draft, saved);
   const { leave, question } = useLeaveGuard(changed);
   const back = () => router.push(TEMPLATE_KINDS.program.href);
 

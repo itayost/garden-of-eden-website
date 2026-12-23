@@ -196,6 +196,10 @@ export function daySummary(blocks: readonly BuilderBlock[]): string {
   return [...(named ? full.map((block, index) => [blockLetter(index), block.name.trim()].filter(Boolean).join(" ")) : []), exercises].join(" · ");
 }
 
+/** Whether a template has something to save. It has no stored dates of its own: what was saved is what `saved` holds. */
+export const isTemplateChanged = (draft: ProgramDraft, saved: ProgramDraft): boolean =>
+  isChanged(draftChanges(draft, saved, new Set(Object.keys(saved.days).filter((date) => hasRows(saved.days[date])))));
+
 /** A workout of a program template: which week, and which workout of the week. */
 export interface TemplatePlace {
   week: number;
