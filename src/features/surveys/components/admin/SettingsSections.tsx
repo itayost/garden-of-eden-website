@@ -1,16 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Calendar, CircleCheck, ListChecks, TriangleAlert, Users } from "lucide-react";
+import { Calendar, Users } from "lucide-react";
 
 import type { BranchOption } from "@/types/branches";
 import type { EditorForm } from "../../lib/editor-model";
-import { audienceSummary, datesSummary, fixCountText, reachCount } from "../../lib/format";
-import type { PublishProblemGroups } from "../../lib/publish";
+import { audienceSummary, datesSummary, reachCount } from "../../lib/format";
 import { AudiencePicker } from "./AudiencePicker";
 import { CollapsibleSection } from "./CollapsibleSection";
 import { DateField } from "./DateField";
-import { PublishChecklist } from "./PublishChecklist";
 import { SurveyDetailsFields } from "./SurveyDetailsFields";
 import { useAudienceYears } from "./useAudienceYears";
 
@@ -21,8 +19,8 @@ const SECTION_ICON = "size-4";
 /** Title and intro. Not folded: a Survey is nothing without them. */
 export function DetailsSection({ form, onChange }: { form: EditorForm; onChange: FormChange }) {
   return (
-    <section className="flex flex-col gap-3.5 px-4 py-3.5 lg:px-[18px] lg:py-4">
-      <h3 className="hidden text-sm font-bold lg:block">פרטים</h3>
+    <section className="flex flex-col gap-3.5 p-4 lg:p-5">
+      <h2 className="text-lg font-bold">הגדרות הסקר</h2>
       <SurveyDetailsFields
         idPrefix="builder"
         title={form.title}
@@ -101,44 +99,6 @@ export function DatesSection({ form, today, onChange }: { form: EditorForm; toda
           onChange={(closesOn) => onChange({ closesOn: closesOn === "" ? null : closesOn })}
         />
       </div>
-    </CollapsibleSection>
-  );
-}
-
-const problemTotal = (groups: PublishProblemGroups): number =>
-  groups.basics.length + groups.questions.length + groups.dates.length;
-
-/** The checklist's one line on a phone: ready, or how much is left. */
-function ChecklistSummary({ count }: { count: number }) {
-  const Icon = count === 0 ? CircleCheck : TriangleAlert;
-  return (
-    <span className={count === 0 ? "flex items-center gap-1.5" : "flex items-center gap-1.5 text-destructive"}>
-      <Icon aria-hidden="true" className="size-4" />
-      {count === 0 ? "מוכן לפרסום" : fixCountText(count)}
-    </span>
-  );
-}
-
-interface ChecklistSectionProps {
-  groups: PublishProblemGroups;
-  questionCount: number;
-  /** Publishing was tried, so a phone shows the checklist instead of its summary. */
-  attempted: boolean;
-}
-
-/** What still stands between the draft and publishing. */
-export function ChecklistSection({ groups, questionCount, attempted }: ChecklistSectionProps) {
-  const [open, setOpen] = useState(false);
-  const count = problemTotal(groups);
-  return (
-    <CollapsibleSection
-      title="לפני פרסום"
-      icon={<ListChecks aria-hidden="true" className={SECTION_ICON} />}
-      summary={<ChecklistSummary count={count} />}
-      open={open || (attempted && count > 0)}
-      onToggle={() => setOpen(!open)}
-    >
-      <PublishChecklist groups={groups} questionCount={questionCount} />
     </CollapsibleSection>
   );
 }

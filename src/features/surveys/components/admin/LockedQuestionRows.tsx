@@ -8,17 +8,13 @@ export function LockedQuestionRows({ questions }: { questions: readonly SurveyQu
   return (
     <ol>
       {questions.map((question, index) => {
-        const { Icon, label } = KIND_META[question.kind];
         return (
-          <li key={question.id} className="flex items-center gap-3 border-t py-3 first:border-t-0">
-            <span className="grid size-6 flex-none place-items-center rounded-[7px] bg-secondary text-xs font-bold text-secondary-foreground">
-              {index + 1}
-            </span>
-            <Icon aria-hidden="true" className="size-[15px] flex-none text-muted-foreground" />
-            <span className="min-w-0 flex-1 text-sm text-muted-foreground">
-              <span className="block">{question.text}</span>
-              <span className="block text-xs">
-                {label}
+          <li key={question.id} className="flex items-center gap-3 border-t border-forest/10 py-3 first:border-t-0">
+            <span className="w-5 flex-none text-sm tabular-nums text-muted-foreground">{index + 1}</span>
+            <span className="min-w-0 flex-1 leading-snug">
+              <span className="block break-words font-semibold">{question.text}</span>
+              <span className="block text-[13px] text-muted-foreground">
+                {KIND_META[question.kind].label}
                 {question.required ? "" : " · לא חובה"}
               </span>
             </span>

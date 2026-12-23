@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
-import { SurveyCsvButton } from "../SurveyCsvButton";
+import { downloadSurveyCsv } from "../survey-csv-download";
 
 // Only the toasts, and the browser's download plumbing (a link click and an object URL) are stubbed.
 const success = vi.fn();
@@ -21,7 +20,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  cleanup();
   vi.restoreAllMocks();
   vi.clearAllMocks();
 });
@@ -36,20 +34,20 @@ function blobBytes(blob: Blob): Promise<Uint8Array> {
   });
 }
 
-describe("SurveyCsvButton", () => {
+describe("downloadSurveyCsv", () => {
   const rows = [
     { "שם": "יונתן לוי", "שנתון": "2014", "1. כמה נהנית?": "5" },
     { "שם": "'=cmd()", "שנתון": "2015", "1. כמה נהנית?": "4" },
   ];
 
-  test("is off when there is nothing to export", () => {
-    render(<SurveyCsvButton rows={[]} fileName="survey-2026-10-29.csv" />);
-    expect(screen.getByRole("button", { name: "CSV" })).toBeDisabled();
+  test("says there is nothing to export and downloads nothing", () => {
+    downloadSurveyCsv([], "survey-2026-10-29.csv");
+    expect(error).toHaveBeenCalledWith("אין נתונים לייצוא");
+    expect(clicked).toEqual([]);
   });
 
   test("downloads the file under the given name and says how many Responses went", () => {
-    render(<SurveyCsvButton rows={rows} fileName="survey-2026-10-29.csv" />);
-    fireEvent.click(screen.getByRole("button", { name: "CSV" }));
+    downloadSurveyCsv(rows, "survey-2026-10-29.csv");
 
     expect(clicked).toEqual([{ download: "survey-2026-10-29.csv", href: "blob:survey" }]);
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:survey");
@@ -58,8 +56,7 @@ describe("SurveyCsvButton", () => {
   });
 
   test("the file is UTF-8 CSV behind a byte order mark, and neutralised cells are written as they are", async () => {
-    render(<SurveyCsvButton rows={rows} fileName="survey-2026-10-29.csv" />);
-    fireEvent.click(screen.getByRole("button", { name: "CSV" }));
+    downloadSurveyCsv(rows, "survey-2026-10-29.csv");
 
     const blob = createObjectURL.mock.calls[0][0];
     expect(blob.type).toBe("text/csv;charset=utf-8;");
@@ -72,8 +69,7 @@ describe("SurveyCsvButton", () => {
   });
 
   test("one Response reads in the singular", () => {
-    render(<SurveyCsvButton rows={rows.slice(0, 1)} fileName="survey-2026-10-29.csv" />);
-    fireEvent.click(screen.getByRole("button", { name: "CSV" }));
+    downloadSurveyCsv(rows.slice(0, 1), "survey-2026-10-29.csv");
     expect(success).toHaveBeenCalledWith("יוצאה תשובה אחת");
   });
 });

@@ -15,19 +15,19 @@ interface LockedReadOnlyPanelsProps {
 export function LockedReadOnlyPanels({ branchNames, birthYears, questions }: LockedReadOnlyPanelsProps) {
   return (
     <div className="space-y-4">
-      <section aria-label="למי נשלח" className="rounded-xl border bg-muted/40 px-4 py-3.5 lg:px-[18px]">
-        <h2 className="flex items-center gap-2 text-sm font-bold">
+      <section aria-label="למי נשלח" className="rounded-2xl border border-forest/10 bg-card p-4 lg:px-5">
+        <h2 className="flex items-center gap-2 text-[15px] font-bold">
           <Users aria-hidden="true" className="size-4" />
           למי נשלח
           <Lock aria-hidden="true" className="ms-auto size-3.5 text-muted-foreground" />
         </h2>
-        <p className="mt-1.5 text-[13px] text-muted-foreground">{audienceText(branchNames, birthYears)}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{audienceText(branchNames, birthYears)}</p>
       </section>
       <section
         aria-labelledby="locked-questions"
-        className="rounded-xl border bg-card px-4 py-3.5 shadow-sm lg:px-[18px]"
+        className="rounded-2xl border border-forest/10 bg-card p-4 lg:px-5"
       >
-        <h2 id="locked-questions" className="mb-1 text-[15px] font-bold">
+        <h2 id="locked-questions" className="mb-1 text-lg font-bold">
           שאלות <span className="font-normal text-muted-foreground">({questions.length}, נעולות)</span>
         </h2>
         <LockedQuestionRows questions={questions} />

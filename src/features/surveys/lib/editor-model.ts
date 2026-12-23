@@ -40,7 +40,7 @@ export function toEditorQuestion(question: DraftQuestion, makeKey: MakeKey = ran
   return { ...question, key, options: keyedOptions(question.options, makeKey) };
 }
 
-function toDraftQuestion(question: EditorQuestion): DraftQuestion {
+export function toDraftQuestion(question: EditorQuestion): DraftQuestion {
   return {
     kind: question.kind,
     text: question.text,

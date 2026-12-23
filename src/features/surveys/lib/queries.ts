@@ -14,6 +14,7 @@ import "server-only";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { readAllPages, readInChunks } from "@/lib/supabase/in-chunks";
 import { groupBy } from "@/lib/utils/collections";
+import { israelDateStr } from "@/lib/utils/israel-time";
 import { inSurveyAudience, type AudienceCandidate } from "./audience";
 import { canListSurvey, visibleSurveyBranches } from "./permissions";
 import type { ReportResponse, ReportSeen } from "./report";
@@ -145,6 +146,8 @@ export interface SurveyListRow {
   ratePct: number;
   opensOn: string;
   closesOn: string | null;
+  /** The Israel day it was closed before its time; null when it was not. */
+  closedOn: string | null;
   writerName: string;
 }
 
@@ -215,6 +218,7 @@ function toListRow(
     }),
     opensOn: record.opensOn,
     closesOn: record.closesOn,
+    closedOn: record.closedAt === null ? null : israelDateStr(record.closedAt),
     writerName: reads.writerNames.get(record.createdBy) ?? "",
   };
 }
@@ -251,6 +255,12 @@ export async function loadSurveyList(
     visibleSurveyBranches(viewer.role, viewer.managedBranchIds, record.branchIds);
   const reads = await readListReads(db, visible);
   return visible.map((record) => toListRow(record, visibleBranchesOf(record), reads, today));
+}
+
+/** Who wrote a Survey, by name; empty when the profile is gone. */
+export async function loadWriterName(db: Db, createdBy: string): Promise<string> {
+  const writer = await db.from("profiles").select("full_name").eq("id", createdBy).maybeSingle();
+  return must("survey writer read", writer)?.full_name ?? "";
 }
 
 /**

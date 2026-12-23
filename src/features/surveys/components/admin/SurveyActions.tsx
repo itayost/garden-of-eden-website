@@ -1,16 +1,17 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Pencil } from "lucide-react";
+import { CircleStop, Download, Pencil, Trash2 } from "lucide-react";
 
+import { TOP_BAR_WIDE_CLASS, TopBarActions } from "@/components/layout/TopBarActions";
 import { Button } from "@/components/ui/button";
-import { CloseSurveyButton } from "./CloseSurveyButton";
-import { DeleteSurveyButton } from "./DeleteSurveyButton";
-import { SurveyCsvButton } from "./SurveyCsvButton";
-
-/** Four buttons fit one row on a phone only when they are smaller and go by their words alone. */
-const PHONE_SIZE = "max-md:h-8 max-md:px-2.5 max-md:text-[13px] max-md:[&>svg]:hidden";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { CloseSurveyDialog } from "./CloseSurveyDialog";
+import { DeleteSurveyDialog } from "./DeleteSurveyDialog";
+import { PageMenu } from "./PageMenu";
+import { downloadSurveyCsv } from "./survey-csv-download";
 
 interface SurveyActionsProps {
   surveyId: string;
@@ -26,7 +27,11 @@ interface SurveyActionsProps {
   csvFileName: string;
 }
 
-/** The buttons of the results page. The server refuses what the viewer may not do; this hides it. */
+/**
+ * The results page's actions, in the top bar: edit and export as buttons on a
+ * computer, the rest behind "..."; on a phone all of them are there. The
+ * server refuses what the viewer may not do; this hides it.
+ */
 export function SurveyActions({
   surveyId,
   canEdit,
@@ -37,23 +42,59 @@ export function SurveyActions({
   csvFileName,
 }: SurveyActionsProps) {
   const router = useRouter();
+  const [asking, setAsking] = useState<"close" | "delete" | null>(null);
+  const editHref = `/admin/surveys/${surveyId}/edit`;
+  const exportCsv = () => downloadSurveyCsv(csvRows, csvFileName);
+  const nothingToExport = csvRows.length === 0;
+
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {canEdit && (
-        <Button asChild variant="outline" className={PHONE_SIZE}>
-          <Link href={`/admin/surveys/${surveyId}/edit`}>
-            <Pencil aria-hidden="true" />
-            עריכה
-          </Link>
+    <>
+      <TopBarActions>
+        {canEdit && (
+          <Button asChild variant="outline" className={TOP_BAR_WIDE_CLASS}>
+            <Link href={editHref}>
+              <Pencil aria-hidden="true" />
+              עריכה
+            </Link>
+          </Button>
+        )}
+        <Button type="button" variant="outline" className={TOP_BAR_WIDE_CLASS} onClick={exportCsv} disabled={nothingToExport}>
+          <Download aria-hidden="true" />
+          ייצוא לאקסל
         </Button>
+        <PageMenu className={canClose || canDelete ? undefined : "lg:hidden"}>
+          {canEdit && (
+            <DropdownMenuItem asChild className="min-h-11 lg:hidden">
+              <Link href={editHref}>
+                <Pencil aria-hidden="true" />
+                עריכה
+              </Link>
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem className="min-h-11 lg:hidden" onSelect={exportCsv} disabled={nothingToExport}>
+            <Download aria-hidden="true" />
+            ייצוא לאקסל
+          </DropdownMenuItem>
+          {canClose && (
+            <DropdownMenuItem className="max-lg:min-h-11" onSelect={() => setAsking("close")}>
+              <CircleStop aria-hidden="true" />
+              סגירה עכשיו
+            </DropdownMenuItem>
+          )}
+          {canDelete && (
+            <DropdownMenuItem className="max-lg:min-h-11" variant="destructive" onSelect={() => setAsking("delete")}>
+              <Trash2 aria-hidden="true" />
+              מחיקה
+            </DropdownMenuItem>
+          )}
+        </PageMenu>
+      </TopBarActions>
+      {asking === "close" && (
+        <CloseSurveyDialog surveyId={surveyId} onSuccess={() => router.refresh()} onClose={() => setAsking(null)} />
       )}
-      {canClose && (
-        <CloseSurveyButton surveyId={surveyId} className={PHONE_SIZE} onSuccess={() => router.refresh()} />
+      {asking === "delete" && (
+        <DeleteSurveyDialog surveyId={surveyId} responseCount={responseCount} onClose={() => setAsking(null)} />
       )}
-      {canDelete && (
-        <DeleteSurveyButton surveyId={surveyId} responseCount={responseCount} className={PHONE_SIZE} />
-      )}
-      <SurveyCsvButton rows={csvRows} fileName={csvFileName} className={PHONE_SIZE} />
-    </div>
+    </>
   );
 }

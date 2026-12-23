@@ -2,12 +2,11 @@
 
 import { surveyState } from "../../lib/state";
 import type { SurveyQuestion, SurveyRecord } from "../../lib/types";
-import { BuilderErrors } from "./BuilderErrors";
+import { EditorBar } from "./EditorBar";
 import { EditorHeader } from "./EditorHeader";
 import { LockedActions } from "./LockedActions";
 import { LockedDetailsPanel } from "./LockedDetailsPanel";
 import { LockedReadOnlyPanels } from "./LockedReadOnlyPanels";
-import { StickyActionBar } from "./StickyActionBar";
 import { useLockedDetails } from "./useLockedDetails";
 
 export interface LockedSurveyEditorProps {
@@ -29,30 +28,26 @@ export interface LockedSurveyEditorProps {
 export function LockedSurveyEditor({ record, questions, responseCount, branchNames, today }: LockedSurveyEditorProps) {
   const details = useLockedDetails(record, today);
   const state = surveyState(record, today);
-  const actions = (grow: boolean) => (
-    <LockedActions
-      surveyId={record.id}
-      canClose={state === "open"}
-      saving={details.saving}
-      grow={grow}
-      onSave={details.save}
-    />
-  );
 
   return (
-    <div className="space-y-5">
-      <EditorHeader title="עריכת סקר" state={state} actions={actions(false)} />
-      {details.errors.length > 0 && <BuilderErrors errors={details.errors} />}
-      <div className="grid gap-6 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start">
-        <LockedDetailsPanel
-          responseCount={responseCount}
-          values={details.values}
-          reopens={details.reopens}
-          onEdit={details.edit}
-        />
-        <LockedReadOnlyPanels branchNames={branchNames} birthYears={record.birthYears} questions={questions} />
+    <div className="space-y-4">
+      <EditorHeader title={record.title} state={state} />
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_330px] lg:gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0 lg:sticky lg:top-20 lg:col-start-2 lg:row-start-1">
+          <LockedDetailsPanel
+            responseCount={responseCount}
+            values={details.values}
+            reopens={details.reopens}
+            onEdit={details.edit}
+          />
+        </div>
+        <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+          <LockedReadOnlyPanels branchNames={branchNames} birthYears={record.birthYears} questions={questions} />
+        </div>
       </div>
-      <StickyActionBar>{actions(true)}</StickyActionBar>
+      <EditorBar errors={details.errors}>
+        <LockedActions surveyId={record.id} canClose={state === "open"} saving={details.saving} onSave={details.save} />
+      </EditorBar>
     </div>
   );
 }

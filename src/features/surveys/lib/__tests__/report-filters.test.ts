@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { isNarrowed, parseReportFilters } from "../report-filters";
+import { isNarrowed, parseReportFilters, parseResultsView, resultsHref } from "../report-filters";
 
 const ALLOWED = ["b-ka"];
 
@@ -70,4 +70,20 @@ test("a branch or a birth year narrows the report; a search, a page or a segment
   expect(isNarrowed(parseReportFilters({ q: "לוי", page: "2", segment: "seen" }, ALLOWED))).toBe(false);
   expect(isNarrowed(parseReportFilters({ branch: "b-ka" }, ALLOWED))).toBe(true);
   expect(isNarrowed(parseReportFilters({ year: "2014" }, ALLOWED))).toBe(true);
+});
+
+test("the results open by Question; the Trainees' tab is asked for, or named by a segment", () => {
+  expect(parseResultsView({})).toBe("questions");
+  expect(parseResultsView({ view: "nonsense", q: "לוי" })).toBe("questions");
+  expect(parseResultsView({ view: "people" })).toBe("people");
+  expect(parseResultsView({ segment: "seen" })).toBe("people");
+});
+
+test("a tab's address keeps the branch and the year, and drops a segment by Question", () => {
+  const all = { branchId: null, birthYear: null };
+  const some = { branchId: "b-ka", birthYear: 2014 };
+  expect(resultsHref("s1", "questions", all)).toBe("/admin/surveys/s1");
+  expect(resultsHref("s1", "people", all)).toBe("/admin/surveys/s1?view=people");
+  expect(resultsHref("s1", "people", some, "seen")).toBe("/admin/surveys/s1?view=people&segment=seen&branch=b-ka&year=2014");
+  expect(resultsHref("s1", "questions", some, "seen")).toBe("/admin/surveys/s1?branch=b-ka&year=2014");
 });

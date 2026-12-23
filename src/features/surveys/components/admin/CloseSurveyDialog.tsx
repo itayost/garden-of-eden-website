@@ -1,22 +1,22 @@
 "use client";
 
-import { CircleStop } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { DeleteConfirmDialog } from "@/components/admin/DeleteConfirmDialog";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { closeSurveyAction } from "../../lib/actions/close-survey";
 
-interface CloseSurveyButtonProps {
+interface CloseSurveyDialogProps {
   surveyId: string;
-  /** Sizing and width, from the row of buttons it sits in. */
-  className?: string;
   /** Runs once the Survey is closed: the page it sits on decides where to go next. */
   onSuccess: () => void;
+  /** The button that opens it; left out when a menu item opened it. */
+  trigger?: ReactNode;
+  /** Opened by a menu item: open while mounted. */
+  onClose?: () => void;
 }
 
 /** Closes an open Survey now, after a confirmation. A Survey closed this way stays closed. */
-export function CloseSurveyButton({ surveyId, className, onSuccess }: CloseSurveyButtonProps) {
+export function CloseSurveyDialog({ surveyId, onSuccess, trigger, onClose }: CloseSurveyDialogProps) {
   return (
     <DeleteConfirmDialog
       title="לסגור את הסקר עכשיו?"
@@ -27,16 +27,8 @@ export function CloseSurveyButton({ surveyId, className, onSuccess }: CloseSurve
       errorMessage="הסגירה נכשלה. נסו שוב."
       onDelete={() => closeSurveyAction(surveyId)}
       onSuccess={onSuccess}
-      trigger={
-        <Button
-          type="button"
-          variant="outline"
-          className={cn("text-destructive hover:text-destructive", className)}
-        >
-          <CircleStop aria-hidden="true" />
-          סגירה עכשיו
-        </Button>
-      }
+      trigger={trigger}
+      onClose={onClose}
     />
   );
 }

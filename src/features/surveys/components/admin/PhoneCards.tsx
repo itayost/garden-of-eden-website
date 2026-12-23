@@ -5,7 +5,6 @@ import { sentAtText } from "../../lib/results-view";
 import type { SurveyQuestion } from "../../lib/types";
 import { AnswerCell } from "./AnswerCell";
 import { PersonBlock } from "./PersonBlock";
-import { QuestionChip } from "./QuestionChip";
 
 interface PhoneCardsProps {
   questions: readonly SurveyQuestion[];
@@ -16,29 +15,27 @@ interface PhoneCardsProps {
 /** The grid on a phone: a card per Trainee, the answers listed by Question number. */
 export function PhoneCards({ questions, rows, onOpenRow }: PhoneCardsProps) {
   return (
-    <div className="divide-y">
+    <div className="divide-y divide-forest/10 border-t border-forest/10">
       {rows.map((row) => (
-        <article key={row.profileId} className="p-3.5">
+        <article key={row.profileId} className="px-4 py-3">
           <button
             type="button"
             onClick={() => onOpenRow(row)}
-            className="mb-2.5 flex w-full items-center gap-2 rounded-md text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+            className="mb-2 flex min-h-11 w-full items-center justify-between gap-3 rounded-md text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
           >
             <PersonBlock fullName={row.fullName} branchNames={row.branchNames} birthYear={row.birthYear} />
-            <span className="ms-auto shrink-0 text-xs tabular-nums text-muted-foreground">
-              {sentAtText(row.submittedAt)}
-            </span>
+            <span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">{sentAtText(row.submittedAt)}</span>
             <span className="sr-only">, לתשובות המלאות</span>
           </button>
-          <dl className="grid grid-cols-[22px_1fr] gap-x-2 gap-y-1.5 text-[13px]">
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-1">
             {questions.map((question, index) => (
               <Fragment key={question.id}>
-                <dt>
-                  <QuestionChip number={index + 1} />
-                  <span className="sr-only">שאלה {index + 1}</span>
+                <dt className="text-sm tabular-nums text-muted-foreground">
+                  <span className="sr-only">שאלה </span>
+                  {index + 1}.
                 </dt>
-                <dd className="m-0 self-center">
-                  <AnswerCell kind={question.kind} cell={row.answers[question.id]} />
+                <dd>
+                  <AnswerCell cell={row.answers[question.id]} />
                 </dd>
               </Fragment>
             ))}

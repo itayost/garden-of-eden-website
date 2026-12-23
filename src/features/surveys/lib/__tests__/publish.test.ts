@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { publishProblem, publishProblemGroups } from "../publish";
+import { publishProblem, publishProblemGroups, questionProblems } from "../publish";
 import type { DraftQuestion, SurveyDraft } from "../types";
 
 const TODAY = "2026-10-29";
@@ -75,6 +75,10 @@ describe("publishProblem", () => {
     expect(publishProblem(draft({ questions: [q({ text: "א" })] }), TODAY)).toContain(
       "שאלה 1: צריך טקסט של 2 עד 300 תווים",
     );
+  });
+
+  test("a question with no text says it is missing, not how long it should be", () => {
+    expect(publishProblem(draft({ questions: [q({ text: "  " })] }), TODAY)).toEqual(["שאלה 1: חסר טקסט"]);
   });
 
   test("a choice question needs at least two options", () => {
@@ -208,5 +212,12 @@ describe("publishProblemGroups", () => {
       ...groups.questions,
       ...groups.dates,
     ]);
+  });
+});
+
+describe("questionProblems", () => {
+  test("one Question's problems without its number, and none when it is ready", () => {
+    expect(questionProblems(q({ text: "", options: ["א", ""] }))).toEqual(["חסר טקסט", "תשובה ריקה"]);
+    expect(questionProblems(q({}))).toEqual([]);
   });
 });

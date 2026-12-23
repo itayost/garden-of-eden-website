@@ -21,7 +21,7 @@ export function ResultsPager({ total, page }: ResultsPagerProps) {
   if (lastPage(total) <= 1) return null;
 
   return (
-    <div className="border-t">
+    <div className="border-t border-forest/10 px-2">
       <SimpleTablePagination
         totalItems={total}
         pageSize={SURVEY_PAGE_SIZE}

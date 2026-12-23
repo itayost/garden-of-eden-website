@@ -22,20 +22,21 @@ export function DateField({ id, label, optional = false, value, min, hint, onCha
         {optional && (
           <>
             {" "}
-            <span className="text-xs font-normal text-muted-foreground">לא חובה</span>
+            <span className="text-[13px] font-normal text-muted-foreground">לא חובה</span>
           </>
         )}
       </Label>
       <Input
         id={id}
         type="date"
+        className="h-11 rounded-xl"
         value={value}
         min={min}
         aria-describedby={hint === undefined ? undefined : hintId}
         onChange={(event) => onChange(event.target.value)}
       />
       {hint !== undefined && (
-        <p id={hintId} className="text-xs text-muted-foreground">
+        <p id={hintId} className="text-[13px] text-muted-foreground">
           {hint}
         </p>
       )}
