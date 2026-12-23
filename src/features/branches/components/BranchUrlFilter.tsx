@@ -38,6 +38,7 @@ export function BranchUrlFilter({
 
   return (
     <Select
+      dir="rtl"
       value={branch}
       onValueChange={(v) => {
         void setBranch(v === BRANCH_FILTER_ALL ? null : v);
