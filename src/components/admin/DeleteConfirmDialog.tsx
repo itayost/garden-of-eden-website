@@ -31,6 +31,8 @@ interface DeleteConfirmDialogProps {
   onSuccess?: () => void;
   disabled?: boolean;
   trigger?: React.ReactNode;
+  /** Opened by the caller, such as a menu item: no trigger, open while mounted. */
+  onClose?: () => void;
 }
 
 export function DeleteConfirmDialog({
@@ -44,9 +46,15 @@ export function DeleteConfirmDialog({
   onSuccess,
   disabled = false,
   trigger,
+  onClose,
 }: DeleteConfirmDialogProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(onClose !== undefined);
   const [loading, setLoading] = useState(false);
+
+  const changeOpen = (next: boolean) => {
+    setOpen(next);
+    if (!next) onClose?.();
+  };
 
   const handleDelete = async () => {
     setLoading(true);
@@ -59,7 +67,7 @@ export function DeleteConfirmDialog({
       }
 
       toast.success(successMessage);
-      setOpen(false);
+      changeOpen(false);
       onSuccess?.();
     } catch {
       toast.error(errorMessage);
@@ -69,15 +77,17 @@ export function DeleteConfirmDialog({
   };
 
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger asChild>
-        {trigger || (
-          <Button variant="destructive" disabled={disabled}>
-            <Trash2 className="h-4 w-4 me-2" />
-            {confirmLabel}
-          </Button>
-        )}
-      </AlertDialogTrigger>
+    <AlertDialog open={open} onOpenChange={changeOpen}>
+      {!onClose && (
+        <AlertDialogTrigger asChild>
+          {trigger || (
+            <Button variant="destructive" disabled={disabled}>
+              <Trash2 className="h-4 w-4 me-2" />
+              {confirmLabel}
+            </Button>
+          )}
+        </AlertDialogTrigger>
+      )}
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>

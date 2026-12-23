@@ -3,16 +3,17 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { HeartPulse, Loader2, Phone } from "lucide-react";
+import { Loader2, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { PlayerCard } from "@/features/player-page/components/PlayerCard";
+import { sameContact } from "@/features/player-page/lib/contacts";
 import { formatPhoneToLocal } from "@/lib/validations/common";
 import { updateTraineeHealthAction, type TraineeHealth } from "../lib/actions/trainee-health";
 
-
+/** The parent and emergency contact, one tap from a call, and their editing with the medical notes. */
 export function HealthCard({ traineeId, health }: { traineeId: string; health: TraineeHealth }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -23,7 +24,7 @@ export function HealthCard({ traineeId, health }: { traineeId: string; health: T
   const [guardianName, setGuardianName] = useState(health.guardianName ?? "");
   const [guardianPhone, setGuardianPhone] = useState(formatPhoneToLocal(health.guardianPhone));
 
-  // The user form above edits the parent phone too, so editing starts from
+  // The user form edits the parent phone too, so editing starts from
   // what the page loaded last, not from what this card first mounted with.
   const startEditing = () => {
     setMedical(health.medicalNotes ?? "");
@@ -53,15 +54,23 @@ export function HealthCard({ traineeId, health }: { traineeId: string; health: T
       router.refresh();
     });
 
+  const shared = sameContact(
+    { name: health.guardianName, phone: health.guardianPhone },
+    { name: health.emergencyContactName, phone: health.emergencyContactPhone },
+  );
+
   return (
-    <Card className={health.medicalNotes ? "border-amber-500/60" : undefined}>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <HeartPulse className="h-4 w-4" />
-          בריאות וחירום
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
+    <PlayerCard
+      title="קשר ובריאות"
+      end={
+        !editing && (
+          <Button variant="outline" size="tap" className="lg:h-9 lg:rounded-md" onClick={startEditing}>
+            עריכה
+          </Button>
+        )
+      }
+    >
+      <div className="space-y-3 text-sm">
         {editing ? (
           <>
             <div className="space-y-1">
@@ -95,42 +104,43 @@ export function HealthCard({ traineeId, health }: { traineeId: string; health: T
             </div>
           </>
         ) : (
-          <>
-            <div>
-              <div className="text-muted-foreground">מגבלות רפואיות</div>
-              <div className={health.medicalNotes ? "font-medium text-amber-700" : ""}>
-                {health.medicalNotes ?? "אין"}
-              </div>
-            </div>
-            <div>
-              <div className="text-muted-foreground">איש קשר לחירום</div>
-              {health.emergencyContactPhone ? (
-                <a href={`tel:${health.emergencyContactPhone}`} className="inline-flex items-center gap-1 font-medium underline">
-                  <Phone className="h-3 w-3" />
-                  {health.emergencyContactName} · {formatPhoneToLocal(health.emergencyContactPhone)}
-                </a>
-              ) : (
-                <div>לא צוין</div>
-              )}
-            </div>
-            <div>
-              <div className="text-muted-foreground">הורה</div>
-              {health.guardianPhone ? (
-                <a href={`tel:${health.guardianPhone}`} className="inline-flex items-center gap-1 underline">
-                  <Phone className="h-3 w-3" />
-                  {health.guardianName ? `${health.guardianName} · ` : ""}
-                  {formatPhoneToLocal(health.guardianPhone)}
-                </a>
-              ) : (
-                <div>לא צוין</div>
-              )}
-            </div>
-            <Button size="sm" variant="outline" onClick={startEditing}>
-              עריכה
-            </Button>
-          </>
+          <div className="divide-y divide-forest/10">
+            {shared ? (
+              <ContactRow role="הורה ואיש קשר לחירום" name={shared.name} phone={shared.phone} />
+            ) : (
+              <>
+                <ContactRow role="הורה" name={health.guardianName} phone={health.guardianPhone} />
+                <ContactRow role="איש קשר לחירום" name={health.emergencyContactName} phone={health.emergencyContactPhone} />
+              </>
+            )}
+            {/* Written ones lead the page in their own banner. */}
+            {!health.medicalNotes && <p className="py-3 text-muted-foreground">אין מגבלות רפואיות רשומות</p>}
+          </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </PlayerCard>
+  );
+}
+
+function ContactRow({ role, name, phone }: { role: string; name: string | null; phone: string | null }) {
+  return (
+    <div className="flex items-center gap-3 py-3 first:pt-0">
+      <div className="min-w-0 flex-1">
+        <p className="text-[13px] text-muted-foreground">{role}</p>
+        <p className="break-words text-[14.5px] font-semibold">{name || (phone ? "ללא שם" : "לא צוין")}</p>
+        {phone && (
+          <p dir="ltr" className="text-end text-[13.5px] text-muted-foreground">
+            {formatPhoneToLocal(phone)}
+          </p>
+        )}
+      </div>
+      {phone && (
+        <Button variant="secondary" className="size-11 rounded-xl bg-chip p-0 has-[>svg]:px-0" asChild>
+          <a href={`tel:${phone}`} aria-label={`התקשרות: ${role}${name ? `, ${name}` : ""}`}>
+            <Phone aria-hidden="true" />
+          </a>
+        </Button>
+      )}
+    </div>
   );
 }

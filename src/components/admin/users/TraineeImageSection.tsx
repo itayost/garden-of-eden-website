@@ -1,136 +1,97 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Camera } from "lucide-react";
 import { toast } from "sonner";
-import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { DeleteConfirmDialog } from "@/components/admin/DeleteConfirmDialog";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { PlayerCard } from "@/features/player-page/components/PlayerCard";
+import { initialsOf } from "@/features/player-page/lib/identity";
+import { clearTraineeAvatarUrls, updateTraineeAvatarUrls } from "@/lib/actions/admin-images";
 import { TraineeImageUpload } from "./TraineeImageUpload";
-import { updateTraineeAvatarUrls } from "@/lib/actions/admin-images";
 
 interface TraineeImageSectionProps {
-  traineeUserId: string;
-  traineeName: string;
-  currentAvatarUrl: string | null;
+  userId: string;
+  name: string | null;
+  avatarUrl: string | null;
+  /** The weekly report and the player summary are a trainee's only. */
+  isTrainee: boolean;
 }
 
-/**
- * Get initials from a name (up to 2 characters)
- */
-function getInitials(name: string): string {
-  const words = name.trim().split(/\s+/);
-  if (words.length >= 2) {
-    return (words[0][0] + words[words.length - 1][0]).toUpperCase();
-  }
-  return name.slice(0, 2).toUpperCase();
-}
+/** The user's photo: what it is for, adding or replacing it, and removing it. */
+export function TraineeImageSection({ userId, name, avatarUrl, isTrainee }: TraineeImageSectionProps) {
+  const router = useRouter();
+  const [uploading, setUploading] = useState(false);
 
-export function TraineeImageSection({
-  traineeUserId,
-  traineeName,
-  currentAvatarUrl,
-}: TraineeImageSectionProps) {
-  const [isUploadOpen, setIsUploadOpen] = useState(false);
-  const [avatarUrl, setAvatarUrl] = useState(currentAvatarUrl);
-  const [isUpdating, setIsUpdating] = useState(false);
-
-  const handleUploadSuccess = async (
-    originalUrl: string,
-    processedUrl: string
-  ) => {
-    setIsUpdating(true);
-    try {
-      const result = await updateTraineeAvatarUrls(
-        traineeUserId,
-        originalUrl,
-        processedUrl
-      );
-
-      if ("error" in result) {
-        toast.error("שגיאה בעדכון התמונה");
-        return;
-      }
-
-      // Update local state
-      setAvatarUrl(originalUrl);
-      setIsUploadOpen(false);
-      toast.success("תמונת הפרופיל עודכנה בהצלחה");
-    } catch (error) {
-      console.error("Failed to update avatar:", error);
+  const saveUploaded = async (originalUrl: string, processedUrl: string) => {
+    const result = await updateTraineeAvatarUrls(userId, originalUrl, processedUrl).catch(() => null);
+    if (!result || "error" in result) {
       toast.error("שגיאה בעדכון התמונה");
-    } finally {
-      setIsUpdating(false);
+      return;
     }
+    setUploading(false);
+    toast.success("תמונת הפרופיל עודכנה בהצלחה");
+    router.refresh();
   };
-
-  const handleCancel = () => {
-    setIsUploadOpen(false);
-  };
-
-  const hasAvatar = Boolean(avatarUrl);
 
   return (
-    <>
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Camera className="h-4 w-4" />
-            תמונת פרופיל
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col items-center gap-4">
-          {/* Avatar Display */}
-          <Avatar className="w-24 h-24">
-            <AvatarImage src={avatarUrl ?? undefined} alt={traineeName} />
-            <AvatarFallback className="text-xl font-medium">
-              {getInitials(traineeName)}
-            </AvatarFallback>
-          </Avatar>
-
-          {/* Upload Button */}
-          <Button
-            variant="outline"
-            onClick={() => setIsUploadOpen(true)}
-            disabled={isUpdating}
-          >
-            {hasAvatar ? "שנה תמונה" : "הוסף תמונה"}
+    <PlayerCard title="תמונה">
+      <div className="flex items-center gap-4">
+        <Avatar className="size-[72px]">
+          <AvatarImage src={avatarUrl ?? undefined} alt="" className="object-cover" />
+          <AvatarFallback className="bg-chip text-xl font-bold">{initialsOf(name)}</AvatarFallback>
+        </Avatar>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button variant="outline" size="tap" className="lg:h-10 lg:rounded-md" onClick={() => setUploading(true)}>
+            <Camera aria-hidden="true" />
+            {avatarUrl ? "החלפת תמונה" : "הוספת תמונה"}
           </Button>
+          {avatarUrl && (
+            <DeleteConfirmDialog
+              title="הסרת התמונה"
+              description={
+                isTrainee
+                  ? "התמונה לא תופיע יותר באפליקציה, בדוח השבועי ובסיכום השחקן."
+                  : "התמונה לא תופיע יותר באפליקציה."
+              }
+              confirmLabel="הסרה"
+              loadingLabel="מסיר..."
+              successMessage="התמונה הוסרה"
+              errorMessage="שגיאה בהסרת התמונה"
+              onDelete={() => clearTraineeAvatarUrls(userId)}
+              onSuccess={() => router.refresh()}
+              trigger={
+                <Button variant="ghost" size="tap" className="lg:h-10 lg:rounded-md">
+                  הסרה
+                </Button>
+              }
+            />
+          )}
+        </div>
+      </div>
+      <p className="text-[13.5px] text-muted-foreground">
+        {isTrainee && "מופיעה באפליקציה, בדוח השבועי ובסיכום השחקן. "}
+        הרקע מוסר לבד.
+      </p>
 
-          {/* Hint text */}
-          <p className="text-xs text-muted-foreground text-center">
-            התמונה תעבור הסרת רקע אוטומטית לשימוש בכרטיס FIFA
-          </p>
-        </CardContent>
-      </Card>
-
-      {/* Upload Sheet */}
-      <Sheet open={isUploadOpen} onOpenChange={setIsUploadOpen}>
+      <Sheet open={uploading} onOpenChange={setUploading}>
         <SheetContent side="left" className="sm:max-w-md" aria-describedby={undefined}>
           <SheetHeader>
             <SheetTitle>העלאת תמונת פרופיל</SheetTitle>
           </SheetHeader>
           <div className="mt-4">
             <TraineeImageUpload
-              traineeUserId={traineeUserId}
+              traineeUserId={userId}
               currentAvatarUrl={avatarUrl}
-              onSuccess={handleUploadSuccess}
-              onCancel={handleCancel}
+              onSuccess={saveUploaded}
+              onCancel={() => setUploading(false)}
             />
           </div>
         </SheetContent>
       </Sheet>
-    </>
+    </PlayerCard>
   );
 }

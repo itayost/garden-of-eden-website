@@ -4,6 +4,7 @@
  * All actions are split into focused files:
  * - admin-users-create.ts  — createUserAction
  * - admin-users-update.ts  — updateUserAction
+ * - admin-users-account.ts — updateUserAccountAction
  * - admin-users-delete.ts  — softDeleteUserAction
  * - admin-users-bulk.ts    — bulkCreateUsersAction, BulkImportResult
  *
@@ -12,6 +13,7 @@
 
 export { createUserAction } from "./admin-users-create";
 export { updateUserAction } from "./admin-users-update";
+export { updateUserAccountAction } from "./admin-users-account";
 export { softDeleteUserAction } from "./admin-users-delete";
 export { bulkCreateUsersAction, type BulkImportResult } from "./admin-users-bulk";
 export { bulkAssignBranchAction } from "./admin-users-branches";

@@ -18,6 +18,7 @@ import {
   serverErrorResponse,
 } from "@/lib/api/auth";
 import { uploadAvatarImage, cleanupUploadedFiles } from "@/lib/api/storage";
+import { assertTraineeInScope } from "@/lib/actions/shared/assert-trainee";
 import { checkRateLimit, getRateLimitIdentifier } from "@/lib/rate-limit";
 
 /**
@@ -65,6 +66,10 @@ export async function POST(request: NextRequest) {
     if (!validateUUID(traineeUserId)) {
       return badRequestResponse("Missing or invalid traineeUserId");
     }
+
+    // 3b. A trainer uploads only for trainees in their branches
+    const scopeError = await assertTraineeInScope(traineeUserId);
+    if (scopeError) return unauthorizedResponse(scopeError);
 
     // 4. Validate original image
     const originalValidation = validateImageFile(original, MAX_FILE_SIZE);

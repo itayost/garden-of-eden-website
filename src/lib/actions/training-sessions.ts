@@ -7,6 +7,7 @@ export {
   getPreviousSessionAction,
   getRosterSessionsAction,
   getSessionAction,
+  getSessionExercisesAction,
   getSessionSummariesAction,
   getWeekSessionStatusesAction,
 } from "./training-sessions-list";

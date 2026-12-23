@@ -104,6 +104,48 @@ export async function addCommunicationNote(
   return { error: null, data: inserted as CommunicationNote };
 }
 
+/** Rewrite a communication note. Only whoever wrote it may: it carries their name. */
+export async function editCommunicationNote(
+  noteId: string,
+  traineeId: string,
+  content: string,
+): Promise<ActionResult> {
+  if (!isValidUUID(noteId) || !isValidUUID(traineeId)) {
+    return { error: "מזהה לא תקין" };
+  }
+
+  const parsed = addCommunicationNoteSchema.safeParse({ content });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "קלט לא תקין" };
+  }
+
+  const { error: authError, user } = await verifyAdminOrTrainer();
+  if (authError) return { error: authError };
+
+  const scopeError = await assertTraineeInScope(traineeId);
+  if (scopeError) return { error: scopeError };
+
+  const supabase = await createClient();
+
+  const { data: updated, error: updateError } = await supabase
+    .from("trainee_communication_log")
+    .update({ content: parsed.data.content })
+    .eq("id", noteId)
+    .eq("trainee_id", traineeId)
+    .eq("author_id", user!.id)
+    .is("deleted_at", null)
+    .select("id");
+
+  if (updateError) {
+    console.error("Error editing communication note:", updateError);
+    return { error: "שגיאה בשמירת ההערה" };
+  }
+  if (updated.length === 0) return { error: "ההערה לא נמצאה, או שמישהו אחר כתב אותה" };
+
+  revalidatePath(`/admin/users/${traineeId}`);
+  return { success: true };
+}
+
 /**
  * Soft-delete a communication note.
  * Allowed for the note's author or any admin.

@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { branchIdListSchema } from "@/lib/validations/branch";
 import { optionalParentPhoneField, requireBranchForNonAdmin } from "@/lib/validations/user-create";
-import type { Profile } from "@/types/database";
+import type { Profile, UserRole } from "@/types/database";
 import type { FieldChange } from "@/types/activity-log";
 import { parseGender } from "@/lib/profile/gender";
 import { optionalGenderField } from "@/lib/validations/gender";
+import { POSITIONS } from "@/types/player-stats";
 import {
   formatPhoneToInternational,
   formatPhoneToLocal,
@@ -21,7 +22,8 @@ const editablePhoneSchema = z
     phone === "" ? "" : formatPhoneToInternational(phone),
   );
 
-export const userEditSchema = z.object({
+/** The details form. Role and account status are saved apart, by the account card. */
+const userDetailsSchema = z.object({
   full_name: z
     .string()
     .min(2, "שם חייב להכיל לפחות 2 תווים")
@@ -47,29 +49,31 @@ export const userEditSchema = z.object({
 
   club: z.string().max(100).optional().or(z.literal("")),
 
-  /** "" is not set and is stored as null; absent leaves the stored value alone. */
+  /** "" is not set and is stored as null; absent leaves the stored value alone, for every field below but the branches. */
   gender: optionalGenderField.optional(),
 
+  /** Sent only when edited: the trainee sets it on their own profile too. */
+  position: z.enum(["", ...POSITIONS]).optional(),
+
   /**
-   * The parent's phone; "" clears it. Absent leaves the stored value alone:
-   * the form sends it only when edited, since the trainee page's health card
-   * edits the same column.
+   * The parent's phone and name; "" clears them. Sent only when edited, since
+   * the trainee page's health card edits the same columns.
    */
   guardian_phone: optionalParentPhoneField.optional(),
-
-  role: z.enum(["trainee", "trainer", "admin"]),
-
-  is_active: z.boolean(),
+  guardian_name: z.string().trim().max(100, "השם ארוך מדי").optional(),
 
   branch_ids: branchIdListSchema,
 
   /** Branches a trainer manages (a Branch manager); a subset of branch_ids. */
   managed_branch_ids: branchIdListSchema,
-})
-  .superRefine(requireBranchForNonAdmin)
-  .superRefine((value, ctx) => {
+});
+
+/** The details form's schema, for a user who has this role: only a trainer manages a branch, only an admin may have none. */
+export function userEditSchemaFor(role: UserRole) {
+  return userDetailsSchema.superRefine((value, ctx) => {
+    requireBranchForNonAdmin({ role, branch_ids: value.branch_ids }, ctx);
     if (value.managed_branch_ids.length === 0) return;
-    if (value.role !== "trainer") {
+    if (role !== "trainer") {
       ctx.addIssue({ code: "custom", path: ["managed_branch_ids"], message: "רק מאמן יכול לנהל סניף" });
       return;
     }
@@ -77,8 +81,17 @@ export const userEditSchema = z.object({
       ctx.addIssue({ code: "custom", path: ["managed_branch_ids"], message: "אפשר לנהל רק סניף שהמשתמש שייך אליו" });
     }
   });
+}
 
-export type UserEditFormData = z.infer<typeof userEditSchema>;
+export type UserEditFormData = z.infer<typeof userDetailsSchema>;
+
+/** The account card: what the user may do, and whether they may sign in. */
+export const userAccountSchema = z.object({
+  role: z.enum(["trainee", "trainer", "admin"]),
+  is_active: z.boolean(),
+});
+
+export type UserAccountData = z.infer<typeof userAccountSchema>;
 
 // Helper to extract default values from profile
 export function getUserEditDefaults(
@@ -92,15 +105,15 @@ export function getUserEditDefaults(
     birthdate: profile.birthdate || "",
     club: profile.club || "",
     gender: parseGender(profile.gender) ?? "",
+    position: POSITIONS.find((position) => position === profile.position) ?? "",
     guardian_phone: formatPhoneToLocal(profile.guardian_phone),
-    role: profile.role ?? "trainee", // the column default; the column has no NOT NULL yet
-    is_active: profile.is_active, // No fallback - DB enforces NOT NULL DEFAULT TRUE
+    guardian_name: profile.guardian_name ?? "",
     branch_ids: [...branchIds],
     managed_branch_ids: [...managedBranchIds],
   };
 }
 
-// Helper to detect changes for activity log
+// What the details form changed, for the activity log
 export function getFieldChanges(
   original: Profile,
   updated: UserEditFormData
@@ -174,6 +187,29 @@ export function getFieldChanges(
       });
     }
   }
+
+  if (updated.guardian_name !== undefined) {
+    const originalName = original.guardian_name?.trim() || null;
+    const updatedName = updated.guardian_name || null;
+    if (originalName !== updatedName) {
+      changes.push({ field: "guardian_name", old_value: originalName, new_value: updatedName });
+    }
+  }
+
+  if (updated.position !== undefined) {
+    const originalPosition = original.position || null;
+    const updatedPosition = updated.position || null;
+    if (originalPosition !== updatedPosition) {
+      changes.push({ field: "position", old_value: originalPosition, new_value: updatedPosition });
+    }
+  }
+
+  return changes;
+}
+
+/** What the account card changed, for the activity log. */
+export function getAccountChanges(original: Profile, updated: UserAccountData): FieldChange[] {
+  const changes: FieldChange[] = [];
 
   if (original.role !== updated.role) {
     changes.push({

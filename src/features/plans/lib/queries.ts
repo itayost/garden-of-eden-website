@@ -16,6 +16,7 @@ import {
 } from "@/lib/plans/plan-queue";
 import { PLAN_FREEZES_EMBED, toQueuePlan, type PlanFreezeRow } from "@/lib/plans/queue-plan-row";
 import { orderPlanName } from "@/lib/plans/manual-card";
+import type { OnlinePlan } from "@/lib/plans/online-plan";
 import { arboxCardName } from "@/lib/plans/arbox-card-name";
 import type { Order, PlanProduct, PlanStatus, TraineePlan } from "@/types/plans";
 import { getSubject } from "@/features/view-as/lib/subject";
@@ -199,6 +200,19 @@ export function toPlanQueueView(queue: PlanQueue<StoredPlan>): PlanQueueView | n
     status: queue.status,
     sessionsLeft: queue.sessionsLeft,
     endsOn: queue.endsOn,
+  };
+}
+
+/** The same view with an online Plan as the one to name; `queue` stays the training queue. */
+export function onlinePlanView(queue: PlanQueue<StoredPlan>, online: OnlinePlan<StoredPlan>): PlanQueueView {
+  return {
+    queue,
+    shown: online.shown,
+    plan: online.shown.plan,
+    product: online.shown.plan.product ?? FALLBACK_PRODUCT,
+    status: online.status,
+    sessionsLeft: null,
+    endsOn: online.endsOn,
   };
 }
 

@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { OUT_OF_SCOPE_TRAINEE_ERROR } from "@/features/branches/lib/memberships";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyAdminOrTrainer } from "@/lib/actions/shared";
+import { assertTraineeInScope } from "@/lib/actions/shared/assert-trainee";
 import { isValidUUID } from "@/lib/validations/common";
 
 type ActionResult = { success: true } | { error: string };
@@ -11,11 +13,11 @@ type ActionResult = { success: true } | { error: string };
  * Update a trainee's avatar URLs in their profile
  *
  * Updates both avatar_url (for app-wide avatars) and
- * processed_avatar_url (for FIFA card cutouts)
+ * processed_avatar_url (the cut-out, for the weekly report and the player summary)
  *
  * @param traineeUserId - The trainee's user ID
  * @param originalUrl - URL for the original image (used for avatars)
- * @param processedUrl - URL for the processed image (used for FIFA cards)
+ * @param processedUrl - URL for the processed image (the cut-out, no background)
  */
 export async function updateTraineeAvatarUrls(
   traineeUserId: string,
@@ -23,21 +25,24 @@ export async function updateTraineeAvatarUrls(
   processedUrl: string
 ): Promise<ActionResult> {
   // 1. Verify admin/trainer role
-  const { error: authError, user } = await verifyAdminOrTrainer();
+  const { error: authError, user, profile } = await verifyAdminOrTrainer();
   if (authError || !user) {
-    return { error: "Unauthorized" };
+    return { error: "אין הרשאה" };
   }
   const actorId = user.id;
 
   // 2. Validate traineeUserId format
   if (!isValidUUID(traineeUserId)) {
-    return { error: "Invalid user ID format" };
+    return { error: "מזהה משתמש לא תקין" };
   }
 
   // 3. Validate URLs are provided
   if (!originalUrl || !processedUrl) {
-    return { error: "Both URLs are required" };
+    return { error: "חסרה תמונה" };
   }
+
+  const scopeError = await assertTraineeInScope(traineeUserId);
+  if (scopeError) return { error: scopeError };
 
   const adminClient = createAdminClient();
 
@@ -45,12 +50,16 @@ export async function updateTraineeAvatarUrls(
     // 4. Check if trainee exists
     const { data: traineeProfile, error: fetchError } = await adminClient
       .from("profiles")
-      .select("id")
+      .select("id, role")
       .eq("id", traineeUserId)
       .single();
 
     if (fetchError || !traineeProfile) {
-      return { error: "User not found" };
+      return { error: "משתמש לא נמצא" };
+    }
+    // The scope check goes by branch, which a colleague shares too.
+    if (profile?.role !== "admin" && traineeProfile.role !== "trainee") {
+      return { error: OUT_OF_SCOPE_TRAINEE_ERROR };
     }
 
     // 5. Update profile with both avatar URLs
@@ -64,7 +73,7 @@ export async function updateTraineeAvatarUrls(
 
     if (updateError) {
       console.error("Update avatar URLs error:", updateError);
-      return { error: "Failed to update profile" };
+      return { error: "שגיאה בעדכון התמונה" };
     }
 
     // 6. Log activity
@@ -88,7 +97,7 @@ export async function updateTraineeAvatarUrls(
   } catch (error) {
     console.error("Update avatar URLs error:", error);
     return {
-      error: error instanceof Error ? error.message : "Failed to update profile",
+      error: "שגיאה בעדכון התמונה",
     };
   }
 }
@@ -104,16 +113,19 @@ export async function clearTraineeAvatarUrls(
   traineeUserId: string
 ): Promise<ActionResult> {
   // 1. Verify admin/trainer role
-  const { error: authError, user } = await verifyAdminOrTrainer();
+  const { error: authError, user, profile } = await verifyAdminOrTrainer();
   if (authError || !user) {
-    return { error: "Unauthorized" };
+    return { error: "אין הרשאה" };
   }
   const actorId = user.id;
 
   // 2. Validate traineeUserId format
   if (!isValidUUID(traineeUserId)) {
-    return { error: "Invalid user ID format" };
+    return { error: "מזהה משתמש לא תקין" };
   }
+
+  const scopeError = await assertTraineeInScope(traineeUserId);
+  if (scopeError) return { error: scopeError };
 
   const adminClient = createAdminClient();
 
@@ -121,12 +133,16 @@ export async function clearTraineeAvatarUrls(
     // 3. Check if trainee exists
     const { data: traineeProfile, error: fetchError } = await adminClient
       .from("profiles")
-      .select("id")
+      .select("id, role")
       .eq("id", traineeUserId)
       .single();
 
     if (fetchError || !traineeProfile) {
-      return { error: "User not found" };
+      return { error: "משתמש לא נמצא" };
+    }
+    // The scope check goes by branch, which a colleague shares too.
+    if (profile?.role !== "admin" && traineeProfile.role !== "trainee") {
+      return { error: OUT_OF_SCOPE_TRAINEE_ERROR };
     }
 
     // 4. Clear both avatar URLs
@@ -140,7 +156,7 @@ export async function clearTraineeAvatarUrls(
 
     if (updateError) {
       console.error("Clear avatar URLs error:", updateError);
-      return { error: "Failed to update profile" };
+      return { error: "שגיאה בעדכון התמונה" };
     }
 
     // 5. Log activity
@@ -160,7 +176,7 @@ export async function clearTraineeAvatarUrls(
   } catch (error) {
     console.error("Clear avatar URLs error:", error);
     return {
-      error: error instanceof Error ? error.message : "Failed to update profile",
+      error: "שגיאה בעדכון התמונה",
     };
   }
 }

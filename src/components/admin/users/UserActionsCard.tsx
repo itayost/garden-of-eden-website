@@ -1,29 +1,21 @@
-"use client";
-
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { DeleteUserDialog } from "./DeleteUserDialog";
 import { UserDataExportButton } from "@/components/admin/exports/UserDataExportButton";
+import { PlayerCard } from "@/features/player-page/components/PlayerCard";
 import type { Profile } from "@/types/database";
+import { DeleteUserDialog } from "./DeleteUserDialog";
 
-interface UserActionsCardProps {
-  user: Profile;
-  currentUserId: string;
-}
-
-export function UserActionsCard({ user, currentUserId }: UserActionsCardProps) {
+/** What is kept about the user as a file, and apart from it, deleting them. Admins only. */
+export function UserActionsCard({ user, currentUserId }: { user: Profile; currentUserId: string }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>פעולות נוספות</CardTitle>
-      </CardHeader>
-      <CardContent className="flex gap-4">
+    <PlayerCard title="נתונים ומחיקה">
+      <div className="space-y-1.5">
         <UserDataExportButton userId={user.id} userName={user.full_name || "משתמש"} />
-
-        <DeleteUserDialog
-          user={user}
-          currentUserId={currentUserId}
-        />
-      </CardContent>
-    </Card>
+        <p className="text-[13px] text-muted-foreground">
+          קובץ עם הפרטים, השאלונים, המבדקים והסרטונים שנצפו, למי שמבקש לדעת מה שמור עליו
+        </p>
+      </div>
+      <div className="border-t border-forest/10 pt-3">
+        <DeleteUserDialog user={user} currentUserId={currentUserId} />
+      </div>
+    </PlayerCard>
   );
 }

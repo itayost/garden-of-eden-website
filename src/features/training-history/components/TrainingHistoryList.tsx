@@ -1,129 +1,201 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { Badge } from "@/components/ui/badge";
+import { ChevronDown } from "lucide-react";
+import { ExerciseLines } from "@/components/admin/ExerciseLines";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { HEBREW_MONTHS } from "@/lib/constants/hebrew-months";
-import { shortDate } from "@/lib/utils/iso-date";
-import { historySummary, type HistoryEntry, type HistoryStatus } from "@/lib/schedule/training-history";
+import { Switch } from "@/components/ui/switch";
+import { agoText } from "@/features/absence/lib/labels";
+import { PastTrainingRow } from "@/features/player-page/components/TrainingRows";
+import { wholeMonths } from "@/features/player-page/lib/months";
+import {
+  firstFullMonth,
+  isUnchargedCancel,
+  lastTrainedDay,
+  trainingMonths,
+  trainingStats,
+  type ArboxState,
+  type PastTraining,
+} from "@/features/player-page/lib/trainings";
+import { getSessionExercisesAction } from "@/lib/actions/training-sessions";
+import type { RosterExercise } from "@/lib/schedule/roster-exercise";
+import { cn } from "@/lib/utils";
+import { daysBetween, shortDateIn } from "@/lib/utils/iso-date";
 
-const STATUS_LABELS: Record<HistoryStatus, string> = {
-  attended: "התאמן",
-  late_cancel: "ביטול מאוחר",
-  cancelled: "בוטל",
-  removed: "הוסר",
-  called_off: "האימון בוטל",
-  upcoming: "עתידי",
-};
-
-const STATUS_CLASSES: Record<HistoryStatus, string> = {
-  attended: "border-transparent bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200",
-  late_cancel: "border-transparent bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200",
-  cancelled: "text-muted-foreground",
-  removed: "text-muted-foreground",
-  called_off: "text-muted-foreground",
-  upcoming: "border-transparent bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200",
-};
-
-/** Rows that did not use a session: hidden by the toggle. */
-const NOT_HELD: readonly HistoryStatus[] = ["cancelled", "removed", "called_off"];
-
-const INITIAL_VISIBLE_COUNT = 15;
-
-function monthLabel(date: string): string {
-  const [year, month] = date.split("-");
-  return `${HEBREW_MONTHS[Number(month) - 1] ?? month} ${year}`;
-}
-
-function SummaryChip({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-md border px-3 py-2 text-center">
-      <div className="text-lg font-semibold tabular-nums">{value}</div>
-      <div className="text-xs text-muted-foreground">{label}</div>
-    </div>
-  );
-}
+/** Rows the list opens with, and adds at each "חודשים קודמים"; always whole months. */
+const ROWS_AT_ONCE = 15;
 
 interface TrainingHistoryListProps {
-  entries: readonly HistoryEntry[];
+  /** Newest first, at least one. */
+  past: readonly PastTraining[];
+  today: string;
+  /** Null for a name typed into the calendar with no account. */
+  traineeId: string | null;
   branchNames: Readonly<Record<string, string>>;
+  arbox?: ArboxState;
 }
 
-/** A trainee's calendar trainings, newest first, grouped by month. */
-export function TrainingHistoryList({ entries, branchNames }: TrainingHistoryListProps) {
+/** What already happened: the counts, then every training by month. */
+export function TrainingHistoryList({ past, today, traineeId, branchNames, arbox = "none" }: TrainingHistoryListProps) {
   const switchId = useId();
-  const [hideNotHeld, setHideNotHeld] = useState(false);
-  const [showAll, setShowAll] = useState(false);
+  const [hideCancels, setHideCancels] = useState(false);
+  const [rows, setRows] = useState(ROWS_AT_ONCE);
 
-  const summary = useMemo(() => historySummary(entries), [entries]);
-  const shown = useMemo(
-    () => (hideNotHeld ? entries.filter((e) => !NOT_HELD.includes(e.status)) : entries),
-    [entries, hideNotHeld],
+  const months = useMemo(
+    () => trainingMonths(hideCancels ? past.filter((t) => !isUnchargedCancel(t)) : past),
+    [past, hideCancels],
   );
-  const visible = showAll ? shown : shown.slice(0, INITIAL_VISIBLE_COUNT);
-
-  const months = useMemo(() => {
-    const keys = [...new Set(visible.map((e) => e.schedule_date.slice(0, 7)))];
-    return keys.map((key) => ({ key, entries: visible.filter((e) => e.schedule_date.startsWith(key)) }));
-  }, [visible]);
-
-  if (entries.length === 0) {
-    return <p className="py-6 text-center text-sm text-muted-foreground">אין אימונים ביומן</p>;
-  }
+  const visible = wholeMonths(months, rows);
+  /** The built session a row opens, or null. */
+  const opens = (training: PastTraining) => (traineeId && training.kind !== "arbox" ? training.sessionId : null);
+  // Rows that open end in an arrow, so where there are some the others keep its place.
+  const hasArrows = past.some((t) => opens(t) !== null);
+  const countsFrom = firstFullMonth(arbox, today);
+  // Without Arbox an earlier day could pass for the last one.
+  const lastDay = arbox === "failed" ? null : lastTrainedDay(past);
+  const branchIds = new Set(past.flatMap((t) => (t.kind === "calendar" && t.entry.branch_id ? [t.entry.branch_id] : [])));
+  const branchOf = (training: PastTraining) =>
+    branchIds.size > 1 && training.kind === "calendar" && training.entry.branch_id
+      ? branchNames[training.entry.branch_id]
+      : undefined;
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <SummaryChip label="אימונים" value={summary.attended} />
-        <SummaryChip label="ביטולים מאוחרים" value={summary.lateCancel} />
-        <SummaryChip label="ביטולים" value={summary.cancelled + summary.removed} />
-        <SummaryChip label="עתידיים" value={summary.upcoming} />
+      <div className="space-y-2">
+        <dl className="flex flex-wrap gap-x-6 gap-y-1.5">
+          {trainingStats(past).map((stat) => (
+            <div key={stat.key} className="flex flex-row-reverse items-baseline gap-1.5">
+              <dt className="text-[13.5px] text-muted-foreground">{stat.label}</dt>
+              <dd className="font-[family-name:var(--font-bebas)] text-[30px] leading-none tabular-nums">{stat.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          {lastDay && (
+            <p className="text-sm text-muted-foreground">
+              האימון האחרון: {agoText(daysBetween(lastDay, today))}, {shortDateIn(lastDay, today)}
+            </p>
+          )}
+          {past.some(isUnchargedCancel) && (
+            <div className="flex min-h-11 items-center gap-2 lg:min-h-8">
+              <Switch id={switchId} checked={hideCancels} onCheckedChange={setHideCancels} />
+              <Label htmlFor={switchId} className="text-sm font-normal">
+                להסתיר ביטולים שלא נספרו
+              </Label>
+            </div>
+          )}
+        </div>
       </div>
-      {summary.lastTrainingDate && (
-        <p className="text-sm text-muted-foreground">
-          אימון אחרון: {shortDate(summary.lastTrainingDate)}.{summary.lastTrainingDate.slice(0, 4)}
-        </p>
-      )}
 
-      <div className="flex items-center gap-2">
-        <Switch id={switchId} checked={hideNotHeld} onCheckedChange={setHideNotHeld} />
-        <Label htmlFor={switchId} className="text-sm font-normal">
-          הסתרת ביטולים
-        </Label>
-      </div>
-
-      {months.map((month) => (
-        <div key={month.key} className="space-y-1">
-          <h4 className="text-sm font-semibold">{monthLabel(month.key)}</h4>
-          <ul className="divide-y rounded-md border">
-            {month.entries.map((entry) => {
-              const branch = entry.branch_id ? branchNames[entry.branch_id] : undefined;
-              const details = [branch, entry.location_he, entry.trainer_names.join(", ")].filter(Boolean).join(" · ");
+      {visible.map((month) => (
+        <section key={month.key}>
+          <div className="flex items-center justify-between gap-3 border-b border-forest/10 pb-1.5">
+            <h3 className="text-[14.5px] font-bold">{month.label}</h3>
+            {countsFrom !== null && month.key >= countsFrom && month.trained > 0 && (
+              <span className="text-[13px] text-muted-foreground">
+                {month.trained === 1 ? "אימון אחד" : `${month.trained} אימונים`}
+              </span>
+            )}
+          </div>
+          <ul className="divide-y divide-forest/10">
+            {month.items.map((training) => {
+              const sessionId = opens(training);
+              const branch = branchOf(training);
               return (
-                <li key={entry.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                  <div className="min-w-0">
-                    <div className="font-medium tabular-nums">
-                      {shortDate(entry.schedule_date)} · <span dir="ltr">{entry.start_time.slice(0, 5)}</span>
-                    </div>
-                    {details && <div className="truncate text-xs text-muted-foreground">{details}</div>}
-                  </div>
-                  <Badge variant="outline" className={STATUS_CLASSES[entry.status]}>
-                    {STATUS_LABELS[entry.status]}
-                  </Badge>
+                <li key={training.id}>
+                  {traineeId && sessionId ? (
+                    <OpenableRow training={training} branch={branch} traineeId={traineeId} sessionId={sessionId} />
+                  ) : (
+                    <PastTrainingRow
+                      training={training}
+                      branch={branch}
+                      end={hasArrows && <span aria-hidden className="size-4 shrink-0" />}
+                    />
+                  )}
                 </li>
               );
             })}
           </ul>
-        </div>
+        </section>
       ))}
 
-      {shown.length > INITIAL_VISIBLE_COUNT && (
-        <Button variant="ghost" size="sm" className="w-full" onClick={() => setShowAll((v) => !v)}>
-          {showAll ? "הצג פחות" : `הצג הכל (${shown.length})`}
+      {visible.length < months.length && (
+        <Button variant="outline" className="h-11 w-full lg:h-10" onClick={() => setRows((n) => n + ROWS_AT_ONCE)}>
+          חודשים קודמים
         </Button>
       )}
+      {arbox === "read" && past.some((t) => t.kind === "arbox") && visible.length === months.length && (
+        <p className="text-sm text-muted-foreground">כניסות ישנות יותר נמצאות ב-Arbox</p>
+      )}
     </div>
+  );
+}
+
+type Exercises = { state: "loading" } | { state: "ready"; exercises: RosterExercise[] } | { state: "error"; error: string };
+
+/** A training with a built session: a tap opens its exercises, read the first time. */
+function OpenableRow({
+  training,
+  branch,
+  traineeId,
+  sessionId,
+}: {
+  training: PastTraining;
+  branch?: string;
+  traineeId: string;
+  sessionId: string;
+}) {
+  const panelId = useId();
+  const [open, setOpen] = useState(false);
+  const [result, setResult] = useState<Exercises | null>(null);
+
+  const load = async () => {
+    setResult({ state: "loading" });
+    try {
+      const answer = await getSessionExercisesAction(traineeId, sessionId);
+      setResult("error" in answer ? { state: "error", error: answer.error } : { state: "ready", exercises: answer.data });
+    } catch (error) {
+      console.error("Session exercises failed:", error);
+      setResult({ state: "error", error: "שגיאה בטעינת התרגילים" });
+    }
+  };
+
+  const toggle = () => {
+    // Opening again after a failure tries again.
+    if (!open && (result === null || result.state === "error")) void load();
+    setOpen(!open);
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={toggle}
+        className="block w-full rounded-lg outline-none transition-colors hover:bg-chip/50 focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <PastTrainingRow
+          training={training}
+          branch={branch}
+          end={
+            <ChevronDown
+              aria-hidden
+              className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")}
+            />
+          }
+        />
+      </button>
+      <div id={panelId} hidden={!open} className="mb-3 rounded-xl bg-chip px-3.5 py-3 lg:ms-[66px]">
+        {result?.state === "ready" ? (
+          <ExerciseLines exercises={result.exercises} />
+        ) : result?.state === "error" ? (
+          <p role="alert" className="text-sm text-destructive">{result.error}</p>
+        ) : (
+          <p className="text-sm text-muted-foreground">טוען...</p>
+        )}
+      </div>
+    </>
   );
 }

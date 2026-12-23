@@ -76,13 +76,8 @@ async function loadBranchSessions(
     if (!row.slot) return [];
     const status = historyStatus(
       {
-        id: "",
-        trainee_name: row.trainee_name,
         schedule_date: row.slot.schedule_date,
         start_time: row.slot.start_time,
-        branch_id: branchId,
-        location_he: null,
-        trainer_names: [],
         cancelled_at: row.cancelled_at,
         late_cancel: row.late_cancel,
         removed_at: row.removed_at,

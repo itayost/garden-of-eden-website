@@ -6,6 +6,7 @@ import { CalendarCheck, Check, ChevronDown, CreditCard, Dumbbell, HeartPulse, Lo
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { STAFF_PLAN_CHIP } from "@/lib/plans/status-styles";
+import { ExerciseLines } from "@/components/admin/ExerciseLines";
 import type { RosterSession } from "@/lib/schedule/roster-exercise";
 import type { StaffPlanBadge } from "@/types/plans";
 import type { SlotTrainee } from "@/types/schedule";
@@ -177,22 +178,7 @@ export function RosterRow({
           ) : sessionsState === "loading" ? (
             <p className="text-xs text-muted-foreground">טוען...</p>
           ) : session && session.exercises.length > 0 ? (
-            <ol className="space-y-1.5">
-              {session.exercises.map((exercise, index) => (
-                <li key={exercise.id} className="flex gap-2 text-sm">
-                  <span className="w-4 shrink-0 text-xs tabular-nums text-muted-foreground">{index + 1}.</span>
-                  <span className="min-w-0">
-                    <span className="font-medium">{exercise.name}</span>
-                    {exercise.target && (
-                      <span className="ms-2 text-xs tabular-nums text-muted-foreground">{exercise.target}</span>
-                    )}
-                    {exercise.notes && (
-                      <span className="block text-xs italic text-muted-foreground">{exercise.notes}</span>
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ol>
+            <ExerciseLines exercises={session.exercises} />
           ) : (
             <p className="text-xs text-muted-foreground">
               {session ? "האימון נבנה בלי תרגילים" : "לא נבנה אימון ליום הזה"}

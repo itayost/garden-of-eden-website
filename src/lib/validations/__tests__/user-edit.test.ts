@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { Profile } from "@/types/database";
 import {
+  getAccountChanges,
+  getActionType,
   getFieldChanges,
   getUserEditDefaults,
-  userEditSchema,
+  userAccountSchema,
+  userEditSchemaFor,
 } from "../user-edit";
+
+const userEditSchema = userEditSchemaFor("trainee");
 
 const PROFILE = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -48,8 +53,6 @@ describe("userEditSchema branch membership", () => {
     phone: "0501234567",
     birthdate: "",
     club: "",
-    role: "trainee" as const,
-    is_active: true,
     branch_ids: [BRANCH],
     managed_branch_ids: [] as string[],
   };
@@ -64,11 +67,11 @@ describe("userEditSchema branch membership", () => {
   });
 
   it("refuses to strip a trainer's last branch", () => {
-    expect(userEditSchema.safeParse({ ...BASE, role: "trainer", branch_ids: [] }).success).toBe(false);
+    expect(userEditSchemaFor("trainer").safeParse({ ...BASE, branch_ids: [] }).success).toBe(false);
   });
 
   it("lets an admin have no branch at all", () => {
-    expect(userEditSchema.safeParse({ ...BASE, role: "admin", branch_ids: [] }).success).toBe(true);
+    expect(userEditSchemaFor("admin").safeParse({ ...BASE, branch_ids: [] }).success).toBe(true);
   });
 
   it("keeps an ordinary edit working", () => {
@@ -77,14 +80,14 @@ describe("userEditSchema branch membership", () => {
 
   it("lets a trainer manage a branch they belong to", () => {
     expect(
-      userEditSchema.safeParse({ ...BASE, role: "trainer", managed_branch_ids: [BRANCH] }).success,
+      userEditSchemaFor("trainer").safeParse({ ...BASE, managed_branch_ids: [BRANCH] }).success,
     ).toBe(true);
   });
 
   it("refuses managing a branch the user does not belong to", () => {
     const other = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
     expect(
-      userEditSchema.safeParse({ ...BASE, role: "trainer", managed_branch_ids: [other] }).success,
+      userEditSchemaFor("trainer").safeParse({ ...BASE, managed_branch_ids: [other] }).success,
     ).toBe(false);
   });
 
@@ -159,5 +162,69 @@ describe("userEditSchema parent phone", () => {
   it("refuses a parent phone that is not an Israeli number", () => {
     const result = userEditSchema.safeParse({ ...getUserEditDefaults(PROFILE, [A_BRANCH]), guardian_phone: "12345" });
     expect(result.success).toBe(false);
+  });
+});
+
+describe("userEditSchema position and parent name", () => {
+  it("starts from what is stored, and from no choice for an unknown position", () => {
+    expect(getUserEditDefaults({ ...PROFILE, position: "ST", guardian_name: "דנה" } as Profile)).toMatchObject({
+      position: "ST",
+      guardian_name: "דנה",
+    });
+    expect(getUserEditDefaults({ ...PROFILE, position: "libero" } as Profile).position).toBe("");
+    expect(getUserEditDefaults(PROFILE)).toMatchObject({ position: "", guardian_name: "" });
+  });
+
+  it("records a new position and parent name, and clearing them", () => {
+    const set = userEditSchema.parse({
+      ...getUserEditDefaults(PROFILE, [A_BRANCH]),
+      position: "GK",
+      guardian_name: " דנה כהן ",
+    });
+    expect(getFieldChanges(PROFILE, set)).toEqual([
+      { field: "guardian_name", old_value: null, new_value: "דנה כהן" },
+      { field: "position", old_value: null, new_value: "GK" },
+    ]);
+
+    const stored = { ...PROFILE, position: "GK", guardian_name: "דנה כהן" } as Profile;
+    const cleared = userEditSchema.parse({
+      ...getUserEditDefaults(stored, [A_BRANCH]),
+      position: "",
+      guardian_name: "",
+    });
+    expect(getFieldChanges(stored, cleared).map((change) => change.new_value)).toEqual([null, null]);
+  });
+
+  it("records nothing when they are not sent", () => {
+    const stored = { ...PROFILE, position: "GK", guardian_name: "דנה כהן" } as Profile;
+    const absent = userEditSchema.parse({
+      ...getUserEditDefaults(stored, [A_BRANCH]),
+      position: undefined,
+      guardian_name: undefined,
+    });
+    expect(getFieldChanges(stored, absent)).toEqual([]);
+  });
+
+  it("refuses an unknown position", () => {
+    const result = userEditSchema.safeParse({ ...getUserEditDefaults(PROFILE, [A_BRANCH]), position: "libero" });
+    expect(result.success).toBe(false);
+  });
+});
+
+describe("the account card", () => {
+  it("names a deactivation, a role change and an unchanged account", () => {
+    const off = getAccountChanges(PROFILE, { role: "trainee", is_active: false });
+    expect(off).toEqual([{ field: "is_active", old_value: true, new_value: false }]);
+    expect(getActionType(off)).toBe("user_deactivated");
+
+    const promoted = getAccountChanges(PROFILE, { role: "trainer", is_active: true });
+    expect(promoted).toEqual([{ field: "role", old_value: "trainee", new_value: "trainer" }]);
+    expect(getActionType(promoted)).toBe("role_changed");
+
+    expect(getAccountChanges(PROFILE, { role: "trainee", is_active: true })).toEqual([]);
+  });
+
+  it("refuses an unknown role", () => {
+    expect(userAccountSchema.safeParse({ role: "owner", is_active: true }).success).toBe(false);
   });
 });

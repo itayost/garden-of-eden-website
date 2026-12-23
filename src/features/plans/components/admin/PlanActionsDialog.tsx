@@ -1,190 +1,131 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  extendPlanAction,
-  type AdminPlanRow,
-} from "../../lib/actions/admin-plans";
+import { useState, type ReactNode } from "react";
+import { ChevronLeft } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDate } from "@/lib/utils/date";
-import { israelToday } from "@/lib/utils/tasks";
-import { endFreezeAction } from "../../lib/actions/freeze";
-import { CancelPlanDialog } from "./CancelPlanDialog";
-import { FreezeDialog } from "./FreezeDialog";
-import { EarlyEndDialog } from "./EarlyEndDialog";
+import { cn } from "@/lib/utils";
+import type { AdminPlanRow } from "../../lib/actions/admin-plans";
 import { AdjustSessionsDialog } from "./AdjustSessionsDialog";
+import { CancelPlanDialog } from "./CancelPlanDialog";
+import { EarlyEndDialog } from "./EarlyEndDialog";
+import { EndFreezeDialog } from "./EndFreezeDialog";
+import { ExtendPlanDialog } from "./ExtendPlanDialog";
+import { FreezeDialog } from "./FreezeDialog";
 import { VoidPlanDialog } from "./VoidPlanDialog";
 
+type PlanAct = "extend" | "adjust" | "freeze" | "thaw" | "early_end" | "cancel" | "void";
+
+/** What a manager can do with a Plan, each act with what it does; picking one opens its own dialog. */
 export function PlanActionsDialog({ row, onClose }: { row: AdminPlanRow; onClose: () => void }) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [endsOn, setEndsOn] = useState(row.shown.expiresOn);
-  const [extendReason, setExtendReason] = useState("");
-  const [adjusting, setAdjusting] = useState(false);
-  const [voiding, setVoiding] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
-  const [endingEarly, setEndingEarly] = useState(false);
-  const [freezing, setFreezing] = useState(false);
-  const openFreeze = row.plan.freezes?.find((f) => f.endsOn === null) ?? null;
-  // An open Freeze that has not started yet cannot end before it does.
-  const [thawOn, setThawOn] = useState(() => {
-    const today = israelToday();
-    return openFreeze && openFreeze.startsOn > today ? openFreeze.startsOn : today;
-  });
-
-  const endFreeze = () => {
-    if (!openFreeze?.id) return;
-    const freezeId = openFreeze.id;
-    startTransition(async () => {
-      const result = await endFreezeAction({ freezeId, endsOn: thawOn });
-      if ("error" in result) {
-        toast.error(result.error);
-        return;
-      }
-      toast.success(
-        result.cancelledCount > 0
-          ? `ההקפאה הסתיימה. ${result.cancelledCount} אימונים בוטלו והמתאמן קיבל הודעה.`
-          : "ההקפאה הסתיימה והמסלול נדחה בימי ההקפאה",
-      );
-      router.refresh();
-      onClose();
-    });
-  };
-
-  const saveEndDate = () => {
-    startTransition(async () => {
-      const result = await extendPlanAction({
-        planId: row.plan.id,
-        endsOn,
-        expectedEndsOn: row.plan.ends_on,
-        reason: extendReason,
-      });
-      if ("error" in result) {
-        toast.error(result.error);
-        return;
-      }
-      toast.success(
-        result.cancelledCount > 0
-          ? `התוקף עודכן. ${result.cancelledCount} אימונים בוטלו והמתאמן קיבל הודעה.`
-          : "התוקף עודכן",
-      );
-      router.refresh();
-      onClose();
-    });
-  };
+  const [act, setAct] = useState<PlanAct | null>(null);
+  const { plan, shown, product } = row;
+  const openFreeze = plan.freezes?.find((f) => f.endsOn === null) ?? null;
 
   // A new end date and an Adjustment only on a Plan still running.
-  const live = row.plan.status === "active" && !row.plan.ended_on;
+  const live = plan.status === "active" && !plan.ended_on;
+  // An Add-on runs outside the queue: nothing waits behind it, and a Freeze moves only a queued Plan.
+  const inQueue = plan.kind !== "addon";
+  const canVoid = plan.status !== "voided" && !plan.ended_on;
 
-  if (freezing) return <FreezeDialog planId={row.plan.id} planName={row.product.name_he} onClose={onClose} />;
-  if (voiding) return <VoidPlanDialog planId={row.plan.id} onClose={onClose} />;
-  if (adjusting) return <AdjustSessionsDialog planId={row.plan.id} onClose={onClose} />;
-  if (cancelling) return <CancelPlanDialog planId={row.plan.id} onClose={onClose} />;
-  if (endingEarly) return <EarlyEndDialog planId={row.plan.id} onClose={onClose} />;
+  switch (act) {
+    case "extend":
+      return (
+        <ExtendPlanDialog
+          planId={plan.id}
+          planName={product.name_he}
+          currentEnd={shown.expiresOn}
+          storedEnd={plan.ends_on}
+          onClose={onClose}
+        />
+      );
+    case "adjust":
+      return <AdjustSessionsDialog planId={plan.id} onClose={onClose} />;
+    case "freeze":
+      return <FreezeDialog planId={plan.id} planName={product.name_he} onClose={onClose} />;
+    case "thaw":
+      return openFreeze?.id ? (
+        <EndFreezeDialog freezeId={openFreeze.id} startsOn={openFreeze.startsOn} planName={product.name_he} onClose={onClose} />
+      ) : null;
+    case "early_end":
+      return <EarlyEndDialog planId={plan.id} onClose={onClose} />;
+    case "cancel":
+      return <CancelPlanDialog planId={plan.id} onClose={onClose} />;
+    case "void":
+      return <VoidPlanDialog planId={plan.id} onClose={onClose} />;
+  }
 
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent dir="rtl">
         <DialogHeader>
-          <DialogTitle>
-            {row.traineeName}: {row.product.name_he}
-          </DialogTitle>
-          <DialogDescription>שינוי תוקף, תיקון יתרה, הקפאה או ביטול המסלול</DialogDescription>
+          <DialogTitle>פעולות: {product.name_he}</DialogTitle>
+          <DialogDescription>{row.traineeName}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-6 py-2">
-          {live && (
-            <div className="space-y-2">
-              <Label htmlFor="ends-on">תוקף עד</Label>
-              <div className="flex gap-2">
-                <Input
-                  id="ends-on"
-                  type="date"
-                  value={endsOn}
-                  onChange={(e) => setEndsOn(e.target.value)}
-                  disabled={pending}
-                />
-                <Button
-                  onClick={saveEndDate}
-                  disabled={pending || extendReason.trim().length < 2}
-                >
-                  שמירה
-                </Button>
-              </div>
-              <Label htmlFor="extend-reason" className="sr-only">
-                סיבה לשינוי התוקף
-              </Label>
-              <Textarea
-                id="extend-reason"
-                rows={2}
-                placeholder="סיבה לשינוי התוקף"
-                value={extendReason}
-                onChange={(e) => setExtendReason(e.target.value)}
-                maxLength={300}
-                disabled={pending}
-              />
-            </div>
-          )}
-
-          {live && openFreeze && (
-            <div className="space-y-2 rounded-xl border p-3">
-              <p className="text-sm">
-                מוקפא מ-{formatDate(openFreeze.startsOn)}, בלי תאריך סיום
-              </p>
-              <Label htmlFor="thaw-on">ההקפאה מסתיימת ב-</Label>
-              <div className="flex gap-2">
-                <Input id="thaw-on" type="date" value={thawOn} onChange={(e) => setThawOn(e.target.value)} disabled={pending} />
-                <Button onClick={endFreeze} disabled={pending || !thawOn}>
-                  סיום ההקפאה
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {live && !openFreeze && (
-            <Button variant="outline" className="w-full" disabled={pending} onClick={() => setFreezing(true)}>
-              הקפאה רפואית
-            </Button>
-          )}
-
-          {live && row.plan.sessions_total !== null && (
-            <Button variant="outline" className="w-full" disabled={pending} onClick={() => setAdjusting(true)}>
-              תיקון יתרה
-            </Button>
-          )}
-
-          {row.plan.status !== "voided" && !row.plan.ended_on && (
-            <Button variant="outline" className="w-full" disabled={pending} onClick={() => setVoiding(true)}>
-              ביטול רישום (נרשם בטעות)
-            </Button>
-          )}
-
-          {/* The dialog asks the server whether it can end today, and says why not. */}
-          {row.plan.status === "active" && !row.plan.ended_on && (
-            <Button variant="outline" className="w-full" disabled={pending} onClick={() => setEndingEarly(true)}>
-              סיום מוקדם (המסלול הבא יתחיל היום)
-            </Button>
-          )}
-
-          {row.plan.status === "active" && !row.plan.ended_on && (
-            <Button variant="destructive" className="w-full" disabled={pending} onClick={() => setCancelling(true)}>
-              ביטול עסקה (לפי מדיניות הביטול)
-            </Button>
-          )}
-        </div>
+        {!live && !canVoid && <p className="text-sm text-muted-foreground">המסלול הסתיים, ואין מה לשנות בו.</p>}
+        {live && (
+          <ActGroup title="שינוי">
+            {openFreeze?.id && (
+              <ActRow title="סיום ההקפאה" hint={`מוקפא מ-${formatDate(openFreeze.startsOn)}, בלי תאריך סיום`} onClick={() => setAct("thaw")} />
+            )}
+            <ActRow title="שינוי תוקף" hint="תאריך סיום חדש, עם סיבה" onClick={() => setAct("extend")} />
+            {plan.sessions_total !== null && (
+              <ActRow title="תיקון יתרה" hint="כמה אימונים נותרו, עם סיבה" onClick={() => setAct("adjust")} />
+            )}
+            {inQueue && !openFreeze && (
+              <ActRow title="הקפאה רפואית" hint="התוקף נדחה בימי ההקפאה" onClick={() => setAct("freeze")} />
+            )}
+            {/* The dialog asks the server whether it can end today, and says why not. */}
+            {inQueue && <ActRow title="סיום מוקדם" hint="המסלול הבא בתור יתחיל היום" onClick={() => setAct("early_end")} />}
+          </ActGroup>
+        )}
+        {(live || canVoid) && (
+          <ActGroup title="ביטול">
+            {live && (
+              <ActRow destructive title="ביטול עסקה" hint="המסלול מסתיים היום, עם חישוב החזר לפי מדיניות הביטול" onClick={() => setAct("cancel")} />
+            )}
+            {canVoid && (
+              <ActRow destructive title="ביטול רישום" hint="רק למסלול שנרשם בטעות ועוד לא נוצל" onClick={() => setAct("void")} />
+            )}
+          </ActGroup>
+        )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ActGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <h3 className="text-[13px] font-semibold text-muted-foreground">{title}</h3>
+      <ul className="divide-y divide-forest/10">{children}</ul>
+    </section>
+  );
+}
+
+interface ActRowProps {
+  title: string;
+  /** What the act does, in one line. */
+  hint: string;
+  destructive?: boolean;
+  onClick: () => void;
+}
+
+function ActRow({ title, hint, destructive = false, onClick }: ActRowProps) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onClick}
+        className="flex w-full items-center gap-3 rounded-lg py-2.5 text-start hover:bg-chip/60 focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <span className="min-w-0 flex-1">
+          <span className={cn("block text-[14.5px] font-semibold", destructive && "text-destructive")}>{title}</span>
+          <span className="block text-[13px] text-muted-foreground">{hint}</span>
+        </span>
+        <ChevronLeft className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      </button>
+    </li>
   );
 }

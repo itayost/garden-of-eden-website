@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { DatabaseZap, Loader2 } from "lucide-react";
+import { Download, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { exportUserDataAction } from "@/lib/actions/admin-gdpr";
 
@@ -79,13 +79,13 @@ export function UserDataExportButton({
   };
 
   return (
-    <Button onClick={handleExport} variant="outline" disabled={loading}>
+    <Button onClick={handleExport} variant="outline" size="tap" className="lg:h-9 lg:rounded-md" disabled={loading}>
       {loading ? (
-        <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+        <Loader2 className="animate-spin" aria-hidden="true" />
       ) : (
-        <DatabaseZap className="h-4 w-4 ml-2" />
+        <Download aria-hidden="true" />
       )}
-      {loading ? "מייצא..." : "ייצוא נתונים (GDPR)"}
+      {loading ? "מוריד..." : "הורדת הנתונים שלו"}
     </Button>
   );
 }

@@ -1,15 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { updateUserAction } from "@/lib/actions/admin-users";
-import {
-  userEditSchema,
-  type UserEditFormData,
-  getUserEditDefaults,
-} from "@/lib/validations/user-edit";
+import { useForm } from "react-hook-form";
+import { toast } from "sonner";
+import { UnsavedBar } from "@/components/admin/users/UnsavedBar";
+import { GenderChoice } from "@/components/forms/GenderChoice";
 import {
   Form,
   FormControl,
@@ -20,358 +17,328 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
-import { toast } from "sonner";
-import { Loader2, Save } from "lucide-react";
-import type { Profile, UserRole } from "@/types/database";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BranchCheckboxGroup } from "@/features/branches/components/BranchCheckboxGroup";
+import { PlayerCard } from "@/features/player-page/components/PlayerCard";
+import { updateUserAction } from "@/lib/actions/admin-users";
+import { israelToday } from "@/lib/utils/tasks";
+import { getUserEditDefaults, userEditSchemaFor, type UserEditFormData } from "@/lib/validations/user-edit";
 import type { BranchOption } from "@/types/branches";
-import { AgeGroupPicker } from "@/components/admin/users/AgeGroupPicker";
-import { PlaysUpToggle } from "@/components/admin/users/PlaysUpToggle";
-import { GenderChoice } from "@/components/forms/GenderChoice";
+import type { Profile } from "@/types/database";
+import { POSITION_LABELS_HE, POSITIONS } from "@/types/player-stats";
 
 interface UserEditFormProps {
   user: Profile;
-  currentUserRole: UserRole;
+  isAdmin: boolean;
   branches: BranchOption[];
   initialBranchIds: string[];
   /** Branches the trainer manages; empty unless the viewer is an Admin. */
   initialManagedBranchIds?: string[];
 }
 
+const FIELD = "h-11 lg:h-10";
+const GRID = "grid items-start gap-x-4 gap-y-4 sm:grid-cols-2";
+/** Radix has no empty option. */
+const NO_POSITION = "none";
+
+/** `next` in the order `before` had it, so a tick taken off and put back is no change. */
+function inOrderOf(before: readonly string[], next: readonly string[]): string[] {
+  return [...before.filter((id) => next.includes(id)), ...next.filter((id) => !before.includes(id))];
+}
+
+/**
+ * A user's personal details, in one card per subject. Nothing is saved until
+ * the bar at the bottom, shown once something changed. Role, account status,
+ * the age group and the photo are saved in their own cards.
+ */
 export function UserEditForm({
   user,
-  currentUserRole,
+  isAdmin,
   branches,
   initialBranchIds,
   initialManagedBranchIds = [],
 }: UserEditFormProps) {
-  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
   const router = useRouter();
+  const role = user.role ?? "trainee";
+  const isTrainee = role === "trainee";
 
+  const stored = useMemo(
+    () => getUserEditDefaults(user, initialBranchIds, initialManagedBranchIds),
+    [user, initialBranchIds, initialManagedBranchIds],
+  );
   const form = useForm<UserEditFormData>({
-    resolver: zodResolver(userEditSchema),
-    defaultValues: getUserEditDefaults(user, initialBranchIds, initialManagedBranchIds),
+    resolver: zodResolver(userEditSchemaFor(role)),
+    defaultValues: stored,
+    // The page keeps this form mounted, so it follows what other cards save
+    // (the parent's phone and name are in the health card too) and keeps what
+    // was typed here.
+    values: stored,
+    resetOptions: { keepDirtyValues: true },
   });
+  const { isDirty, dirtyFields } = form.formState;
+  const branchIds = form.watch("branch_ids") ?? [];
 
   const onSubmit = async (data: UserEditFormData) => {
-    setLoading(true);
-
+    setSaving(true);
     try {
-      // The health card edits the same column, so an untouched parent phone
-      // is left out and cannot overwrite a newer number with the one this
-      // form loaded.
-      const payload = form.formState.dirtyFields.guardian_phone
-        ? data
-        : { ...data, guardian_phone: undefined };
-      const result = await updateUserAction(user.id, payload);
+      // These are edited elsewhere as well: untouched ones are left out, so
+      // they never overwrite a newer value with the one this form loaded.
+      const result = await updateUserAction(user.id, {
+        ...data,
+        guardian_phone: dirtyFields.guardian_phone ? data.guardian_phone : undefined,
+        guardian_name: dirtyFields.guardian_name ? data.guardian_name : undefined,
+        position: dirtyFields.position ? data.position : undefined,
+      });
 
       if ("error" in result) {
-        toast.error(result.error);
+        const phoneError = result.fieldErrors?.phone?.[0];
+        if (phoneError) form.setError("phone", { message: phoneError }, { shouldFocus: true });
+        else toast.error(result.error);
         return;
       }
 
       // What was just saved is the new starting point.
       form.reset(form.getValues());
-      if (result.message) {
-        toast.info(result.message);
-      } else {
-        toast.success("המשתמש עודכן בהצלחה!");
-      }
+      toast.success(result.message ?? "הפרטים נשמרו");
       router.refresh();
     } catch {
       toast.error("שגיאה בעדכון המשתמש");
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
-  const isAdmin = currentUserRole === "admin";
-  // The age group's end date comes from the saved birthdate, so the picker
-  // waits while the field holds an unsaved edit.
-  const isBirthdateEdited = (form.watch("birthdate") || "") !== (user.birthdate || "");
-
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-        {/* Full Name */}
-        <FormField
-          control={form.control}
-          name="full_name"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>שם מלא</FormLabel>
-              <FormControl>
-                <Input placeholder="הזן שם מלא" {...field} disabled={loading} />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        {/* Phone */}
-        <FormField
-          control={form.control}
-          name="phone"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>טלפון</FormLabel>
-              <FormControl>
-                <Input
-                  type="tel"
-                  inputMode="tel"
-                  placeholder="0501234567"
-                  dir="ltr"
-                  className="text-right"
-                  {...field}
-                  value={field.value || ""}
-                  disabled={loading}
-                />
-              </FormControl>
-              <FormDescription>פורמט: 0501234567</FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        {/* Birthdate */}
-        <FormField
-          control={form.control}
-          name="birthdate"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>תאריך לידה</FormLabel>
-              <FormControl>
-                <Input
-                  type="date"
-                  max={new Date().toISOString().split("T")[0]}
-                  {...field}
-                  value={field.value || ""}
-                  disabled={loading}
-                />
-              </FormControl>
-              <FormMessage />
-              {user.role === "trainee" && (
-                <AgeGroupPicker
-                  userId={user.id}
-                  profile={{
-                    birthdate: user.birthdate,
-                    age_group_override: user.age_group_override,
-                    age_group_override_until: user.age_group_override_until,
-                  }}
-                  isBirthdateEdited={isBirthdateEdited}
-                />
+      <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4 lg:gap-5">
+        <PlayerCard title="פרטים">
+          <div className={GRID}>
+            <FormField
+              control={form.control}
+              name="full_name"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>שם מלא</FormLabel>
+                  <FormControl>
+                    <Input className={FIELD} {...field} disabled={saving} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
               )}
-              {user.role === "trainee" && <PlaysUpToggle userId={user.id} playsUp={user.plays_up} />}
-            </FormItem>
-          )}
-        />
-
-        {/* Gender: how Hebrew text addresses a trainee */}
-        {form.watch("role") === "trainee" && (
-          <FormField
-            control={form.control}
-            name="gender"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>בן או בת</FormLabel>
-                <FormControl>
-                  <GenderChoice
-                    value={field.value}
-                    onChange={field.onChange}
-                    disabled={loading}
-                    idPrefix="user-gender"
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
+            />
+            <FormField
+              control={form.control}
+              name="birthdate"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>תאריך לידה</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="date"
+                      max={israelToday()}
+                      className={FIELD}
+                      {...field}
+                      value={field.value || ""}
+                      disabled={saving}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            {/* How Hebrew text addresses a trainee. */}
+            {isTrainee && (
+              <FormField
+                control={form.control}
+                name="gender"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>בן או בת</FormLabel>
+                    <GenderChoice
+                      compact
+                      value={field.value}
+                      onChange={field.onChange}
+                      disabled={saving}
+                      idPrefix="user-gender"
+                    />
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             )}
-          />
-        )}
-
-        {/* Parent phone: the weekly report and the plan reminders reach it */}
-        {form.watch("role") === "trainee" && (
-          <FormField
-            control={form.control}
-            name="guardian_phone"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>טלפון הורה</FormLabel>
-                <FormControl>
-                  <Input
-                    type="tel"
-                    inputMode="tel"
-                    placeholder="0501234567"
-                    dir="ltr"
-                    className="text-right"
-                    {...field}
-                    value={field.value || ""}
-                    disabled={loading}
-                  />
-                </FormControl>
-                <FormDescription>לא חובה. אליו נשלחים הדוח השבועי ותזכורות המנוי.</FormDescription>
-                <FormMessage />
-              </FormItem>
+            <FormField
+              control={form.control}
+              name="club"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>מועדון / קבוצה</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder="לדוגמה: מכבי חיפה"
+                      className={FIELD}
+                      {...field}
+                      value={field.value || ""}
+                      disabled={saving}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            {isTrainee && (
+              <FormField
+                control={form.control}
+                name="position"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>עמדה</FormLabel>
+                    <Select
+                      dir="rtl"
+                      value={field.value || NO_POSITION}
+                      onValueChange={(next) => field.onChange(next === NO_POSITION ? "" : next)}
+                      disabled={saving}
+                    >
+                      <FormControl>
+                        <SelectTrigger className="w-full data-[size=default]:h-11 lg:data-[size=default]:h-10">
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value={NO_POSITION}>ללא עמדה</SelectItem>
+                        {POSITIONS.map((position) => (
+                          <SelectItem key={position} value={position}>
+                            {POSITION_LABELS_HE[position]} ({position})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             )}
-          />
-        )}
+          </div>
+        </PlayerCard>
 
-        {/* Club */}
-        <FormField
-          control={form.control}
-          name="club"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>מועדון / קבוצה</FormLabel>
-              <FormControl>
-                <Input
-                  placeholder="לדוגמה: מכבי חיפה"
-                  {...field}
-                  value={field.value || ""}
-                  disabled={loading}
+        <PlayerCard title={isTrainee ? "טלפונים" : "טלפון"}>
+          <div className={GRID}>
+            <FormField
+              control={form.control}
+              name="phone"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{isTrainee ? "הטלפון של השחקן" : "טלפון"}</FormLabel>
+                  <FormControl>
+                    <PhoneInput {...field} value={field.value || ""} disabled={saving} />
+                  </FormControl>
+                  <FormDescription className="text-[13px]">
+                    המספר שאיתו נכנסים לאתר. מספר חדש כאן הוא גם מספר הכניסה החדש.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            {isTrainee && (
+              <div className="flex min-w-0 flex-col gap-4">
+                <FormField
+                  control={form.control}
+                  name="guardian_phone"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>טלפון ההורה</FormLabel>
+                      <FormControl>
+                        <PhoneInput {...field} value={field.value || ""} disabled={saving} />
+                      </FormControl>
+                      <FormDescription className="text-[13px]">
+                        לא חובה. אליו נשלחים הדוח השבועי ותזכורות המנוי.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
                 />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+                <FormField
+                  control={form.control}
+                  name="guardian_name"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>שם ההורה</FormLabel>
+                      <FormControl>
+                        <Input className={FIELD} {...field} value={field.value || ""} disabled={saving} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            )}
+          </div>
+        </PlayerCard>
 
-        {/* Branches */}
-        <FormField
-          control={form.control}
-          name="branch_ids"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>סניפים</FormLabel>
-              <FormControl>
+        <PlayerCard title="סניפים">
+          <FormField
+            control={form.control}
+            name="branch_ids"
+            render={({ field }) => (
+              <FormItem>
                 <BranchCheckboxGroup
                   branches={branches}
                   value={field.value ?? []}
                   onChange={(next) => {
-                    field.onChange(next);
+                    field.onChange(inOrderOf(initialBranchIds, next));
                     // A trainer cannot manage a branch they just left.
                     const managed = form.getValues("managed_branch_ids") ?? [];
-                    form.setValue("managed_branch_ids", managed.filter((id) => next.includes(id)));
+                    form.setValue("managed_branch_ids", managed.filter((id) => next.includes(id)), { shouldDirty: true });
                   }}
-                  disabled={loading}
+                  disabled={saving}
                   idPrefix="edit-branch"
                 />
-              </FormControl>
-              <FormDescription>סניף אחד לפחות. מתאמן או מאמן בלי סניף אינו נראה לאיש מהצוות.</FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        {/* Branch manager (Admin only, trainers only) */}
-        {isAdmin && form.watch("role") === "trainer" && (form.watch("branch_ids") ?? []).length > 0 && (
-          <FormField
-            control={form.control}
-            name="managed_branch_ids"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>מנהל/ת סניף</FormLabel>
-                <FormControl>
-                  <BranchCheckboxGroup
-                    branches={branches.filter((b) => (form.watch("branch_ids") ?? []).includes(b.id))}
-                    value={field.value ?? []}
-                    onChange={field.onChange}
-                    disabled={loading}
-                    idPrefix="edit-managed-branch"
-                  />
-                </FormControl>
-                <FormDescription>
-                  מנהל/ת סניף יכול/ה לבטל, להאריך ולתקן מסלולים ולטפל בהזמנות של הסניף, כמו מנהל.
+                <FormDescription className="text-[13px]">
+                  סניף אחד לפחות. מתאמן או מאמן בלי סניף אינו נראה לאיש מהצוות.
                 </FormDescription>
                 <FormMessage />
               </FormItem>
             )}
           />
-        )}
-
-        {/* Role (Admin Only) */}
-        {isAdmin && (
-          <FormField
-            control={form.control}
-            name="role"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>תפקיד</FormLabel>
-                <Select
-                  onValueChange={(next) => {
-                    field.onChange(next);
-                    // Only a trainer manages a branch; the hidden field must not block the save.
-                    if (next !== "trainer") form.setValue("managed_branch_ids", []);
-                  }}
-                  defaultValue={field.value}
-                  disabled={loading}
-                >
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue placeholder="בחר תפקיד" />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    <SelectItem value="trainee">מתאמן</SelectItem>
-                    <SelectItem value="trainer">מאמן</SelectItem>
-                    <SelectItem value="admin">מנהל</SelectItem>
-                  </SelectContent>
-                </Select>
-                <FormDescription>תפקיד המשתמש במערכת</FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        )}
-
-        {/* Is Active (Admin Only) */}
-        {isAdmin && (
-          <FormField
-            control={form.control}
-            name="is_active"
-            render={({ field }) => (
-              <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
-                <div className="space-y-0.5">
-                  <FormLabel className="text-base">חשבון פעיל</FormLabel>
-                  <FormDescription>
-                    כאשר מושבת, המשתמש לא יוכל להתחבר למערכת
-                  </FormDescription>
-                </div>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                    disabled={loading}
+          {/* Which branches a trainer manages is an Admin's call. */}
+          {isAdmin && role === "trainer" && branchIds.length > 0 && (
+            <FormField
+              control={form.control}
+              name="managed_branch_ids"
+              render={({ field }) => (
+                <FormItem className="border-t pt-4">
+                  <FormLabel>מנהל/ת סניף</FormLabel>
+                  <BranchCheckboxGroup
+                    branches={branches.filter((branch) => branchIds.includes(branch.id))}
+                    value={field.value ?? []}
+                    onChange={(next) => field.onChange(inOrderOf(initialManagedBranchIds, next))}
+                    disabled={saving}
+                    idPrefix="edit-managed-branch"
                   />
-                </FormControl>
-              </FormItem>
-            )}
+                  <FormDescription className="text-[13px]">
+                    מנהל/ת סניף יכול/ה לבטל, להאריך ולתקן מסלולים ולטפל בהזמנות של הסניף, כמו מנהל.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          )}
+        </PlayerCard>
+
+        {isDirty && (
+          <UnsavedBar
+            saving={saving}
+            onCancel={() => form.reset(stored, { keepDirtyValues: false })}
+            className="sticky bottom-3 z-20 shadow-[0_8px_24px_rgba(10,31,10,0.12)]"
           />
         )}
-
-        {/* Submit */}
-        <Button type="submit" className="w-full" disabled={loading}>
-          {loading ? (
-            <>
-              <Loader2 className="ml-2 h-4 w-4 animate-spin" />
-              שומר...
-            </>
-          ) : (
-            <>
-              <Save className="ml-2 h-4 w-4" />
-              שמור שינויים
-            </>
-          )}
-        </Button>
       </form>
     </Form>
+  );
+}
+
+function PhoneInput(props: React.ComponentProps<"input">) {
+  return (
+    <Input type="tel" inputMode="tel" placeholder="0501234567" dir="ltr" className={`${FIELD} text-right`} {...props} />
   );
 }

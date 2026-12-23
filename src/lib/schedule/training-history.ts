@@ -10,6 +10,7 @@ import { minutesUntilSlot, rowCounts, type IsraelNow } from "@/lib/schedule/book
 /** One roster row joined to its Slot, in the shape the loader builds. */
 export interface HistoryRow {
   id: string;
+  slot_id: string;
   trainee_name: string;
   schedule_date: string;
   /** HH:MM or HH:MM:SS. */
@@ -29,7 +30,12 @@ export interface HistoryEntry extends HistoryRow {
   status: HistoryStatus;
 }
 
-export function historyStatus(row: HistoryRow, now: IsraelNow): HistoryStatus {
+type StatusFields = Pick<
+  HistoryRow,
+  "schedule_date" | "start_time" | "cancelled_at" | "late_cancel" | "removed_at" | "called_off"
+>;
+
+export function historyStatus(row: StatusFields, now: IsraelNow): HistoryStatus {
   if (row.called_off) return "called_off";
   if (row.removed_at) return "removed";
   if (row.cancelled_at) return row.late_cancel ? "late_cancel" : "cancelled";

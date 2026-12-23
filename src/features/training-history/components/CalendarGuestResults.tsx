@@ -3,8 +3,11 @@
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { BookedTraining } from "@/features/player-page/components/TrainingRows";
+import { pastTrainings, upcomingTrainings } from "@/features/player-page/lib/trainings";
 import { shortDate } from "@/lib/utils/iso-date";
-import { GUEST_SEARCH_MIN_LENGTH, type GuestGroup } from "@/lib/schedule/training-history";
+import { israelToday } from "@/lib/utils/tasks";
+import { GUEST_SEARCH_MIN_LENGTH, type GuestGroup, type HistoryEntry } from "@/lib/schedule/training-history";
 import { searchCalendarGuestsAction, type GuestSearchResult } from "../lib/actions/training-history";
 import { TrainingHistoryList } from "./TrainingHistoryList";
 
@@ -86,11 +89,31 @@ export function CalendarGuestResults({ query }: { query: string }) {
           </SheetHeader>
           {open && (
             <div className="px-4 pb-6">
-              <TrainingHistoryList entries={open.entries} branchNames={branchNames} />
+              <GuestTrainings entries={open.entries} branchNames={branchNames} />
             </div>
           )}
         </SheetContent>
       </Sheet>
     </section>
+  );
+}
+
+/** A typed name has the calendar only: no Arbox, no online workouts and no built sessions. */
+function GuestTrainings({ entries, branchNames }: { entries: readonly HistoryEntry[]; branchNames: Readonly<Record<string, string>> }) {
+  const today = israelToday();
+  const upcoming = upcomingTrainings(entries);
+  const past = pastTrainings({ entries, today });
+  return (
+    <div className="space-y-5">
+      {upcoming.length > 0 && (
+        <section className="space-y-2">
+          <h3 className="font-bold">האימונים הבאים</h3>
+          {upcoming.map((entry, i) => (
+            <BookedTraining key={entry.id} entry={entry} today={today} next={i === 0} />
+          ))}
+        </section>
+      )}
+      {past.length > 0 && <TrainingHistoryList past={past} today={today} traineeId={null} branchNames={branchNames} />}
+    </div>
   );
 }
