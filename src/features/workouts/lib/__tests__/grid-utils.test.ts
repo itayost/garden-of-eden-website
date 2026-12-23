@@ -3,8 +3,6 @@ import {
   emptyCell,
   resizeRowCells,
   copyCellAcrossWeeks,
-  deriveSubCategories,
-  deriveMainCategories,
   normalizeCategoryName,
   findSimilarCategory,
 } from "../grid-utils";
@@ -41,21 +39,6 @@ describe("copyCellAcrossWeeks", () => {
   });
 });
 
-describe("deriveSubCategories", () => {
-  const ex = [
-    { mainCategory: "כוח", subCategory: "שוקיים" },
-    { mainCategory: "כוח", subCategory: "ארבע ראשי" },
-    { mainCategory: "אירובי", subCategory: "MAS" },
-    { mainCategory: "כוח", subCategory: "שוקיים" },
-  ];
-  it("returns distinct sorted sub-categories for a main category", () => {
-    expect(deriveSubCategories(ex, "כוח")).toEqual(["ארבע ראשי", "שוקיים"]);
-  });
-  it("returns all distinct when no main category given", () => {
-    expect(deriveSubCategories(ex)).toEqual(["MAS", "ארבע ראשי", "שוקיים"]);
-  });
-});
-
 describe("normalizeCategoryName", () => {
   it("trims and collapses inner whitespace", () => {
     expect(normalizeCategoryName("  כוח   מתפרץ  ")).toBe("כוח מתפרץ");
@@ -64,25 +47,6 @@ describe("normalizeCategoryName", () => {
     expect(normalizeCategoryName("   ")).toBe("");
     expect(normalizeCategoryName(null)).toBe("");
     expect(normalizeCategoryName(undefined)).toBe("");
-  });
-});
-
-describe("deriveMainCategories", () => {
-  it("returns distinct sorted categories", () => {
-    const out = deriveMainCategories([
-      { mainCategory: "כוח" },
-      { mainCategory: "אירובי" },
-      { mainCategory: "כוח" },
-    ]);
-    expect(out).toEqual(["אירובי", "כוח"]);
-  });
-  it("normalizes spacing so one category cannot appear twice", () => {
-    expect(deriveMainCategories([{ mainCategory: "כוח  מתפרץ" }, { mainCategory: "כוח מתפרץ" }]))
-      .toEqual(["כוח מתפרץ"]);
-  });
-  it("skips blank categories", () => {
-    expect(deriveMainCategories([{ mainCategory: "  " }, { mainCategory: "אירובי" }]))
-      .toEqual(["אירובי"]);
   });
 });
 

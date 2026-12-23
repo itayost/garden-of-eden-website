@@ -15,7 +15,7 @@ export default function WorkoutsLayout({ children }: { children: React.ReactNode
   const active = TABS.find((tab) => pathname.startsWith(tab.href))?.href ?? "";
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 lg:space-y-5">
       <LinkTabs label="תרגילים ותוכניות" tabs={TABS} active={active} />
       {children}
     </div>

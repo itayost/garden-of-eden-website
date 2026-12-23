@@ -1,4 +1,4 @@
-import type { ProgramCell, WorkoutExercise } from "./types";
+import type { ProgramCell } from "./types";
 
 export function emptyCell(week: number): ProgramCell {
   return { week, sets: null, repsHe: "", loadHe: "", notesHe: "" };
@@ -31,18 +31,6 @@ export function normalizeCategoryName(value: string | null | undefined): string 
   return (value ?? "").trim().replace(/\s+/g, " ");
 }
 
-/** The categories actually in use, which is what the pickers offer. */
-export function deriveMainCategories(
-  exercises: Pick<WorkoutExercise, "mainCategory">[]
-): string[] {
-  const set = new Set<string>();
-  for (const e of exercises) {
-    const name = normalizeCategoryName(e.mainCategory);
-    if (name) set.add(name);
-  }
-  return [...set].sort();
-}
-
 /** Same name to a human, different string to Postgres: spacing, dash shape, case. */
 function comparableCategory(value: string): string {
   return normalizeCategoryName(value)
@@ -61,16 +49,4 @@ export function findSimilarCategory(
   const target = comparableCategory(value);
   if (!target) return null;
   return existing.find((name) => name !== value && comparableCategory(name) === target) ?? null;
-}
-
-export function deriveSubCategories(
-  exercises: Pick<WorkoutExercise, "mainCategory" | "subCategory">[],
-  mainCategory?: string
-): string[] {
-  const set = new Set<string>();
-  for (const e of exercises) {
-    if (mainCategory && e.mainCategory !== mainCategory) continue;
-    if (e.subCategory) set.add(e.subCategory);
-  }
-  return [...set].sort();
 }
