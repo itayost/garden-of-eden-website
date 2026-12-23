@@ -184,6 +184,18 @@ body:has(.staff-area)
   --background: var(--card);
 }
 
+/*
+ * The parents' sign-up and payment screens (/join) wear the same look. On body
+ * so the terms sheet, which Radix portals there, follows; field borders are
+ * darker here, since a parent fills these once and must see every box.
+ */
+body:has(.join-area) {
+  --primary: #0A1F0A;
+  --primary-foreground: #FFFFFF;
+  --ring: #0A1F0A;
+  --input: #7E887E;
+}
+
 /* Outline buttons are white with a hairline, flat like the cards. */
 body:has(.staff-area) [data-slot="button"][data-variant="outline"] {
   box-shadow: none;

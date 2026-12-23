@@ -14,6 +14,7 @@ import {
   type QueuePlan,
   type QueueRow,
 } from "@/lib/plans/plan-queue";
+import { nextPlanStart } from "@/lib/plans/next-plan-start";
 import { PLAN_FREEZES_EMBED, toQueuePlan, type PlanFreezeRow } from "@/lib/plans/queue-plan-row";
 import { orderPlanName } from "@/lib/plans/manual-card";
 import type { OnlinePlan } from "@/lib/plans/online-plan";
@@ -265,6 +266,12 @@ export async function loadOwnPlanQueue(today: string): Promise<PlanQueueView | n
 export async function hasPlansAhead(db: SupabaseClient, profileId: string, today: string): Promise<boolean> {
   const [plans, rows] = await Promise.all([loadStoredPlans(db, [profileId]), loadQueueRows(db, [profileId])]);
   return resolvePlanQueue(plans.get(profileId) ?? [], rows.get(profileId) ?? [], today).ahead.length > 0;
+}
+
+/** When a training Plan bought today would start for this Trainee, for the agreement a renewal signs. */
+export async function loadNextPlanStart(db: SupabaseClient, profileId: string, today: string): Promise<PlanStart> {
+  const [plans, rows] = await Promise.all([loadStoredPlans(db, [profileId]), loadQueueRows(db, [profileId])]);
+  return nextPlanStart(plans.get(profileId) ?? [], rows.get(profileId) ?? [], today);
 }
 
 /**

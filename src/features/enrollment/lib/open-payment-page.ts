@@ -17,7 +17,12 @@ import { orderManualTerms } from "@/lib/plans/manual-card";
 import { maxInstallmentsFor } from "@/lib/plans/installments";
 import type { Order, PlanProduct } from "@/types/plans";
 
-export type PaymentPageView = { kind: "frame"; url: string } | { kind: "message"; text: string };
+export type PaymentPageView = { kind: "frame"; url: string } | {
+      kind: "message";
+      text: string;
+      /** The text sends the parent to WhatsApp and there is nothing else to press. */
+      whatsapp: boolean;
+    };
 
 type ProductRow = Pick<
   PlanProduct,
@@ -30,7 +35,8 @@ const INIT_FAILED =
 const CHECKING =
   "התשלום שלכם בבדיקה מול חברת הסליקה. אל תשלמו שוב: אם תוך 15 דקות לא הגיע אישור בוואטסאפ, כתבו לנו ל-052-577-9446.";
 
-const message = (text: string): PaymentPageView => ({ kind: "message", text });
+const message = (text: string): PaymentPageView => ({ kind: "message", text, whatsapp: false });
+const askStaff = (text: string): PaymentPageView => ({ kind: "message", text, whatsapp: true });
 
 /** Who opens the page: the parent paying, or an Admin typing the parent's card (the page checked the role). */
 export type PaymentPageMode = "parent" | "staff";
@@ -88,14 +94,14 @@ export async function openPaymentPage(orderId: string, mode: PaymentPageMode = "
   }
 
   // A payment Pelecard could not confirm yet may have gone through: no second page meanwhile.
-  if (await isChecking(order.id)) return message(CHECKING);
+  if (await isChecking(order.id)) return askStaff(CHECKING);
 
   // A reload shows the page already open; only a new page counts against the limits.
   const reused = reusablePage(await readCachedPage(order.id), Date.now());
   if (reused) return { kind: "frame", url: reused };
 
   const limited = await pageLimitRefusal(order.id);
-  if (limited) return message(limited);
+  if (limited) return limited;
 
   const page = await openPelecardPage({
     id: order.id,
@@ -105,7 +111,7 @@ export async function openPaymentPage(orderId: string, mode: PaymentPageMode = "
   });
   if (!page.ok) {
     console.error(`[pelecard-page] order ${order.id} init failed: ${page.reason}`);
-    return message(INIT_FAILED);
+    return askStaff(INIT_FAILED);
   }
   await rememberPage(order.id, { url: page.url, openedAt: Date.now() });
   return { kind: "frame", url: page.url };
@@ -115,19 +121,19 @@ export async function openPaymentPage(orderId: string, mode: PaymentPageMode = "
  * The limits on opening a new Pelecard page: per IP, and per order so one
  * order cannot become a card-testing tool.
  */
-async function pageLimitRefusal(orderId: string): Promise<string | null> {
+async function pageLimitRefusal(orderId: string): Promise<PaymentPageView | null> {
   const limit = await checkRateLimit(`ip:${await clientIp()}`, "payment");
   waitUntil(limit.pending);
   if (limit.rateLimited) {
     // limit 0 means the limiter itself is unavailable (no Redis).
     return limit.limit === 0
-      ? "מערכת התשלום אינה זמינה כרגע. נסו שוב בעוד מספר דקות או כתבו לנו בוואטסאפ."
-      : "יותר מדי ניסיונות. נסו שוב בעוד שעה.";
+      ? askStaff("מערכת התשלום אינה זמינה כרגע. נסו שוב בעוד מספר דקות או כתבו לנו בוואטסאפ.")
+      : message("יותר מדי ניסיונות. נסו שוב בעוד שעה.");
   }
   const orderLimit = await checkRateLimit(`order:${orderId}`, "payment_order");
   waitUntil(orderLimit.pending);
   if (orderLimit.rateLimited) {
-    return "יותר מדי ניסיונות תשלום להזמנה הזו. כתבו לנו בוואטסאפ 052-577-9446 ונשלים יחד.";
+    return askStaff("יותר מדי ניסיונות תשלום להזמנה הזו. כתבו לנו בוואטסאפ 052-577-9446 ונשלים יחד.");
   }
   return null;
 }

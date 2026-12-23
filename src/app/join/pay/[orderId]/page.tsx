@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { ShieldCheck } from "lucide-react";
+import { FilePenLine, ShieldCheck } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { typedFrom } from "@/lib/supabase/helpers";
 import { isValidUUID } from "@/lib/validations/common";
 import { PaymentsClosedNotice } from "@/features/enrollment/components/PaymentsClosedNotice";
-import { FullLoadGuard } from "@/features/enrollment/components/FullLoadGuard";
-import { PelecardFrame } from "@/features/enrollment/components/PelecardFrame";
+import { PaymentPage } from "@/features/enrollment/components/PaymentPage";
+import { PaymentTotal } from "@/features/enrollment/components/PaymentTotal";
+import { JoinSteps } from "@/features/enrollment/components/ui/JoinSteps";
+import { NoticeCard } from "@/features/enrollment/components/ui/NoticeCard";
+import { WhatsAppButton } from "@/features/enrollment/components/ui/WhatsAppButton";
+import { paymentSteps } from "@/features/enrollment/lib/join-steps";
 import { openPaymentPage } from "@/features/enrollment/lib/open-payment-page";
 import { canPayOnline } from "@/lib/payments/online-payments";
-import { declineMessage } from "@/lib/payments/pelecard-page-mapping";
 import { orderPlanName } from "@/lib/plans/manual-card";
 import type { Order, PlanProduct } from "@/types/plans";
 import { landingBranchOf } from "@/features/enrollment/lib/catalog";
@@ -40,7 +43,7 @@ export default async function PayPage({ params, searchParams }: PageProps) {
 
   const db = createAdminClient();
   const { data: order } = (await typedFrom(db, "orders")
-    .select("id, status, amount_ils, child_name, parent_name, product_id, branch_id, terms_sessions_total, terms_duration_days, agreements:enrollment_agreements(signed_at)")
+    .select("id, status, amount_ils, child_name, parent_name, product_id, branch_id, terms_sessions_total, terms_duration_days, payment_link_by, agreements:enrollment_agreements(signed_at)")
     .eq("id", orderId)
     .maybeSingle()) as {
     data:
@@ -55,6 +58,7 @@ export default async function PayPage({ params, searchParams }: PageProps) {
           | "branch_id"
           | "terms_sessions_total"
           | "terms_duration_days"
+          | "payment_link_by"
         > & {
           agreements: { signed_at: string | null }[] | null;
         })
@@ -70,13 +74,10 @@ export default async function PayPage({ params, searchParams }: PageProps) {
   const agreement = order.agreements?.[0];
   if (agreement && !agreement.signed_at) {
     return (
-      <JoinFrame branch={branch}>
-        <section className="space-y-2 rounded-2xl border bg-white p-4 text-sm">
-          <h1 className="text-xl font-bold">קודם חותמים על ההסכם</h1>
-          <p className="text-black/60">
-            פתחו את הקישור שקיבלתם בוואטסאפ, חתמו על ההסכם, ומשם תעברו לתשלום.
-          </p>
-        </section>
+      <JoinFrame branch={branch} narrow>
+        <NoticeCard icon={FilePenLine} as="h1" title="קודם חותמים על ההסכם" action={<WhatsAppButton />}>
+          פתחו את הקישור שקיבלתם בוואטסאפ, חתמו על ההסכם, ומשם תעברו לתשלום.
+        </NoticeCard>
       </JoinFrame>
     );
   }
@@ -86,61 +87,42 @@ export default async function PayPage({ params, searchParams }: PageProps) {
     .eq("id", order.product_id)
     .maybeSingle()) as { data: Pick<PlanProduct, "name_he"> | null };
 
-  const amount = Number(order.amount_ils);
-  const isOpen = await canPayOnline();
-  const declinedCode = declined && /^\d{3}$/.test(declined) ? declined : null;
-  const page = isOpen ? await openPaymentPage(order.id) : null;
+  const page = (await canPayOnline()) ? await openPaymentPage(order.id) : null;
+  const steps = paymentSteps(Boolean(order.payment_link_by));
 
   return (
     <JoinFrame branch={branch}>
-      <div className="space-y-6">
-        <header>
-          <p className="text-sm font-medium text-black/60">שלב 2 מתוך 2</p>
-          <h1 className="mt-1 flex items-center gap-2 text-2xl font-bold sm:text-3xl">
-            <ShieldCheck className="h-6 w-6 text-success" />
+      <div className="flex flex-col gap-[18px] lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-7 lg:gap-y-5">
+        <div className="space-y-[18px]">
+          <JoinSteps steps={steps} current={steps.length - 1} />
+          <h1 className="flex items-center gap-2.5 text-2xl font-extrabold leading-tight lg:text-[28px]">
+            <ShieldCheck className="size-7 shrink-0" aria-hidden />
             תשלום מאובטח
           </h1>
-        </header>
+        </div>
 
-        <section className="rounded-2xl border bg-white p-4">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-            <dt className="text-black/60">מסלול</dt>
-            <dd className="font-medium">{orderPlanName(product?.name_he ?? "מסלול", order)}</dd>
-            <dt className="text-black/60">חניך/ה</dt>
-            <dd className="font-medium">{order.child_name}</dd>
-            <dt className="text-black/60">משלם/ת</dt>
-            <dd className="font-medium">{order.parent_name}</dd>
-            <dt className="text-black/60">לתשלום</dt>
-            <dd className="text-xl font-bold">₪{amount.toLocaleString("he-IL")}</dd>
-          </dl>
-          <p className="mt-3 text-xs text-black/60">
+        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <PaymentTotal
+            amount={Number(order.amount_ils)}
+            planName={orderPlanName(product?.name_he ?? "מסלול", order)}
+            childName={order.child_name}
+            parentName={order.parent_name}
+          >
             המחיר כולל מע&quot;מ. ההסכם נחתם;{" "}
             {/* A plain link: a client-side navigation would carry this page's strict CSP to /join. */}
-            <a href={branch ? joinHref(branch.key) : "/join"} className="underline">
+            <a
+              href={branch ? joinHref(branch.key) : "/join"}
+              className="font-semibold text-forest underline underline-offset-[3px]"
+            >
               חזרה לבחירת מסלול
             </a>{" "}
             מתחילה הרשמה חדשה.
-          </p>
-        </section>
+          </PaymentTotal>
+        </div>
 
-        <section className="rounded-2xl border bg-white p-4 sm:p-6">
-          {page ? (
-            <FullLoadGuard>
-              {declinedCode && (
-                <p role="alert" className="mb-4 rounded-xl bg-destructive/10 p-3 text-sm font-medium text-destructive">
-                  {declineMessage(declinedCode)}
-                </p>
-              )}
-              {page.kind === "frame" ? (
-                <PelecardFrame url={page.url} />
-              ) : (
-                <p className="py-6 text-center text-sm text-black/70">{page.text}</p>
-              )}
-            </FullLoadGuard>
-          ) : (
-            <PaymentsClosedNotice />
-          )}
-        </section>
+        <div className="lg:col-start-1 lg:row-start-2">
+          {page ? <PaymentPage page={page} declined={declined} /> : <PaymentsClosedNotice />}
+        </div>
       </div>
     </JoinFrame>
   );

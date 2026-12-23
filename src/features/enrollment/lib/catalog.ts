@@ -100,12 +100,22 @@ export async function landingBranchOf(db: SupabaseClient, branchId: string | nul
   return landingBranchByName((data as { name_he: string } | null)?.name_he);
 }
 
-/** The landing branch an order was sold at, for the pages that only have its id. */
-export async function landingBranchOfOrder(orderId: string | undefined): Promise<LandingBranch | null> {
-  if (!orderId || !isValidUUID(orderId)) return null;
+export interface OrderOrigin {
+  /** The landing branch the order was sold at. */
+  branch: LandingBranch | null;
+  /** Staff sent it as a Payment link, so the parent never picked a plan. */
+  fromLink: boolean;
+}
+
+/** Where an order came from, for the pages that only have its id. */
+export async function orderOrigin(orderId: string | undefined): Promise<OrderOrigin> {
+  if (!orderId || !isValidUUID(orderId)) return { branch: null, fromLink: false };
   const db = createAdminClient();
-  const { data } = await db.from("orders").select("branch_id").eq("id", orderId).maybeSingle();
-  return landingBranchOf(db, data?.branch_id ?? null);
+  const { data } = await db.from("orders").select("branch_id, payment_link_by").eq("id", orderId).maybeSingle();
+  return {
+    branch: await landingBranchOf(db, data?.branch_id ?? null),
+    fromLink: Boolean(data?.payment_link_by),
+  };
 }
 
 export async function loadProductById(productId: string): Promise<PlanProduct | null> {

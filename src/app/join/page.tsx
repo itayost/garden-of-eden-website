@@ -5,6 +5,7 @@ import { JoinFrame } from "@/features/enrollment/components/JoinFrame";
 import { BranchChoice } from "@/features/enrollment/components/BranchChoice";
 import { loadRenewalPrefill } from "@/features/plans/lib/actions/renewal-prefill";
 import { PaymentsClosedNotice } from "@/features/enrollment/components/PaymentsClosedNotice";
+import { JoinLead } from "@/features/enrollment/components/ui/JoinCard";
 import { MetaPixel } from "@/features/meta-ads/components/MetaPixel";
 import { canPayOnline } from "@/lib/payments/online-payments";
 import { landingBranchByKey, pickJoinBranch, type LandingBranch } from "@/lib/branches/landing-branches";
@@ -31,9 +32,9 @@ export default async function JoinPage({ searchParams }: PageProps) {
   if (!(await canPayOnline())) {
     const requested = landingBranchByKey(params.branch);
     return (
-      <JoinFrame branch={requested}>
-        <div className="space-y-6">
-          <h1 className="text-2xl font-bold text-black sm:text-3xl">{heading(requested)}</h1>
+      <JoinFrame branch={requested} narrow>
+        <div className="space-y-[18px]">
+          <JoinLead title={heading(requested)} />
           <PaymentsClosedNotice />
         </div>
       </JoinFrame>
@@ -54,14 +55,12 @@ export default async function JoinPage({ searchParams }: PageProps) {
   });
 
   if (!branch) {
+    const selling = branches.filter((b) => b.sells);
     return (
-      <JoinFrame branch={null}>
-        <div className="space-y-6">
-          <header>
-            <h1 className="text-2xl font-bold text-black sm:text-3xl">{heading(null)}</h1>
-            <p className="mt-2 text-sm text-black/60 sm:text-base">באיזה סניף החניך/ה מתאמן/ת?</p>
-          </header>
-          <BranchChoice branches={branches.filter((b) => b.sells)} />
+      <JoinFrame branch={null} narrow>
+        <div className="space-y-[18px]">
+          <JoinLead title={heading(null)}>{selling.length > 0 && "באיזה סניף החניך/ה מתאמן/ת?"}</JoinLead>
+          <BranchChoice branches={selling} />
         </div>
         <MetaPixel />
       </JoinFrame>
@@ -70,26 +69,17 @@ export default async function JoinPage({ searchParams }: PageProps) {
 
   return (
     <JoinFrame branch={branch}>
-      <div className="space-y-10">
-        <header>
-          <p className="text-sm font-medium text-black/60">שלב 1 מתוך 2</p>
-          <h1 className="mt-1 text-2xl font-bold text-black sm:text-3xl">{heading(branch)}</h1>
-          <p className="mt-2 text-sm text-black/60 sm:text-base">
-            בוחרים מסלול, ממלאים את הסכם ההרשמה ועוברים לתשלום מאובטח. החשבונית מגיעה למייל, וקוד
-            ההתחברות לאפליקציה מגיע בוואטסאפ.
-          </p>
-        </header>
-        <JoinPageClient
-          key={branch.key}
-          branch={branch.key}
-          products={catalogs.get(branch.id) ?? []}
-          initialProductId={renewal?.productId ?? params.product ?? null}
-          renewalToken={renewal ? (params.renew ?? null) : null}
-          prefill={renewal?.prefill}
-          locks={renewal?.locks}
-          renewedUntil={renewal?.renewedUntil ?? null}
-        />
-      </div>
+      <JoinPageClient
+        key={branch.key}
+        branch={{ key: branch.key, nameHe: branch.nameHe }}
+        products={catalogs.get(branch.id) ?? []}
+        initialProductId={renewal?.productId ?? params.product ?? null}
+        renewalToken={renewal ? (params.renew ?? null) : null}
+        prefill={renewal?.prefill}
+        locks={renewal?.locks}
+        renewedUntil={renewal?.renewedUntil ?? null}
+        nextStart={renewal?.nextStart}
+      />
       <MetaPixel />
     </JoinFrame>
   );

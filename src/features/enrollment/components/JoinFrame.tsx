@@ -2,49 +2,66 @@ import Link from "next/link";
 import Image from "next/image";
 import { MessageCircle } from "lucide-react";
 import type { LandingBranch } from "@/lib/branches/landing-branches";
+import { JOIN_WHATSAPP_URL } from "./ui/WhatsAppButton";
 
 /** Where the footer's תקנון link goes: the branch's own terms, or the list of them. */
 export const termsHref = (branch: LandingBranch | null) =>
   branch ? `/join/terms?branch=${branch.key}` : "/join/terms";
 
+/** The page's width: one column on a phone, room for a side card on a computer. */
+const COLUMN = "mx-auto w-full max-w-2xl px-4 lg:max-w-[1096px] lg:px-7";
+
 /**
- * The /join pages' frame: one narrow column, since the whole flow is filled
- * in on a phone from a WhatsApp link. The header names the branch the parent
- * is buying at and leads back to its landing page; the footer links that
- * branch's terms. With no branch known, it names none. The bottom padding
- * leaves room for the sticky submit bar on mobile.
+ * The /join pages' frame, most often opened on a phone from a WhatsApp link.
+ * The header names the branch the parent is buying at and leads back to its
+ * landing page; the footer links that branch's terms. With no branch known,
+ * it names none. `narrow` is for a screen that says one thing.
  */
-export function JoinFrame({ branch, children }: { branch: LandingBranch | null; children: React.ReactNode }) {
+export function JoinFrame({
+  branch,
+  narrow = false,
+  children,
+}: {
+  branch: LandingBranch | null;
+  narrow?: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <>
-      <header className="sticky top-0 z-40 border-b border-black/5 bg-paper/90 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-2xl items-center justify-between px-4">
-          <Link href={branch?.path ?? "/"} className="flex items-center gap-2">
-            <Image src="/logo-transparent.png" alt="Garden of Eden" width={32} height={32} className="h-8 w-8 object-contain" />
-            <span className="text-sm font-bold">
-              GARDEN OF EDEN
-              {branch && <span className="block text-[11px] font-normal text-black/60">סניף {branch.nameHe}</span>}
+    <div className="flex min-h-dvh flex-col text-[15px] text-forest">
+      <header className="sticky top-0 z-40 border-b border-forest/12 bg-paper">
+        <div className={`${COLUMN} flex h-16 items-center justify-between gap-3`}>
+          <Link href={branch?.path ?? "/"} className="flex min-h-11 items-center gap-2.5">
+            <Image src="/auth/logo-dark.webp" alt="" width={38} height={42} className="h-[42px] w-[38px] object-contain" />
+            <span className="leading-tight">
+              <span dir="ltr" className="block text-[15px] font-extrabold">GARDEN OF EDEN</span>
+              {branch && <span className="block text-[13px] text-muted-foreground">סניף {branch.nameHe}</span>}
             </span>
           </Link>
           <a
-            href="https://wa.me/972525779446"
+            href={JOIN_WHATSAPP_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-[#25D366] text-ink"
-            aria-label="שאלה בוואטסאפ"
+            className="flex h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-forest/12 bg-white font-semibold transition-colors hover:bg-forest/5 lg:px-4"
           >
-            <MessageCircle className="h-5 w-5" />
+            <MessageCircle className="size-5" aria-hidden />
+            <span className="sr-only lg:not-sr-only">שאלה בוואטסאפ</span>
           </a>
         </div>
       </header>
-      <div className="mx-auto max-w-2xl px-4 pb-32 pt-6 sm:pb-12 sm:pt-10">{children}</div>
-      <footer className="border-t border-black/5 py-6 text-center text-xs text-black/60">
-        <Link href={termsHref(branch)} className="underline">תקנון</Link>
-        {" · "}
-        <Link href="/cancellation-policy" className="underline">מדיניות ביטול</Link>
-        {" · "}
-        <Link href="/privacy-policy" className="underline">פרטיות</Link>
+      <div className={`${COLUMN} flex-1 pb-7 pt-[18px] lg:pb-10 lg:pt-7`}>
+        {narrow ? <div className="mx-auto max-w-lg">{children}</div> : children}
+      </div>
+      <footer className="flex justify-center gap-5 border-t border-forest/12 px-4 py-2 text-[13.5px] text-muted-foreground">
+        {[
+          { href: termsHref(branch), label: "תקנון" },
+          { href: "/cancellation-policy", label: "מדיניות ביטול" },
+          { href: "/privacy-policy", label: "פרטיות" },
+        ].map((link) => (
+          <Link key={link.label} href={link.href} className="inline-flex min-h-11 items-center underline underline-offset-[3px]">
+            {link.label}
+          </Link>
+        ))}
       </footer>
-    </>
+    </div>
   );
 }

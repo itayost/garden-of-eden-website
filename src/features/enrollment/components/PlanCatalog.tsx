@@ -1,11 +1,10 @@
 "use client";
 
-import { Check } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
+import { Check, ChevronLeft, Gift } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { shownBlurb } from "@/lib/plans/blurb";
-import { periodFor } from "@/lib/plans/plan-period";
+import { formatIls } from "@/lib/utils/money";
 import type { PlanProduct } from "@/types/plans";
+import { PER_MONTH, catalogGroups, catalogRow } from "../lib/catalog-rows";
 
 interface PlanCatalogProps {
   products: PlanProduct[];
@@ -13,58 +12,63 @@ interface PlanCatalogProps {
   onSelect: (product: PlanProduct) => void;
 }
 
+/** One plan, one row, one press: choosing it goes on to the details. */
+function PlanRow({ product, selected, onSelect }: { product: PlanProduct; selected: boolean; onSelect: () => void }) {
+  const row = catalogRow(product);
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-pressed={selected}
+      className={cn(
+        "flex w-full items-center gap-3.5 px-4 py-[15px] text-start transition-colors focus-visible:relative focus-visible:z-10",
+        selected ? "rounded-2xl bg-chip ring-2 ring-inset ring-forest" : "hover:bg-forest/[0.03]",
+      )}
+    >
+      <span className="min-w-0 flex-1 space-y-0.5 text-sm text-muted-foreground">
+        <span className="block text-[16.5px] font-bold leading-snug text-forest">{product.name_he}</span>
+        {row.blurb && <span className="block">{row.blurb}</span>}
+        {row.period && <span className="block">{row.period}</span>}
+        {row.installments && <span className="block text-[13.5px]">{row.installments}</span>}
+        {product.gift_he && (
+          <span className="flex items-start gap-1.5 pt-1 text-[13.5px] font-semibold text-forest">
+            <Gift className="mt-0.5 size-[17px] shrink-0" aria-hidden />
+            {product.gift_he}
+          </span>
+        )}
+      </span>
+      <span className="shrink-0 text-end leading-tight">
+        <span className="block text-[22px] font-extrabold">{formatIls(product.price_ils)}</span>
+        {row.perMonth && <span className="block text-[13px] text-muted-foreground">{PER_MONTH}</span>}
+      </span>
+      {selected ? (
+        <span className="flex h-[26px] shrink-0 items-center gap-1 rounded-full bg-forest px-2.5 text-[12.5px] font-bold text-brand-lime">
+          <Check className="size-3.5" strokeWidth={3} aria-hidden />
+          נבחר
+        </span>
+      ) : (
+        <ChevronLeft className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+      )}
+    </button>
+  );
+}
+
+/** The branch's plans in two lists: training plans, then Add-ons. */
 export function PlanCatalog({ products, selectedId, onSelect }: PlanCatalogProps) {
   return (
-    <div className="space-y-3">
-    <p className="text-sm text-black/60">המחירים בשקלים חדשים וכוללים מע&quot;מ.</p>
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {products.map((product) => {
-        const selected = product.id === selectedId;
-        const blurb = shownBlurb(product.blurb_he);
-        return (
-          <button
-            key={product.id}
-            type="button"
-            onClick={() => onSelect(product)}
-            aria-pressed={selected}
-            className={cn(
-              "flex h-full flex-col rounded-2xl border bg-white p-4 text-start transition-all sm:p-6",
-              selected
-                ? "border-2 border-brand-lime shadow-lg"
-                : "border-black/10 hover:border-black/20 hover:shadow-md",
-            )}
-          >
-            <h3 className="text-lg font-bold text-black">{product.name_he}</h3>
-            {blurb && <p className="mt-1 text-sm text-black/60">{blurb}</p>}
-            <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-0">
-              <span className="text-2xl font-bold text-black sm:text-3xl">
-                ₪{product.price_ils.toLocaleString("he-IL")}
-              </span>
-              <span className="text-sm text-black/60">{periodFor(product)}</span>
-            </div>
-            {product.gift_he && (
-              <p className="mt-3 rounded-xl bg-brand-lime/30 px-3 py-2 text-xs text-black/70">
-                {product.gift_he}
-              </p>
-            )}
-            <div className="mt-auto pt-4">
-              {/* Looks like a button, but the whole card is the control: a nested
-                  <button> would be a second, hidden tab stop. */}
-              <span
-                aria-hidden="true"
-                className={cn(
-                  buttonVariants({ variant: selected ? "default" : "outline" }),
-                  "h-11 w-full rounded-full",
-                )}
-              >
-                {selected ? <Check className="h-4 w-4" /> : null}
-                {selected ? "נבחר" : "בחירה"}
-              </span>
-            </div>
-          </button>
-        );
-      })}
-    </div>
+    <div className="space-y-5">
+      {catalogGroups(products).map((group) => (
+        <section key={group.title} className="space-y-2.5">
+          <h2 className="text-[17px] font-bold">{group.title}</h2>
+          <ul className="divide-y divide-forest/12 rounded-2xl border border-forest/12 bg-white">
+            {group.products.map((product) => (
+              <li key={product.id}>
+                <PlanRow product={product} selected={product.id === selectedId} onSelect={() => onSelect(product)} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

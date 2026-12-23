@@ -12,7 +12,7 @@ export const metadata: Metadata = {
  */
 export default function JoinLayout({ children }: { children: React.ReactNode }) {
   return (
-    <main id="main-content" tabIndex={-1} className="outline-none min-h-screen bg-paper">
+    <main id="main-content" tabIndex={-1} className="join-area min-h-dvh bg-paper outline-none">
       {children}
     </main>
   );

@@ -1,7 +1,10 @@
+import { MessageCircle } from "lucide-react";
 import { isValidUUID } from "@/lib/validations/common";
 import { OrderStatusPoller } from "@/features/enrollment/components/OrderStatusPoller";
 import { JoinFrame } from "@/features/enrollment/components/JoinFrame";
-import { landingBranchOfOrder } from "@/features/enrollment/lib/catalog";
+import { InfoCard } from "@/features/enrollment/components/ui/NoticeCard";
+import { orderOrigin } from "@/features/enrollment/lib/catalog";
+import { paymentSteps } from "@/features/enrollment/lib/join-steps";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "התשלום התקבל", robots: { index: false, follow: false } };
@@ -12,16 +15,14 @@ interface PageProps {
 
 export default async function JoinSuccessPage({ searchParams }: PageProps) {
   const { order } = await searchParams;
-  const branch = await landingBranchOfOrder(order);
+  const { branch, fromLink } = await orderOrigin(order);
   return (
-    <JoinFrame branch={branch}>
-      <div className="mx-auto max-w-lg rounded-3xl border bg-white p-10">
-        {order && isValidUUID(order) ? (
-          <OrderStatusPoller orderId={order} />
-        ) : (
-          <p className="text-center text-black/60">אישור התשלום יגיע בוואטסאפ.</p>
-        )}
-      </div>
+    <JoinFrame branch={branch} narrow>
+      {order && isValidUUID(order) ? (
+        <OrderStatusPoller orderId={order} steps={paymentSteps(fromLink)} />
+      ) : (
+        <InfoCard icon={MessageCircle}>אישור התשלום יגיע בוואטסאפ.</InfoCard>
+      )}
     </JoinFrame>
   );
 }

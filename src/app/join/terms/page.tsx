@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
 import { TermsBody } from "@/features/enrollment/components/TermsSheet";
 import { JoinFrame, termsHref } from "@/features/enrollment/components/JoinFrame";
+import { JoinCard, JoinLead } from "@/features/enrollment/components/ui/JoinCard";
 import { LANDING_BRANCHES, landingBranchByKey } from "@/lib/branches/landing-branches";
 import { loadLandingCatalog } from "@/features/enrollment/lib/catalog";
 import { branchTermsWithCatalog, termsFor } from "../../../../content/terms";
@@ -21,20 +23,26 @@ export default async function TermsPage({ searchParams }: PageProps) {
   const terms = branch ? branchTermsWithCatalog(branch.key, await loadLandingCatalog(branch.key)) : null;
   return (
     <JoinFrame branch={branch}>
-      <article className="mx-auto max-w-3xl rounded-3xl border bg-white p-6 sm:p-10">
+      <article className="mx-auto max-w-3xl space-y-[18px]">
         {terms ? (
           <>
-            <h1 className="mb-6 text-3xl font-bold">{terms.title}</h1>
-            <TermsBody terms={terms} />
+            <JoinLead title={terms.title} />
+            <JoinCard>
+              <TermsBody terms={terms} />
+            </JoinCard>
           </>
         ) : (
           <>
-            <h1 className="mb-6 text-3xl font-bold">תקנון</h1>
-            <ul className="space-y-2">
+            <JoinLead title="תקנון" />
+            <ul className="divide-y divide-forest/12 overflow-hidden rounded-2xl border border-forest/12 bg-white">
               {LANDING_BRANCHES.map((b) => (
                 <li key={b.key}>
-                  <Link href={termsHref(b)} className="text-lg underline underline-offset-4">
+                  <Link
+                    href={termsHref(b)}
+                    className="flex min-h-[60px] items-center justify-between gap-3 px-4 text-[16.5px] font-bold hover:bg-forest/[0.03]"
+                  >
                     {termsFor(b.key).title}
+                    <ChevronLeft className="size-5 text-muted-foreground" aria-hidden />
                   </Link>
                 </li>
               ))}
