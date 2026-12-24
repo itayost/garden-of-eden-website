@@ -18,6 +18,15 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Names, repeated versions, and (on a PR) that every new migration is newer
+      # than main's newest, so the Migrate workflow's `supabase db push` accepts it.
+      - name: Migration files
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: scripts/ci/check-migrations.sh ${BASE_REF:+origin/$BASE_REF}
 
       - uses: actions/setup-node@v4
         with:
