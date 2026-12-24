@@ -41,6 +41,18 @@ export interface TaskItem {
   readonly actionLabel: string;
 }
 
+/** A person to call, with the hour and a call button: a line of a task that is a call list. */
+export interface TaskCall {
+  readonly leadId: string;
+  readonly name: string;
+  readonly phone: string | null;
+  /** The day and the hour, one line each: ["אתמול", "17:00"], ["13:00"]. */
+  readonly when: readonly string[];
+  readonly late: boolean;
+  readonly detail: string | null;
+  readonly href: string;
+}
+
 export interface StaffTask {
   /** Stable across loads: `<source>` or `<source>:<subject>`. */
   readonly id: string;
@@ -53,8 +65,13 @@ export interface StaffTask {
   readonly title: string;
   readonly detail: string | null;
   readonly href: string;
-  readonly actionLabel: string;
+  /** Null for a task whose lines carry their own buttons. */
+  readonly actionLabel: string | null;
   readonly items: readonly TaskItem[];
+  /** People to call, in place of `items`. */
+  readonly calls?: readonly TaskCall[];
+  /** The list stands open, with nothing to press first. */
+  readonly listOpen?: boolean;
   /**
    * Order inside a tone, smaller first. Sources use the age of the oldest
    * thing in the task, in days, negated, so older work comes first.

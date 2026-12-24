@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { callbackOf, canHaveCallback } from "@/lib/leads/callback";
 import { updateLeadAction } from "@/lib/actions/admin-leads";
 import type { TrainerOption } from "@/lib/actions/admin-trainers-list";
 import { formatPhoneToLocal } from "@/lib/validations/common";
@@ -17,6 +18,7 @@ import { leadUpdateSchema, parseBirthYearInput, type LeadUpdateInput } from "@/l
 import type { LeadTab } from "@/types/lead-tabs";
 import { LEAD_SOURCE_LABELS, LEAD_SOURCES, type Lead, type LeadSource } from "@/types/leads";
 import { TrainerAssignmentSelect } from "../TrainerAssignmentSelect";
+import { CallbackPicker, callbackOwnerNote } from "./CallbackPicker";
 
 const FIELD_CLASS = "h-11 w-full rounded-xl data-[size=default]:h-11";
 
@@ -56,6 +58,10 @@ export function LeadEditForm({ lead, trainers, tabs, onSaved, onCancel }: LeadEd
     watch,
     formState: { errors, isSubmitting },
   } = useForm<LeadUpdateInput>({ resolver: zodResolver(leadUpdateSchema), defaultValues: valuesOf(lead) });
+
+  // Left out of what is sent until it is touched, so an edit of something else keeps it as it is.
+  const editedCallback = watch("callback");
+  const callback = editedCallback === undefined ? callbackOf(lead) : editedCallback;
 
   const save = async (values: LeadUpdateInput) => {
     try {
@@ -161,6 +167,22 @@ export function LeadEditForm({ lead, trainers, tabs, onSaved, onCancel }: LeadEd
           {...register("additional_info")}
         />
       </Field>
+      {canHaveCallback(lead.status) && (
+        <div className="space-y-3 rounded-xl border border-forest/10 p-3.5">
+          <CallbackPicker
+            title="תזכורת לחזור לליד"
+            value={callback}
+            onChange={(next) => setValue("callback", next)}
+            withNote
+            clearable
+          />
+          {callback && (
+            <p className="text-[13px] text-muted-foreground">
+              {callbackOwnerNote(watch("assigned_trainer_id") ?? null, trainers)}
+            </p>
+          )}
+        </div>
+      )}
       <Field id="lead-note" label="הערות" error={errors.note?.message}>
         <Textarea id="lead-note" rows={3} className="rounded-xl" {...register("note")} />
       </Field>

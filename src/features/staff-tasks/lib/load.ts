@@ -12,6 +12,7 @@ import type { TeamReportRow } from "./rules/shift-reports";
 import type { BranchColumn, StaffTask } from "./types";
 import { absentPlayers } from "./sources/absence";
 import { endingWithoutCall, longFreezes, openPaymentLinks, unsignedAgreements } from "./sources/branch";
+import { myLeadCallbacks } from "./sources/callbacks";
 import type { Db } from "./sources/db";
 import { waitingLeadTasks } from "./sources/leads";
 import { onlineWork } from "./sources/online";
@@ -90,6 +91,7 @@ export async function loadStaffBoard(): Promise<StaffBoard | { error: string }> 
     settle("שיחות שימור", () => myRetentionCalls(db, userId, today)),
     settle("שיחות לתיעוד", () => myUndocumentedCalls(db, userId, now, today)),
     settle("דוחות שבועיים", () => pendingWeeklyReports(db, reportScope, now)),
+    settle("לידים לחזור אליהם", () => myLeadCallbacks(db, userId, today, now)),
     kind === "admin"
       ? settle("לידים", () => waitingLeadTasks(db, null, today, "review"))
       : settle("לידים", () => waitingLeadTasks(db, userId, today, "mine")),

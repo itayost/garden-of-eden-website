@@ -19,6 +19,8 @@ import { LEAD_SOURCE_LABELS, type Lead } from "@/types/leads";
 import { LeadCloseDealDialog } from "../LeadCloseDealDialog";
 import { LeadContactLogForm } from "../LeadContactLogForm";
 import { LeadContactTimeline } from "../LeadContactTimeline";
+import { callbackOwnerName } from "./CallbackPicker";
+import { LeadCallback } from "./LeadCallback";
 import { LeadDelete } from "./LeadDelete";
 import { LeadEditForm } from "./LeadEditForm";
 import { LeadMessages } from "./LeadMessages";
@@ -118,6 +120,8 @@ export function LeadRecord({ lead: row, trainers, tabs, today, onChanged, onDele
         </div>
         {writing && <LeadWhatsApp lead={lead} onSent={reload} />}
 
+        <LeadCallback lead={lead} trainers={trainers} today={today} onChanged={changed} />
+
         {(lead.note || lead.additional_info) && (
           <dl className="space-y-1.5 text-[15px]">
             <NoteLine label="הערות" text={lead.note} />
@@ -132,7 +136,11 @@ export function LeadRecord({ lead: row, trainers, tabs, today, onChanged, onDele
 
       <div className="mt-5 space-y-3 border-t border-forest/10 pt-5">
         <h3 className="text-[15px] font-bold">יומן יצירת קשר</h3>
-        <LeadContactLogForm leadId={lead.id} onSuccess={changed} />
+        <LeadContactLogForm
+          leadId={lead.id}
+          ownerName={callbackOwnerName(lead.assigned_trainer_id, trainers)}
+          onSuccess={changed}
+        />
         {detail ? (
           <>
             <LeadContactTimeline entries={detail.contactLog} today={today} />
