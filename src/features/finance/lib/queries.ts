@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { readAllPages, readInChunks } from "@/lib/supabase/in-chunks";
 import { addDays } from "@/lib/utils/iso-date";
 import { israelToday } from "@/lib/utils/tasks";
-import { orderPlanName } from "@/lib/plans/manual-card";
+import { soldPlanName } from "@/lib/plans/sold-plan-name";
 import { AWAITING_CARD_STATUSES } from "@/lib/plans/payment-link";
 import { queueTail } from "@/lib/plans/plan-queue";
 import { REMINDED_COLUMN } from "@/lib/plans/reminder-copy";
@@ -63,7 +63,7 @@ export async function loadFinanceBranches(): Promise<FinanceBranches> {
 }
 
 const ORDER_SELECT =
-  "id, status, paid_at, amount_ils, payment_method, installments, list_price_ils, discount_reason, reference, child_name, parent_name, branch_id, morning_document_url, arbox_purchased_on, terms_sessions_total, terms_duration_days, product:plan_products(name_he), branch:branches(name_he), receiver:profiles!orders_received_by_fkey(id, full_name), linker:profiles!orders_payment_link_by_fkey(id, full_name)";
+  "id, status, paid_at, amount_ils, payment_method, installments, list_price_ils, discount_reason, reference, child_name, parent_name, branch_id, morning_document_url, arbox_purchased_on, terms_sessions_total, terms_duration_days, product:plan_products(name_he, kind), branch:branches(name_he), receiver:profiles!orders_received_by_fkey(id, full_name), linker:profiles!orders_payment_link_by_fkey(id, full_name)";
 
 interface OrderSelectRow {
   id: string;
@@ -82,14 +82,14 @@ interface OrderSelectRow {
   arbox_purchased_on: string | null;
   terms_sessions_total: number | null;
   terms_duration_days: number | null;
-  product: { name_he: string } | null;
+  product: { name_he: string; kind: string } | null;
   branch: { name_he: string } | null;
   receiver: { id: string; full_name: string | null } | null;
   linker: { id: string; full_name: string | null } | null;
 }
 
 const REFUND_SELECT =
-  "id, created_at, amount_ils, method, kind, credit_note_number, creator:profiles!plan_refunds_created_by_fkey(id, full_name), plan:trainee_plans!plan_refunds_plan_id_fkey(branch_id, product:plan_products(name_he), trainee:profiles!trainee_plans_profile_id_fkey(full_name)), order:orders!plan_refunds_order_id_fkey(child_name, paid_at, terms_sessions_total, terms_duration_days)";
+  "id, created_at, amount_ils, method, kind, credit_note_number, creator:profiles!plan_refunds_created_by_fkey(id, full_name), plan:trainee_plans!plan_refunds_plan_id_fkey(branch_id, product:plan_products(name_he, kind), trainee:profiles!trainee_plans_profile_id_fkey(full_name)), order:orders!plan_refunds_order_id_fkey(child_name, paid_at, payment_method, terms_sessions_total, terms_duration_days)";
 
 interface RefundSelectRow {
   id: string;
@@ -99,10 +99,11 @@ interface RefundSelectRow {
   kind: "void" | "cancellation";
   credit_note_number: string | null;
   creator: { id: string; full_name: string | null } | null;
-  plan: { branch_id: string; product: { name_he: string } | null; trainee: { full_name: string | null } | null } | null;
+  plan: { branch_id: string; product: { name_he: string; kind: string } | null; trainee: { full_name: string | null } | null } | null;
   order: {
     child_name: string;
     paid_at: string | null;
+    payment_method: string | null;
     terms_sessions_total: number | null;
     terms_duration_days: number | null;
   } | null;
@@ -126,12 +127,17 @@ function toOrderRow(o: OrderSelectRow): IncomeOrderRow {
     paymentLinkBy: staffRef(o.linker),
     childName: o.child_name,
     parentName: o.parent_name,
-    planName: orderPlanName(o.product?.name_he ?? "מסלול", o),
+    planName: o.product ? soldPlanName(o.product, o) : "מסלול",
     branchId: o.branch_id,
     branchName: o.branch?.name_he ?? "",
     receiptUrl: o.morning_document_url,
     arboxPurchasedOn: o.arbox_purchased_on,
   };
+}
+
+function refundPlanName({ plan, order }: RefundSelectRow): string {
+  if (!plan?.product) return "מסלול";
+  return order ? soldPlanName(plan.product, order) : plan.product.name_he;
 }
 
 function toRefundRow(r: RefundSelectRow): IncomeRefundRow {
@@ -143,7 +149,7 @@ function toRefundRow(r: RefundSelectRow): IncomeRefundRow {
     kind: r.kind,
     createdBy: staffRef(r.creator) ?? UNKNOWN_STAFF,
     childName: r.order?.child_name ?? r.plan?.trainee?.full_name ?? "",
-    planName: orderPlanName(r.plan?.product?.name_he ?? "מסלול", r.order ?? { terms_sessions_total: null, terms_duration_days: null }),
+    planName: refundPlanName(r),
     branchId: r.plan?.branch_id ?? "",
     creditNoteNumber: r.credit_note_number,
     salePaidAt: r.order?.paid_at ?? null,

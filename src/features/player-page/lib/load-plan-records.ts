@@ -1,6 +1,6 @@
 import "server-only";
 
-import { orderPlanName } from "@/lib/plans/manual-card";
+import { soldPlanName } from "@/lib/plans/sold-plan-name";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { OrderStatus, PaymentMethod } from "@/types/plans";
 import { planChanges, playerPayments, type PlanChange, type PlayerPayments } from "./plan-records";
@@ -21,7 +21,7 @@ export async function loadPlayerPayments(
   let query = createAdminClient()
     .from("orders")
     .select(
-      "id, status, amount_ils, payment_method, installments, created_at, paid_at, arbox_purchased_on, morning_document_url, list_price_ils, discount_reason, payment_link_by, card_entered_by, terms_sessions_total, terms_duration_days, product:plan_products(name_he), discounter:profiles!orders_discounted_by_fkey(full_name), refunds:plan_refunds!plan_refunds_order_id_fkey(amount_ils, created_at)",
+      "id, status, amount_ils, payment_method, installments, created_at, paid_at, arbox_purchased_on, morning_document_url, list_price_ils, discount_reason, payment_link_by, card_entered_by, terms_sessions_total, terms_duration_days, product:plan_products(name_he, kind), discounter:profiles!orders_discounted_by_fkey(full_name), refunds:plan_refunds!plan_refunds_order_id_fkey(amount_ils, created_at)",
     )
     .eq("profile_id", traineeId);
   if (branchIds !== null) query = query.in("branch_id", [...branchIds]);
@@ -37,7 +37,7 @@ export async function loadPlayerPayments(
       amountIls: Number(o.amount_ils),
       method: o.payment_method as PaymentMethod | null,
       installments: o.installments,
-      planName: planNames[o.id] ?? orderPlanName(o.product?.name_he ?? "מסלול", o),
+      planName: planNames[o.id] ?? (o.product ? soldPlanName(o.product, o) : "מסלול"),
       createdAt: o.created_at,
       paidAt: o.paid_at,
       arboxPurchasedOn: o.arbox_purchased_on,
