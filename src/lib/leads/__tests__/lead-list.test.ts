@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LEAD_UNASSIGNED_VALUE, type Lead } from "@/types/leads";
+import { NO_CALLBACK } from "../callback";
 import {
   countByStatus,
   filterLeads,
@@ -30,6 +31,7 @@ const lead = (over: Partial<Lead>): Lead => ({
   preferred_location: null,
   assigned_trainer_id: null,
   tab_id: "t",
+  ...NO_CALLBACK,
   created_at: "2026-12-22T10:00:00Z",
   updated_at: "2026-12-22T10:00:00Z",
   ...over,

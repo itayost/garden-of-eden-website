@@ -4,7 +4,7 @@ import { leadHref, leadTasks, waitingLeads, type LeadRow } from "../rules/leads"
 const TODAY = "2026-12-04";
 
 function lead(id: string, created: string, status = "new"): LeadRow {
-  return { id, name: id, phone: null, status, assigned_trainer_id: null, created_at: created, tab_slug: "main" };
+  return { id, name: id, phone: null, status, assigned_trainer_id: null, created_at: created, tab_slug: "main", callback_on: null };
 }
 
 describe("waitingLeads", () => {
@@ -41,6 +41,11 @@ describe("waitingLeads", () => {
 
   it("finds this week's new leads nobody talked to; a system message is not talking", () => {
     expect(waitingLeads(leads, contacts, flows, TODAY).fresh.map((l) => l.id)).toEqual(["fresh", "fresh-messaged"]);
+  });
+
+  it("leaves a lead with a reminder to the callbacks task", () => {
+    const promised = leads.map((l) => ({ ...l, callback_on: "2026-12-20" }));
+    expect(waitingLeads(promised, contacts, flows, TODAY)).toEqual({ hot: [], fresh: [] });
   });
 });
 

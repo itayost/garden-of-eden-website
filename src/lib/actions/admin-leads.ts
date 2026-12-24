@@ -7,6 +7,7 @@
  * - admin-leads-update.ts   — updateLeadAction, updateLeadStatusAction
  * - admin-leads-delete.ts   — deleteLeadAction
  * - admin-leads-contact.ts  — addContactLogAction, getContactLogAction
+ * - admin-leads-callback.ts — setLeadCallbackAction, closeLeadCallbackAction
  * - admin-leads-whatsapp.ts — sendWhatsAppFlowAction, sendWhatsAppTextAction
  *
  * Each file has its own "use server" directive.
@@ -17,4 +18,5 @@ export { createLeadAction } from "./admin-leads-create";
 export { updateLeadAction, updateLeadStatusAction } from "./admin-leads-update";
 export { deleteLeadAction } from "./admin-leads-delete";
 export { addContactLogAction, getContactLogAction } from "./admin-leads-contact";
+export { setLeadCallbackAction, closeLeadCallbackAction } from "./admin-leads-callback";
 export { sendWhatsAppFlowAction, sendWhatsAppTextAction } from "./admin-leads-whatsapp";

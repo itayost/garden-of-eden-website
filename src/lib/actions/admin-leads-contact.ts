@@ -1,19 +1,23 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { typedFrom } from "@/lib/supabase/helpers";
 import { verifyAdminOrTrainer } from "@/lib/actions/shared";
+import { NO_CALLBACK } from "@/lib/leads/callback";
+import { revalidateLeads } from "@/lib/leads/revalidate";
 import { contactLogSchema, type ContactLogInput } from "@/lib/validations/leads";
 import { isValidUUID } from "@/lib/validations/common";
 import type { LeadContactLog } from "@/types/leads";
+import { setLeadCallbackAction } from "./admin-leads-callback";
 
 type ActionResult =
   | { success: true }
   | { error: string; fieldErrors?: Record<string, string[]> };
 
 /**
- * Add a contact log entry for a lead
+ * Add a contact log entry for a lead. Talking to the lead closes the reminder
+ * to call back, whoever documents it; "לא ענה" keeps it, and "חזרה" moves it to
+ * the day that was picked.
  */
 export async function addContactLogAction(input: ContactLogInput): Promise<ActionResult> {
   const { error: authError, user } = await verifyAdminOrTrainer();
@@ -27,7 +31,13 @@ export async function addContactLogAction(input: ContactLogInput): Promise<Actio
     };
   }
 
-  const { lead_id, contact_type, rep, notes, outcome } = validated.data;
+  const { lead_id, contact_type, rep, notes, outcome, callback } = validated.data;
+
+  // First, so an entry is never filed with its promised day lost.
+  if (outcome === "callback" && callback) {
+    const set = await setLeadCallbackAction(lead_id, { ...callback, note: notes || null });
+    if ("error" in set) return set;
+  }
 
   const supabase = await createClient();
 
@@ -47,7 +57,16 @@ export async function addContactLogAction(input: ContactLogInput): Promise<Actio
     return { error: "שגיאה בהוספת רישום יצירת קשר" };
   }
 
-  revalidatePath("/admin/leads");
+  if (contact_type !== "message_sent" && outcome !== "no_answer" && outcome !== "callback") {
+    const { error: closeError } = await typedFrom(supabase, "leads")
+      .update(NO_CALLBACK)
+      .eq("id", lead_id)
+      .not("callback_on", "is", null);
+    // The entry is saved; the reminder stays on the board and has its own close button.
+    if (closeError) console.error("Close callback after contact error:", closeError);
+  }
+
+  revalidateLeads();
 
   return { success: true };
 }

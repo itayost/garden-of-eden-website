@@ -1,9 +1,11 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { typedFrom } from "@/lib/supabase/helpers";
 import { verifyAdminOrTrainer } from "@/lib/actions/shared";
+import { callbackColumns, callbackProblem, canHaveCallback, NO_CALLBACK } from "@/lib/leads/callback";
+import { revalidateLeads } from "@/lib/leads/revalidate";
+import { israelToday } from "@/lib/utils/tasks";
 import { leadUpdateSchema, type LeadUpdateInput } from "@/lib/validations/leads";
 import { isValidUUID } from "@/lib/validations/common";
 import { LEAD_STATUSES, type Lead, type LeadStatus } from "@/types/leads";
@@ -19,10 +21,11 @@ const NULLABLE_TEXT_KEYS = new Set(["note", "club", "additional_info"]);
  *
  * - Validates with Zod schema
  * - Only includes defined fields in update
+ * - Sets, moves or closes the reminder to call back; closing the lead closes it too
  * - Checks the phone is not already in the lead's tab when the phone or tab changes
  */
 export async function updateLeadAction(input: LeadUpdateInput): Promise<ActionResult> {
-  const { error: authError } = await verifyAdminOrTrainer();
+  const { error: authError, user } = await verifyAdminOrTrainer();
   if (authError) return { error: authError };
 
   const validated = leadUpdateSchema.safeParse(input);
@@ -33,7 +36,10 @@ export async function updateLeadAction(input: LeadUpdateInput): Promise<ActionRe
     };
   }
 
-  const { id, ...fields } = validated.data;
+  const { id, callback, ...fields } = validated.data;
+  const now = new Date();
+  const problem = callback ? callbackProblem(callback.on, israelToday(now)) : null;
+  if (problem) return { error: problem };
   const supabase = await createClient();
 
   // Keep only defined fields; coerce "" → null for nullable text columns.
@@ -44,11 +50,15 @@ export async function updateLeadAction(input: LeadUpdateInput): Promise<ActionRe
       NULLABLE_TEXT_KEYS.has(key) && value === "" ? null : value,
     ] as const);
 
-  if (entries.length === 0) {
+  if (entries.length === 0 && callback === undefined) {
     return { error: "לא סופקו שדות לעדכון" };
   }
 
-  const updateData: Record<string, unknown> = Object.fromEntries(entries);
+  const over = fields.status !== undefined && !canHaveCallback(fields.status);
+  const updateData: Record<string, unknown> = {
+    ...Object.fromEntries(entries),
+    ...(over || callback === null ? NO_CALLBACK : callback ? callbackColumns(callback, user!.id, now) : {}),
+  };
 
   // A phone is unique within a tab: check when the phone or the tab changes.
   if (updateData.phone || updateData.tab_id) {
@@ -84,7 +94,7 @@ export async function updateLeadAction(input: LeadUpdateInput): Promise<ActionRe
     return { error: "שגיאה בעדכון ליד" };
   }
 
-  revalidatePath("/admin/leads");
+  revalidateLeads();
 
   return { success: true, data: updatedLead as Lead };
 }
@@ -107,14 +117,16 @@ export async function updateLeadStatusAction(
 
   const supabase = await createClient();
 
-  const { error } = await typedFrom(supabase, "leads").update({ status }).eq("id", id);
+  const { error } = await typedFrom(supabase, "leads")
+    .update({ status, ...(canHaveCallback(status) ? {} : NO_CALLBACK) })
+    .eq("id", id);
 
   if (error) {
     console.error("Update lead status error:", error);
     return { error: "שגיאה בעדכון סטטוס" };
   }
 
-  revalidatePath("/admin/leads");
+  revalidateLeads();
 
   return { success: true };
 }

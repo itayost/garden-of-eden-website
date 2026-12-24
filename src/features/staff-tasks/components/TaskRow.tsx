@@ -6,6 +6,7 @@ import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { StaffTask, TaskTone } from "../lib/types";
+import { TaskCalls } from "./TaskCalls";
 import { TaskIcon } from "./TaskIcon";
 
 const DUE_STYLE: Record<TaskTone, string> = {
@@ -18,10 +19,13 @@ const DUE_STYLE: Record<TaskTone, string> = {
 /**
  * One task: what to do, by when, why, and the one button that does it. A list
  * opens under it. On a phone the button sits under the text, so the title and
- * the reason keep the row's width.
+ * the reason keep the row's width. A call list has a call button on each line
+ * instead of one of its own.
  */
 export function TaskRow({ task, primary }: { task: StaffTask; primary: boolean }) {
   const [open, setOpen] = useState(false);
+  const count = task.calls?.length ?? task.items.length;
+  const shown = open || task.listOpen === true;
   const listId = `task-items-${task.id}`;
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-3 bg-card px-4 py-4 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-x-3.5 sm:px-[18px]">
@@ -36,7 +40,7 @@ export function TaskRow({ task, primary }: { task: StaffTask; primary: boolean }
           )}
         </div>
         {task.detail && <p className="text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{task.detail}</p>}
-        {task.items.length > 0 && (
+        {count > 0 && !task.listOpen && (
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
@@ -44,12 +48,13 @@ export function TaskRow({ task, primary }: { task: StaffTask; primary: boolean }
             aria-controls={listId}
             className="-my-2 inline-flex min-h-11 items-center gap-1 self-start text-[13.5px] font-semibold text-primary hover:underline"
           >
-            {open ? "הסתר" : `הצג רשימה (${task.items.length})`}
+            {open ? "הסתר" : `הצג רשימה (${count})`}
             <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} aria-hidden="true" />
           </button>
         )}
+        {task.calls && <TaskCalls id={listId} calls={task.calls} hidden={!shown} />}
         {task.items.length > 0 && (
-          <ul id={listId} hidden={!open} className="mt-1 flex flex-col gap-px overflow-hidden rounded-lg bg-border">
+          <ul id={listId} hidden={!shown} className="mt-1 flex flex-col gap-px overflow-hidden rounded-lg bg-border">
             {task.items.map((item) => (
               <li
                 key={item.id}
@@ -70,13 +75,15 @@ export function TaskRow({ task, primary }: { task: StaffTask; primary: boolean }
           </ul>
         )}
       </div>
-      <Button
-        asChild
-        variant={primary ? "brand" : "outline"}
-        className="col-start-2 h-11 justify-self-start px-4 font-semibold sm:col-start-3 sm:row-start-1 sm:h-10"
-      >
-        <Link href={task.href}>{task.actionLabel}</Link>
-      </Button>
+      {task.actionLabel && (
+        <Button
+          asChild
+          variant={primary ? "brand" : "outline"}
+          className="col-start-2 h-11 justify-self-start px-4 font-semibold sm:col-start-3 sm:row-start-1 sm:h-10"
+        >
+          <Link href={task.href}>{task.actionLabel}</Link>
+        </Button>
+      )}
     </li>
   );
 }

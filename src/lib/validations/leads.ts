@@ -94,6 +94,17 @@ const nameSchema = z
 
 const noteSchema = z.string().max(2000, "הערה ארוכה מדי").optional().or(z.literal(""));
 
+const callbackDaySchema = z.iso.date("תאריך לא תקין");
+const callbackTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "שעה לא תקינה").nullable();
+
+/** A reminder to call the lead back; whether its day is allowed is callbackProblem()'s, by the server's clock. */
+export const callbackSchema = z.object({
+  on: callbackDaySchema,
+  time: callbackTimeSchema,
+  /** Cut to CALLBACK_NOTE_MAX when stored: a contact entry's longer notes come through here too. */
+  note: z.string().max(2000, "התזכורת ארוכה מדי").nullable(),
+});
+
 export const leadCreateSchema = z.object({
   phone: phoneSchema,
   name: nameSchema,
@@ -126,6 +137,8 @@ export const leadUpdateSchema = z.object({
   birth_year: birthYearSchema,
   additional_info: additionalInfoSchema,
   assigned_trainer_id: trainerIdSchema,
+  /** Left out: the reminder stays as it is. Null closes it. */
+  callback: callbackSchema.nullable().optional(),
 });
 
 export type LeadUpdateInput = z.infer<typeof leadUpdateSchema>;
@@ -155,13 +168,20 @@ export const bulkLeadImportSettingsSchema = z.object({
 
 export type BulkLeadImportSettings = z.infer<typeof bulkLeadImportSettingsSchema>;
 
-export const contactLogSchema = z.object({
-  lead_id: z.string().uuid("מזהה ליד לא תקין"),
-  contact_type: z.enum(LEAD_CONTACT_TYPES, { message: "יש לבחור סוג יצירת קשר" }),
-  rep: z.string().max(100).optional().or(z.literal("")),
-  notes: z.string().max(2000, "הערות ארוכות מדי").optional().or(z.literal("")),
-  outcome: z.enum(LEAD_CONTACT_OUTCOMES).optional(),
-});
+export const contactLogSchema = z
+  .object({
+    lead_id: z.string().uuid("מזהה ליד לא תקין"),
+    contact_type: z.enum(LEAD_CONTACT_TYPES, { message: "יש לבחור סוג יצירת קשר" }),
+    rep: z.string().max(100).optional().or(z.literal("")),
+    notes: z.string().max(2000, "הערות ארוכות מדי").optional().or(z.literal("")),
+    outcome: z.enum(LEAD_CONTACT_OUTCOMES).optional(),
+    /** When to call back, asked for with the outcome "callback" only; the entry's notes go with it. */
+    callback: callbackSchema.omit({ note: true }).nullable().optional(),
+  })
+  .refine((entry) => entry.outcome !== "callback" || entry.callback, {
+    message: "יש לבחור מתי לחזור",
+    path: ["callback"],
+  });
 
 export type ContactLogInput = z.infer<typeof contactLogSchema>;
 

@@ -1,12 +1,13 @@
 import "server-only";
 
+import { typedFrom } from "@/lib/supabase/helpers";
 import { readAllPages, readInChunks } from "@/lib/supabase/in-chunks";
 import { addDays } from "@/lib/utils/iso-date";
+import { OPEN_LEAD_STATUSES } from "@/types/leads";
 import type { StaffTask } from "../types";
 import {
   leadTasks,
   NEW_LEAD_DAYS,
-  OPEN_LEAD_STATUSES,
   waitingLeads,
   type LeadContactRow,
   type LeadFlowRow,
@@ -47,17 +48,17 @@ export async function waitingLeadTasks(
   if (flowsRead.error) throw new Error(`lead flows: ${flowsRead.error.message}`);
   const answeredIds = [...new Set(flowsRead.data.map((f) => f.lead_id))];
 
-  const select = "id, name, phone, status, assigned_trainer_id, created_at, lead_tabs(slug)";
+  const select = "id, name, phone, status, assigned_trainer_id, created_at, callback_on, lead_tabs(slug)";
   const scoped = <Q extends { eq(column: string, value: string): Q }>(query: Q) =>
     assignedTo === null ? query : query.eq("assigned_trainer_id", assignedTo);
   const [fresh, answered] = await Promise.all([
     readAllPages<LeadRecord>(() =>
-      scoped(db.from("leads").select(select).in("status", OPEN_LEAD_STATUSES).gte("created_at", newSince)).order("id"),
+      scoped(typedFrom(db, "leads").select(select).in("status", OPEN_LEAD_STATUSES).gte("created_at", newSince)).order("id"),
     ),
     answeredIds.length === 0
       ? Promise.resolve({ data: [] as LeadRecord[], error: null })
       : readInChunks<LeadRecord>(answeredIds, "id", () =>
-          scoped(db.from("leads").select(select).in("status", OPEN_LEAD_STATUSES)).order("id"),
+          scoped(typedFrom(db, "leads").select(select).in("status", OPEN_LEAD_STATUSES)).order("id"),
         ),
   ]);
   if (fresh.error) throw new Error(`leads: ${fresh.error.message}`);

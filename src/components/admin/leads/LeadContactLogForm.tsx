@@ -25,12 +25,15 @@ import {
   type LeadContactType,
   type LeadContactOutcome,
 } from "@/types/leads";
+import { CALLBACK_BOX_CLASS, CallbackPicker } from "./record/CallbackPicker";
 
 const SELECT_CLASS = "w-full rounded-xl data-[size=default]:h-11";
 
 interface LeadContactLogFormProps {
   leadId: string;
   onSuccess?: () => void;
+  /** The Lead owner, where the page knows them: whose dashboard the reminder goes to. */
+  ownerName?: string | null;
   /** Preselects the type, e.g. "call" when documenting from a call reminder. */
   defaultContactType?: LeadContactType;
 }
@@ -38,6 +41,7 @@ interface LeadContactLogFormProps {
 export function LeadContactLogForm({
   leadId,
   onSuccess,
+  ownerName,
   defaultContactType,
 }: LeadContactLogFormProps) {
   const id = useId();
@@ -48,6 +52,7 @@ export function LeadContactLogForm({
     rep: "",
     notes: "",
     outcome: undefined,
+    callback: null,
   };
 
   const {
@@ -64,6 +69,7 @@ export function LeadContactLogForm({
 
   const contactType = watch("contact_type");
   const outcome = watch("outcome");
+  const callback = watch("callback");
 
   const onSubmit = async (data: ContactLogInput) => {
     setLoading(true);
@@ -147,6 +153,26 @@ export function LeadContactLogForm({
           </Select>
         </div>
       </div>
+
+      {outcome === "callback" && (
+        <div className={CALLBACK_BOX_CLASS}>
+          <CallbackPicker
+            title="מתי לחזור?"
+            value={callback ? { ...callback, note: null } : null}
+            onChange={(next) =>
+              setValue("callback", next && { on: next.on, time: next.time }, { shouldValidate: true })
+            }
+          />
+          {errors.callback && (
+            <p role="alert" className="text-sm text-destructive">
+              {errors.callback.message}
+            </p>
+          )}
+          <p className="text-[13px] text-muted-foreground">
+            {ownerName ? `תופיע בדשבורד של ${ownerName}, עם ההערה מהשיחה.` : "תופיע בדשבורד של מי שאחראי על הליד, עם ההערה מהשיחה."}
+          </p>
+        </div>
+      )}
 
       <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
         <div className="space-y-1">

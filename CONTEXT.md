@@ -26,6 +26,10 @@ _Avoid_: Admin, manager (bare), branch admin
 A prospective customer who has not enrolled. Not a Trainee and not an account holder.
 _Avoid_: Prospect, enquiry
 
+**Callback**:
+A promise to call a Lead back on a given day, at an hour if one was named. A Lead has at most one, it belongs to the Lead owner, and documenting a talk closes it. The Lead status "חזרה" alone is not one.
+_Avoid_: Reminder (bare), follow-up, call reminder (that is the nudge to document a call)
+
 ### Assigned trainer
 
 The phrase "assigned trainer" means three different things depending on what it hangs off, so it is never used bare.

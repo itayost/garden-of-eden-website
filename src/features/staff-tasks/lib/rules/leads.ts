@@ -1,6 +1,6 @@
 import { addDays, daysBetween } from "@/lib/utils/iso-date";
 import { israelDateStr } from "@/lib/utils/israel-time";
-import type { LeadStatus } from "@/types/leads";
+import { OPEN_LEAD_STATUSES } from "@/types/leads";
 import type { StaffTask, TaskItem } from "../types";
 import { ago, waiting as waitingLabel } from "./branch-signals";
 
@@ -9,7 +9,8 @@ import { ago, waiting as waitingLabel } from "./branch-signals";
  *
  * Hot: the lead answered the WhatsApp questionnaire after the last time
  * anyone talked to them. New: came in this week and nobody talked to them
- * yet. A WhatsApp the system sent (message_sent) is not talking to them.
+ * yet. A WhatsApp the system sent (message_sent) is not talking to them. A
+ * lead with a reminder to call back is in neither (rules/callbacks.ts).
  *
  * A trainer gets only the leads assigned to them (Itay, 2026-12-04: the
  * leads page still shows them every lead). An admin gets every lead.
@@ -18,8 +19,6 @@ import { ago, waiting as waitingLabel } from "./branch-signals";
 /** A lead is new for this many days after it came in. */
 export const NEW_LEAD_DAYS = 7;
 
-/** The statuses of a lead someone still has to call; the loader reads only these. */
-export const OPEN_LEAD_STATUSES = ["new", "callback", "in_progress"] as const satisfies readonly LeadStatus[];
 const OPEN_STATUSES = new Set<string>(OPEN_LEAD_STATUSES);
 
 export interface LeadRow {
@@ -31,6 +30,8 @@ export interface LeadRow {
   readonly created_at: string;
   /** The leads page shows one tab at a time, so the link names it. */
   readonly tab_slug: string | null;
+  /** The day staff promised to call back; the callbacks task shows such a lead, so these two leave it out. */
+  readonly callback_on: string | null;
 }
 
 export interface LeadContactRow {
@@ -82,7 +83,7 @@ export function waitingLeads(
   const hot: WaitingLead[] = [];
   const fresh: WaitingLead[] = [];
   for (const lead of leads) {
-    if (!OPEN_STATUSES.has(lead.status)) continue;
+    if (!OPEN_STATUSES.has(lead.status) || lead.callback_on !== null) continue;
     const talked = lastTalk.get(lead.id);
     const answered = lastAnswer.get(lead.id);
     if (answered !== undefined && (talked === undefined || answered > talked)) {

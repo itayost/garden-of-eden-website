@@ -19,6 +19,8 @@ export const LEAD_STATUSES = [
   "closed",
   "disqualified",
 ] as const;
+/** A lead still being worked on: someone may have to call it. */
+export const OPEN_LEAD_STATUSES = ["new", "callback", "in_progress"] as const satisfies readonly LeadStatus[];
 export const LEAD_CONTACT_TYPES = ["call", "whatsapp", "meeting", "message_sent"] as const;
 export const LEAD_CONTACT_OUTCOMES = [
   "interested",
@@ -84,6 +86,12 @@ export interface Lead {
   assigned_trainer?: { id: string; full_name: string | null } | null;
   tab_id: string;
   tab?: LeadTab | null;
+  /** The reminder to call the lead back (src/lib/leads/callback.ts); null when none is open. */
+  callback_on: string | null;
+  callback_time: string | null;
+  callback_note: string | null;
+  callback_set_by: string | null;
+  callback_set_at: string | null;
   created_at: string;
   updated_at: string;
 }
